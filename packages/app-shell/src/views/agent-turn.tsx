@@ -1,8 +1,15 @@
 import { RatioMascot } from '@obiter/ui/ratio-mascot'
-import type { AgentSessionRun } from '@obiter/contracts'
+import type { AgentSessionClaim, AgentSessionRun } from '@obiter/contracts'
 import { useRunPresence } from '../agent-presence'
 import { shortModelLabel, thinkingFooterLabel } from '../agent-models'
 import { EvidenceLink, evidenceLabel } from '../agent-evidence'
+
+function claimEvidenceIds(claim: AgentSessionClaim): string[] {
+  if (claim.kind === 'quoted') return [claim.evidenceId]
+  if (claim.kind === 'paraphrase') return claim.evidenceIds
+  if (claim.kind === 'negative') return claim.searchIds
+  return []
+}
 
 export function AgentTurn({
   run,
@@ -26,10 +33,13 @@ export function AgentTurn({
               {run.deliverables.map((block, index) =>
                 block.kind === 'prose' ? (
                   <div key={index} className="flex flex-col gap-3">
-                    {block.sentences.map((sentence, i) => (
-                      <p key={i}>
-                        {sentence.text}
-                        {sentence.evidenceIds.map((id) => {
+                    {block.claims.map((claim) => (
+                      <p key={claim.claimId}>
+                        {claim.kind === 'inference' ? (
+                          <span className="font-medium">Analysis: </span>
+                        ) : null}
+                        {claim.text}
+                        {claimEvidenceIds(claim).map((id) => {
                           const number = run.evidence.findIndex(
                             (item) => item.evidenceId === id,
                           )
@@ -55,6 +65,11 @@ export function AgentTurn({
                             </a>
                           ) : null
                         })}
+                        {claim.check?.model ? (
+                          <span className="ml-2 text-caption text-muted">
+                            {`Model check (${claim.check.model.checkerModel}): ${claim.check.model.verdict.replaceAll('_', ' ')}`}
+                          </span>
+                        ) : null}
                       </p>
                     ))}
                   </div>

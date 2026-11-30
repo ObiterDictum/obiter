@@ -7,45 +7,7 @@ import {
 import { agentSessionRunSchema } from './agent-session-run'
 import { agentSessionTraceEventSchema } from './agent-trace'
 
-const timestamp = '2026-11-04T09:30:00.000Z'
-const runBase = {
-  id: 'run_1',
-  organisationId: 'org_1',
-  matterId: null,
-  createdBy: 'user_1',
-  goal: 'Summarise the relevant rule.',
-  context: { documentId: null, versionId: null },
-  matterText: { allowed: false, sent: false },
-  toolAllowList: ['search_law'],
-  versions: {
-    agent: 'agent-v2',
-    prompt: 'prompt-v2',
-    toolRegistry: 'tools-v2',
-    trace: 'trace-v2',
-    rateCard: 'rates-v2',
-    model: {
-      provider: 'obiter_eu',
-      modelId: 'managed-small',
-      snapshot: 'managed-small-1',
-    },
-  },
-  budget: {
-    currency: 'USD',
-    tokenCap: 10000,
-    costCapMicros: 5000,
-    tokensReserved: 0,
-    tokensUsed: 500,
-    costReservedMicros: 0,
-    costUsedMicros: 200,
-  },
-  stepCount: 2,
-  sourcesRead: 1,
-  createdAt: timestamp,
-  startedAt: timestamp,
-  finishedAt: timestamp,
-  sessionId: 'session_1',
-  mode: 'supervised',
-}
+import { runBase, timestamp } from './agent-session-test-fixtures'
 
 function run(overrides: Record<string, unknown>) {
   return agentSessionRunSchema.parse({ ...runBase, ...overrides })
