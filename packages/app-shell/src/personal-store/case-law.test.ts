@@ -146,4 +146,47 @@ describe('case law quotations in the personal store', () => {
       throw new Error('Expected restored judgment text.')
     expect(firstQuote(restored.run)).toBe(quote)
   })
+
+  it('restores a case law quotation that begins after punctuation', async () => {
+    const bracketed = 'a) the exclusion is void'
+    const stored = agentSessionRunSchema.parse(
+      completedRun({
+        evidence: [
+          {
+            kind: 'case_law_paragraph',
+            evidenceId: 'case-law-9:p:4',
+            authorityId: 'case-law-9',
+            title: 'E v F',
+            neutralCitation: '[2025] UKSC 9',
+            paragraphNumber: 4,
+            court: 'UKSC',
+            decisionDate: null,
+            speaker: null,
+            passageType: 'reasoning',
+            treatmentStatus: 'not_checked',
+            treatmentNote: null,
+          },
+        ],
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              quotedClaim({
+                evidenceId: 'case-law-9:p:4',
+                text: `The judge listed ${bracketed} as the first point.`,
+                quote: bracketed,
+              }),
+            ],
+          },
+        ],
+      }),
+    )
+    const restored = await restoreCaseLawQuotes(
+      await stripCaseLawQuotes(stored),
+      async () => `The points were (${bracketed}; and (b) costs follow.`,
+    )
+    if (restored.status !== 'restored')
+      throw new Error('Expected restored judgment text.')
+    expect(firstQuote(restored.run)).toBe(bracketed)
+  })
 })

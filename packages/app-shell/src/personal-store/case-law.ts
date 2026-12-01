@@ -87,7 +87,6 @@ async function locateQuote(
 ) {
   const length = reference.quoteLength
   for (let start = 0; start + length <= paragraph.length; start += 1) {
-    if (start > 0 && !/\s/u.test(paragraph[start - 1])) continue
     const candidate = paragraph.slice(start, start + length)
     if ((await textHash(candidate)) === reference.quoteSha256) return candidate
   }
