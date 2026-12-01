@@ -8,6 +8,8 @@ import {
   agentSessionSettingsUpdateSchema,
   organisationAgentSettingsSchema,
   organisationAgentSettingsUpdateSchema,
+  userAgentModelSettingsSchema,
+  userAgentModelSettingsUpdateSchema,
 } from './agent-settings'
 
 const choice = (provider: string, modelId: string) => ({
@@ -95,6 +97,29 @@ describe('organisation agent settings response', () => {
       }).success,
     ).toBe(true)
   })
+
+  it('defaults user-route policy off for existing stored settings', () => {
+    const settings = organisationAgentSettingsSchema.parse(stored)
+    expect(settings.allowUserRoutes).toBe(false)
+    expect(settings.userRoutesMatterText).toBe(false)
+  })
+
+  it('allows user-route matter text only when user routes are allowed', () => {
+    expect(
+      organisationAgentSettingsSchema.safeParse({
+        ...stored,
+        allowUserRoutes: false,
+        userRoutesMatterText: true,
+      }).success,
+    ).toBe(false)
+    expect(
+      organisationAgentSettingsSchema.safeParse({
+        ...stored,
+        allowUserRoutes: true,
+        userRoutesMatterText: true,
+      }).success,
+    ).toBe(true)
+  })
 })
 
 describe('organisation agent settings update', () => {
@@ -135,10 +160,80 @@ describe('organisation agent settings update', () => {
     ).toBe(true)
   })
 
+  it('rejects an update that disables user routes while allowing their matter text', () => {
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        allowUserRoutes: false,
+        userRoutesMatterText: true,
+      }).success,
+    ).toBe(false)
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        allowUserRoutes: true,
+        userRoutesMatterText: true,
+      }).success,
+    ).toBe(true)
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        userRoutesMatterText: true,
+      }).success,
+    ).toBe(true)
+  })
+
   it('an empty update is rejected', () => {
     expect(organisationAgentSettingsUpdateSchema.safeParse({}).success).toBe(
       false,
     )
+  })
+})
+
+describe('user agent model settings', () => {
+  const route = {
+    provider: 'openai_compatible',
+    model: 'model-v1',
+    baseUrl: 'https://models.example/v1',
+    keyConfigured: true,
+  } as const
+
+  it('reads the route without ever carrying its key', () => {
+    expect(userAgentModelSettingsSchema.parse(route)).toEqual(route)
+    expect(
+      userAgentModelSettingsSchema.safeParse({
+        ...route,
+        key: 'sk-user-abcdefghijklmnop',
+      }).success,
+    ).toBe(false)
+  })
+
+  it('accepts a write-only key replacement and removal in update input', () => {
+    expect(
+      userAgentModelSettingsUpdateSchema.parse({
+        key: { action: 'replace', value: 'sk-user-abcdefghijklmnop' },
+      }).key,
+    ).toEqual({ action: 'replace', value: 'sk-user-abcdefghijklmnop' })
+    expect(
+      userAgentModelSettingsUpdateSchema.parse({
+        key: { action: 'remove' },
+      }).key,
+    ).toEqual({ action: 'remove' })
+    expect(userAgentModelSettingsUpdateSchema.safeParse({}).success).toBe(false)
+  })
+
+  it('validates the user route endpoint as a secure URL', () => {
+    expect(
+      userAgentModelSettingsSchema.safeParse({
+        ...route,
+        baseUrl: 'http://models.example/v1',
+      }).success,
+    ).toBe(false)
+    expect(
+      userAgentModelSettingsUpdateSchema.safeParse({
+        baseUrl: 'https://user:pass@models.example/v1',
+      }).success,
+    ).toBe(false)
+    expect(
+      userAgentModelSettingsSchema.parse({ ...route, baseUrl: null }).baseUrl,
+    ).toBeNull()
   })
 })
 
@@ -173,7 +268,7 @@ describe('agent session settings URLs', () => {
 })
 
 describe('agent session settings partial update invariants', () => {
-  it('rejects contradictory primary and fast model providers in one patch', () => {
+  it('accepts primary and fast models on different providers in one patch', () => {
     expect(
       agentSessionSettingsUpdateSchema.safeParse({
         model: {
@@ -187,7 +282,7 @@ describe('agent session settings partial update invariants', () => {
           snapshot: null,
         },
       }).success,
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('accepts compatible model patches and valid patches with an omitted side', () => {
@@ -362,7 +457,7 @@ describe('additive session access settings', () => {
     ).toBe(false)
   })
 
-  it('requires fast models and the primary model to use a compatible provider', () => {
+  it('allows fast models on another provider while enforcing access mode', () => {
     const base = {
       accessMode: 'byok',
       matterTextToModel: false,
@@ -379,7 +474,7 @@ describe('additive session access settings', () => {
         ...base,
         fastModel: choice('openai', 'gpt-fast'),
       }).success,
-    ).toBe(false)
+    ).toBe(true)
     expect(
       agentSessionSettingsSchema.safeParse({
         ...base,

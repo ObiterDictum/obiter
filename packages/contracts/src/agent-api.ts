@@ -105,6 +105,30 @@ export const agentSessionTurnResponseSchema = z
 export type AgentSessionTurnResponse = z.infer<
   typeof agentSessionTurnResponseSchema
 >
+
+const answerActionSchema = z.enum(['accepted', 'edited', 'rejected'])
+const answerActionAtSchema = z.string().datetime({ offset: true })
+export const agentSessionAnswerActionSchema = z
+  .object({
+    runId: sessionIdSchema,
+    action: answerActionSchema,
+    at: answerActionAtSchema,
+  })
+  .strict()
+export type AgentSessionAnswerAction = z.infer<
+  typeof agentSessionAnswerActionSchema
+>
+export const agentSessionAnswerActionRequestSchema = z
+  .object({
+    action: answerActionSchema,
+    at: answerActionAtSchema,
+    idempotencyKey: idempotencyKeySchema,
+  })
+  .strict()
+export type AgentSessionAnswerActionRequest = z.infer<
+  typeof agentSessionAnswerActionRequestSchema
+>
+
 export const agentSessionAttachMatterRequestSchema = z
   .object({ matterId: sessionIdSchema, idempotencyKey: idempotencyKeySchema })
   .strict()

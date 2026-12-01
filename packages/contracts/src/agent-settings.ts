@@ -53,12 +53,21 @@ export const organisationAgentSettingsSchema = z
     model: agentModelChoiceSchema.nullable(),
     keyLastFour: z.string().length(4).nullable(),
     keySetAt: z.string().datetime({ offset: true }).nullable(),
+    allowUserRoutes: z.boolean().default(false),
+    userRoutesMatterText: z.boolean().default(false),
   })
   .strict()
   .refine(
     (settings) =>
       (settings.keyLastFour === null) === (settings.keySetAt === null),
     { message: 'A stored key has a set date.', path: ['keySetAt'] },
+  )
+  .refine(
+    (settings) => !settings.userRoutesMatterText || settings.allowUserRoutes,
+    {
+      message: 'User-route matter text requires user routes.',
+      path: ['userRoutesMatterText'],
+    },
   )
 export type OrganisationAgentSettings = z.infer<
   typeof organisationAgentSettingsSchema
@@ -76,11 +85,21 @@ export const organisationAgentSettingsUpdateSchema = z
     matterTextToModel: z.boolean().optional(),
     model: agentModelChoiceSchema.optional(),
     key: agentKeyChangeSchema.optional(),
+    allowUserRoutes: z.boolean().optional(),
+    userRoutesMatterText: z.boolean().optional(),
   })
   .strict()
   .refine((update) => Object.keys(update).length > 0, {
     message: 'Nothing to change.',
   })
+  .refine(
+    (update) =>
+      update.allowUserRoutes !== false || update.userRoutesMatterText !== true,
+    {
+      message: 'User-route matter text requires user routes.',
+      path: ['userRoutesMatterText'],
+    },
+  )
 export type OrganisationAgentSettingsUpdate = z.infer<
   typeof organisationAgentSettingsUpdateSchema
 >
@@ -120,6 +139,33 @@ export const AGENT_SESSION_PROVIDERS = {
 } as const satisfies Record<
   AgentSessionProvider,
   { label: string; modelIdPattern: RegExp; modelIdExample: string }
+>
+
+export const userAgentModelSettingsSchema = z
+  .object({
+    provider: agentSessionProviderSchema,
+    model: modelIdSchema,
+    baseUrl: secureHttpsUrlSchema.nullable(),
+    keyConfigured: z.boolean(),
+  })
+  .strict()
+export type UserAgentModelSettings = z.infer<
+  typeof userAgentModelSettingsSchema
+>
+
+export const userAgentModelSettingsUpdateSchema = z
+  .object({
+    provider: agentSessionProviderSchema.optional(),
+    model: modelIdSchema.optional(),
+    baseUrl: secureHttpsUrlSchema.nullable().optional(),
+    key: agentKeyChangeSchema.optional(),
+  })
+  .strict()
+  .refine((update) => Object.keys(update).length > 0, {
+    message: 'Nothing to change.',
+  })
+export type UserAgentModelSettingsUpdate = z.infer<
+  typeof userAgentModelSettingsUpdateSchema
 >
 
 export const agentSessionModelChoiceSchema = z
@@ -195,16 +241,6 @@ export const agentSessionSettingsSchema = z
         message: 'A stored key has a set date.',
       })
     if (
-      settings.fastModel &&
-      (!settings.model ||
-        settings.fastModel.provider !== settings.model.provider)
-    )
-      context.addIssue({
-        code: 'custom',
-        path: ['fastModel'],
-        message: 'Fast model must use the same provider.',
-      })
-    if (
       settings.accessMode === 'managed_eu' &&
       settings.model &&
       settings.model.provider !== 'obiter_eu'
@@ -239,13 +275,6 @@ export const agentSessionSettingsUpdateSchema = z
   })
   .strict()
   .refine((update) => Object.keys(update).length > 0, 'Nothing to change.')
-  .refine(
-    (update) =>
-      !update.model ||
-      !update.fastModel ||
-      update.model.provider === update.fastModel.provider,
-    'Fast model must use the same provider.',
-  )
   .refine(
     (update) =>
       update.strictLockdown !== true ||
