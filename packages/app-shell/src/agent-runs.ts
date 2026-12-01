@@ -16,6 +16,9 @@ import {
   type AgentRunStreamMessage,
   type OrganisationAgentSettings,
   type OrganisationAgentSettingsUpdate,
+  type UserAgentModelSettings,
+  type UserAgentModelSettingsUpdate,
+  userAgentModelSettingsSchema,
 } from '@obiter/contracts'
 import { apiFetch, apiFetchEventStream } from './api'
 
@@ -26,6 +29,7 @@ export const agentRunKeys = {
   detail: (runId: string) => [...agentRunKeys.all, 'run', runId] as const,
   settings: (organisationId: string) =>
     [...agentRunKeys.all, 'settings', organisationId] as const,
+  userSettings: ['agent-runs', 'user-settings'] as const,
 }
 
 export function matterAgentRunsQueryOptions(matterId: string) {
@@ -203,6 +207,41 @@ export function useUpdateOrganisationAgentSettings(organisationId: string) {
     onSuccess: (settings) => {
       queryClient.setQueryData(agentRunKeys.settings(organisationId), settings)
       void queryClient.invalidateQueries({ queryKey: ['agent-models'] })
+    },
+  })
+}
+
+const USER_SETTINGS_PATH = '/api/me/agent-model-settings'
+
+export function userAgentModelSettingsQueryOptions() {
+  return queryOptions({
+    queryKey: agentRunKeys.userSettings,
+    queryFn: async () =>
+      userAgentModelSettingsSchema.parse(
+        await apiFetch<unknown>(USER_SETTINGS_PATH),
+      ),
+  })
+}
+
+export function useUserAgentModelSettings() {
+  return useQuery(userAgentModelSettingsQueryOptions())
+}
+
+export function useUpdateUserAgentModelSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: UserAgentModelSettingsUpdate) =>
+      userAgentModelSettingsSchema.parse(
+        await apiFetch<unknown>(USER_SETTINGS_PATH, {
+          method: 'PUT',
+          body: JSON.stringify(input),
+        }),
+      ),
+    onSuccess: (settings) => {
+      queryClient.setQueryData<UserAgentModelSettings>(
+        agentRunKeys.userSettings,
+        settings,
+      )
     },
   })
 }

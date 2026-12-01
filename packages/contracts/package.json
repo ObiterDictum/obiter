@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./api-error": "./src/api-error.ts",
     "./api-error-response": "./src/api-error-response.ts",
+    "./agent-session-test-fixtures": "./src/agent-session-test-fixtures.ts",
     "./case-paths": "./src/case-paths.ts",
     "./document-name-rules": "./src/document-name-rules.ts",
     "./legislation-paths": "./src/legislation-paths.ts",

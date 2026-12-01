@@ -1,0 +1,136 @@
+import type { AgentSessionEvidence } from '@obiter/contracts'
+import { EvidenceLink, evidenceLabel } from '../agent-evidence'
+
+const PASSAGE_LABELS = {
+  reasoning: 'Reasoning',
+  submission: 'Submission',
+  dissent: 'Dissent',
+  unclassified: 'Not classified',
+} as const
+
+const TREATMENT_LABELS = {
+  not_checked: 'Not checked',
+  no_adverse: 'No adverse treatment found',
+  adverse: 'Adverse treatment found',
+} as const
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-caption text-muted">{label}</dt>
+      <dd className="text-meta text-ink">{value}</dd>
+    </div>
+  )
+}
+
+function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
+  if (evidence.kind === 'case_law_paragraph')
+    return (
+      <>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <Field label="Court" value={evidence.court ?? 'Not recorded'} />
+          <Field
+            label="Decision date"
+            value={evidence.decisionDate ?? 'Not recorded'}
+          />
+          <Field label="Speaker" value={evidence.speaker ?? 'Not recorded'} />
+          <Field label="Passage" value={PASSAGE_LABELS[evidence.passageType]} />
+          <Field
+            label="Treatment"
+            value={TREATMENT_LABELS[evidence.treatmentStatus]}
+          />
+        </dl>
+        {evidence.treatmentNote ? (
+          <p className="text-meta text-ink">{evidence.treatmentNote}</p>
+        ) : null}
+      </>
+    )
+  if (evidence.kind === 'corpus_paragraph')
+    return (
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <Field label="Paragraph" value={String(evidence.paragraphNumber)} />
+        <Field
+          label="Citation"
+          value={evidence.neutralCitation ?? 'Not recorded'}
+        />
+      </dl>
+    )
+  if (evidence.kind === 'legislation_provision')
+    return (
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <Field label="Provision" value={evidence.provisionPath} />
+        <Field label="Currency" value={evidence.status} />
+        <Field
+          label="Currency check"
+          value={
+            evidence.currencyVerified
+              ? 'Checked against the current version'
+              : 'Not checked against the current version'
+          }
+        />
+      </dl>
+    )
+  if (evidence.kind === 'document_span')
+    return (
+      <>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <Field label="Document" value={evidence.documentName} />
+          <Field
+            label="Range"
+            value={`Characters ${evidence.start}–${evidence.end}`}
+          />
+        </dl>
+        <blockquote className="border-l-2 border-line pl-2 text-meta text-ink">
+          {evidence.excerpt}
+        </blockquote>
+      </>
+    )
+  if (evidence.kind === 'search')
+    return (
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <Field label="Query" value={evidence.query} />
+        <Field label="Scope" value={evidence.scope} />
+        <Field label="Hits" value={String(evidence.hitCount)} />
+        <Field
+          label="Search"
+          value={evidence.failed ? 'Failed' : 'Completed'}
+        />
+      </dl>
+    )
+  return <p className="text-meta text-ink">{evidence.summary}</p>
+}
+
+export function EvidencePanel({
+  id,
+  matterId,
+  evidence,
+}: {
+  id: string
+  matterId: string | null
+  evidence: AgentSessionEvidence
+}) {
+  return (
+    <div
+      id={id}
+      role="region"
+      aria-label={`Evidence: ${evidenceLabel(evidence)}`}
+      className="mt-2 flex flex-col gap-2 rounded-md border border-line bg-fill px-3 py-2"
+    >
+      <EvidenceDetail evidence={evidence} />
+      {evidence.kind !== 'search' && evidence.kind !== 'mcp_result' ? (
+        <EvidenceLink
+          matterId={matterId}
+          evidence={evidence}
+          className="self-start text-caption text-brand underline"
+        >
+          {evidence.kind === 'case_law_paragraph' ||
+          evidence.kind === 'corpus_paragraph'
+            ? 'Open judgment'
+            : evidence.kind === 'legislation_provision'
+              ? 'Open legislation'
+              : 'Open document'}
+        </EvidenceLink>
+      ) : null}
+    </div>
+  )
+}
