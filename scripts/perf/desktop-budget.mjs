@@ -13,7 +13,7 @@ export const BUDGETS = {
   productAssetsBytes: 790_000,
   mainBundleBytes: 380_000,
   preloadBundleBytes: 2_000,
-  applicationPayloadBytes: 4_833_000,
+  applicationPayloadBytes: 5_480_000,
 }
 
 const MANIFEST_PARTS = ['renderer', '.vite', 'manifest.json']

@@ -1,14 +1,20 @@
 import { PagePanelToggle } from '../page-panel'
 import { RatioMascot } from '@obiter/ui/ratio-mascot'
-import { useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ApiError } from '../api'
 import { sessionQueryOptions } from '../agent-sessions'
+import { usePersonalStore } from '../personal-store/device-store'
+import {
+  deviceSessionQueryOptions,
+  recordSessionTurns,
+} from '../personal-store/session-turns'
 import { ShellNotFound } from '../shell-states'
 import { MatterTextNote } from '../agent-panel-support'
 import { AgentComposer } from './agent-composer'
 import { AgentTurn } from './agent-turn'
+import { UnresolvedTurn } from './agent-turn-unavailable'
 
 export function AgentWindowView() {
   const params = useParams({ strict: false })
@@ -66,7 +72,26 @@ export function AgentConversation({
     ...sessionQueryOptions(sessionId ?? ''),
     enabled: Boolean(sessionId),
   })
+  const client = useQueryClient()
+  const store = usePersonalStore().data ?? null
+  const device = useQuery(deviceSessionQueryOptions(store, sessionId ?? ''))
   const bottom = useRef<HTMLDivElement>(null)
+  const sessionDetail = detail.data
+  const storedTurns = device.data?.turns ?? []
+  const remainingRuns = detail.data?.runs.slice(storedTurns.length) ?? []
+  useEffect(() => {
+    if (!store || !sessionDetail) return
+    const queryKey = deviceSessionQueryOptions(store, sessionId ?? '').queryKey
+    void recordSessionTurns(store, sessionDetail)
+      .then((wrote) => {
+        if (wrote) void client.invalidateQueries({ queryKey })
+      })
+      .catch((error: unknown) => {
+        console.warn('personal_store_record_failed', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        })
+      })
+  }, [store, sessionDetail, client, sessionId])
   if (sessionId && detail.isPending)
     return <p className="text-meta text-muted">Loading conversation…</p>
   if (
@@ -90,8 +115,19 @@ export function AgentConversation({
             </h1>
           </header>
         ) : null}
-        {detail.data?.runs.map((run, index, runs) => (
-          <AgentTurn key={run.id} run={run} live={index === runs.length - 1} />
+        {storedTurns.map((turn, index) =>
+          turn.status === 'restored' ? (
+            <AgentTurn key={`device-${index}`} run={turn.run} />
+          ) : (
+            <UnresolvedTurn key={`device-${index}`} turn={turn} />
+          ),
+        )}
+        {remainingRuns.map((run, index) => (
+          <AgentTurn
+            key={run.id}
+            run={run}
+            live={index === remainingRuns.length - 1}
+          />
         ))}
       </div>
       <div ref={bottom} />

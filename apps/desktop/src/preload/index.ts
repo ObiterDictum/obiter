@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('obiterDesktop', {
   setAuthToken: (token: string) =>
     ipcRenderer.invoke('obiter:set-auth-token', token),
   clearAuthToken: () => ipcRenderer.invoke('obiter:clear-auth-token'),
+  getPersonalStoreKey: () =>
+    ipcRenderer.invoke('obiter:get-personal-store-key'),
   onUpdateReady: (listener: () => void) => {
     const announce = () => listener()
     ipcRenderer.on('obiter:update-ready', announce)
