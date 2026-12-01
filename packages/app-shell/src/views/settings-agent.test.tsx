@@ -25,6 +25,8 @@ const EMPTY: OrganisationAgentSettings = {
   model: null,
   keyLastFour: null,
   keySetAt: null,
+  allowUserRoutes: false,
+  userRoutesMatterText: false,
 }
 
 const STORED: OrganisationAgentSettings = {
@@ -36,6 +38,8 @@ const STORED: OrganisationAgentSettings = {
   },
   keyLastFour: 'x9Qa',
   keySetAt: '2026-11-04T09:30:00.000Z',
+  allowUserRoutes: false,
+  userRoutesMatterText: false,
 }
 
 let current: OrganisationAgentSettings = EMPTY
