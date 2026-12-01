@@ -8,28 +8,29 @@ import {
 import {
   agentDeliverableBlockSchema,
   agentRunBudgetSchema,
+  agentSessionClaimSchema,
+  agentSessionEvidenceSchema,
   agentSessionRunBudgetSchema,
   agentSessionRunSchema,
   agentSessionSchema,
   agentSessionToolIdSchema,
   pendingApprovalSummarySchema,
 } from './agent-run'
-import { organisationMcpServerCreateRequestSchema } from './agent-mcp'
 import {
-  agentSessionSettingsSchema,
-  agentSessionSettingsUpdateSchema,
-  agentSessionModelChoiceSchema,
-  organisationAgentSettingsSchema,
-} from './agent-settings'
-const timestamp = '2026-11-04T09:30:00.000Z'
+  completedRun,
+  framingClaim,
+  inferenceClaim,
+  negativeClaim,
+  paraphraseClaim,
+  quotedClaim,
+  runBase,
+  runWithClaims,
+  searchEvidence,
+  searchRecord,
+  timestamp,
+} from './agent-session-test-fixtures'
 const key = '7c8d4c55-0a7e-4b8e-9d1f-1e0f3f9f2a11'
 const approvalHash = 'a'.repeat(64)
-
-const choice = (provider: string, modelId: string) => ({
-  provider,
-  modelId,
-  snapshot: `${modelId}-snapshot`,
-})
 
 const session = {
   id: 'session_1',
@@ -43,208 +44,10 @@ const session = {
   updatedAt: timestamp,
 }
 
-const runBase = {
-  id: 'run_1',
-  organisationId: 'org_1',
-  matterId: null,
-  createdBy: 'user_1',
-  goal: 'Summarise the relevant rule.',
-  context: { documentId: null, versionId: null },
-  matterText: { allowed: false, sent: false },
-  toolAllowList: ['search_law'],
-  versions: {
-    agent: 'agent-v2',
-    prompt: 'prompt-v2',
-    toolRegistry: 'tools-v2',
-    trace: 'trace-v2',
-    rateCard: 'rates-v2',
-    model: {
-      provider: 'obiter_eu',
-      modelId: 'managed-small',
-      snapshot: 'managed-small-1',
-    },
-  },
-  budget: {
-    currency: 'USD',
-    tokenCap: 10000,
-    costCapMicros: 5000,
-    tokensReserved: 0,
-    tokensUsed: 500,
-    costReservedMicros: 0,
-    costUsedMicros: 200,
-  },
-  stepCount: 2,
-  sourcesRead: 1,
-  createdAt: timestamp,
-  startedAt: timestamp,
-  finishedAt: timestamp,
-  sessionId: 'session_1',
-  mode: 'supervised',
-}
-
-const evidence = {
-  kind: 'corpus_paragraph',
-  evidenceId: 'case-1:p:2',
-  authorityId: 'case-1',
-  title: 'A v B',
-  neutralCitation: '[2024] UKSC 1',
-  paragraphNumber: 2,
-}
-
-const completedRun = (overrides = {}) => ({
-  ...runBase,
-  status: 'completed',
-  stopReason: 'completed',
-  deliverables: [
-    {
-      kind: 'prose',
-      sentences: [
-        { text: 'A supported finding.', evidenceIds: ['case-1:p:2'] },
-      ],
-    },
-  ],
-  evidence: [evidence],
-  ...overrides,
-})
-
-describe('additive session access settings', () => {
-  it('keeps stored legacy settings valid without requiring session fields', () => {
-    expect(
-      organisationAgentSettingsSchema.parse({
-        matterTextToModel: false,
-        model: null,
-        keyLastFour: null,
-        keySetAt: null,
-      }).model,
-    ).toBeNull()
-  })
-
-  it('accepts configured Managed EU and BYOK settings with monthly usage', () => {
-    const base = {
-      keyLastFour: null,
-      keySetAt: null,
-      baseUrl: null,
-      fastModel: null,
-      monthlyUsage: {
-        periodYm: '2026-11',
-        reservedMicros: 10,
-        usedMicros: 20,
-        capMicros: 100,
-      },
-      managedMatterOptOut: false,
-      effectiveMatterTextAllowed: true,
-    }
-    expect(
-      agentSessionSettingsSchema.parse({
-        ...base,
-        accessMode: 'managed_eu',
-        matterTextToModel: true,
-        model: choice('obiter_eu', 'managed-small'),
-      }).accessMode,
-    ).toBe('managed_eu')
-    expect(
-      agentSessionSettingsSchema.parse({
-        ...base,
-        accessMode: 'byok',
-        matterTextToModel: false,
-        model: choice('anthropic', 'claude-sonnet-4-5'),
-      }).model?.provider,
-    ).toBe('anthropic')
-  })
-
-  it('rejects a non-HTTPS model endpoint and a non-HTTPS MCP endpoint', () => {
-    expect(
-      agentSessionSettingsUpdateSchema.safeParse({
-        baseUrl: 'http://model.example',
-      }).success,
-    ).toBe(false)
-    expect(
-      organisationMcpServerCreateRequestSchema.safeParse({
-        slug: 'research',
-        transport: 'http',
-        endpointUrl: 'http://tool.example',
-        authKind: 'none',
-        authHeaderName: null,
-        allowMatterData: false,
-        writePolicy: 'supervised',
-        enabled: true,
-      }).success,
-    ).toBe(false)
-  })
-
-  it('requires fast models and the primary model to use a compatible provider', () => {
-    const base = {
-      accessMode: 'byok',
-      matterTextToModel: false,
-      model: choice('anthropic', 'claude-sonnet-4-5'),
-      keyLastFour: null,
-      keySetAt: null,
-      baseUrl: null,
-      monthlyUsage: null,
-      managedMatterOptOut: false,
-      effectiveMatterTextAllowed: false,
-    }
-    expect(
-      agentSessionSettingsSchema.safeParse({
-        ...base,
-        fastModel: choice('openai', 'gpt-fast'),
-      }).success,
-    ).toBe(false)
-    expect(
-      agentSessionSettingsSchema.safeParse({
-        ...base,
-        fastModel: choice('anthropic', 'claude-haiku-4-5'),
-      }).success,
-    ).toBe(true)
-    expect(
-      agentSessionSettingsSchema.safeParse({
-        ...base,
-        model: choice('obiter_eu', 'managed-small'),
-      }).success,
-    ).toBe(false)
-    expect(
-      agentSessionSettingsSchema.safeParse({
-        ...base,
-        accessMode: 'managed_eu',
-      }).success,
-    ).toBe(false)
-    expect(
-      agentSessionModelChoiceSchema.safeParse(
-        choice('openai_compatible', 'model-v1'),
-      ).success,
-    ).toBe(true)
-  })
-
-  it('rejects unknown settings fields and invalid monthly allowance periods', () => {
-    const valid = {
-      accessMode: 'disabled',
-      matterTextToModel: false,
-      model: null,
-      keyLastFour: null,
-      keySetAt: null,
-      baseUrl: null,
-      fastModel: null,
-      monthlyUsage: {
-        periodYm: '2026-11',
-        reservedMicros: 0,
-        usedMicros: 0,
-        capMicros: 0,
-      },
-      managedMatterOptOut: false,
-      effectiveMatterTextAllowed: false,
-    }
-    expect(
-      agentSessionSettingsSchema.safeParse({ ...valid, internal: true })
-        .success,
-    ).toBe(false)
-    expect(
-      agentSessionSettingsSchema.safeParse({
-        ...valid,
-        monthlyUsage: { ...valid.monthlyUsage, periodYm: '2026-13' },
-      }).success,
-    ).toBe(false)
-  })
-})
+const without = (value: Readonly<Record<string, unknown>>, field: string) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([candidate]) => candidate !== field),
+  )
 
 describe('session, deliverable, and approval contracts', () => {
   it('accepts a matter-free session only while its taint is clean', () => {
@@ -320,32 +123,210 @@ describe('session, deliverable, and approval contracts', () => {
     ).toBe(false)
   })
 
-  it('requires evidence ids on prose and table cells and resolves every citation', () => {
+  it('parses every claim kind and requires its shared fields', () => {
+    for (const claim of [
+      quotedClaim(),
+      paraphraseClaim(),
+      inferenceClaim(),
+      negativeClaim(),
+      framingClaim(),
+    ]) {
+      expect(agentSessionClaimSchema.safeParse(claim).success).toBe(true)
+      for (const field of ['claimId', 'text', 'check'])
+        expect(
+          agentSessionClaimSchema.safeParse(without(claim, field)).success,
+        ).toBe(false)
+    }
+  })
+
+  it('requires the evidence or dependency field for each grounded claim kind', () => {
+    for (const [claim, field] of [
+      [quotedClaim(), 'evidenceId'],
+      [paraphraseClaim(), 'evidenceIds'],
+      [inferenceClaim(), 'restsOn'],
+      [negativeClaim(), 'searchIds'],
+    ] as const)
+      expect(
+        agentSessionClaimSchema.safeParse(without(claim, field)).success,
+      ).toBe(false)
+  })
+
+  it('rejects a quotation whose quote does not occur in its text', () => {
+    expect(agentSessionClaimSchema.safeParse(quotedClaim()).success).toBe(true)
+    expect(
+      agentSessionClaimSchema.safeParse(quotedClaim({ quote: 'missing' }))
+        .success,
+    ).toBe(false)
+  })
+
+  it('defaults claim use to support and accepts reported speech', () => {
+    expect(agentSessionClaimSchema.parse(quotedClaim())).toMatchObject({
+      use: 'support',
+    })
+    expect(
+      agentSessionClaimSchema.safeParse(quotedClaim({ use: 'reported' }))
+        .success,
+    ).toBe(true)
+    expect(
+      agentSessionClaimSchema.safeParse(quotedClaim({ use: 'unknown' }))
+        .success,
+    ).toBe(false)
+  })
+
+  it('accepts search records and removed claims only with at least one entry', () => {
+    expect(agentDeliverableBlockSchema.safeParse(searchRecord).success).toBe(
+      true,
+    )
     expect(
       agentDeliverableBlockSchema.safeParse({
-        kind: 'prose',
-        sentences: [{ text: 'Claim.', evidenceIds: ['e1'] }],
+        ...searchRecord,
+        searches: [],
+      }).success,
+    ).toBe(false)
+    expect(
+      agentDeliverableBlockSchema.safeParse({
+        kind: 'removed_claims',
+        items: [{ text: 'Removed claim.', reason: 'unsupported' }],
       }).success,
     ).toBe(true)
     expect(
       agentDeliverableBlockSchema.safeParse({
-        kind: 'prose',
-        sentences: [{ text: 'Claim.', evidenceIds: [] }],
+        kind: 'removed_claims',
+        items: [],
       }).success,
     ).toBe(false)
-    expect(agentSessionRunSchema.safeParse(completedRun()).success).toBe(true)
+  })
+
+  it('accepts case-law paragraph and search evidence with strict fields', () => {
+    expect(
+      agentSessionEvidenceSchema.safeParse({
+        kind: 'case_law_paragraph',
+        evidenceId: 'case-1:p:2',
+        authorityId: 'case-1',
+        title: 'A v B',
+        neutralCitation: '[2024] UKSC 1',
+        paragraphNumber: 2,
+        court: 'UKSC',
+        decisionDate: '2024-01-31',
+        speaker: 'Lord Example',
+        passageType: 'reasoning',
+        treatmentStatus: 'no_adverse',
+        treatmentNote: null,
+      }).success,
+    ).toBe(true)
+    expect(agentSessionEvidenceSchema.safeParse(searchEvidence).success).toBe(
+      true,
+    )
+    expect(
+      agentSessionEvidenceSchema.safeParse({
+        ...searchEvidence,
+        hitCount: -1,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('rejects duplicate claim ids across all deliverable blocks', () => {
     expect(
       agentSessionRunSchema.safeParse(
         completedRun({
           deliverables: [
+            { kind: 'prose', claims: [quotedClaim()] },
             {
-              kind: 'prose',
-              sentences: [{ text: 'Claim.', evidenceIds: ['missing'] }],
+              kind: 'table',
+              headers: ['Finding'],
+              rows: [[quotedClaim()]],
             },
           ],
         }),
       ).success,
     ).toBe(false)
+  })
+
+  it('accepts inference chains that reach a supporting quotation', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          quotedClaim(),
+          inferenceClaim(),
+          inferenceClaim({
+            claimId: 'inference_2',
+            restsOn: ['inference_1'],
+          }),
+        ]),
+      ).success,
+    ).toBe(true)
+  })
+
+  it('rejects unknown, circular, and ungrounded inference dependencies', () => {
+    const cases = [
+      [quotedClaim(), inferenceClaim({ restsOn: ['missing', 'claim_1'] })],
+      [quotedClaim(), inferenceClaim({ restsOn: ['inference_1', 'claim_1'] })],
+      [
+        inferenceClaim({ restsOn: ['inference_2'] }),
+        inferenceClaim({
+          claimId: 'inference_2',
+          restsOn: ['inference_1'],
+        }),
+      ],
+      [
+        quotedClaim(),
+        inferenceClaim({ restsOn: ['inference_2', 'claim_1'] }),
+        inferenceClaim({
+          claimId: 'inference_2',
+          restsOn: ['inference_1'],
+        }),
+      ],
+      [framingClaim(), inferenceClaim({ restsOn: ['framing_1'] })],
+    ]
+    for (const claims of cases)
+      expect(
+        agentSessionRunSchema.safeParse(runWithClaims(claims)).success,
+      ).toBe(false)
+  })
+
+  it('does not treat reported speech as support for an inference', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([quotedClaim({ use: 'reported' }), inferenceClaim()]),
+      ).success,
+    ).toBe(false)
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          paraphraseClaim({ use: 'reported' }),
+          inferenceClaim({ restsOn: ['claim_2'] }),
+        ]),
+      ).success,
+    ).toBe(false)
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          quotedClaim({ use: 'reported' }),
+          paraphraseClaim(),
+          inferenceClaim({ restsOn: ['claim_1', 'claim_2'] }),
+        ]),
+      ).success,
+    ).toBe(true)
+  })
+
+  it('requires every claim citation to refer to supplied evidence', () => {
+    expect(agentSessionRunSchema.safeParse(completedRun()).success).toBe(true)
+    for (const claim of [
+      quotedClaim({ evidenceId: 'missing' }),
+      paraphraseClaim({ evidenceIds: ['missing'] }),
+      negativeClaim({ searchIds: ['missing'] }),
+    ])
+      expect(
+        agentSessionRunSchema.safeParse(runWithClaims([claim])).success,
+      ).toBe(false)
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([negativeClaim()], { evidence: [searchEvidence] }),
+      ).success,
+    ).toBe(true)
+  })
+
+  it('requires table rows to match the header count', () => {
     expect(
       agentSessionRunSchema.safeParse(
         completedRun({
@@ -353,10 +334,70 @@ describe('session, deliverable, and approval contracts', () => {
             {
               kind: 'table',
               headers: ['Finding', 'Source'],
-              rows: [[{ text: 'Only one cell', evidenceIds: ['case-1:p:2'] }]],
+              rows: [[quotedClaim()]],
             },
           ],
         }),
+      ).success,
+    ).toBe(false)
+  })
+
+  it('requires a search record when a run completes for insufficient evidence', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        completedRun({
+          stopReason: 'insufficient_evidence',
+          deliverables: [],
+          evidence: [],
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      agentSessionRunSchema.safeParse(
+        completedRun({
+          stopReason: 'insufficient_evidence',
+          deliverables: [searchRecord],
+          evidence: [searchEvidence],
+        }),
+      ).success,
+    ).toBe(true)
+  })
+
+  it('requires every claim on a completed run to carry a finished check', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([quotedClaim({ check: null })]),
+      ).success,
+    ).toBe(false)
+  })
+
+  it('accepts the new failure reasons and keeps the legacy reasons', () => {
+    for (const stopReason of [
+      'weak_evidence',
+      'model_unavailable',
+      'system_error',
+      'limit_exceeded',
+      'provider_quota_exhausted',
+    ])
+      expect(
+        agentSessionRunSchema.safeParse({
+          ...runBase,
+          status: 'failed',
+          stopReason,
+          message: 'The run failed.',
+        }).success,
+      ).toBe(true)
+  })
+
+  it('accepts declared matter-text redaction without requiring it', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        completedRun({ matterTextRedaction: 'pseudonymised' }),
+      ).success,
+    ).toBe(true)
+    expect(
+      agentSessionRunSchema.safeParse(
+        completedRun({ matterTextRedaction: 'hidden' }),
       ).success,
     ).toBe(false)
   })

@@ -19,70 +19,13 @@ import {
   agentTraceEventSchema,
 } from './agent-trace'
 
-const timestamp = '2026-11-04T09:30:00.000Z'
-const runBase = {
-  id: 'run_1',
-  organisationId: 'org_1',
-  matterId: null,
-  createdBy: 'user_1',
-  goal: 'Summarise the relevant rule.',
-  context: { documentId: null, versionId: null },
-  matterText: { allowed: false, sent: false },
-  toolAllowList: ['search_law'],
-  versions: {
-    agent: 'agent-v2',
-    prompt: 'prompt-v2',
-    toolRegistry: 'tools-v2',
-    trace: 'trace-v2',
-    rateCard: 'rates-v2',
-    model: {
-      provider: 'obiter_eu',
-      modelId: 'managed-small',
-      snapshot: 'managed-small-1',
-    },
-  },
-  budget: {
-    currency: 'USD',
-    tokenCap: 10000,
-    costCapMicros: 5000,
-    tokensReserved: 0,
-    tokensUsed: 500,
-    costReservedMicros: 0,
-    costUsedMicros: 200,
-  },
-  stepCount: 2,
-  sourcesRead: 1,
-  createdAt: timestamp,
-  startedAt: timestamp,
-  finishedAt: timestamp,
-  sessionId: 'session_1',
-  mode: 'supervised',
-}
-
-const evidence = {
-  kind: 'corpus_paragraph',
-  evidenceId: 'case-1:p:2',
-  authorityId: 'case-1',
-  title: 'A v B',
-  neutralCitation: '[2024] UKSC 1',
-  paragraphNumber: 2,
-}
-
-const completedRun = (overrides = {}) => ({
-  ...runBase,
-  status: 'completed',
-  stopReason: 'completed',
-  deliverables: [
-    {
-      kind: 'prose',
-      sentences: [
-        { text: 'A supported finding.', evidenceIds: ['case-1:p:2'] },
-      ],
-    },
-  ],
-  evidence: [evidence],
-  ...overrides,
-})
+import {
+  completedRun,
+  evidence,
+  quotedClaim,
+  runBase,
+  timestamp,
+} from './agent-session-test-fixtures'
 
 describe('session stream and operational trace separation', () => {
   it('carries private text only in a sequenced session stream delta', () => {
@@ -290,8 +233,12 @@ describe('legislation and MCP evidence variants', () => {
           deliverables: [
             {
               kind: 'prose',
-              sentences: [
-                { text: 'Provision applies.', evidenceIds: ['act:s:1'] },
+              claims: [
+                quotedClaim({
+                  text: 'Provision applies.',
+                  evidenceId: 'act:s:1',
+                  quote: 'Provision applies',
+                }),
               ],
             },
           ],
@@ -314,7 +261,13 @@ describe('legislation and MCP evidence variants', () => {
           deliverables: [
             {
               kind: 'prose',
-              sentences: [{ text: 'Tool result.', evidenceIds: ['mcp:1'] }],
+              claims: [
+                quotedClaim({
+                  text: 'Tool result.',
+                  evidenceId: 'mcp:1',
+                  quote: 'Tool result',
+                }),
+              ],
             },
           ],
         }),

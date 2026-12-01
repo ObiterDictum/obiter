@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'bun:test'
+import { organisationMcpServerCreateRequestSchema } from './agent-mcp'
 import {
   AGENT_PROVIDERS,
   agentModelChoiceSchema,
+  agentSessionModelChoiceSchema,
   agentSessionSettingsSchema,
   agentSessionSettingsUpdateSchema,
   organisationAgentSettingsSchema,
   organisationAgentSettingsUpdateSchema,
 } from './agent-settings'
+
+const choice = (provider: string, modelId: string) => ({
+  provider,
+  modelId,
+  snapshot: `${modelId}-snapshot`,
+})
 
 const stored = {
   matterTextToModel: false,
@@ -286,5 +294,144 @@ describe('legacy agent session settings normalization', () => {
     expect(settings.accessMode).toBe('byok')
     expect(settings.managedMatterOptOut).toBe(false)
     expect(settings.effectiveMatterTextAllowed).toBe(false)
+  })
+})
+
+describe('additive session access settings', () => {
+  it('keeps stored legacy settings valid without requiring session fields', () => {
+    expect(
+      organisationAgentSettingsSchema.parse({
+        matterTextToModel: false,
+        model: null,
+        keyLastFour: null,
+        keySetAt: null,
+      }).model,
+    ).toBeNull()
+  })
+
+  it('accepts configured Managed EU and BYOK settings with monthly usage', () => {
+    const base = {
+      keyLastFour: null,
+      keySetAt: null,
+      baseUrl: null,
+      fastModel: null,
+      monthlyUsage: {
+        periodYm: '2026-11',
+        reservedMicros: 10,
+        usedMicros: 20,
+        capMicros: 100,
+      },
+      managedMatterOptOut: false,
+      effectiveMatterTextAllowed: true,
+    }
+    expect(
+      agentSessionSettingsSchema.parse({
+        ...base,
+        accessMode: 'managed_eu',
+        matterTextToModel: true,
+        model: choice('obiter_eu', 'managed-small'),
+      }).accessMode,
+    ).toBe('managed_eu')
+    expect(
+      agentSessionSettingsSchema.parse({
+        ...base,
+        accessMode: 'byok',
+        matterTextToModel: false,
+        model: choice('anthropic', 'claude-sonnet-4-5'),
+      }).model?.provider,
+    ).toBe('anthropic')
+  })
+
+  it('rejects a non-HTTPS model endpoint and a non-HTTPS MCP endpoint', () => {
+    expect(
+      agentSessionSettingsUpdateSchema.safeParse({
+        baseUrl: 'http://model.example',
+      }).success,
+    ).toBe(false)
+    expect(
+      organisationMcpServerCreateRequestSchema.safeParse({
+        slug: 'research',
+        transport: 'http',
+        endpointUrl: 'http://tool.example',
+        authKind: 'none',
+        authHeaderName: null,
+        allowMatterData: false,
+        writePolicy: 'supervised',
+        enabled: true,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('requires fast models and the primary model to use a compatible provider', () => {
+    const base = {
+      accessMode: 'byok',
+      matterTextToModel: false,
+      model: choice('anthropic', 'claude-sonnet-4-5'),
+      keyLastFour: null,
+      keySetAt: null,
+      baseUrl: null,
+      monthlyUsage: null,
+      managedMatterOptOut: false,
+      effectiveMatterTextAllowed: false,
+    }
+    expect(
+      agentSessionSettingsSchema.safeParse({
+        ...base,
+        fastModel: choice('openai', 'gpt-fast'),
+      }).success,
+    ).toBe(false)
+    expect(
+      agentSessionSettingsSchema.safeParse({
+        ...base,
+        fastModel: choice('anthropic', 'claude-haiku-4-5'),
+      }).success,
+    ).toBe(true)
+    expect(
+      agentSessionSettingsSchema.safeParse({
+        ...base,
+        model: choice('obiter_eu', 'managed-small'),
+      }).success,
+    ).toBe(false)
+    expect(
+      agentSessionSettingsSchema.safeParse({
+        ...base,
+        accessMode: 'managed_eu',
+      }).success,
+    ).toBe(false)
+    expect(
+      agentSessionModelChoiceSchema.safeParse(
+        choice('openai_compatible', 'model-v1'),
+      ).success,
+    ).toBe(true)
+  })
+
+  it('rejects unknown settings fields and invalid monthly allowance periods', () => {
+    const valid = {
+      accessMode: 'disabled',
+      matterTextToModel: false,
+      model: null,
+      keyLastFour: null,
+      keySetAt: null,
+      baseUrl: null,
+      fastModel: null,
+      monthlyUsage: {
+        periodYm: '2026-11',
+        reservedMicros: 0,
+        usedMicros: 0,
+        capMicros: 0,
+      },
+      managedMatterOptOut: false,
+      effectiveMatterTextAllowed: false,
+    }
+    expect(
+      agentSessionSettingsSchema.safeParse({ ...valid, internal: true })
+        .success,
+    ).toBe(false)
+    expect(
+      agentSessionSettingsSchema.safeParse({
+        ...valid,
+        monthlyUsage: { ...valid.monthlyUsage, periodYm: '2026-13' },
+      }).success,
+    ).toBe(false)
   })
 })
