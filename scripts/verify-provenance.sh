@@ -115,12 +115,22 @@ fi
 if [ -z "$web_module" ]; then
   web_note="no Vite module served at $web_origin/src/routes/{index,__root}.tsx — is the web dev server running?"
 else
-  # Absolute paths embedded in the module: /@fs URLs first, else bare
-  # filesystem paths that live under apps/web (bare matches must include the
-  # leading segments so the common prefix is not truncated to /sargassum/...).
+  # Prefer the requested route module's own path. Dependency modules can live
+  # in an enclosing workspace, and using every embedded path would widen their
+  # common prefix beyond the checkout that owns the route. Fall back to /@fs
+  # URLs first, else bare filesystem paths that live under apps/web (bare
+  # matches must include the leading segments so the common prefix is not
+  # truncated to /sargassum/...).
+  module_regex=$(printf '%s' "$web_module" | sed 's/\./\\./g')
   paths=$(printf '%s\n' "$web_body" \
-    | grep -oE '/@fs/[^?]*' | sed 's:^/@fs::' \
+    | grep -oE "/[^\"')?]*/apps/web${module_regex}" \
+    | sed 's:^/@fs::' \
     || true)
+  if [ -z "$paths" ]; then
+    paths=$(printf '%s\n' "$web_body" \
+      | grep -oE '/@fs/[^?]*' | sed 's:^/@fs::' \
+      || true)
+  fi
   if [ -z "$paths" ]; then
     paths=$(printf '%s\n' "$web_body" \
       | grep -oE '/[^"'"'"')?]*/apps/web/[^"'"'"')?]*' \
