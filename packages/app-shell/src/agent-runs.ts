@@ -100,24 +100,32 @@ export function useCancelAgentRun() {
   })
 }
 
-export function parseEventStreamChunk(buffer: string) {
+export function parseEventStreamData(buffer: string) {
   const blocks = buffer.replaceAll('\r\n', '\n').split('\n\n')
   const rest = blocks.pop() ?? ''
+  const data = blocks
+    .map((block) =>
+      block
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart())
+        .join('\n'),
+    )
+    .filter((item) => item !== '')
+  return { data, rest }
+}
+
+export function parseEventStreamChunk(buffer: string) {
+  const chunk = parseEventStreamData(buffer)
   const messages: AgentRunStreamMessage[] = []
-  for (const block of blocks) {
-    const data = block
-      .split('\n')
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
-      .join('\n')
-    if (!data) continue
+  for (const data of chunk.data) {
     const parsed = agentRunStreamMessageSchema.safeParse(JSON.parse(data))
     if (!parsed.success) {
       throw new Error('The agent run stream sent an unrecognised message.')
     }
     messages.push(parsed.data)
   }
-  return { messages, rest }
+  return { messages, rest: chunk.rest }
 }
 
 async function readRunStream(

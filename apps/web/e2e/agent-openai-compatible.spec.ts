@@ -252,7 +252,11 @@ test('compatible connections list models to toggle, retry unsupported thinking a
       Date.parse(run.usage[0].startedAt),
     )
     expect(run.usage[0].firstTokenAt).toBeTruthy()
-    await expect(page.getByRole('list', { name: 'Sources' })).toBeVisible()
+    await expect(
+      page.getByRole('button', {
+        name: 'Show evidence 1: Synthetic authority [2026] UKSC 1, para 1',
+      }),
+    ).toBeVisible()
     await shot(`answer-footer-${rawModel}`)
     if (rawModel === 'reasoning-model') {
       await page.goto('/agent')
@@ -283,6 +287,10 @@ test('compatible connections list models to toggle, retry unsupported thinking a
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await expect(page.getByText('Renamed gateway', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Remove', exact: true }).nth(1).click()
+  await page
+    .getByRole('dialog', { name: 'Remove Renamed gateway?' })
+    .getByRole('button', { name: 'Remove connection', exact: true })
+    .click()
   await expect(
     page.getByText('Renamed gateway', { exact: true }),
   ).not.toBeVisible()

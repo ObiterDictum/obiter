@@ -6,7 +6,7 @@ import { createAccount } from './document-journey'
 import { signIn } from './e13-support'
 import { openMatter } from './support'
 
-const { databaseName, webOrigin } = resolveJourneyTargets()
+const { databaseName } = resolveJourneyTargets()
 
 test('private research remembers turns and denies colleagues access', async ({
   page,
@@ -16,12 +16,6 @@ test('private research remembers turns and denies colleagues access', async ({
   const owner = await createAccount(request, 'AgentOwner')
   const colleague = await createAccount(request, 'AgentColleague')
   await signIn(page, owner.email, owner.password)
-  const created = await page.request.post('/api/organisations', {
-    data: { name: 'Agent Synthetic Chambers' },
-    headers: { Origin: webOrigin },
-  })
-  expect(created.ok(), await created.text()).toBe(true)
-  await page.reload()
   const me = meResponseSchema.parse(
     await (await page.request.get('/api/me')).json(),
   )
@@ -44,13 +38,10 @@ test('private research remembers turns and denies colleagues access', async ({
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   const url = page.url()
-  await expect(
-    page
-      .getByRole('list', { name: 'Sources' })
-      .first()
-      .getByRole('link')
-      .first(),
-  ).toBeVisible({ timeout: 60000 })
+  const evidence = page.getByRole('button', {
+    name: /^Show evidence 1: Synthetic authority/,
+  })
+  await expect(evidence.first()).toBeVisible({ timeout: 60000 })
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeEnabled({
     timeout: 60000,
   })
@@ -58,9 +49,7 @@ test('private research remembers turns and denies colleagues access', async ({
     .getByRole('textbox', { name: 'Message' })
     .fill('How does that apply to a duty of care?')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Sources' })).toHaveCount(2, {
-    timeout: 60000,
-  })
+  await expect(evidence).toHaveCount(2, { timeout: 60000 })
   await expect(
     page
       .getByRole('navigation', { name: 'Conversations' })

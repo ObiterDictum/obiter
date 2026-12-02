@@ -73,6 +73,7 @@ export async function mockSession(page: Page) {
           name: 'Obiter',
           plan: 'private_beta',
         },
+        welcomeGuide: { seenAt: '2026-01-01T00:00:00.000Z' },
       },
     }),
   )
