@@ -11,9 +11,29 @@ import {
   useOrganisationAgentSettings,
   useUpdateOrganisationAgentSettings,
 } from '../agent-runs'
+import { readDesktopBridge } from '../lib/desktop-bridge'
 import { ErrorNotice, ReadOnlyField, SectionHeading } from './settings-fields'
 
 const ADMIN_ONLY = 'Only an owner or admin can change this.'
+
+function DeviceHistoryNotice() {
+  if (readDesktopBridge()) return null
+  return (
+    <div className="max-w-[480px] border-b border-line pb-6">
+      <SectionHeading
+        id="settings-agent-history-heading"
+        level="h3"
+        title="Conversation history"
+        description="Where your agent conversations and answer actions live."
+      />
+      <p className="mt-2 text-meta text-muted">
+        History is kept on this device, in this browser. Clearing site data
+        removes it, and it is not synced to your other devices yet.
+      </p>
+    </div>
+  )
+}
+
 export function AgentSection({
   me,
   active,
@@ -25,6 +45,7 @@ export function AgentSection({
   if (!organisation) return null
   return (
     <>
+      <DeviceHistoryNotice />
       <UserAgentModelSection active={active} />
       <OrganisationAgentSettingsSection
         organisationId={organisation.id}

@@ -11,6 +11,7 @@ export interface DesktopBridge {
   getAuthToken(): Promise<string | null>
   setAuthToken(token: string): Promise<void>
   clearAuthToken(): Promise<void>
+  getPersonalStoreKey(): Promise<string | null>
   onUpdateReady(listener: () => void): () => void
   restartToUpdate(): Promise<void>
 }

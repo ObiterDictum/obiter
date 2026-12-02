@@ -1,14 +1,7 @@
 import '@obiter/test-dom'
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  mock,
-  spyOn,
-} from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -25,8 +18,11 @@ import {
   searchRecord,
 } from '@obiter/contracts/agent-session-test-fixtures'
 import { AgentTurn } from './agent-turn'
+import { personalStoreQueryOptions } from '../personal-store/device-store'
+import { memoryPersonalStore } from '../personal-store/personal-store-test-support'
+import type { PersonalStore } from '../personal-store/store'
 
-function renderRun(run: Record<string, unknown>) {
+function renderRun(run: Record<string, unknown>, store?: PersonalStore) {
   const parsed = agentSessionRunSchema.parse(run)
   const root = createRootRoute()
   const router = createRouter({
@@ -39,7 +35,15 @@ function renderRun(run: Record<string, unknown>) {
     ]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
-  render(<RouterProvider router={router} />)
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  if (store) queryClient.setQueryData(personalStoreQueryOptions.queryKey, store)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return parsed
 }
 
@@ -130,32 +134,24 @@ describe('successful outcomes', () => {
 })
 
 describe('answer actions', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
-
   afterEach(() => {
     mock.restore()
-    window.localStorage.clear()
   })
 
-  it('accepts an answer on the device without a network call', async () => {
+  it('accepts an answer into the personal store without a network call', async () => {
     const fetchSpy = spyOn(globalThis, 'fetch')
-    renderRun(completedRun())
+    const store = memoryPersonalStore()
+    renderRun(completedRun(), store)
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }))
     expect(screen.getByText('Accepted on this device.')).toBeTruthy()
-    expect(
-      JSON.parse(
-        window.localStorage.getItem('obiter.agent-answer-action.v1.run_1') ??
-          'null',
-      ).action,
-    ).toBe('accepted')
+    expect(store.answerAction('run_1')?.action).toBe('accepted')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('edits the answer text locally and records the edit', async () => {
+  it('keeps an edited answer in the personal store beside the edit action', async () => {
     const fetchSpy = spyOn(globalThis, 'fetch')
-    renderRun(completedRun())
+    const store = memoryPersonalStore()
+    renderRun(completedRun(), store)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByLabelText('Answer text'), {
       target: { value: 'A locally edited answer.' },
@@ -163,29 +159,20 @@ describe('answer actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save edit' }))
     expect(screen.getByText('Edited on this device.')).toBeTruthy()
     expect(screen.getByText('A locally edited answer.')).toBeTruthy()
-    expect(
-      window.localStorage.getItem('obiter.agent-answer-edit.v1.run_1'),
-    ).toBe('A locally edited answer.')
-    expect(
-      JSON.parse(
-        window.localStorage.getItem('obiter.agent-answer-action.v1.run_1') ??
-          'null',
-      ).action,
-    ).toBe('edited')
+    expect(store.answerAction('run_1')).toMatchObject({
+      action: 'edited',
+      editText: 'A locally edited answer.',
+    })
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('rejects an answer on the device without a network call', async () => {
+  it('rejects an answer into the personal store without a network call', async () => {
     const fetchSpy = spyOn(globalThis, 'fetch')
-    renderRun(completedRun())
+    const store = memoryPersonalStore()
+    renderRun(completedRun(), store)
     fireEvent.click(await screen.findByRole('button', { name: 'Reject' }))
     expect(screen.getByText('Rejected on this device.')).toBeTruthy()
-    expect(
-      JSON.parse(
-        window.localStorage.getItem('obiter.agent-answer-action.v1.run_1') ??
-          'null',
-      ).action,
-    ).toBe('rejected')
+    expect(store.answerAction('run_1')?.action).toBe('rejected')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

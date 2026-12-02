@@ -5,6 +5,8 @@ import {
   type AgentSessionRun,
 } from '@obiter/contracts'
 import { Button } from '@obiter/ui'
+import { usePersonalStore } from '../personal-store/device-store'
+import type { PersonalStore } from '../personal-store/store'
 
 type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
 
@@ -25,12 +27,46 @@ function editKey(runId: string) {
   return `${EDIT_KEY_PREFIX}${runId}`
 }
 
-export function localAnswerActionStorage(): AgentAnswerActionStorage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
+function runIdFromKey(key: string) {
+  if (key.startsWith(ACTION_KEY_PREFIX))
+    return key.slice(ACTION_KEY_PREFIX.length)
+  if (key.startsWith(EDIT_KEY_PREFIX)) return key.slice(EDIT_KEY_PREFIX.length)
+  return null
+}
+
+export function personalAnswerActionStorage(
+  store: PersonalStore,
+): AgentAnswerActionStorage {
+  return {
+    getItem(key) {
+      const runId = runIdFromKey(key)
+      if (runId === null) return null
+      const stored = store.answerAction(runId)
+      if (!stored) return null
+      if (!key.startsWith(ACTION_KEY_PREFIX)) return stored.editText
+      if (!stored.action) return null
+      return JSON.stringify({ runId, action: stored.action, at: stored.at })
+    },
+    setItem(key, value) {
+      const runId = runIdFromKey(key)
+      if (runId === null) return
+      if (key.startsWith(EDIT_KEY_PREFIX)) {
+        store.saveAnswerEdit(runId, value)
+        return
+      }
+      const parsed = agentSessionAnswerActionSchema.safeParse(JSON.parse(value))
+      if (!parsed.success)
+        throw new Error('An answer action must name the action it records.')
+      store.saveAnswerAction(
+        parsed.data.runId,
+        parsed.data.action,
+        parsed.data.at,
+      )
+    },
+    removeItem(key) {
+      const runId = runIdFromKey(key)
+      if (runId !== null) store.deleteAnswerAction(runId)
+    },
   }
 }
 
@@ -94,16 +130,19 @@ const ACTION_LABELS = {
 
 export function AnswerActions({
   run,
-  storage = localAnswerActionStorage(),
+  storage,
 }: {
   run: CompletedRun
   storage?: AgentAnswerActionStorage | null
 }) {
-  const [action, setAction] = useState(() => readAnswerAction(storage, run.id))
+  const store = usePersonalStore()
+  const active =
+    storage ?? (store.data ? personalAnswerActionStorage(store.data) : null)
+  const [chosen, setChosen] = useState<AgentSessionAnswerAction | null>(null)
+  const [draft, setDraft] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [text, setText] = useState(
-    () => readAnswerEdit(storage, run.id) ?? answerText(run),
-  )
+  const action = chosen ?? readAnswerAction(active, run.id)
+  const text = draft ?? readAnswerEdit(active, run.id) ?? answerText(run)
 
   function record(next: AgentSessionAnswerAction['action']) {
     const value = {
@@ -111,13 +150,13 @@ export function AnswerActions({
       action: next,
       at: new Date().toISOString(),
     }
-    writeAnswerAction(storage, value)
-    setAction(value)
+    writeAnswerAction(active, value)
+    setChosen(value)
   }
 
   function saveEdit(event: FormEvent) {
     event.preventDefault()
-    writeAnswerEdit(storage, run.id, text)
+    writeAnswerEdit(active, run.id, text)
     record('edited')
     setEditing(false)
   }
@@ -168,7 +207,7 @@ export function AnswerActions({
             <textarea
               aria-label="Answer text"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
               className="min-h-36 w-full rounded-md border border-line bg-raised p-3 text-ink focus-visible:outline-2 focus-visible:outline-ring"
             />
           </label>

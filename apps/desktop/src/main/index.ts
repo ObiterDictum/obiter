@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { pathToFileURL } from 'node:url'
 import { resolveRendererPath } from './renderer-path'
 import { DesktopAuthTokenStore } from './auth-token-store'
+import { DesktopContentKeyStore } from './content-key-store'
 import {
   isAllowedNavigation,
   isSafeExternalUrl,
@@ -77,6 +78,13 @@ ipcMain.handle('obiter:set-auth-token', (_event, token: unknown) => {
   return authTokenStore.set(token)
 })
 ipcMain.handle('obiter:clear-auth-token', () => authTokenStore.clear())
+
+const contentKeyStore = new DesktopContentKeyStore(
+  join(app.getPath('userData'), 'personal-store-key'),
+  safeStorage,
+)
+
+ipcMain.handle('obiter:get-personal-store-key', () => contentKeyStore.get())
 
 const windowBackground = nativeTheme.shouldUseDarkColors ? '#1a1612' : '#f4efe4'
 
