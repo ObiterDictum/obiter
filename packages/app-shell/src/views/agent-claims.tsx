@@ -1,7 +1,9 @@
 import { Fragment, useState } from 'react'
 import type { AgentSessionClaim, AgentSessionRun } from '@obiter/contracts'
 import { evidenceLabel } from '../agent-evidence'
+import { readCaseLawQuoteToken } from '../personal-store/case-law'
 import { EvidencePanel } from './agent-evidence-panel'
+import { WithheldQuote } from './agent-claim-withheld'
 
 type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
 
@@ -31,6 +33,18 @@ export function claimNumbers(
 function ClaimBody({ claim }: { claim: AgentSessionClaim }) {
   if (claim.kind !== 'quoted') return claim.text
   const start = claim.text.indexOf(claim.quote)
+  const withheld = readCaseLawQuoteToken(claim.quote)
+  if (withheld) {
+    const quote = <WithheldQuote reference={withheld} />
+    if (start === -1) return quote
+    return (
+      <>
+        {claim.text.slice(0, start)}
+        {quote}
+        {claim.text.slice(start + claim.quote.length)}
+      </>
+    )
+  }
   if (start === -1) return claim.text
   return (
     <>
