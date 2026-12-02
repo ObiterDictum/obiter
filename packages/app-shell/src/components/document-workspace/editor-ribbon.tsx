@@ -257,7 +257,7 @@ function RibbonGroup({ group }: { group: EditorMenuGroup }) {
     : []
   if (!group.dropdown && !group.select && buttons.length === 0) return null
   return (
-    <div className="flex shrink-0 flex-col justify-center gap-0.5 border-e border-line px-1.5 last:border-e-0">
+    <div className="flex shrink-0 flex-col justify-center gap-0.5 border-e border-line px-1 last:border-e-0">
       <div className="flex items-center gap-1">
         {group.select ? (
           <EditorSelect
