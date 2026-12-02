@@ -38,6 +38,7 @@ export function sessionQueryOptions(id: string) {
 export function useSessions(matterId: string | null) {
   return useQuery(sessionsQueryOptions(matterId))
 }
+
 export function conversationTitle(text: string) {
   const title = text.trim()
   if (title.length <= 80) return title

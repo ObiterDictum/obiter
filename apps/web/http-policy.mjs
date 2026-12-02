@@ -24,6 +24,7 @@ export const COMPRESSIBLE_EXTENSIONS = new Set([
   '.json',
   '.svg',
   '.txt',
+  '.wasm',
 ])
 
 const GZIP = 'gzip'

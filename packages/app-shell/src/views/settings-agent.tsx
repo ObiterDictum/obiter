@@ -1,5 +1,6 @@
 import { AgentConnections } from './settings-agent-connections'
 import { AnthropicBlock } from './settings-agent-anthropic'
+import { UserAgentModelSection } from './settings-agent-user-route'
 import {
   AGENT_PROVIDERS,
   type MeResponse,
@@ -10,9 +11,29 @@ import {
   useOrganisationAgentSettings,
   useUpdateOrganisationAgentSettings,
 } from '../agent-runs'
+import { readDesktopBridge } from '../lib/desktop-bridge'
 import { ErrorNotice, ReadOnlyField, SectionHeading } from './settings-fields'
 
 const ADMIN_ONLY = 'Only an owner or admin can change this.'
+
+function DeviceHistoryNotice() {
+  if (readDesktopBridge()) return null
+  return (
+    <div className="max-w-[480px] border-b border-line pb-6">
+      <SectionHeading
+        id="settings-agent-history-heading"
+        level="h3"
+        title="Conversation history"
+        description="Where your agent conversations and answer actions live."
+      />
+      <p className="mt-2 text-meta text-muted">
+        History is kept on this device, in this browser. Clearing site data
+        removes it, and it is not synced to your other devices yet.
+      </p>
+    </div>
+  )
+}
+
 export function AgentSection({
   me,
   active,
@@ -23,11 +44,15 @@ export function AgentSection({
   const organisation = me.organisation
   if (!organisation) return null
   return (
-    <OrganisationAgentSettingsSection
-      organisationId={organisation.id}
-      role={me.user.role}
-      active={active}
-    />
+    <>
+      <DeviceHistoryNotice />
+      <UserAgentModelSection active={active} />
+      <OrganisationAgentSettingsSection
+        organisationId={organisation.id}
+        role={me.user.role}
+        active={active}
+      />
+    </>
   )
 }
 
@@ -85,6 +110,54 @@ export function OrganisationAgentSettingsSection({
                 <ErrorNotice message={update.error.message} />
               ) : null}
             </div>
+            <div className="flex flex-col gap-4 border-t border-line pt-6">
+              <SectionHeading
+                id="settings-agent-user-routes-heading"
+                level="h3"
+                title="Personal model routes"
+                description="People can connect their own model account for agent turns."
+              />
+              <div className="flex flex-col gap-1">
+                <Switch
+                  label="Allow personal model routes"
+                  checked={settings.data.allowUserRoutes}
+                  disabled={update.isPending}
+                  onCheckedChange={(checked) =>
+                    update.mutate(
+                      checked
+                        ? { allowUserRoutes: true }
+                        : {
+                            allowUserRoutes: false,
+                            userRoutesMatterText: false,
+                          },
+                    )
+                  }
+                  className="self-start"
+                >
+                  Allow personal model routes
+                </Switch>
+                <p className="text-caption text-muted">
+                  People can add their own provider details for agent turns.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Switch
+                  label="Send matter documents to personal model routes"
+                  checked={settings.data.userRoutesMatterText}
+                  disabled={update.isPending || !settings.data.allowUserRoutes}
+                  onCheckedChange={(checked) =>
+                    update.mutate({ userRoutesMatterText: checked })
+                  }
+                  className="self-start"
+                >
+                  Send matter documents to personal model routes
+                </Switch>
+                <p className="text-caption text-muted">
+                  Matter documents may go to a provider a person configured
+                  themselves.
+                </p>
+              </div>
+            </div>
           </>
         ) : (
           <dl className="flex flex-col gap-4">
@@ -110,6 +183,16 @@ export function OrganisationAgentSettingsSection({
             <ReadOnlyField
               label="Send matter documents to the model provider"
               value={settings.data.matterTextToModel ? 'Allowed' : 'Off'}
+              helper={ADMIN_ONLY}
+            />
+            <ReadOnlyField
+              label="Allow personal model routes"
+              value={settings.data.allowUserRoutes ? 'Allowed' : 'Off'}
+              helper={ADMIN_ONLY}
+            />
+            <ReadOnlyField
+              label="Send matter documents to personal model routes"
+              value={settings.data.userRoutesMatterText ? 'Allowed' : 'Off'}
               helper={ADMIN_ONLY}
             />
           </dl>

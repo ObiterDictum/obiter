@@ -27,6 +27,7 @@
     "./views/staff-errors": "./src/views/staff-errors.tsx"
   },
   "dependencies": {
+    "@obiter/config": "workspace:*",
     "@obiter/contracts": "workspace:*",
     "@obiter/ooxml": "workspace:*",
     "@obiter/ui": "workspace:*",
@@ -36,8 +37,8 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.5",
-    "zod": "^4.3.6",
-    "@obiter/config": "workspace:*"
+    "wa-sqlite": "^1.0.0",
+    "zod": "^4.3.6"
   },
   "scripts": {
     "test": "bun test --isolate --parallel=2 --preload ../../scripts/test/vitest-compat.ts --preload ../../scripts/test/dom-preload.ts",

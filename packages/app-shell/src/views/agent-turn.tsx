@@ -1,14 +1,87 @@
 import { RatioMascot } from '@obiter/ui/ratio-mascot'
-import type { AgentSessionClaim, AgentSessionRun } from '@obiter/contracts'
+import type { AgentSessionRun } from '@obiter/contracts'
 import { useRunPresence } from '../agent-presence'
 import { shortModelLabel, thinkingFooterLabel } from '../agent-models'
-import { EvidenceLink, evidenceLabel } from '../agent-evidence'
+import { AnswerActions } from './agent-answer-actions'
+import { ClaimList, claimNumbers, runClaims } from './agent-claims'
+import {
+  DocumentChangeSet,
+  FailureNotice,
+  InsufficientEvidenceNotice,
+  RemovedClaims,
+  SearchRecord,
+} from './agent-outcome'
 
-function claimEvidenceIds(claim: AgentSessionClaim): string[] {
-  if (claim.kind === 'quoted') return [claim.evidenceId]
-  if (claim.kind === 'paraphrase') return claim.evidenceIds
-  if (claim.kind === 'negative') return claim.searchIds
-  return []
+type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
+
+function Deliverables({ run }: { run: CompletedRun }) {
+  const claims = runClaims(run)
+  const claimsById = new Map(claims.map((claim) => [claim.claimId, claim]))
+  const numbers = claimNumbers(claims)
+  return (
+    <>
+      {run.deliverables.map((block, index) => {
+        if (block.kind === 'prose')
+          return (
+            <div key={index} className="flex flex-col gap-3">
+              <ClaimList
+                run={run}
+                claims={block.claims}
+                claimsById={claimsById}
+                numbers={numbers}
+              />
+            </div>
+          )
+        if (block.kind === 'table')
+          return (
+            <table
+              key={index}
+              className="w-full border-collapse text-left text-meta"
+            >
+              <thead>
+                <tr>
+                  {block.headers.map((header) => (
+                    <th key={header} className="border-b border-line py-1 pr-2">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {row.map((claim) => (
+                      <td
+                        key={claim.claimId}
+                        className="border-b border-line py-2 pr-2 align-top"
+                      >
+                        <ClaimList
+                          run={run}
+                          claims={[claim]}
+                          claimsById={claimsById}
+                          numbers={numbers}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        if (block.kind === 'scope_caveats')
+          return (
+            <p key={index} className="text-meta text-muted">
+              {block.caveats.join(' ')}
+            </p>
+          )
+        if (block.kind === 'search_record')
+          return <SearchRecord key={index} block={block} />
+        if (block.kind === 'removed_claims')
+          return <RemovedClaims key={index} block={block} />
+        return <DocumentChangeSet key={index} block={block} />
+      })}
+    </>
+  )
 }
 
 export function AgentTurn({
@@ -26,89 +99,20 @@ export function AgentTurn({
       </p>
       <div className="flex min-h-12 gap-3">
         <RatioMascot state={presence} size={32} live={live} />
-        <div className="min-w-0 flex-1 break-words text-body text-ink">
-          <div className="mb-3 text-caption text-muted">Ratio</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-3 break-words text-body text-ink">
+          <div className="text-caption text-muted">Ratio</div>
           {run.status === 'completed' ? (
             <>
-              {run.deliverables.map((block, index) =>
-                block.kind === 'prose' ? (
-                  <div key={index} className="flex flex-col gap-3">
-                    {block.claims.map((claim) => (
-                      <p key={claim.claimId}>
-                        {claim.kind === 'inference' ? (
-                          <span className="font-medium">Analysis: </span>
-                        ) : null}
-                        {claim.text}
-                        {claimEvidenceIds(claim).map((id) => {
-                          const number = run.evidence.findIndex(
-                            (item) => item.evidenceId === id,
-                          )
-                          const evidence = run.evidence[number]
-                          return evidence ? (
-                            <a
-                              key={id}
-                              href={`#source-${run.id}-${number}`}
-                              className="ml-1 align-super text-caption text-brand"
-                              onFocus={() =>
-                                document
-                                  .getElementById(`source-${run.id}-${number}`)
-                                  ?.scrollIntoView?.({ block: 'nearest' })
-                              }
-                              onClick={(event) => {
-                                event.preventDefault()
-                                document
-                                  .getElementById(`source-${run.id}-${number}`)
-                                  ?.focus()
-                              }}
-                            >
-                              [{number + 1}]
-                            </a>
-                          ) : null
-                        })}
-                        {claim.check?.model ? (
-                          <span className="ml-2 text-caption text-muted">
-                            {`Model check (${claim.check.model.checkerModel}): ${claim.check.model.verdict.replaceAll('_', ' ')}`}
-                          </span>
-                        ) : null}
-                      </p>
-                    ))}
-                  </div>
-                ) : block.kind === 'scope_caveats' ? (
-                  <p key={index} className="text-meta text-muted">
-                    {block.caveats.join(' ')}
-                  </p>
-                ) : null,
-              )}
-              <ol
-                aria-label="Sources"
-                className="mt-4 flex flex-col gap-2 border-t border-line pt-3"
-              >
-                {run.evidence.map((item, i) => (
-                  <li
-                    key={item.evidenceId}
-                    id={`source-${run.id}-${i}`}
-                    tabIndex={-1}
-                    className="text-meta text-muted focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <span className="mr-2 text-subtle">{i + 1}</span>
-                    <EvidenceLink
-                      matterId={run.matterId}
-                      evidence={item}
-                      className="text-ink hover:underline"
-                    >
-                      {evidenceLabel(item)}
-                    </EvidenceLink>
-                    {item.kind === 'document_span' ? (
-                      <blockquote className="mt-1 border-l-2 border-line pl-2 text-ink">
-                        {item.excerpt}
-                      </blockquote>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
+              {run.stopReason === 'insufficient_evidence' ? (
+                <InsufficientEvidenceNotice />
+              ) : null}
+              <Deliverables run={run} />
+              {run.stopReason === 'completed' ? (
+                <AnswerActions run={run} />
+              ) : null}
             </>
           ) : run.status === 'failed' ? (
-            <p role="alert">{run.message}</p>
+            <FailureNotice run={run} />
           ) : run.status === 'refused' ? (
             <p>{run.refusal.message}</p>
           ) : run.status === 'cancelled' ? (
@@ -129,7 +133,7 @@ export function AgentTurn({
             </p>
           )}
           {run.modelLabel && run.thinking ? (
-            <p className="mt-3 text-caption text-muted">
+            <p className="text-caption text-muted">
               {`${run.modelGroup ? `${run.modelGroup} · ` : ''}${shortModelLabel(run.modelLabel)} · ${thinkingFooterLabel(run.thinking)}`}
             </p>
           ) : null}

@@ -55,7 +55,44 @@ export const searchEvidence = {
   hitCount: 0,
   failed: false,
 }
+export const caseLawEvidence = {
+  kind: 'case_law_paragraph',
+  evidenceId: 'case-law-1:p:7',
+  authorityId: 'case-law-1',
+  title: 'C v D',
+  neutralCitation: '[2025] EWCA Civ 7',
+  paragraphNumber: 7,
+  court: 'EWCA Civ',
+  decisionDate: '2025-02-14',
+  speaker: 'Lord Justice Example',
+  passageType: 'reasoning',
+  treatmentStatus: 'not_checked',
+  treatmentNote: null,
+}
+export const legislationEvidence = {
+  kind: 'legislation_provision',
+  evidenceId: 'legislation-1:s:1',
+  authorityId: 'legislation-1',
+  title: 'Example Act 2024',
+  provisionPath: 'section/1',
+  status: 'In force',
+  currencyVerified: true,
+}
+export const documentEvidence = {
+  kind: 'document_span',
+  evidenceId: 'document-1:0-42',
+  documentId: 'document-1',
+  versionId: 'version-1',
+  documentName: 'Witness statement',
+  start: 0,
+  end: 42,
+  excerpt: 'The parties agreed the exclusion clause applied.',
+}
 export const checked = { deterministic: 'passed', model: null }
+export const modelCheck = (
+  verdict: 'supported' | 'overstated' | 'not_addressed',
+  checkerModel = 'checker-small',
+) => ({ deterministic: 'passed', model: { verdict, checkerModel } })
 export const quotedClaim = (overrides = {}) => ({
   kind: 'quoted',
   claimId: 'claim_1',
@@ -96,6 +133,15 @@ export const framingClaim = (overrides = {}) => ({
   check: checked,
   ...overrides,
 })
+export const reportedQuotedClaim = (overrides = {}) =>
+  quotedClaim({
+    claimId: 'reported_1',
+    text: 'As argued by counsel, the clause is unfair.',
+    evidenceId: 'case-law-1:p:7',
+    quote: 'the clause is unfair',
+    use: 'reported',
+    ...overrides,
+  })
 
 export const completedRun = (overrides = {}) => ({
   ...runBase,

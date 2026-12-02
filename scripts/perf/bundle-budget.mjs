@@ -8,7 +8,7 @@ import { readBuildProvenance } from '../../apps/web/build-provenance.mjs'
 
 export const BUDGETS = {
   initialGzipBytes: 224 * 1024,
-  lazyGzipBytes: 600 * 1024,
+  lazyGzipBytes: 640 * 1024,
   largestLazyChunkGzipBytes: 148 * 1024,
   pdfWorkerGzipBytes: 320 * 1024,
 }
