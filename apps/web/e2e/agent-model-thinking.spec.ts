@@ -70,9 +70,11 @@ test('one menu carries the model and thinking level, and the answer records it',
   await expect(
     page.getByText('Anthropic · Test model · High thinking', { exact: true }),
   ).toBeVisible({ timeout: 60000 })
-  await expect(page.getByRole('list', { name: 'Sources' })).toBeVisible({
-    timeout: 60000,
-  })
+  await expect(
+    page.getByRole('button', {
+      name: 'Show evidence 1: Synthetic authority [2026] UKSC 1, para 1',
+    }),
+  ).toBeVisible({ timeout: 60000 })
   await expect(
     page.getByRole('button', { name: 'Send', exact: true }),
   ).toBeDisabled()
@@ -132,7 +134,10 @@ test('one menu carries the model and thinking level, and the answer records it',
   await shot('matter-panel-menu')
   await page.keyboard.press('Escape')
   await page.goto('/settings?section=agent')
-  await page.getByLabel('Model', { exact: true }).fill('e2e-scripted')
+  await page
+    .getByRole('region', { name: 'Agent' })
+    .getByLabel('Model', { exact: true })
+    .fill('e2e-scripted')
   const defaultThinking = page.getByRole('radiogroup', {
     name: 'Default thinking',
   })

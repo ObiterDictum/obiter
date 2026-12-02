@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import {
   agentPresence,
+  agentSessionRunSchema,
+  agentSessionTraceEventSchema,
   type AgentSessionRun,
-  type AgentTraceEvent,
+  type AgentSessionTraceEvent,
 } from '@obiter/contracts'
 import { apiFetchEventStream } from './api'
-import { parseEventStreamChunk } from './agent-runs'
+import { parseEventStreamData } from './agent-runs'
 import { sessionQueryOptions } from './agent-sessions'
+
+const presenceStreamMessageSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('event'),
+      event: agentSessionTraceEventSchema,
+    })
+    .strict(),
+  z.object({ type: z.literal('run'), run: agentSessionRunSchema }).strict(),
+])
 
 async function readLatestEvents(
   runId: string,
   signal: AbortSignal,
-  onEvent: (event: AgentTraceEvent) => void,
+  onEvent: (event: AgentSessionTraceEvent) => void,
 ) {
   const response = await apiFetchEventStream(
     `/api/agent-runs/${encodeURIComponent(runId)}/events`,
@@ -24,17 +37,21 @@ async function readLatestEvents(
   for (;;) {
     const { value, done } = await reader.read()
     if (done) return
-    const chunk = parseEventStreamChunk(buffer + value)
+    const chunk = parseEventStreamData(buffer + value)
     buffer = chunk.rest
-    for (const message of chunk.messages)
-      if (message.type === 'event') onEvent(message.event)
+    for (const data of chunk.data) {
+      const parsed = presenceStreamMessageSchema.safeParse(JSON.parse(data))
+      if (!parsed.success)
+        throw new Error('The agent run stream sent an unrecognised message.')
+      if (parsed.data.type === 'event') onEvent(parsed.data.event)
+    }
   }
 }
 
 export function useRunPresence(run: AgentSessionRun | undefined, live = true) {
   const [latest, setLatest] = useState<{
     runId: string
-    event: AgentTraceEvent
+    event: AgentSessionTraceEvent
   } | null>(null)
   const runId = run?.id
   const streaming =
