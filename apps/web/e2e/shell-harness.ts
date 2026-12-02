@@ -46,6 +46,12 @@ export async function signInShellAccount(
 export async function mockSession(page: Page) {
   const name = 'Shell Nominal'
   await signInShellAccount(page, name)
+  const { webOrigin } = resolveJourneyTargets()
+  const welcomeGuide = await page.request.post(
+    `${webOrigin}/api/me/welcome-guide`,
+    { headers: { Origin: webOrigin } },
+  )
+  expect(welcomeGuide.ok(), await welcomeGuide.text()).toBe(true)
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({
       json: {
@@ -73,6 +79,7 @@ export async function mockSession(page: Page) {
           name: 'Obiter',
           plan: 'private_beta',
         },
+        welcomeGuide: { seenAt: '2026-01-01T00:00:00.000Z' },
       },
     }),
   )

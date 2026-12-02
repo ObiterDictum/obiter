@@ -174,7 +174,7 @@ async function openWorkspace(page: Page) {
   await nav.getByRole('link', { name: 'Matters' }).first().click()
   await page
     .getByRole('main')
-    .getByRole('link', { name: /Print Matter/ })
+    .getByRole('link', { name: 'Open matter' })
     .click()
   await page
     .getByRole('link', { name: /print-fixture\.docx/ })

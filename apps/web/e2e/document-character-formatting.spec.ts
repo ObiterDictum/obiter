@@ -481,7 +481,7 @@ async function openTrackedDocument(page: Page) {
   await nav.getByRole('link', { name: 'Matters' }).first().click()
   await page
     .getByRole('main')
-    .getByRole('link', { name: /Tracked Format Matter/ })
+    .getByRole('link', { name: 'Open matter' })
     .click()
   await page
     .getByRole('link', { name: /tracked-format\.docx/ })
