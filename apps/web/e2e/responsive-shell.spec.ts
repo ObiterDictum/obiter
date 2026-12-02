@@ -221,6 +221,7 @@ test('the account menu is opened and driven from the keyboard', async ({
   const menu = page.getByRole('menu', { name: 'Account' })
   const settings = menu.getByRole('menuitem', { name: 'Account settings' })
   const feedback = menu.getByRole('menuitem', { name: 'Send feedback' })
+  const welcomeGuide = menu.getByRole('menuitem', { name: 'Welcome guide' })
   const signOut = menu.getByRole('menuitem', { name: 'Sign out' })
 
   await trigger.focus()
@@ -230,6 +231,8 @@ test('the account menu is opened and driven from the keyboard', async ({
 
   await page.keyboard.press('ArrowDown')
   await expect(feedback).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(welcomeGuide).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(signOut).toBeFocused()
   await page.keyboard.press('Home')

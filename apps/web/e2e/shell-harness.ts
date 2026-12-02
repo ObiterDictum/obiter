@@ -29,6 +29,11 @@ export async function signInShellAccount(
     },
   )
   expect(signIn.ok()).toBe(true)
+  const welcomeGuide = await page.request.post(
+    `${webOrigin}/api/me/welcome-guide`,
+    { headers: { Origin: webOrigin } },
+  )
+  expect(welcomeGuide.ok(), await welcomeGuide.text()).toBe(true)
   if (organisation) {
     const response = await page.request.post(`${webOrigin}/api/organisations`, {
       data: { name: organisation },

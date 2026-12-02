@@ -86,13 +86,14 @@ test('invited registration joins the inviting organisation directly', async ({
   page,
 }, testInfo) => {
   const id = randomUUID()
-  const email = `invitee-${id}@example.com`
+  const domain = `${id}.test`
+  const email = `invitee-${id}@${domain}`
   const token = randomUUID()
   const organisationId = `org_${id}`
   sql(`insert into organisations (id,name) values ('${organisationId}','${organisationName}');
     insert into users (id,name,email,"emailVerified","organisationId",role)
       values ('usr_${id}','Synthetic inviter','inviter-${id}@example.com',true,'${organisationId}','owner');
-    insert into verified_organisation_domains (domain,organisation_id,verified_by) values ('example.com','${organisationId}','system');
+    insert into verified_organisation_domains (domain,organisation_id,verified_by) values ('${domain}','${organisationId}','system');
     insert into organisation_invites (id,organisation_id,email,role,token_hash,expires_at,created_by)
       values ('inv_${id}','${organisationId}','${email}','member','${hash(token)}',now()+interval '1 day','usr_${id}')`)
   await page.setViewportSize({ width: 1440, height: 900 })
