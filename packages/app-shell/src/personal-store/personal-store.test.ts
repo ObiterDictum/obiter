@@ -155,13 +155,13 @@ describe('personal store', () => {
     await store.close()
 
     const [turn] = detail?.turns ?? []
-    if (turn?.status !== 'restored')
-      throw new Error('Expected a restored turn.')
+    if (!turn) throw new Error('Expected a restored turn.')
+    expect(turn.unresolved).toEqual([])
     expect(claimedQuote(turn.run)).toBe('the clause is unfair')
     expect(turn.prompt).toBe('Summarise the relevant rule.')
   })
 
-  it('withholds an answer whose judgment text no longer matches the stored hash', async () => {
+  it('withholds only the quotation whose judgment text no longer matches the stored hash', async () => {
     const path = await storePath()
     const key = await generateContentKey()
     const store = await openStore(path, key)
@@ -178,14 +178,15 @@ describe('personal store', () => {
     await reopened.close()
 
     const [turn] = detail?.turns ?? []
-    if (turn?.status !== 'unavailable')
-      throw new Error('Expected a withheld answer.')
-    expect(turn.references).toHaveLength(1)
-    expect(turn.references[0]?.authorityId).toBe('case-law-1')
-    expect(turn.references[0]?.paragraphNumber).toBe(7)
+    if (!turn) throw new Error('Expected a stored turn.')
+    expect(turn.unresolved).toHaveLength(1)
+    expect(turn.unresolved[0]?.authorityId).toBe('case-law-1')
+    expect(turn.unresolved[0]?.paragraphNumber).toBe(7)
+    expect(claimedQuote(turn.run)).toStartWith('[[case-law:')
+    expect(JSON.stringify(turn.run)).not.toContain('the clause is unfair')
   })
 
-  it('withholds an answer when the judgment API cannot be read', async () => {
+  it('withholds the quotation when the judgment API cannot be read', async () => {
     const path = await storePath()
     const key = await generateContentKey()
     const store = await openStore(path, key)
@@ -199,9 +200,8 @@ describe('personal store', () => {
     await reopened.close()
 
     const [turn] = detail?.turns ?? []
-    if (turn?.status !== 'unavailable')
-      throw new Error('Expected a withheld answer.')
-    expect(turn.references[0]?.authorityId).toBe('case-law-1')
+    if (!turn) throw new Error('Expected a stored turn.')
+    expect(turn.unresolved[0]?.authorityId).toBe('case-law-1')
   })
 
   it('keeps answer actions and sessions after the store is closed and reopened', async () => {

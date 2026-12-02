@@ -18,19 +18,12 @@ export interface PersonalStoreSession {
   updatedAt: string
 }
 
-export type PersonalStoreTurn =
-  | {
-      status: 'restored'
-      prompt: string
-      completedAt: string
-      run: AgentSessionRun
-    }
-  | {
-      status: 'unavailable'
-      prompt: string
-      completedAt: string
-      references: CaseLawQuoteReference[]
-    }
+export interface PersonalStoreTurn {
+  prompt: string
+  completedAt: string
+  run: AgentSessionRun
+  unresolved: CaseLawQuoteReference[]
+}
 
 export interface PersonalStoreSessionDetail {
   session: PersonalStoreSession
@@ -200,16 +193,7 @@ export async function openPersonalStore(options: {
           JSON.parse(await cipher.open(textValue(turn, 'run'))),
         )
         const restored = await restoreCaseLawQuotes(run, readParagraph)
-        turns.push(
-          restored.status === 'restored'
-            ? { status: 'restored', prompt, completedAt, run: restored.run }
-            : {
-                status: 'unavailable',
-                prompt,
-                completedAt,
-                references: restored.references,
-              },
-        )
+        turns.push({ prompt, completedAt, ...restored })
       }
       return { session, turns }
     },

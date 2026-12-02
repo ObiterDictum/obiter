@@ -14,7 +14,6 @@ import { ShellNotFound } from '../shell-states'
 import { MatterTextNote } from '../agent-panel-support'
 import { AgentComposer } from './agent-composer'
 import { AgentTurn } from './agent-turn'
-import { UnresolvedTurn } from './agent-turn-unavailable'
 
 export function AgentWindowView() {
   const params = useParams({ strict: false })
@@ -115,13 +114,9 @@ export function AgentConversation({
             </h1>
           </header>
         ) : null}
-        {storedTurns.map((turn, index) =>
-          turn.status === 'restored' ? (
-            <AgentTurn key={`device-${index}`} run={turn.run} />
-          ) : (
-            <UnresolvedTurn key={`device-${index}`} turn={turn} />
-          ),
-        )}
+        {storedTurns.map((turn, index) => (
+          <AgentTurn key={`device-${index}`} run={turn.run} />
+        ))}
         {remainingRuns.map((run, index) => (
           <AgentTurn
             key={run.id}

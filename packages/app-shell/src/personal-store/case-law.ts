@@ -123,46 +123,38 @@ export async function stripCaseLawQuotes(run: AgentSessionRun) {
   })
 }
 
+export interface RestoredCaseLawQuotes {
+  run: AgentSessionRun
+  unresolved: CaseLawQuoteReference[]
+}
+
 export async function restoreCaseLawQuotes(
   run: AgentSessionRun,
   readParagraph: JudgmentParagraphReader,
-): Promise<
-  | { status: 'restored'; run: AgentSessionRun }
-  | { status: 'unavailable'; references: CaseLawQuoteReference[] }
-> {
-  if (run.status !== 'completed') return { status: 'restored', run }
+): Promise<RestoredCaseLawQuotes> {
+  if (run.status !== 'completed') return { run, unresolved: [] }
   const references = completedClaims(run)
     .map((claim) => readCaseLawQuoteToken(claim.quote))
     .filter((reference) => reference !== null)
-  if (references.length === 0) return { status: 'restored', run }
+  if (references.length === 0) return { run, unresolved: [] }
 
-  const quotes = new Map<string, string | null>()
-  const failures: CaseLawQuoteReference[] = []
-  const resolveQuote = async (reference: CaseLawQuoteReference) => {
-    const key = caseLawQuoteToken(reference)
-    if (quotes.has(key)) return quotes.get(key) ?? null
+  const resolved = new Map<string, string>()
+  const unresolved = new Map<string, CaseLawQuoteReference>()
+  for (const reference of references) {
+    const token = caseLawQuoteToken(reference)
+    if (resolved.has(token) || unresolved.has(token)) continue
     const paragraph = await readParagraph(
       reference.authorityId,
       reference.paragraphNumber,
     ).catch(() => null)
     const quote = paragraph ? await locateQuote(paragraph, reference) : null
-    quotes.set(key, quote)
-    return quote
-  }
-
-  const resolved = new Map<string, string>()
-  for (const reference of references) {
-    const token = caseLawQuoteToken(reference)
-    if (resolved.has(token) || quotes.has(token)) continue
-    const quote = await resolveQuote(reference)
-    if (quote === null) failures.push(reference)
+    if (quote === null) unresolved.set(token, reference)
     else resolved.set(token, quote)
   }
-  if (failures.length > 0)
-    return { status: 'unavailable', references: failures }
+  if (resolved.size === 0) return { run, unresolved: [...unresolved.values()] }
 
   return {
-    status: 'restored',
+    unresolved: [...unresolved.values()],
     run: mapClaims(run, (claim) => {
       if (claim.kind !== 'quoted') return claim
       const quote = resolved.get(claim.quote)

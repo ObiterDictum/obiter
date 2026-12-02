@@ -142,8 +142,7 @@ describe('case law quotations in the personal store', () => {
       async (authorityId) => (authorityId === 'case-law-9' ? paragraph : null),
     )
 
-    if (restored.status !== 'restored')
-      throw new Error('Expected restored judgment text.')
+    expect(restored.unresolved).toEqual([])
     expect(firstQuote(restored.run)).toBe(quote)
   })
 
@@ -185,8 +184,7 @@ describe('case law quotations in the personal store', () => {
       await stripCaseLawQuotes(stored),
       async () => `The points were (${bracketed}; and (b) costs follow.`,
     )
-    if (restored.status !== 'restored')
-      throw new Error('Expected restored judgment text.')
+    expect(restored.unresolved).toEqual([])
     expect(firstQuote(restored.run)).toBe(bracketed)
   })
 })
