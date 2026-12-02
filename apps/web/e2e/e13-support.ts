@@ -148,7 +148,9 @@ export async function openMatterDocument(
   await documentRow.click()
   await expect(page).toHaveURL(/\/matters\/[^/?#]+\/documents\/[^/?#]+$/)
   await expect(
-    page.getByRole('button', { name: fileName, exact: true }),
+    page
+      .getByRole('group', { name: 'Open in this matter' })
+      .getByRole('button', { name: fileName, exact: true }),
   ).toBeVisible({ timeout: 30_000 })
 }
 
