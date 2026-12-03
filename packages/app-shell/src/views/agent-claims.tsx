@@ -1,5 +1,9 @@
 import { Fragment, useState } from 'react'
-import type { AgentSessionClaim, AgentSessionRun } from '@obiter/contracts'
+import type {
+  AgentSessionClaim,
+  AgentSessionEvidence,
+  AgentSessionRun,
+} from '@obiter/contracts'
 import { evidenceLabel } from '../agent-evidence'
 import { readCaseLawQuoteToken } from '../personal-store/case-law'
 import { EvidencePanel } from './agent-evidence-panel'
@@ -12,6 +16,17 @@ function claimEvidenceIds(claim: AgentSessionClaim): string[] {
   if (claim.kind === 'paraphrase') return claim.evidenceIds
   if (claim.kind === 'negative') return claim.searchIds
   return []
+}
+
+function citationText(evidence: AgentSessionEvidence, number: number) {
+  if (
+    evidence.kind === 'corpus_paragraph' ||
+    evidence.kind === 'case_law_paragraph'
+  ) {
+    const citation = evidence.neutralCitation ?? evidence.title
+    return `${citation}, para ${evidence.paragraphNumber}`
+  }
+  return `[${number}]`
 }
 
 export function runClaims(run: CompletedRun): AgentSessionClaim[] {
@@ -55,12 +70,20 @@ function ClaimBody({ claim }: { claim: AgentSessionClaim }) {
   )
 }
 
-function ClaimCheck({ check }: { check: AgentSessionClaim['check'] }) {
+function ClaimCheck({
+  check,
+  expanded,
+}: {
+  check: AgentSessionClaim['check']
+  expanded: boolean
+}) {
   if (!check) return null
   const verdict = check.model?.verdict.replaceAll('_', ' ')
+  const warning = check.model && check.model.verdict !== 'supported'
+  if (!expanded && !warning) return null
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted">
-      <span>Checked against the source</span>
+      {expanded ? <span>Checked against the source</span> : null}
       {check.model ? (
         <span
           className={
@@ -89,6 +112,7 @@ function Claim({
 }) {
   const [openEvidenceId, setOpenEvidenceId] = useState<string | null>(null)
   const reported = 'use' in claim && claim.use === 'reported'
+  const standaloneQuote = claim.kind === 'quoted' && claim.text === claim.quote
   const citationIds = claimEvidenceIds(claim)
   const openIndex = run.evidence.findIndex(
     (item) => item.evidenceId === openEvidenceId,
@@ -100,7 +124,13 @@ function Claim({
       id={`claim-${run.id}-${claim.claimId}`}
       className="flex flex-col gap-1"
     >
-      <p className="text-body text-ink">
+      <p
+        className={
+          standaloneQuote
+            ? 'whitespace-pre-line border-l-2 border-line-strong pl-3 text-body text-muted'
+            : 'text-body text-ink'
+        }
+      >
         {claim.kind === 'inference' ? (
           <span className="font-medium">Analysis: </span>
         ) : null}
@@ -121,10 +151,10 @@ function Claim({
               aria-expanded={open}
               aria-controls={panelId}
               aria-label={`Show evidence ${index + 1}: ${evidenceLabel(evidence)}`}
-              className="ml-1 align-super text-caption text-brand hover:underline"
+              className="ml-1 text-left align-baseline text-caption text-muted underline decoration-line-strong underline-offset-2 hover:text-ink"
               onClick={() => setOpenEvidenceId(open ? null : evidenceId)}
             >
-              {`[${index + 1}]`}
+              {citationText(evidence, index + 1)}
             </button>
           )
         })}
@@ -157,7 +187,7 @@ function Claim({
           evidence={openEvidence}
         />
       ) : null}
-      <ClaimCheck check={claim.check} />
+      <ClaimCheck check={claim.check} expanded={openEvidence !== undefined} />
     </div>
   )
 }

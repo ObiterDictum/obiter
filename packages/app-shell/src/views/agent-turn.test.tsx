@@ -60,11 +60,10 @@ describe('claim kinds', () => {
     renderRun(completedRun())
     const quote = await screen.findByText('supported finding')
     expect(quote.tagName).toBe('Q')
-    expect(
-      screen.getByRole('button', {
-        name: 'Show evidence 1: A v B [2024] UKSC 1, para 2',
-      }),
-    ).toBeTruthy()
+    const citation = screen.getByRole('button', {
+      name: 'Show evidence 1: A v B [2024] UKSC 1, para 2',
+    })
+    expect(citation.textContent).toBe('[2024] UKSC 1, para 2')
   })
 
   it('links paraphrase, inference, negative and framing claims to their sources', async () => {
@@ -111,13 +110,18 @@ describe('claim kinds', () => {
 })
 
 describe('claim checks', () => {
-  it('shows only the deterministic level when there is no model check', async () => {
+  it('shows the deterministic check when evidence is opened', async () => {
     renderRun(completedRun())
+    const citation = await screen.findByRole('button', {
+      name: /Show evidence 1/,
+    })
+    expect(screen.queryByText('Checked against the source')).toBeNull()
+    fireEvent.click(citation)
     expect(await screen.findByText('Checked against the source')).toBeTruthy()
     expect(screen.queryByText(/Model check/)).toBeNull()
   })
 
-  it('names the checker model and verdict for a model check', async () => {
+  it('shows the checker and supported verdict when evidence is opened', async () => {
     renderRun(
       completedRun({
         deliverables: [
@@ -128,6 +132,11 @@ describe('claim checks', () => {
         ],
       }),
     )
+    const citation = await screen.findByRole('button', {
+      name: /Show evidence 1/,
+    })
+    expect(screen.queryByText(/Model check/)).toBeNull()
+    fireEvent.click(citation)
     expect(
       await screen.findByText('Model check by checker-small: supported'),
     ).toBeTruthy()
@@ -165,6 +174,9 @@ describe('claim checks', () => {
         completedRun({
           deliverables: [{ kind: 'prose', claims: [quotedClaim({ check })] }],
         }),
+      )
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Show evidence 1/ }),
       )
       await screen.findByText('Checked against the source')
       expect(screen.queryByText(/verified/i)).toBeNull()
