@@ -22,7 +22,11 @@ import { ArrowUpRight, MagnifyingGlass } from '@obiter/ui/icons'
 import type { CaseLawSummaryResponse } from '@obiter/contracts'
 import { useRef, useState } from 'react'
 import { JudgmentReaderTools } from './JudgmentReaderTools'
-import { judgmentSections } from './judgment-sections'
+import {
+  judgmentPageSections,
+  judgmentSections,
+  sectionLabel,
+} from './judgment-sections'
 import { FindCaseLawNotices } from '../components/search/FindCaseLawNotices'
 import { ContentFrame } from '../content-frame'
 import { PageScaffold } from '../page-scaffold'
@@ -115,14 +119,17 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
         paragraph.text.toLowerCase().includes(trimmedCaseQuery.toLowerCase()),
       )
     : entries
-  const fullSections = judgmentSections(entries)
+  const pages = placePages(response.pages, paragraphs)
+  const fullSections = judgmentPageSections(entries, pages)
   const sections = trimmedCaseQuery ? judgmentSections(matches) : fullSections
   const index = Math.min(
     section.caseId === caseId ? section.index : 0,
     Math.max(0, sections.length - 1),
   )
-  const visibleParagraphs = sections[index] ?? []
-  const pages = placePages(response.pages, paragraphs)
+  const visibleParagraphs = sections[index]?.entries ?? []
+  const currentPages = sectionLabel(sections[index])
+  const lastPage = sections.at(-1)?.pages?.last
+  const unit = currentPages ? 'page' : 'section'
   const heldLegislation = acts.data?.acts
     ? new Set(acts.data.acts.map((act) => act.identity))
     : undefined
@@ -151,8 +158,8 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
   function revealTarget(id: string) {
     const at = targets.get(id)
     if (at === undefined) return false
-    const targetIndex = fullSections.findIndex((entries) =>
-      entries.some((entry) => entry.at === at),
+    const targetIndex = fullSections.findIndex((section) =>
+      section.entries.some((entry) => entry.at === at),
     )
     setCaseQuery('')
     setSection({ caseId, index: targetIndex })
@@ -174,10 +181,12 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
           onClick={() => changeSection(index - 1)}
           disabled={index === 0}
         >
-          Previous section
+          Previous {unit}
         </Button>
-        <span className="text-meta text-muted" role="status">
-          Section {index + 1} of {sections.length}
+        <span className="text-meta text-muted tabular-nums" role="status">
+          {currentPages
+            ? `${currentPages} of ${lastPage}`
+            : `Section ${index + 1} of ${sections.length}`}
         </span>
         <Button
           variant="secondary"
@@ -185,7 +194,7 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
           onClick={() => changeSection(index + 1)}
           disabled={index + 1 === sections.length}
         >
-          Next section
+          Next {unit}
         </Button>
       </div>
     ) : null

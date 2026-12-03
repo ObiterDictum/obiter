@@ -190,6 +190,48 @@ it('opens a late citation in its section and finds text across the full judgment
   }
 })
 
+it('shows one source page at a time and opens a cited paragraph on its page', async () => {
+  const previousUrl = window.location.href
+  const previousScroll = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = mock(() => {})
+  window.history.replaceState(null, '', '#para-9')
+  const source = payload(cases[0]!)
+  try {
+    renderCase({
+      ...source,
+      document: {
+        ...source.document,
+        paragraphs: Array.from({ length: 12 }, (_, index) => ({
+          id: `p-${index + 1}`,
+          paragraphNumber: index + 1,
+          text: `Synthetic finding ${index + 1}.`,
+        })),
+      },
+      pages: [
+        { page: 1, paragraphNumber: 1, offset: 0 },
+        { page: 2, paragraphNumber: 5, offset: 0 },
+        { page: 3, paragraphNumber: 9, offset: 0 },
+      ],
+    })
+    const article = await screen.findByRole('document')
+    await waitFor(() => expect(document.activeElement?.id).toBe('para-9'))
+    expect(screen.getAllByText('Page 3 of 3').length).toBeGreaterThan(0)
+    expect(article.querySelectorAll('[data-court-paragraph]')).toHaveLength(4)
+    expect(article.querySelector('#para-8')).toBeNull()
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Previous page' })[0]!,
+    )
+    expect(screen.getAllByText('Page 2 of 3').length).toBeGreaterThan(0)
+    expect(article.querySelector('#para-5')).toBeTruthy()
+    expect(article.querySelector('#para-9')).toBeNull()
+    expect(window.location.hash).toBe('')
+  } finally {
+    window.history.replaceState(null, '', previousUrl)
+    HTMLElement.prototype.scrollIntoView = previousScroll
+  }
+})
+
 describe('judgment page markers printed in the source text', () => {
   for (const item of cases) {
     it(`drops the page markers a ${item.court} transcript carries in its paragraph text`, async () => {
