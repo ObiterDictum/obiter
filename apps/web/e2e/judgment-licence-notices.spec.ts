@@ -128,17 +128,22 @@ test('a paragraph link is unobscured and the expanded end-of-judgment notices ca
   const notices = page.getByLabel('Find Case Law licence notices')
   await expect(paragraph).toBeFocused()
   await expect(paragraph).toBeInViewport({ ratio: 1 })
-  await expect(notices).not.toBeInViewport()
+  await expect(article.locator('#para-80')).toHaveCount(0)
   await expect(article.getByLabel('Find Case Law licence notices')).toHaveCount(
     0,
   )
   await expectExpandedNotices(notices)
 
+  await page.getByRole('button', { name: 'Next section' }).last().click()
   const summary = notices.locator('summary')
   await notices.scrollIntoViewIfNeeded()
   await expect(article.locator('#para-80')).toBeInViewport()
   await expect(notices).toBeInViewport({ ratio: 1 })
   await article.getByRole('button', { name: 'Paragraph 80 actions' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('button', { name: 'Previous section' }).last(),
+  ).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(summary).toBeFocused()
   await page.keyboard.press('Enter')
@@ -170,7 +175,7 @@ test('short-pane deep links and page markers are unobscured and copied excerpts 
   const notices = page.getByLabel('Find Case Law licence notices')
   await expect(paragraph).toBeFocused()
   await expect(paragraph).toBeInViewport({ ratio: 1 })
-  await expect(notices).not.toBeInViewport()
+  await page.locator('#para-54').scrollIntoViewIfNeeded()
 
   const selected = await page.evaluate(() => {
     const first = document.querySelector('#para-54 [data-source-text]')

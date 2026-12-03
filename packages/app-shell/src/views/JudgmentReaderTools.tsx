@@ -77,14 +77,13 @@ export function JudgmentReaderTools({
       if (active && current === revision && root.current)
         setQuote(tools.readJudgmentSelection(root.current))
     }
-    const dismiss = () => setQuote(null)
     document.addEventListener('selectionchange', selection)
-    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('scroll', selection, true)
     return () => {
       active = false
       window.removeEventListener('hashchange', handleHash)
       document.removeEventListener('selectionchange', selection)
-      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('scroll', selection, true)
     }
   }, [])
   async function copy() {
