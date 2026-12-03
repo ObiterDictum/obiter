@@ -3,7 +3,14 @@ import { Suspense, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../scripts/test/vitest-compat'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { ToastProvider } from '@obiter/ui'
 
 const tanstackReactRouterModuleKeys = Object.fromEntries(
@@ -134,6 +141,53 @@ function renderCase(body: unknown) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('opens a late citation in its section and finds text across the full judgment', async () => {
+  const previousUrl = window.location.href
+  const previousScroll = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = mock(() => {})
+  window.history.replaceState(null, '', '#para-125')
+  const source = payload(cases[0]!)
+  try {
+    renderCase({
+      ...source,
+      document: {
+        ...source.document,
+        paragraphs: Array.from({ length: 130 }, (_, index) => ({
+          id: `p-${index + 1}`,
+          paragraphNumber: index + 1,
+          text: `Synthetic finding ${index + 1}.`,
+        })),
+      },
+      pages: [{ page: 8, paragraphNumber: 70, offset: 0 }],
+    })
+    const article = await screen.findByRole('document')
+    await waitFor(() => expect(document.activeElement?.id).toBe('para-125'))
+    expect(article.querySelector('#para-1')).toBeNull()
+    expect(article.querySelectorAll('[data-court-paragraph]')).toHaveLength(10)
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Previous section' })[0]!,
+    )
+    expect(article.querySelector('#para-70')).toBeTruthy()
+    expect(window.location.hash).toBe('')
+
+    const search = screen.getByRole('searchbox', { name: 'Search within case' })
+    fireEvent.change(search, { target: { value: 'finding 129' } })
+    expect(within(article).getByText('129')).toBeTruthy()
+    expect(article.querySelectorAll('[data-court-paragraph]')).toHaveLength(1)
+
+    const jump = screen.getByRole('textbox', { name: 'Go to paragraph' })
+    fireEvent.change(jump, { target: { value: 'p. 8' } })
+    fireEvent.submit(jump.closest('form') ?? jump)
+    await waitFor(() => expect(document.activeElement?.id).toBe('page-8'))
+    expect(window.location.hash).toBe('#page-8')
+    expect(article.querySelector('#para-70')).toBeTruthy()
+  } finally {
+    window.history.replaceState(null, '', previousUrl)
+    HTMLElement.prototype.scrollIntoView = previousScroll
+  }
 })
 
 describe('judgment page markers printed in the source text', () => {
