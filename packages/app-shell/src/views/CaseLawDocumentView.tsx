@@ -20,8 +20,9 @@ import {
 } from '@obiter/ui'
 import { ArrowUpRight, MagnifyingGlass } from '@obiter/ui/icons'
 import type { CaseLawSummaryResponse } from '@obiter/contracts'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { JudgmentReaderTools } from './JudgmentReaderTools'
+import { judgmentSections } from './judgment-sections'
 import { FindCaseLawNotices } from '../components/search/FindCaseLawNotices'
 import { ContentFrame } from '../content-frame'
 import { PageScaffold } from '../page-scaffold'
@@ -46,6 +47,8 @@ export type { CaseLawDocumentResponse } from './case-law-document-query'
 
 export function CaseLawDocumentView({ caseId }: { caseId: string }) {
   const [caseQuery, setCaseQuery] = useState('')
+  const [section, setSection] = useState({ caseId, index: 0 })
+  const article = useRef<HTMLElement>(null)
   const query = useQuery(caseLawDocumentQueryOptions(caseId))
   const acts = useQuery(legislationActsQueryOptions())
 
@@ -107,11 +110,18 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
   ).filter((paragraph) => !isPdfPageMarker(paragraph.text))
   const trimmedCaseQuery = caseQuery.trim()
   const entries = paragraphs.map((paragraph, at) => ({ paragraph, at }))
-  const visibleParagraphs = trimmedCaseQuery
+  const matches = trimmedCaseQuery
     ? entries.filter(({ paragraph }) =>
         paragraph.text.toLowerCase().includes(trimmedCaseQuery.toLowerCase()),
       )
     : entries
+  const fullSections = judgmentSections(entries)
+  const sections = trimmedCaseQuery ? judgmentSections(matches) : fullSections
+  const index = Math.min(
+    section.caseId === caseId ? section.index : 0,
+    Math.max(0, sections.length - 1),
+  )
+  const visibleParagraphs = sections[index] ?? []
   const pages = placePages(response.pages, paragraphs)
   const heldLegislation = acts.data?.acts
     ? new Set(acts.data.acts.map((act) => act.identity))
@@ -125,6 +135,60 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
   const sourceName = sourceNameForUrl(data.sourceUrl)
   const judges = response.judges ?? []
   const summary = response.summary ?? null
+  const paragraphTargets = new Map(
+    entries
+      .filter(
+        ({ paragraph }) =>
+          owners.get(paragraph.paragraphNumber) === paragraph.id,
+      )
+      .map(({ paragraph, at }) => [`para-${paragraph.paragraphNumber}`, at]),
+  )
+  const targets = new Map([
+    ...(showParagraphNumbers ? paragraphTargets : []),
+    ...(pages ?? []).map((page) => [`page-${page.page}`, page.at] as const),
+    ...opinions.map((opinion) => [opinion.id, opinion.at] as const),
+  ])
+  function revealTarget(id: string) {
+    const at = targets.get(id)
+    if (at === undefined) return false
+    const targetIndex = fullSections.findIndex((entries) =>
+      entries.some((entry) => entry.at === at),
+    )
+    setCaseQuery('')
+    setSection({ caseId, index: targetIndex })
+    return true
+  }
+  function changeSection(index: number) {
+    setSection({ caseId, index })
+    const url = new URL(window.location.href)
+    url.hash = ''
+    window.history.replaceState(window.history.state, '', url.href)
+    article.current?.scrollIntoView?.({ block: 'start' })
+  }
+  const sectionControls =
+    sections.length > 1 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => changeSection(index - 1)}
+          disabled={index === 0}
+        >
+          Previous section
+        </Button>
+        <span className="text-meta text-muted" role="status">
+          Section {index + 1} of {sections.length}
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => changeSection(index + 1)}
+          disabled={index + 1 === sections.length}
+        >
+          Next section
+        </Button>
+      </div>
+    ) : null
 
   return (
     <PageScaffold
@@ -190,6 +254,7 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
             name={data.title}
             citation={data.neutralCitation}
             clearSearch={() => setCaseQuery('')}
+            revealTarget={revealTarget}
             searchControl={
               <>
                 <div className="flex flex-wrap items-end justify-between gap-3">
@@ -205,14 +270,17 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
                       name="case-search"
                       placeholder="Find text…"
                       value={caseQuery}
-                      onChange={(event) => setCaseQuery(event.target.value)}
+                      onChange={(event) => {
+                        setCaseQuery(event.target.value)
+                        setSection({ caseId, index: 0 })
+                      }}
                       className="w-56"
                     />
                   </div>
                   {trimmedCaseQuery ? (
                     <span className="text-meta text-muted tabular-nums">
-                      {visibleParagraphs.length}{' '}
-                      {visibleParagraphs.length === 1 ? 'match' : 'matches'}
+                      {matches.length}{' '}
+                      {matches.length === 1 ? 'match' : 'matches'}
                     </span>
                   ) : null}
                 </div>
@@ -220,38 +288,43 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
             }
           >
             {visibleParagraphs.length > 0 ? (
-              <article
-                role="document"
-                aria-label={data.title}
-                className="rounded-lg bg-paper px-8 py-10 font-serif text-paper-ink shadow-md md:px-12"
-              >
-                {data.cover && !trimmedCaseQuery ? (
-                  <JudgmentCover cover={data.cover} />
-                ) : null}
-                <div className="flex flex-col gap-2">
-                  {visibleParagraphs.map(({ paragraph, at }) => (
-                    <JudgmentEntry
-                      key={paragraph.id}
-                      paragraph={paragraph}
-                      sourceUrl={data.sourceUrl}
-                      previous={paragraphs[at - 1]}
-                      at={at}
-                      owner={
-                        owners.get(paragraph.paragraphNumber) === paragraph.id
-                      }
-                      showNumbers={showParagraphNumbers}
-                      showHeadings={!trimmedCaseQuery}
-                      opinionId={opinionIds.get(at)}
-                      courtText={courtParagraphText(paragraphs, at)}
-                      pages={pages}
-                      query={trimmedCaseQuery}
-                      name={data.title}
-                      citation={data.neutralCitation}
-                      heldLegislation={heldLegislation}
-                    />
-                  ))}
-                </div>
-              </article>
+              <>
+                {sectionControls}
+                <article
+                  ref={article}
+                  role="document"
+                  aria-label={data.title}
+                  className="rounded-lg bg-paper px-8 py-10 font-serif text-paper-ink shadow-md md:px-12"
+                >
+                  {data.cover && !trimmedCaseQuery && index === 0 ? (
+                    <JudgmentCover cover={data.cover} />
+                  ) : null}
+                  <div className="flex flex-col gap-2">
+                    {visibleParagraphs.map(({ paragraph, at }) => (
+                      <JudgmentEntry
+                        key={paragraph.id}
+                        paragraph={paragraph}
+                        sourceUrl={data.sourceUrl}
+                        previous={paragraphs[at - 1]}
+                        at={at}
+                        owner={
+                          owners.get(paragraph.paragraphNumber) === paragraph.id
+                        }
+                        showNumbers={showParagraphNumbers}
+                        showHeadings={!trimmedCaseQuery}
+                        opinionId={opinionIds.get(at)}
+                        courtText={courtParagraphText(paragraphs, at)}
+                        pages={pages}
+                        query={trimmedCaseQuery}
+                        name={data.title}
+                        citation={data.neutralCitation}
+                        heldLegislation={heldLegislation}
+                      />
+                    ))}
+                  </div>
+                </article>
+                {sectionControls}
+              </>
             ) : (
               <EmptyState
                 title={

@@ -1,5 +1,5 @@
 import { judgmentTarget } from './judgment-pages'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button, Input, useToast } from '@obiter/ui'
 import type { ReactNode } from 'react'
 import { readJudgmentSelection } from './judgment-selection'
@@ -12,27 +12,32 @@ export function JudgmentReaderTools({
   citation,
   clearSearch,
   searchControl,
+  revealTarget,
 }: {
   searchControl?: ReactNode
   children: ReactNode
   name: string
   citation: string | null
   clearSearch: () => void
+  revealTarget?: (id: string) => boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [number, setNumber] = useState('')
   const [error, setError] = useState('')
   const [quote, setQuote] = useState<Quote>(null)
   const { toast } = useToast()
-  function go(value: string) {
-    const paragraph = root.current?.querySelector<HTMLElement>(
-      `[id="${judgmentTarget(value)}"]`,
-    )
+  const [jump, setJump] = useState<{
+    id: string
+    value: string
+    writeHash: boolean
+  } | null>(null)
+  function go(id: string | null, value: string) {
+    const paragraph = root.current?.querySelector<HTMLElement>(`[id="${id}"]`)
     if (!paragraph) {
       setError(
         `No ${value.startsWith('p.') ? 'page' : 'paragraph'} ${value.replace(/^p\.\s*/, '')}`,
       )
-      return
+      return false
     }
     setError('')
     paragraph.scrollIntoView({ block: 'center' })
@@ -44,14 +49,26 @@ export function JudgmentReaderTools({
       ],
       { duration: 1600 },
     )
+    return true
   }
   useEffect(() => {
-    const hash = () => {
-      const match = /^#(para|page)-(\d+)$/.exec(window.location.hash)
-      if (match) go(`${match[1] === 'page' ? 'p. ' : ''}${match[2]}`)
-    }
-    hash()
-    window.addEventListener('hashchange', hash)
+    if (!jump) return
+    if (go(jump.id, jump.value) && jump.writeHash)
+      window.history.replaceState(window.history.state, '', `#${jump.id}`)
+  }, [jump])
+
+  const hash = useEffectEvent(() => {
+    const match = /^#((para|page|opinion)-(\d+))$/.exec(window.location.hash)
+    if (!match) return
+    const [, id, kind, number] = match
+    const value = kind === 'page' ? `p. ${number}` : number
+    if (revealTarget?.(id)) setJump({ id, value, writeHash: false })
+    else if (kind !== 'opinion') go(id, value)
+  })
+  useEffect(() => {
+    const handleHash = () => hash()
+    handleHash()
+    window.addEventListener('hashchange', handleHash)
     let active = true
     let revision = 0
     const selection = async () => {
@@ -65,7 +82,7 @@ export function JudgmentReaderTools({
     window.addEventListener('scroll', dismiss, true)
     return () => {
       active = false
-      window.removeEventListener('hashchange', hash)
+      window.removeEventListener('hashchange', handleHash)
       document.removeEventListener('selectionchange', selection)
       window.removeEventListener('scroll', dismiss, true)
     }
@@ -111,17 +128,13 @@ export function JudgmentReaderTools({
           onSubmit={(event) => {
             event.preventDefault()
             clearSearch()
-            requestAnimationFrame(() => {
-              go(number)
-              if (
-                root.current?.querySelector(`[id="${judgmentTarget(number)}"]`)
-              )
-                window.history.replaceState(
-                  null,
-                  '',
-                  `#${judgmentTarget(number)}`,
-                )
-            })
+            const id = judgmentTarget(number)
+            if (!id) {
+              go(null, number)
+              return
+            }
+            revealTarget?.(id)
+            setJump({ id, value: number, writeHash: true })
           }}
         >
           <label htmlFor="judgment-paragraph" className="text-meta text-muted">
