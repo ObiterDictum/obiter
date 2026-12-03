@@ -20,10 +20,15 @@ export const Route = createFileRoute('/cases/$caseId')({
         caseLawDocumentQueryOptions(params.caseId),
       ),
     )
-    const canonicalPath = createCanonicalCasePath(response.document)
+    const caseSlug = createCanonicalCasePath(response.document).replace(
+      /^\/case\//,
+      '',
+    )
 
     throw redirect({
-      href: location.hash ? `${canonicalPath}#${location.hash}` : canonicalPath,
+      to: '/case/$caseSlug',
+      params: { caseSlug },
+      hash: location.hash || undefined,
     })
   },
 })
