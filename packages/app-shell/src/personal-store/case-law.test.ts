@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { agentSessionRunSchema, type AgentSessionRun } from '@obiter/contracts'
 import {
+  caseLawEvidence,
   completedRun,
   documentEvidence,
   legislationEvidence,
   quotedClaim,
 } from '@obiter/contracts/agent-session-test-fixtures'
 import { restoreCaseLawQuotes, stripCaseLawQuotes } from './case-law'
+import { readJudgmentParagraph } from './judgment'
 
 const quote = 'the exclusion is void'
 
@@ -186,5 +188,60 @@ describe('case law quotations in the personal store', () => {
     )
     expect(restored.unresolved).toEqual([])
     expect(firstQuote(restored.run)).toBe(bracketed)
+  })
+
+  it('restores quotations across numbered subparagraphs with one judgment request', async () => {
+    const laterEvidence = {
+      ...caseLawEvidence,
+      evidenceId: 'case-law-1:p:8',
+      paragraphNumber: 8,
+    }
+    const exact = 'Two findings follow.\n(a) The exclusion is void.'
+    const collapsed = 'The appeal was dismissed.'
+    const claims = [
+      quotedClaim({
+        claimId: 'split',
+        evidenceId: caseLawEvidence.evidenceId,
+        text: exact,
+        quote: exact,
+      }),
+      quotedClaim({
+        claimId: 'summary',
+        evidenceId: laterEvidence.evidenceId,
+        text: collapsed,
+        quote: collapsed,
+      }),
+    ]
+    const run = agentSessionRunSchema.parse(
+      completedRun({
+        evidence: [caseLawEvidence, laterEvidence],
+        deliverables: [{ kind: 'prose', claims }],
+      }),
+    )
+    const fetchJudgment = spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        document: {
+          paragraphs: [
+            { paragraphNumber: 7, text: 'Two findings follow.' },
+            {
+              paragraphNumber: 7,
+              label: '(a)',
+              text: 'The exclusion is void.',
+            },
+            { paragraphNumber: 8, text: 'The appeal\nwas dismissed.' },
+          ],
+        },
+      }),
+    )
+    try {
+      const restored = await restoreCaseLawQuotes(
+        await stripCaseLawQuotes(run),
+        readJudgmentParagraph,
+      )
+      expect(restored).toEqual({ run, unresolved: [] })
+      expect(fetchJudgment).toHaveBeenCalledTimes(1)
+    } finally {
+      fetchJudgment.mockRestore()
+    }
   })
 })
