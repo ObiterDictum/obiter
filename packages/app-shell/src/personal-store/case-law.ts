@@ -108,12 +108,12 @@ export async function stripCaseLawQuotes(run: AgentSessionRun) {
       quoteLength: claim.quote.length,
       quoteSha256: await textHash(claim.quote),
     }
-    tokens.set(claim.quote, caseLawQuoteToken(reference))
+    tokens.set(claim.claimId, caseLawQuoteToken(reference))
   }
   if (tokens.size === 0) return run
   return mapClaims(run, (claim) => {
     if (claim.kind !== 'quoted') return claim
-    const token = tokens.get(claim.quote)
+    const token = tokens.get(claim.claimId)
     if (!token) return claim
     return {
       ...claim,
@@ -140,14 +140,28 @@ export async function restoreCaseLawQuotes(
 
   const resolved = new Map<string, string>()
   const unresolved = new Map<string, CaseLawQuoteReference>()
+  const paragraphs = new Map<string, Promise<string | null>>()
+  for (const { authorityId, paragraphNumber } of references) {
+    const key = JSON.stringify([authorityId, paragraphNumber])
+    if (!paragraphs.has(key))
+      paragraphs.set(
+        key,
+        readParagraph(authorityId, paragraphNumber).catch(() => null),
+      )
+  }
   for (const reference of references) {
     const token = caseLawQuoteToken(reference)
     if (resolved.has(token) || unresolved.has(token)) continue
-    const paragraph = await readParagraph(
-      reference.authorityId,
-      reference.paragraphNumber,
-    ).catch(() => null)
-    const quote = paragraph ? await locateQuote(paragraph, reference) : null
+    const paragraph = await paragraphs.get(
+      JSON.stringify([reference.authorityId, reference.paragraphNumber]),
+    )
+    const normalized = paragraph?.replace(/\s+/gu, ' ').trim()
+    const quote = paragraph
+      ? ((await locateQuote(paragraph, reference)) ??
+        (normalized && normalized !== paragraph
+          ? await locateQuote(normalized, reference)
+          : null))
+      : null
     if (quote === null) unresolved.set(token, reference)
     else resolved.set(token, quote)
   }

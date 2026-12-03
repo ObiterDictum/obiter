@@ -30,12 +30,29 @@ export function claimNumbers(
   return new Map(claims.map((claim, index) => [claim.claimId, index + 1]))
 }
 
-function ClaimBody({ claim }: { claim: AgentSessionClaim }) {
+function ClaimBody({
+  claim,
+  evidence,
+}: {
+  claim: AgentSessionClaim
+  evidence: CompletedRun['evidence']
+}) {
   if (claim.kind !== 'quoted') return claim.text
   const start = claim.text.indexOf(claim.quote)
   const withheld = readCaseLawQuoteToken(claim.quote)
   if (withheld) {
-    const quote = <WithheldQuote reference={withheld} />
+    const source = evidence.find(
+      (item) =>
+        (item.kind === 'case_law_paragraph' ||
+          item.kind === 'corpus_paragraph') &&
+        item.authorityId === withheld.authorityId &&
+        item.paragraphNumber === withheld.paragraphNumber,
+    )
+    const citation =
+      source && 'neutralCitation' in source
+        ? (source.neutralCitation ?? source.title)
+        : undefined
+    const quote = <WithheldQuote reference={withheld} citation={citation} />
     if (start === -1) return quote
     return (
       <>
@@ -105,7 +122,7 @@ function Claim({
           <span className="font-medium">Analysis: </span>
         ) : null}
         {reported ? <span className="font-medium">Reported: </span> : null}
-        <ClaimBody claim={claim} />
+        <ClaimBody claim={claim} evidence={run.evidence} />
         {citationIds.map((evidenceId) => {
           const index = run.evidence.findIndex(
             (item) => item.evidenceId === evidenceId,

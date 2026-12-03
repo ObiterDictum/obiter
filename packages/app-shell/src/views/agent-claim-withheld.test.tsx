@@ -92,14 +92,17 @@ describe('a stored answer with a quotation that cannot be loaded again', () => {
 
     expect(await screen.findByText(loaded)).toBeTruthy()
     const link = await screen.findByRole('link', {
-      name: 'case-law-1, paragraph 7',
+      name: '[2025] EWCA Civ 7, paragraph 7',
     })
     expect(link.getAttribute('href')).toBe('/cases/case-law-1#para-7')
-    expect(screen.getByRole('note').textContent).toContain('withheld')
+    expect(screen.getByRole('note').textContent).toContain(
+      'quotation unavailable',
+    )
     expect(
       screen.getByText('The Act also limits exclusion clauses.'),
     ).toBeTruthy()
     expect(container.textContent).not.toContain(lost)
     expect(container.textContent).not.toContain('[[case-law:')
+    expect(container.textContent).not.toContain('case-law-1')
   })
 })

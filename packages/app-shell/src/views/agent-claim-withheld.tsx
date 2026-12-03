@@ -3,8 +3,10 @@ import type { CaseLawQuoteReference } from '../personal-store/case-law'
 
 export function WithheldQuote({
   reference,
+  citation,
 }: {
   reference: CaseLawQuoteReference
+  citation?: string
 }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-1">
@@ -12,13 +14,12 @@ export function WithheldQuote({
         to="/cases/$caseId"
         params={{ caseId: reference.authorityId }}
         hash={`para-${reference.paragraphNumber}`}
-        className="text-accent underline-offset-2 hover:underline"
+        className="text-ink underline decoration-muted underline-offset-2"
       >
-        {reference.authorityId}, paragraph {reference.paragraphNumber}
+        {citation ?? 'Judgment'}, paragraph {reference.paragraphNumber}
       </Link>
       <span role="note" className="text-caption text-muted">
-        (quotation could not be loaded again, so it is withheld rather than
-        guessed)
+        (quotation unavailable)
       </span>
     </span>
   )
