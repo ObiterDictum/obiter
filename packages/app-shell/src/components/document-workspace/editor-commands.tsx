@@ -205,6 +205,7 @@ export function editorMenus(
             {
               id: 'save',
               label: 'Save',
+              host: 'quick-access',
               shortcut: ['primary', 'S'],
               disabled: !props.canSave,
               disabledReason: props.saveReason,

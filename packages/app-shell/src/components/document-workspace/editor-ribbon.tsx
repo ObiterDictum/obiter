@@ -137,7 +137,7 @@ export function EditorRibbon({
 
   if (layout === 'hidden') {
     return (
-      <div className="pointer-events-none fixed right-4 bottom-4 z-40">
+      <div className="pointer-events-none absolute right-4 bottom-4 z-40">
         <div className="pointer-events-auto rounded-full border border-line bg-raised p-1 shadow-lg">
           <EditorIconButton
             label="Show toolbar"
@@ -152,7 +152,7 @@ export function EditorRibbon({
 
   if (layout === 'floating') {
     return (
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4">
         <div
           data-floating-toolbar
           className="pointer-events-auto flex max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-raised px-2 py-1 shadow-lg"
