@@ -285,7 +285,11 @@ export function documentStructureToolbar({
     tableOfAuthoritiesUnavailable: legal.tableOfAuthoritiesUnavailable,
     tableOfAuthoritiesUpdateUnavailable:
       legal.tableOfAuthoritiesUpdateUnavailable,
-    crossReferenceUnavailable,
+    crossReferenceUnavailable:
+      crossReferenceUnavailable ??
+      (crossReferenceTargets.length === 0
+        ? 'There is no other paragraph to refer to yet'
+        : undefined),
     crossReferenceTargets,
     pageNumberUnavailable,
     footnoteUnavailable,

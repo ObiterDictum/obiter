@@ -11,8 +11,8 @@ import {
   CaretRight,
   Check,
   CheckCircle,
+  EyeSlash,
   FileDoc,
-  GridNine,
   Hash,
   Image,
   Info,
@@ -56,6 +56,7 @@ import type {
   DocumentReviewToolbar,
 } from './ribbon-types'
 import type { InsertRibbonProps } from './use-insert-ribbon'
+import type { ToolbarLayout } from './toolbar-layout'
 import type { PictureSizeControl } from './picture-size-toolbar'
 import { revealDocumentRedactionRuns } from './document-actions'
 
@@ -78,7 +79,7 @@ export type EditorCommand = {
   soon?: boolean | string
   stayOpen?: boolean
   opensSurface?: boolean
-  menuOnly?: boolean
+  hidden?: boolean
   host?: EditorCommandHost
   run?: () => void
 }
@@ -89,7 +90,6 @@ export type EditorMenuGroup = {
   label: string
   commands: EditorCommand[]
   select?: { label?: string; placeholder?: string }
-  dropdown?: { label: string; icon: ReactNode }
 }
 
 export type EditorMenu = {
@@ -170,6 +170,8 @@ export type EditorChromeActions = {
   openCrossReference: () => void
   openAuthority: () => void
   closeStory: () => void
+  toolbarLayout?: ToolbarLayout
+  onToolbarLayout?: (layout: ToolbarLayout) => void
 }
 
 export const EDITING_HINT = 'Requires an editable document.'
@@ -203,6 +205,7 @@ export function editorMenus(
             {
               id: 'save',
               label: 'Save',
+              host: 'quick-access',
               shortcut: ['primary', 'S'],
               disabled: !props.canSave,
               disabledReason: props.saveReason,
@@ -402,10 +405,6 @@ export function editorMenus(
         },
         {
           label: 'Tables and pictures',
-          dropdown: {
-            label: 'Table tools',
-            icon: <GridNine size={16} aria-hidden />,
-          },
           commands: [
             {
               id: 'table',
@@ -438,7 +437,7 @@ export function editorMenus(
             ).map(([label, type, position]) => ({
               id: type + (position ?? ''),
               label,
-              menuOnly: true,
+              hidden: !structure?.caretInTable,
               disabled:
                 !structure?.onTableStructure ||
                 Boolean(structure.tableStructureUnavailable),
@@ -562,16 +561,10 @@ export function editorMenus(
         },
         {
           label: 'Authorities',
-          dropdown: {
-            label: 'Authorities',
-            icon: <Scales size={16} aria-hidden />,
-          },
           commands: [
             {
               id: 'insert-authority',
-              stayOpen: true,
               opensSurface: true,
-              menuOnly: true,
               label: 'Insert authority',
               icon: <Scales size={16} aria-hidden />,
               run: actions.openAuthority,
@@ -580,7 +573,6 @@ export function editorMenus(
               id: 'table-of-authorities',
               label: 'Table of authorities',
               icon: <BookOpen size={16} aria-hidden />,
-              menuOnly: true,
               disabled:
                 !structure || Boolean(structure.tableOfAuthoritiesUnavailable),
               disabledReason: structure?.tableOfAuthoritiesUnavailable,
@@ -590,7 +582,6 @@ export function editorMenus(
               id: 'update-authorities',
               label: 'Update table of authorities',
               icon: <ArrowsClockwise size={16} aria-hidden />,
-              menuOnly: true,
               disabled:
                 !structure ||
                 Boolean(structure.tableOfAuthoritiesUpdateUnavailable),
@@ -601,7 +592,6 @@ export function editorMenus(
               id: 'mark-defined-term',
               label: 'Mark defined term',
               icon: <Tag size={16} aria-hidden />,
-              menuOnly: true,
               disabled: !structure || Boolean(structure.definedTermUnavailable),
               disabledReason: structure?.definedTermUnavailable,
               run: structure?.onMarkDefinedTerm,
@@ -610,11 +600,11 @@ export function editorMenus(
         },
         {
           label: 'Citation style',
-          select: { label: 'Citation style' },
           commands: citationStyles.map((style) => ({
             id: `citation-style-${style.value}`,
             label: style.label,
-            checked: props.citationStyle === style.value,
+            pressed: props.citationStyle === style.value,
+            stayOpen: true,
             disabled: props.onCitationStyle === undefined,
             disabledReason: 'Citation style is not available here.',
             run: () => props.onCitationStyle?.(style.value),
@@ -1065,6 +1055,41 @@ export function editorMenus(
               disabledReason: 'The document detail is not loaded.',
               stayOpen: true,
               run: props.onToggleInfo,
+            },
+          ],
+        },
+        {
+          label: 'Toolbar',
+          commands: [
+            {
+              id: 'toolbar-ribbon',
+              label: 'Toolbar at top',
+              icon: <AlignTop size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'ribbon',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('ribbon'),
+            },
+            {
+              id: 'toolbar-floating',
+              label: 'Floating toolbar',
+              icon: <AlignBottom size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'floating',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('floating'),
+            },
+            {
+              id: 'toolbar-hidden',
+              label: 'Hide toolbar',
+              icon: <EyeSlash size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'hidden',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('hidden'),
             },
           ],
         },

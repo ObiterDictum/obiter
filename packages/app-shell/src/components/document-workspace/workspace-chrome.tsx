@@ -20,7 +20,7 @@ export function WorkspaceShell({
       id="document-workspace"
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={`flex h-full min-h-0 flex-col bg-canvas${pane ? '' : ' min-h-[32rem]'}`}
+      className={`relative flex h-full min-h-0 flex-col bg-canvas${pane ? '' : ' min-h-[32rem]'}`}
     >
       {pane ? null : (
         <div className="sr-only">

@@ -13,19 +13,10 @@ async function openSurface(page: Page, surface: CommandSurface) {
     return
   }
   await openRibbonTab(page, surface.tab)
-  if (surface.group) await openRibbonGroup(page, surface.group)
 }
 
 async function openMenu(page: Page, label: string) {
   const target = TAB_OF_NAME[label] ?? label
-  if (target === 'File') {
-    const trigger = page.getByRole('button', { name: 'File', exact: true })
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-      await trigger.click()
-    }
-    await expect(page.getByRole('menu', { name: 'File' })).toBeVisible()
-    return
-  }
   const tab = ribbonTab(page, target)
   await tab.click()
   await expect(tab).toHaveAttribute('aria-selected', 'true')
@@ -48,7 +39,12 @@ function namePattern(name: string) {
 
 function control(page: Page, name: string) {
   const label = namePattern(name)
-  return page
+  const surface = SURFACE_OF_COMMAND[name]
+  const scope =
+    surface && surface.tab !== 'Font panel'
+      ? page.getByRole('toolbar', { name: 'Document toolbar' })
+      : page
+  return scope
     .getByRole('button', { name: label })
     .or(page.getByRole('menuitem', { name: label }))
     .or(page.getByRole('menuitemcheckbox', { name: label }))
@@ -75,37 +71,16 @@ export async function openRibbonTab(page: Page, name: string) {
   await openMenu(page, name)
 }
 
-async function openRibbonGroup(page: Page, group: string) {
-  const trigger = page.getByRole('button', { name: group, exact: true })
-  const menu = page.getByRole('menu', { name: group })
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-      await trigger.click()
-    }
-    const open = await expect(menu)
-      .toBeVisible({ timeout: 2_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (open) return
-  }
-  throw new Error(`could not open the ${group} ribbon group`)
-}
-
 async function showing(page: Page, name: string) {
   return (await target(page, name)).isVisible().catch(() => false)
 }
 
 async function target(page: Page, name: string) {
-  if (surfaceOf(name).tab === 'File') {
-    await openMenu(page, 'File')
-    return popupItem(page, 'File', name)
-  }
   return control(page, name)
 }
 
 export async function ribbonCommand(page: Page, name: string) {
   const surface = surfaceOf(name)
-  if (surface.tab === 'File') return target(page, name)
   if (!(await showing(page, name))) {
     await openSurface(page, surface)
   }
@@ -114,16 +89,15 @@ export async function ribbonCommand(page: Page, name: string) {
 
 export async function runCommand(page: Page, name: string) {
   const surface = surfaceOf(name)
-  if (surface.tab === 'File') {
-    const clicked = await clickMenuItem(page, surface, name)
-    if (!clicked) throw new Error(`could not run ${name} from the File menu`)
-    return
-  }
-  if (!surface.group && (await showing(page, name))) {
+  if (await showing(page, name)) {
     await control(page, name).click({ timeout: 5_000 })
     return
   }
-  if (surface.tab === 'Font panel' || surface.tab === 'Quick access') {
+  if (
+    surface.tab === 'Font panel' ||
+    surface.tab === 'Quick access' ||
+    surface.tab === 'File'
+  ) {
     await openSurface(page, surface)
     await control(page, name).click({ timeout: 5_000 })
     return
@@ -213,27 +187,13 @@ async function clickMenuItem(
 ) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await openSurface(page, surface)
-    const target =
-      surface.tab === 'File'
-        ? popupItem(page, 'File', command)
-        : control(page, command)
-    const clicked = await target
+    const clicked = await control(page, command)
       .click({ timeout: 5_000 })
       .then(() => true)
       .catch(() => false)
     if (clicked) return true
   }
   return false
-}
-
-function popupItem(page: Page, menu: string, name: string) {
-  const popup = page.getByRole('menu', { name: menu })
-  const label = namePattern(name)
-  return popup
-    .getByRole('menuitem', { name: label })
-    .or(popup.getByRole('menuitemcheckbox', { name: label }))
-    .or(popup.getByRole('menuitemradio', { name: label }))
-    .first()
 }
 
 export async function choose(page: Page, controlName: string, option: string) {

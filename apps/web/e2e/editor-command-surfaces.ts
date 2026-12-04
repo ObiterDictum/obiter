@@ -8,7 +8,7 @@ type Surface =
   | 'Font panel'
   | 'Quick access'
 
-export type CommandSurface = { tab: Surface; group?: string }
+export type CommandSurface = { tab: Surface }
 
 export const TAB_OF_NAME: Record<string, string> = {
   Home: 'Format',
@@ -24,7 +24,8 @@ export const TAB_OF_NAME: Record<string, string> = {
 
 export const SURFACE_OF_COMMAND: Record<string, CommandSurface> = {
   Save: { tab: 'Quick access' },
-  'Citation style': { tab: 'Insert' },
+  OSCOLA: { tab: 'Insert' },
+  'House style': { tab: 'Insert' },
   Undo: { tab: 'Quick access' },
   Redo: { tab: 'Quick access' },
   'Document information': { tab: 'View' },
@@ -42,13 +43,13 @@ export const SURFACE_OF_COMMAND: Record<string, CommandSurface> = {
   'Page break': { tab: 'Insert' },
   'Section break': { tab: 'Insert' },
   'Insert table': { tab: 'Insert' },
-  'Insert row above': { tab: 'Insert', group: 'Table tools' },
-  'Insert row below': { tab: 'Insert', group: 'Table tools' },
-  'Insert column left': { tab: 'Insert', group: 'Table tools' },
-  'Insert column right': { tab: 'Insert', group: 'Table tools' },
-  'Delete row': { tab: 'Insert', group: 'Table tools' },
-  'Delete column': { tab: 'Insert', group: 'Table tools' },
-  'Delete table': { tab: 'Insert', group: 'Table tools' },
+  'Insert row above': { tab: 'Insert' },
+  'Insert row below': { tab: 'Insert' },
+  'Insert column left': { tab: 'Insert' },
+  'Insert column right': { tab: 'Insert' },
+  'Delete row': { tab: 'Insert' },
+  'Delete column': { tab: 'Insert' },
+  'Delete table': { tab: 'Insert' },
   Link: { tab: 'Insert' },
   'Cross-reference': { tab: 'Insert' },
   Footnote: { tab: 'Insert' },
@@ -57,10 +58,10 @@ export const SURFACE_OF_COMMAND: Record<string, CommandSurface> = {
   'Close header': { tab: 'Insert' },
   'Page number': { tab: 'Insert' },
   'Table of contents': { tab: 'Insert' },
-  'Insert authority': { tab: 'Insert', group: 'Authorities' },
-  'Table of authorities': { tab: 'Insert', group: 'Authorities' },
-  'Update table of authorities': { tab: 'Insert', group: 'Authorities' },
-  'Mark defined term': { tab: 'Insert', group: 'Authorities' },
+  'Insert authority': { tab: 'Insert' },
+  'Table of authorities': { tab: 'Insert' },
+  'Update table of authorities': { tab: 'Insert' },
+  'Mark defined term': { tab: 'Insert' },
   Bold: { tab: 'Format' },
   'Track changes': { tab: 'Review' },
   'Accept change': { tab: 'Review' },

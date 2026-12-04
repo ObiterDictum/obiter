@@ -65,7 +65,7 @@ describe('DocxWorkspace chrome', () => {
     for (const name of ['Edit', 'Insert', 'Format', 'Review', 'View']) {
       expect(within(tabs).getByRole('tab', { name })).toBeTruthy()
     }
-    expect(screen.getByRole('button', { name: 'File' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'File' })).toBeTruthy()
     expect(desk?.querySelector('[role="tablist"]')).toBeNull()
     expect(desk?.contains(tabs)).toBe(false)
   })

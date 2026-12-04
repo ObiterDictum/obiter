@@ -100,11 +100,6 @@ function selectTab(label: string) {
   if (tab.getAttribute('aria-selected') !== 'true') fireEvent.click(tab)
 }
 
-function openFileMenu() {
-  if (screen.queryByRole('menu', { name: 'File' })) return
-  fireEvent.click(screen.getByRole('button', { name: 'File' }))
-}
-
 export function formattingPanelOpen() {
   return screen.queryByRole('dialog', { name: FORMATTING_PANEL }) !== null
 }
@@ -115,22 +110,8 @@ export function openFormattingPanel() {
   fireEvent.click(screen.getByRole('button', { name: FORMATTING_PANEL }))
 }
 
-function openRibbonGroupMenus(name: string | RegExp) {
-  const triggers = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '[role="tabpanel"] [aria-haspopup="menu"]',
-    ),
-  )
-  for (const trigger of triggers) {
-    if (trigger.getAttribute('aria-expanded') === 'true') continue
-    fireEvent.click(trigger)
-    if (visibleCommand(name)) return
-  }
-}
-
 function openSurface(surface: CommandHome) {
   if (surface === 'formatting') openFormattingPanel()
-  else if (surface === 'File') openFileMenu()
   else selectTab(surface)
 }
 
@@ -160,7 +141,6 @@ export function command(name: string | RegExp): HTMLElement {
       if (visibleCommand(name)) break
     }
   }
-  if (!visibleCommand(name)) openRibbonGroupMenus(name)
   const found = visibleCommand(name) ?? queryCommands(name)[0]
   if (!found) throw new Error(`no command ${String(name)}`)
   return found
@@ -206,7 +186,7 @@ const TAB_OF_NAME = {
 
 export function openRibbonTab(name: keyof typeof TAB_OF_NAME | 'File') {
   if (name === 'File') {
-    openFileMenu()
+    selectTab('File')
     return
   }
   if (name === 'Home' || name === 'Layout') {

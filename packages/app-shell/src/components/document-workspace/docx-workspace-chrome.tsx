@@ -18,6 +18,7 @@ import { documentClipboardToolbar } from './use-workspace-clipboard'
 import { changeReviewToolbar } from './change-review-toolbar'
 import { editorMenus } from './editor-commands'
 import { EditorRibbon } from './editor-ribbon'
+import { useToolbarLayout } from './toolbar-layout'
 import { EditorFindBar } from './editor-find-bar'
 import { EditorCommandPalette } from './editor-command-palette'
 import { EditorFormattingPanel } from './editor-formatting-panel'
@@ -138,7 +139,10 @@ function DocxWorkspaceChromeInner({
       document.querySelector<HTMLElement>('[data-editor-toolbar]'),
     ),
   )
+  const [toolbarLayout, setToolbarLayout] = useToolbarLayout()
   const actions = {
+    toolbarLayout,
+    onToolbarLayout: setToolbarLayout,
     openFormatting: openToolbarFormatting,
     openFind: () => setFindOpen(true),
     openPalette: () => setPaletteOpen(true),
@@ -162,7 +166,13 @@ function DocxWorkspaceChromeInner({
   const openPalette = useLatestCallback(() => setPaletteOpen(true))
   return (
     <WorkspaceRibbon>
-      <EditorRibbon menus={menus} props={menued} onOpenPalette={openPalette} />
+      <EditorRibbon
+        menus={menus}
+        props={menued}
+        onOpenPalette={openPalette}
+        layout={toolbarLayout}
+        onLayout={setToolbarLayout}
+      />
       {citation.text === null ? null : (
         <PendingCitationBar
           citation={citation.text}

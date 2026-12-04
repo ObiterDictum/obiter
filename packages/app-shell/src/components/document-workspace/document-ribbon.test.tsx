@@ -38,6 +38,7 @@ function stubPlatform(platform: string, userAgent: string) {
 
 afterEach(() => {
   stubPlatform(DEFAULT_PLATFORM, DEFAULT_USER_AGENT)
+  window.localStorage.removeItem('obiter.editor.toolbar-layout')
 })
 
 function mountDocument() {
@@ -62,7 +63,7 @@ describe('ribbon tabs', () => {
 
     expect(
       tabs().map((element) => element.getAttribute('aria-selected')),
-    ).toEqual(['false', 'false', 'true', 'false', 'false'])
+    ).toEqual(['false', 'false', 'false', 'true', 'false', 'false'])
     expect(screen.getByRole('tabpanel', { name: 'Format' })).toBeTruthy()
   })
 
@@ -90,9 +91,9 @@ describe('ribbon tabs', () => {
     expect(document.activeElement).toBe(tab('View'))
 
     fireEvent.keyDown(tab('View'), { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(tab('Edit'))
+    expect(document.activeElement).toBe(tab('File'))
 
-    fireEvent.keyDown(tab('Edit'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(tab('File'), { key: 'ArrowLeft' })
     expect(document.activeElement).toBe(tab('View'))
   })
 
@@ -102,6 +103,7 @@ describe('ribbon tabs', () => {
     fireEvent.click(tab('View'))
 
     expect(tabs().map((element) => element.getAttribute('tabindex'))).toEqual([
+      '-1',
       '-1',
       '-1',
       '-1',
@@ -121,15 +123,46 @@ describe('ribbon tabs', () => {
     }
   })
 
-  it('keeps the File menu as a menu of document commands, not a ribbon tab', () => {
+  it('shows File as a ribbon tab like the others', () => {
     mountDocument()
 
-    expect(screen.queryByRole('tab', { name: 'File' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'File' }))
+    fireEvent.click(tab('File'))
 
-    const menu = screen.getByRole('menu', { name: 'File' })
-    expect(within(menu).getByRole('menuitem', { name: 'Print' })).toBeTruthy()
-    expect(within(menu).getByRole('menuitem', { name: 'Export' })).toBeTruthy()
+    const panel = screen.getByRole('tabpanel', { name: 'File' })
+    expect(within(panel).getByRole('button', { name: 'Print' })).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Export' })).toBeTruthy()
+    expect(screen.queryByRole('menu', { name: 'File' })).toBeNull()
+  })
+
+  it('floats the toolbar at the bottom, hides it and brings it back', () => {
+    mountDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Float toolbar' }))
+
+    const floating = document.querySelector<HTMLElement>(
+      '[data-floating-toolbar]',
+    )
+    expect(floating?.querySelector('[role="toolbar"]')).toBeTruthy()
+    expect(within(floating!).getByRole('tab', { name: 'Format' })).toBeTruthy()
+    expect(floating?.querySelector('[aria-haspopup="menu"]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy()
+    expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
+      'floating',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide toolbar' }))
+    expect(
+      screen.queryByRole('toolbar', { name: 'Document toolbar' }),
+    ).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show toolbar' }))
+    expect(document.querySelector('[data-floating-toolbar]')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dock toolbar at top' }))
+    expect(document.querySelector('[data-floating-toolbar]')).toBeNull()
+    expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
+      'ribbon',
+    )
   })
 })
 
@@ -203,10 +236,8 @@ describe('ribbon commands', () => {
       fireEvent.click(tab(name))
       collectRibbon()
     }
-    fireEvent.click(screen.getByRole('button', { name: 'File' }))
-    const fileMenu = screen.getByRole('menu', { name: 'File' })
-    collect(fileMenu)
-    fireEvent.keyDown(fileMenu, { key: 'Escape' })
+    fireEvent.click(tab('File'))
+    collectRibbon()
     fireEvent.click(tab('Format'))
     fireEvent.click(
       screen.getByRole('button', { name: 'Font, paragraph and page' }),
@@ -289,8 +320,8 @@ describe('ribbon platform shortcuts', () => {
   })
 })
 
-describe('ribbon collapsed groups', () => {
-  it('keeps every table structure command in the Table tools menu', () => {
+describe('ribbon groups without dropdowns', () => {
+  it('shows table structure commands only while the cursor is in a table', () => {
     mountDocument()
     fireEvent.click(tab('Insert'))
 
@@ -298,64 +329,27 @@ describe('ribbon collapsed groups', () => {
     expect(
       within(panel).getByRole('button', { name: 'Insert table' }),
     ).toBeTruthy()
-
-    fireEvent.click(within(panel).getByRole('button', { name: 'Table tools' }))
-    const menu = screen.getByRole('menu', { name: 'Table tools' })
     expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
-      'Insert row above',
-      'Insert row below',
-      'Insert column left',
-      'Insert column right',
-      'Delete row',
-      'Delete column',
-      'Delete table',
-    ])
+      within(panel).queryByRole('button', { name: 'Insert row above' }),
+    ).toBeNull()
+    expect(panel.querySelector('[aria-haspopup="menu"]')).toBeNull()
   })
 
-  it('keeps the reason a collapsed command is unavailable on its menu item', () => {
+  it('puts the authorities commands and citation styles in the ribbon', () => {
     mountDocument()
     fireEvent.click(tab('Insert'))
-    fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Insert' })).getByRole(
-        'button',
-        { name: 'Table tools' },
-      ),
-    )
 
-    const menu = screen.getByRole('menu', { name: 'Table tools' })
-    const insertRow = within(menu).getByRole('menuitem', {
-      name: 'Insert row above',
-    })
-    expect(commandDisabled(insertRow)).toBe(true)
-    expect(
-      within(insertRow).getByText('Place the cursor in a table cell'),
-    ).toBeTruthy()
-  })
-
-  it('keeps the authorities commands in the Authorities menu', () => {
-    mountDocument()
-    fireEvent.click(tab('Insert'))
-    fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Insert' })).getByRole(
-        'button',
-        { name: 'Authorities' },
-      ),
-    )
-
-    const menu = screen.getByRole('menu', { name: 'Authorities' })
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
+    const panel = screen.getByRole('tabpanel', { name: 'Insert' })
+    for (const name of [
       'Insert authority',
       'Table of authorities',
       'Update table of authorities',
       'Mark defined term',
-    ])
+      'OSCOLA',
+      'House style',
+    ]) {
+      expect(within(panel).getByRole('button', { name })).toBeTruthy()
+    }
+    expect(within(panel).queryByRole('combobox')).toBeNull()
   })
 })
