@@ -79,7 +79,7 @@ export type EditorCommand = {
   soon?: boolean | string
   stayOpen?: boolean
   opensSurface?: boolean
-  contextual?: boolean
+  hidden?: boolean
   host?: EditorCommandHost
   run?: () => void
 }
@@ -436,7 +436,7 @@ export function editorMenus(
             ).map(([label, type, position]) => ({
               id: type + (position ?? ''),
               label,
-              contextual: true,
+              hidden: !structure?.caretInTable,
               disabled:
                 !structure?.onTableStructure ||
                 Boolean(structure.tableStructureUnavailable),

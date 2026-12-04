@@ -39,7 +39,12 @@ function namePattern(name: string) {
 
 function control(page: Page, name: string) {
   const label = namePattern(name)
-  return page
+  const surface = SURFACE_OF_COMMAND[name]
+  const scope =
+    surface && surface.tab !== 'Font panel'
+      ? page.getByRole('toolbar', { name: 'Document toolbar' })
+      : page
+  return scope
     .getByRole('button', { name: label })
     .or(page.getByRole('menuitem', { name: label }))
     .or(page.getByRole('menuitemcheckbox', { name: label }))

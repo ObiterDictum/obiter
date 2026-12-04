@@ -189,6 +189,7 @@ export function useInsertRibbon(
       setBreaks: drafts.setBreaks,
     }),
     structure: {
+      caretInTable: Boolean(paragraphId && cellParagraphIds.has(paragraphId)),
       tableStructureUnavailable: trackChanges
         ? 'Table structure changes are not recorded as tracked changes'
         : !paragraphId || !cellParagraphIds.has(paragraphId)

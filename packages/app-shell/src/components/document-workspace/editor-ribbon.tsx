@@ -189,29 +189,30 @@ export function EditorRibbon({
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1">
-      {tabList}
-      <ToolbarDivider />
+    <div className="shrink-0 border-b border-line bg-surface">
+      <div className="flex items-center gap-2 px-3 pt-1">
+        {tabList}
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          {onLayout ? (
+            <EditorIconButton
+              label="Float toolbar"
+              hint="Float the toolbar at the bottom of the page"
+              onClick={() => changeLayout('floating')}
+              icon={<AlignBottom size={16} aria-hidden />}
+            />
+          ) : null}
+          <AllCommands onOpenPalette={onOpenPalette} />
+        </div>
+      </div>
       <div
         data-editor-toolbar
         role="toolbar"
         aria-label="Document toolbar"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        className="flex min-w-0 items-center gap-1 overflow-x-auto px-3 py-1"
       >
         <RibbonQuickAccess props={props} />
         <ToolbarDivider />
         {panel}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {onLayout ? (
-          <EditorIconButton
-            label="Float toolbar"
-            hint="Float the toolbar at the bottom of the page"
-            onClick={() => changeLayout('floating')}
-            icon={<AlignBottom size={16} aria-hidden />}
-          />
-        ) : null}
-        <AllCommands onOpenPalette={onOpenPalette} />
       </div>
     </div>
   )
@@ -310,8 +311,7 @@ function ToolbarDivider() {
 
 function RibbonGroup({ group }: { group: EditorMenuGroup }) {
   const commands = group.commands.filter(
-    (command) =>
-      command.host === undefined && !(command.contextual && command.disabled),
+    (command) => command.host === undefined && !command.hidden,
   )
   const selected = commands.filter((command) => command.checked !== undefined)
   const buttons = commands.filter((command) => command.checked === undefined)

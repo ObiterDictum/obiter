@@ -93,6 +93,7 @@ export type DocumentClipboardToolbar = {
 
 export type DocumentStructureToolbar = {
   tableStructureUnavailable?: string
+  caretInTable?: boolean
   onTableStructure?: (
     operation: import('@obiter/ooxml').TableStructureOperation,
   ) => void
