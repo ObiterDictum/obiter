@@ -70,3 +70,15 @@ it('falls back to fixed-size sections without page data', () => {
   expect(sections).toHaveLength(1)
   expect(sectionLabel(sections[0])).toBeUndefined()
 })
+
+it('counts the pages before the first marker when the page map starts late', () => {
+  const pages = placePages(
+    [
+      { page: 3, paragraphNumber: 3, offset: 0 },
+      { page: 4, paragraphNumber: 5, offset: 0 },
+    ],
+    paragraphs,
+  )
+  const sections = judgmentPageSections(entries, pages)
+  expect(sections.map(sectionLabel)).toEqual(['Pages 1–3', 'Page 4'])
+})

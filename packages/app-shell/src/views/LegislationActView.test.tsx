@@ -13,6 +13,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { ToastProvider } from '@obiter/ui'
@@ -341,6 +342,32 @@ describe('LegislationActView', () => {
       screen.getByRole('navigation', { name: 'Act contents' }),
     ).getByRole('link', { name: /s\. 55/ })
     expect(active.getAttribute('aria-current')).toBe('location')
+  })
+
+  it('scrolls to a section chosen from the contents after the Act has loaded', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: 0 } },
+    })
+    const tree = (hash: string) => (
+      <ToastProvider>
+        <QueryClientProvider client={client}>
+          <Suspense fallback={<div>Loading</div>}>
+            <LegislationActView identity={identity} hash={hash} />
+          </Suspense>
+        </QueryClientProvider>
+      </ToastProvider>
+    )
+    const view = render(tree(''))
+    await screen.findByText('Wording of s. 5')
+    scrollIntoView.mockClear()
+
+    view.rerender(tree('section-5'))
+
+    const heading = await screen.findByRole('heading', {
+      name: 's. 5 · Section heading 5',
+    })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
   })
 
   it('reports a failed text request while keeping Act provenance and contents', async () => {
