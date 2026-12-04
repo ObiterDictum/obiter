@@ -13,7 +13,6 @@ import {
   CheckCircle,
   EyeSlash,
   FileDoc,
-  GridNine,
   Hash,
   Image,
   Info,
@@ -80,7 +79,7 @@ export type EditorCommand = {
   soon?: boolean | string
   stayOpen?: boolean
   opensSurface?: boolean
-  menuOnly?: boolean
+  contextual?: boolean
   host?: EditorCommandHost
   run?: () => void
 }
@@ -91,7 +90,6 @@ export type EditorMenuGroup = {
   label: string
   commands: EditorCommand[]
   select?: { label?: string; placeholder?: string }
-  dropdown?: { label: string; icon: ReactNode }
 }
 
 export type EditorMenu = {
@@ -406,10 +404,6 @@ export function editorMenus(
         },
         {
           label: 'Tables and pictures',
-          dropdown: {
-            label: 'Table tools',
-            icon: <GridNine size={16} aria-hidden />,
-          },
           commands: [
             {
               id: 'table',
@@ -442,7 +436,7 @@ export function editorMenus(
             ).map(([label, type, position]) => ({
               id: type + (position ?? ''),
               label,
-              menuOnly: true,
+              contextual: true,
               disabled:
                 !structure?.onTableStructure ||
                 Boolean(structure.tableStructureUnavailable),
@@ -566,16 +560,10 @@ export function editorMenus(
         },
         {
           label: 'Authorities',
-          dropdown: {
-            label: 'Authorities',
-            icon: <Scales size={16} aria-hidden />,
-          },
           commands: [
             {
               id: 'insert-authority',
-              stayOpen: true,
               opensSurface: true,
-              menuOnly: true,
               label: 'Insert authority',
               icon: <Scales size={16} aria-hidden />,
               run: actions.openAuthority,
@@ -584,7 +572,6 @@ export function editorMenus(
               id: 'table-of-authorities',
               label: 'Table of authorities',
               icon: <BookOpen size={16} aria-hidden />,
-              menuOnly: true,
               disabled:
                 !structure || Boolean(structure.tableOfAuthoritiesUnavailable),
               disabledReason: structure?.tableOfAuthoritiesUnavailable,
@@ -594,7 +581,6 @@ export function editorMenus(
               id: 'update-authorities',
               label: 'Update table of authorities',
               icon: <ArrowsClockwise size={16} aria-hidden />,
-              menuOnly: true,
               disabled:
                 !structure ||
                 Boolean(structure.tableOfAuthoritiesUpdateUnavailable),
@@ -605,7 +591,6 @@ export function editorMenus(
               id: 'mark-defined-term',
               label: 'Mark defined term',
               icon: <Tag size={16} aria-hidden />,
-              menuOnly: true,
               disabled: !structure || Boolean(structure.definedTermUnavailable),
               disabledReason: structure?.definedTermUnavailable,
               run: structure?.onMarkDefinedTerm,
@@ -614,11 +599,11 @@ export function editorMenus(
         },
         {
           label: 'Citation style',
-          select: { label: 'Citation style' },
           commands: citationStyles.map((style) => ({
             id: `citation-style-${style.value}`,
             label: style.label,
-            checked: props.citationStyle === style.value,
+            pressed: props.citationStyle === style.value,
+            stayOpen: true,
             disabled: props.onCitationStyle === undefined,
             disabledReason: 'Citation style is not available here.',
             run: () => props.onCitationStyle?.(style.value),

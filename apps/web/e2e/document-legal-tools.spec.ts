@@ -4,9 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  choose,
   documentPanelTab,
-  fieldValue,
   openFormatting,
   ribbonCommand,
   runCommand,
@@ -98,7 +96,7 @@ test('references ribbon legal tools paint, validate, save and persist', async ({
 
   await expect(await ribbonCommand(page, 'Mark defined term')).toBeDisabled()
 
-  await choose(page, 'Citation style', 'House style')
+  await runCommand(page, 'House style')
 
   const caretParagraph = page.locator('[data-paragraph-id]').nth(1)
   await caretParagraph.click()
@@ -157,8 +155,9 @@ test('references ribbon legal tools paint, validate, save and persist', async ({
   await expect(page.locator('[data-paragraph-id]').first()).toBeVisible({
     timeout: 30_000,
   })
-  await expect(await fieldValue(page, 'Citation style')).toHaveText(
-    'House style',
+  await expect(await ribbonCommand(page, 'House style')).toHaveAttribute(
+    'aria-pressed',
+    'true',
   )
   await reviewCommand(page, 'Check defined terms')
   await expect(checksPanel(page)).toContainText('in the', {

@@ -1,18 +1,5 @@
-import {
-  Fragment,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react'
-import {
-  KeyboardHint,
-  Menu,
-  MenuContent,
-  MenuRadioGroup,
-  MenuTrigger,
-  cn,
-} from '@obiter/ui'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { KeyboardHint, cn } from '@obiter/ui'
 import {
   AlignBottom,
   AlignTop,
@@ -30,7 +17,6 @@ import {
 } from '../../keyboard-platform'
 import {
   EditorIconButton,
-  EditorMenuItem,
   EditorSelect,
   EditorTextButton,
 } from './editor-controls'
@@ -104,6 +90,38 @@ export function EditorRibbon({
     selectTab(target.id, true)
   }
 
+  const tabList = (
+    <div
+      role="tablist"
+      aria-label="Ribbon tabs"
+      className="flex shrink-0 items-center gap-0.5"
+      onKeyDown={onTabKeyDown}
+    >
+      {menus.map((menu) => {
+        const selected = menu.id === active?.id
+        return (
+          <button
+            key={menu.id}
+            ref={(node) => {
+              if (node) tabRefs.current.set(menu.id, node)
+              else tabRefs.current.delete(menu.id)
+            }}
+            type="button"
+            role="tab"
+            id={tabId(menu.id)}
+            aria-selected={selected}
+            aria-controls={panelId(menu.id)}
+            tabIndex={selected ? 0 : -1}
+            className={tabClassName(selected)}
+            onClick={(event) => selectTab(menu.id, event.detail === 0)}
+          >
+            {menu.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   const panel = active ? (
     <div
       role="tabpanel"
@@ -139,11 +157,7 @@ export function EditorRibbon({
           data-floating-toolbar
           className="pointer-events-auto flex max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-raised px-2 py-1 shadow-lg"
         >
-          <TabPicker
-            menus={menus}
-            active={active}
-            onSelect={(id) => selectTab(id, false)}
-          />
+          {tabList}
           <ToolbarDivider />
           <div
             data-editor-toolbar
@@ -176,35 +190,7 @@ export function EditorRibbon({
 
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1">
-      <div
-        role="tablist"
-        aria-label="Ribbon tabs"
-        className="flex shrink-0 items-center gap-0.5"
-        onKeyDown={onTabKeyDown}
-      >
-        {menus.map((menu) => {
-          const selected = menu.id === active?.id
-          return (
-            <button
-              key={menu.id}
-              ref={(node) => {
-                if (node) tabRefs.current.set(menu.id, node)
-                else tabRefs.current.delete(menu.id)
-              }}
-              type="button"
-              role="tab"
-              id={tabId(menu.id)}
-              aria-selected={selected}
-              aria-controls={panelId(menu.id)}
-              tabIndex={selected ? 0 : -1}
-              className={tabClassName(selected)}
-              onClick={(event) => selectTab(menu.id, event.detail === 0)}
-            >
-              {menu.label}
-            </button>
-          )
-        })}
-      </div>
+      {tabList}
       <ToolbarDivider />
       <div
         data-editor-toolbar
@@ -228,46 +214,6 @@ export function EditorRibbon({
         <AllCommands onOpenPalette={onOpenPalette} />
       </div>
     </div>
-  )
-}
-
-function TabPicker({
-  menus,
-  active,
-  onSelect,
-}: {
-  menus: readonly EditorMenu[]
-  active: EditorMenu | undefined
-  onSelect: (id: EditorMenuId) => void
-}) {
-  return (
-    <Menu modal={false}>
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            aria-label={`Toolbar tab: ${active?.label ?? ''}`}
-            className={cn(tabClassName(false), 'gap-1 text-ink')}
-          />
-        }
-      >
-        {active?.label}
-        <CaretUp size={10} aria-hidden />
-      </MenuTrigger>
-      <MenuContent align="start" aria-label="Toolbar tabs" className="w-44 p-1">
-        <MenuRadioGroup value={active?.label ?? null}>
-          {menus.map((menu) => (
-            <EditorMenuItem
-              key={menu.id}
-              kind="radio"
-              label={menu.label}
-              checked={menu.id === active?.id}
-              onSelect={() => onSelect(menu.id)}
-            />
-          ))}
-        </MenuRadioGroup>
-      </MenuContent>
-    </Menu>
   )
 }
 
@@ -364,16 +310,12 @@ function ToolbarDivider() {
 
 function RibbonGroup({ group }: { group: EditorMenuGroup }) {
   const commands = group.commands.filter(
-    (command) => command.host === undefined,
+    (command) =>
+      command.host === undefined && !(command.contextual && command.disabled),
   )
   const selected = commands.filter((command) => command.checked !== undefined)
-  const buttons = commands.filter(
-    (command) => command.checked === undefined && !command.menuOnly,
-  )
-  const menuCommands = group.dropdown
-    ? commands.filter((command) => command.menuOnly)
-    : []
-  if (!group.dropdown && !group.select && buttons.length === 0) return null
+  const buttons = commands.filter((command) => command.checked === undefined)
+  if (!group.select && buttons.length === 0) return null
   return (
     <div
       role="group"
@@ -405,69 +347,8 @@ function RibbonGroup({ group }: { group: EditorMenuGroup }) {
         {buttons.map((command) => (
           <RibbonCommand key={command.id} command={command} />
         ))}
-        {group.dropdown ? (
-          <RibbonGroupMenu
-            label={group.dropdown.label}
-            icon={group.dropdown.icon}
-            commands={menuCommands}
-          />
-        ) : null}
       </div>
     </div>
-  )
-}
-
-function useCaretRefocus() {
-  const refocusAfterClose = useRef(false)
-  return {
-    onCommand: (command: EditorCommand) => {
-      refocusAfterClose.current = !command.stayOpen && !command.opensSurface
-    },
-    onOpenChangeComplete: (open: boolean) => {
-      if (open || !refocusAfterClose.current) return
-      refocusAfterClose.current = false
-      refocusCaret()
-    },
-  }
-}
-
-function RibbonGroupMenu({
-  label,
-  icon,
-  commands,
-}: {
-  label: string
-  icon: ReactNode
-  commands: readonly EditorCommand[]
-}) {
-  const refocus = useCaretRefocus()
-  return (
-    <Menu modal={false} onOpenChangeComplete={refocus.onOpenChangeComplete}>
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            className={cn(
-              'inline-flex h-7 items-center gap-0.5 rounded-sm px-1.5 text-muted transition-colors duration-150',
-              'hover:bg-hover hover:text-ink',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              'data-[popup-open]:bg-fill data-[popup-open]:text-ink',
-            )}
-          />
-        }
-      >
-        {icon}
-        <CaretDown size={10} aria-hidden />
-      </MenuTrigger>
-      <MenuContent
-        align="start"
-        aria-label={label}
-        className="w-64 overflow-y-auto p-1"
-      >
-        <MenuGroupCommands commands={commands} onEdit={refocus.onCommand} />
-      </MenuContent>
-    </Menu>
   )
 }
 
@@ -525,69 +406,4 @@ function commandHint(command: EditorCommand): string | undefined {
   if (command.hint)
     return shortcut ? `${command.hint} (${shortcut})` : command.hint
   return shortcut ? label : undefined
-}
-
-function MenuGroupCommands({
-  commands,
-  onEdit,
-}: {
-  commands: readonly EditorCommand[]
-  onEdit: (command: EditorCommand) => void
-}) {
-  const segments: Array<{
-    kind: 'radio' | 'plain'
-    commands: EditorCommand[]
-  }> = []
-  for (const command of commands) {
-    const kind = command.checked !== undefined ? 'radio' : 'plain'
-    const tail = segments[segments.length - 1]
-    if (tail && tail.kind === kind) tail.commands.push(command)
-    else segments.push({ kind, commands: [command] })
-  }
-  return (
-    <>
-      {segments.map((segment) => {
-        const rows: ReactNode[] = segment.commands.map((command) => (
-          <EditorMenuItem
-            key={command.id}
-            kind={segment.kind === 'radio' ? 'radio' : undefined}
-            label={command.label}
-            status={command.status}
-            icon={command.icon}
-            hint={command.hint}
-            shortcut={command.shortcut}
-            pressed={command.pressed}
-            checked={command.checked}
-            disabled={command.disabled}
-            disabledReason={command.disabledReason}
-            soon={command.soon}
-            closeOnClick={!command.stayOpen}
-            onSelect={
-              command.run
-                ? () => {
-                    onEdit(command)
-                    command.run?.()
-                  }
-                : undefined
-            }
-          />
-        ))
-        const first = segment.commands[0]
-        if (segment.kind === 'radio') {
-          const checked = segment.commands.find(
-            (command) => command.checked === true,
-          )
-          return (
-            <MenuRadioGroup
-              key={`radio-${first?.id ?? ''}`}
-              value={checked?.label ?? null}
-            >
-              {rows}
-            </MenuRadioGroup>
-          )
-        }
-        return <Fragment key={`plain-${first?.id ?? ''}`}>{rows}</Fragment>
-      })}
-    </>
-  )
 }

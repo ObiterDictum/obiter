@@ -13,7 +13,6 @@ async function openSurface(page: Page, surface: CommandSurface) {
     return
   }
   await openRibbonTab(page, surface.tab)
-  if (surface.group) await openRibbonGroup(page, surface.group)
 }
 
 async function openMenu(page: Page, label: string) {
@@ -67,22 +66,6 @@ export async function openRibbonTab(page: Page, name: string) {
   await openMenu(page, name)
 }
 
-async function openRibbonGroup(page: Page, group: string) {
-  const trigger = page.getByRole('button', { name: group, exact: true })
-  const menu = page.getByRole('menu', { name: group })
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
-      await trigger.click()
-    }
-    const open = await expect(menu)
-      .toBeVisible({ timeout: 2_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (open) return
-  }
-  throw new Error(`could not open the ${group} ribbon group`)
-}
-
 async function showing(page: Page, name: string) {
   return (await target(page, name)).isVisible().catch(() => false)
 }
@@ -101,7 +84,7 @@ export async function ribbonCommand(page: Page, name: string) {
 
 export async function runCommand(page: Page, name: string) {
   const surface = surfaceOf(name)
-  if (!surface.group && (await showing(page, name))) {
+  if (await showing(page, name)) {
     await control(page, name).click({ timeout: 5_000 })
     return
   }

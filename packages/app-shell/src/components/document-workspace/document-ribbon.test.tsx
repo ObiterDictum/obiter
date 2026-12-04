@@ -139,13 +139,12 @@ describe('ribbon tabs', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Float toolbar' }))
 
-    expect(screen.queryByRole('tablist', { name: 'Ribbon tabs' })).toBeNull()
-    expect(
-      document.querySelector('[data-floating-toolbar] [role="toolbar"]'),
-    ).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'Toolbar tab: Format' }),
-    ).toBeTruthy()
+    const floating = document.querySelector<HTMLElement>(
+      '[data-floating-toolbar]',
+    )
+    expect(floating?.querySelector('[role="toolbar"]')).toBeTruthy()
+    expect(within(floating!).getByRole('tab', { name: 'Format' })).toBeTruthy()
+    expect(floating?.querySelector('[aria-haspopup="menu"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy()
     expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
       'floating',
@@ -160,7 +159,7 @@ describe('ribbon tabs', () => {
     expect(document.querySelector('[data-floating-toolbar]')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Dock toolbar at top' }))
-    expect(screen.getByRole('tablist', { name: 'Ribbon tabs' })).toBeTruthy()
+    expect(document.querySelector('[data-floating-toolbar]')).toBeNull()
     expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
       'ribbon',
     )
@@ -321,8 +320,8 @@ describe('ribbon platform shortcuts', () => {
   })
 })
 
-describe('ribbon collapsed groups', () => {
-  it('keeps every table structure command in the Table tools menu', () => {
+describe('ribbon groups without dropdowns', () => {
+  it('shows table structure commands only while the cursor is in a table', () => {
     mountDocument()
     fireEvent.click(tab('Insert'))
 
@@ -330,64 +329,27 @@ describe('ribbon collapsed groups', () => {
     expect(
       within(panel).getByRole('button', { name: 'Insert table' }),
     ).toBeTruthy()
-
-    fireEvent.click(within(panel).getByRole('button', { name: 'Table tools' }))
-    const menu = screen.getByRole('menu', { name: 'Table tools' })
     expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
-      'Insert row above',
-      'Insert row below',
-      'Insert column left',
-      'Insert column right',
-      'Delete row',
-      'Delete column',
-      'Delete table',
-    ])
+      within(panel).queryByRole('button', { name: 'Insert row above' }),
+    ).toBeNull()
+    expect(panel.querySelector('[aria-haspopup="menu"]')).toBeNull()
   })
 
-  it('keeps the reason a collapsed command is unavailable on its menu item', () => {
+  it('puts the authorities commands and citation styles in the ribbon', () => {
     mountDocument()
     fireEvent.click(tab('Insert'))
-    fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Insert' })).getByRole(
-        'button',
-        { name: 'Table tools' },
-      ),
-    )
 
-    const menu = screen.getByRole('menu', { name: 'Table tools' })
-    const insertRow = within(menu).getByRole('menuitem', {
-      name: 'Insert row above',
-    })
-    expect(commandDisabled(insertRow)).toBe(true)
-    expect(
-      within(insertRow).getByText('Place the cursor in a table cell'),
-    ).toBeTruthy()
-  })
-
-  it('keeps the authorities commands in the Authorities menu', () => {
-    mountDocument()
-    fireEvent.click(tab('Insert'))
-    fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Insert' })).getByRole(
-        'button',
-        { name: 'Authorities' },
-      ),
-    )
-
-    const menu = screen.getByRole('menu', { name: 'Authorities' })
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
+    const panel = screen.getByRole('tabpanel', { name: 'Insert' })
+    for (const name of [
       'Insert authority',
       'Table of authorities',
       'Update table of authorities',
       'Mark defined term',
-    ])
+      'OSCOLA',
+      'House style',
+    ]) {
+      expect(within(panel).getByRole('button', { name })).toBeTruthy()
+    }
+    expect(within(panel).queryByRole('combobox')).toBeNull()
   })
 })
