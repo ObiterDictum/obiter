@@ -1,17 +1,13 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   Button,
-  MenuCheckboxItem,
-  MenuItem,
-  MenuRadioItem,
   Select,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   cn,
 } from '@obiter/ui'
-import { Check } from '@obiter/ui/icons'
-import { formatShortcut } from '../../keyboard-platform'
+
 function controlReason(
   soon: boolean | string | undefined,
   disabled: boolean | undefined,
@@ -180,117 +176,5 @@ export function EditorSelect({
         className={className}
       />
     </span>
-  )
-}
-
-export type EditorMenuItemKind = 'action' | 'toggle' | 'radio'
-
-export function EditorMenuItem({
-  label,
-  status,
-  icon,
-  hint,
-  shortcut,
-  pressed,
-  checked,
-  kind,
-  disabled,
-  soon,
-  disabledReason,
-  onSelect,
-  closeOnClick = true,
-}: EditorControl & {
-  icon?: ReactNode
-  shortcut?: readonly string[]
-  checked?: boolean
-  kind?: EditorMenuItemKind
-  onSelect?: () => void
-  closeOnClick?: boolean
-}) {
-  const unavailable = Boolean(soon)
-  const disabledNow = disabled || unavailable
-  const reason = controlReason(soon, disabled, disabledReason)
-  const descriptionId = useId()
-  const row =
-    kind ??
-    (checked !== undefined
-      ? 'radio'
-      : pressed !== undefined
-        ? 'toggle'
-        : 'action')
-  const children = (
-    <>
-      <span className="flex w-4 shrink-0 justify-center text-muted">
-        {checked ? <Check size={14} aria-hidden /> : (icon ?? null)}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block leading-snug">{label}</span>
-        {reason ? (
-          <span id={descriptionId} className="block text-caption text-subtle">
-            {reason}
-          </span>
-        ) : hint ? (
-          <span className="block text-caption text-subtle">{hint}</span>
-        ) : null}
-      </span>
-      {pressed !== undefined && !checked ? (
-        <span className="text-caption text-subtle" aria-hidden>
-          {pressed ? 'On' : 'Off'}
-        </span>
-      ) : status ? (
-        <span className="shrink-0 text-caption text-subtle">{status}</span>
-      ) : null}
-      {shortcut ? (
-        <span
-          aria-hidden
-          className="shrink-0 font-mono text-caption text-subtle"
-        >
-          {formatShortcut(shortcut)}
-        </span>
-      ) : null}
-    </>
-  )
-  const shared = {
-    render: <button type="button" />,
-    nativeButton: true,
-    'aria-label': label,
-    'aria-describedby': reason ? descriptionId : undefined,
-    className: cn(disabledNow && 'opacity-45'),
-    closeOnClick,
-  }
-  if (row === 'radio') {
-    return (
-      <MenuRadioItem
-        {...shared}
-        value={label}
-        disabled={disabledNow}
-        onClick={unavailable ? undefined : onSelect}
-      >
-        {children}
-      </MenuRadioItem>
-    )
-  }
-  if (row === 'toggle') {
-    return (
-      <MenuCheckboxItem
-        {...shared}
-        checked={Boolean(pressed)}
-        disabled={disabledNow}
-        onCheckedChange={() => {
-          if (!unavailable) onSelect?.()
-        }}
-      >
-        {children}
-      </MenuCheckboxItem>
-    )
-  }
-  return (
-    <MenuItem
-      {...shared}
-      disabled={disabledNow}
-      onClick={unavailable ? undefined : onSelect}
-    >
-      {children}
-    </MenuItem>
   )
 }
