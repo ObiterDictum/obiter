@@ -1,5 +1,7 @@
 import type { AgentSessionEvidence } from '@obiter/contracts'
 import { EvidenceLink, evidenceLabel } from '../agent-evidence'
+import { getReadableCourtLabel } from '../components/search/searchTypes'
+import { formatDate } from '../format'
 
 const PASSAGE_LABELS = {
   reasoning: 'Reasoning',
@@ -13,6 +15,12 @@ const TREATMENT_LABELS = {
   no_adverse: 'No adverse treatment found',
   adverse: 'Adverse treatment found',
 } as const
+
+function courtLabel(court: string) {
+  return /^[a-z]+(?:[-/][a-z]+)*$/.test(court)
+    ? getReadableCourtLabel(court)
+    : court
+}
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -28,10 +36,17 @@ function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
     return (
       <>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-          <Field label="Court" value={evidence.court ?? 'Not recorded'} />
+          <Field
+            label="Court"
+            value={evidence.court ? courtLabel(evidence.court) : 'Not recorded'}
+          />
           <Field
             label="Decision date"
-            value={evidence.decisionDate ?? 'Not recorded'}
+            value={
+              evidence.decisionDate
+                ? formatDate(evidence.decisionDate)
+                : 'Not recorded'
+            }
           />
           <Field label="Speaker" value={evidence.speaker ?? 'Not recorded'} />
           <Field label="Passage" value={PASSAGE_LABELS[evidence.passageType]} />

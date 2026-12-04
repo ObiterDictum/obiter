@@ -40,12 +40,16 @@ export function judgmentPageSections<
   const sections: JudgmentSection<T>[] = []
   let current: T[] = []
   let numbers: number[] = []
+  let leading = false
   const close = () => {
     if (!current.length) return
     sections.push({
       entries: current,
       pages: numbers.length
-        ? { first: Math.min(...numbers), last: Math.max(...numbers) }
+        ? {
+            first: leading ? 1 : Math.min(...numbers),
+            last: Math.max(...numbers),
+          }
         : undefined,
     })
   }
@@ -55,8 +59,10 @@ export function judgmentPageSections<
       close()
       current = []
       numbers = []
+      leading = false
     }
     if (opened) numbers.push(...opened)
+    else if (!numbers.length) leading = true
     current.push(entry)
   }
   close()

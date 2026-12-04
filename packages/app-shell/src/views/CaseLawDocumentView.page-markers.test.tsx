@@ -190,6 +190,48 @@ it('opens a late citation in its section and finds text across the full judgment
   }
 })
 
+it('jumps to a paragraph number while a find in the case is active', async () => {
+  const previousUrl = window.location.href
+  const previousScroll = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = mock(() => {})
+  const source = payload(cases[0]!)
+  try {
+    renderCase({
+      ...source,
+      document: {
+        ...source.document,
+        paragraphs: Array.from({ length: 40 }, (_, index) => ({
+          id: `p-${index + 1}`,
+          paragraphNumber: index + 1,
+          text: `Synthetic finding ${index + 1}.`,
+        })),
+      },
+      pages: [
+        { page: 1, paragraphNumber: 1, offset: 0 },
+        { page: 2, paragraphNumber: 15, offset: 0 },
+        { page: 3, paragraphNumber: 30, offset: 0 },
+      ],
+    })
+    const article = await screen.findByRole('document')
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search within case' }),
+      { target: { value: 'finding 3' } },
+    )
+    expect(article.querySelector('#para-20')).toBeNull()
+
+    const jump = screen.getByRole('textbox', { name: 'Go to paragraph' })
+    fireEvent.change(jump, { target: { value: '20' } })
+    fireEvent.submit(jump.closest('form') ?? jump)
+
+    await waitFor(() => expect(document.activeElement?.id).toBe('para-20'))
+    expect(window.location.hash).toBe('#para-20')
+    expect(screen.getAllByText('Page 2 of 3').length).toBeGreaterThan(0)
+  } finally {
+    window.history.replaceState(null, '', previousUrl)
+    HTMLElement.prototype.scrollIntoView = previousScroll
+  }
+})
+
 it('shows one source page at a time and opens a cited paragraph on its page', async () => {
   const previousUrl = window.location.href
   const previousScroll = HTMLElement.prototype.scrollIntoView
