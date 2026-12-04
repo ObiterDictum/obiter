@@ -11,6 +11,7 @@ import {
   CaretRight,
   Check,
   CheckCircle,
+  EyeSlash,
   FileDoc,
   GridNine,
   Hash,
@@ -56,6 +57,7 @@ import type {
   DocumentReviewToolbar,
 } from './ribbon-types'
 import type { InsertRibbonProps } from './use-insert-ribbon'
+import type { ToolbarLayout } from './toolbar-layout'
 import type { PictureSizeControl } from './picture-size-toolbar'
 import { revealDocumentRedactionRuns } from './document-actions'
 
@@ -170,6 +172,8 @@ export type EditorChromeActions = {
   openCrossReference: () => void
   openAuthority: () => void
   closeStory: () => void
+  toolbarLayout?: ToolbarLayout
+  onToolbarLayout?: (layout: ToolbarLayout) => void
 }
 
 export const EDITING_HINT = 'Requires an editable document.'
@@ -1065,6 +1069,41 @@ export function editorMenus(
               disabledReason: 'The document detail is not loaded.',
               stayOpen: true,
               run: props.onToggleInfo,
+            },
+          ],
+        },
+        {
+          label: 'Toolbar',
+          commands: [
+            {
+              id: 'toolbar-ribbon',
+              label: 'Toolbar at top',
+              icon: <AlignTop size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'ribbon',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('ribbon'),
+            },
+            {
+              id: 'toolbar-floating',
+              label: 'Floating toolbar',
+              icon: <AlignBottom size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'floating',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('floating'),
+            },
+            {
+              id: 'toolbar-hidden',
+              label: 'Hide toolbar',
+              icon: <EyeSlash size={16} aria-hidden />,
+              pressed: actions.toolbarLayout === 'hidden',
+              disabled: !actions.onToolbarLayout,
+              disabledReason: 'The toolbar layout cannot be changed here.',
+              stayOpen: true,
+              run: () => actions.onToolbarLayout?.('hidden'),
             },
           ],
         },

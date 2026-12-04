@@ -14,9 +14,12 @@ import {
   cn,
 } from '@obiter/ui'
 import {
+  AlignBottom,
+  AlignTop,
   ArrowClockwise,
   ArrowCounterClockwise,
   CaretDown,
+  CaretUp,
   Command,
   FloppyDisk,
 } from '@obiter/ui/icons'
@@ -40,14 +43,16 @@ import type {
   EditorMenuId,
 } from './editor-commands'
 import { ALL_COMMANDS_SHORTCUT, EDITING_HINT } from './editor-commands'
+import type { ToolbarLayout } from './toolbar-layout'
 
-const FILE_MENU_ID: EditorMenuId = 'file'
 const DEFAULT_TAB_ID: EditorMenuId = 'format'
 
 type EditorRibbonProps = {
   menus: readonly EditorMenu[]
   props: EditorChromeProps
   onOpenPalette: () => void
+  layout?: ToolbarLayout
+  onLayout?: (layout: ToolbarLayout) => void
 }
 
 function tabClassName(selected: boolean) {
@@ -63,16 +68,19 @@ export function EditorRibbon({
   menus,
   props,
   onOpenPalette,
+  layout = 'ribbon',
+  onLayout,
 }: EditorRibbonProps) {
-  const tabs = menus.filter((menu) => menu.id !== FILE_MENU_ID)
-  const fileMenu = menus.find((menu) => menu.id === FILE_MENU_ID)
   const [selectedId, setSelectedId] = useState<EditorMenuId>(
-    tabs.some((menu) => menu.id === DEFAULT_TAB_ID)
+    menus.some((menu) => menu.id === DEFAULT_TAB_ID)
       ? DEFAULT_TAB_ID
-      : (tabs[0]?.id ?? DEFAULT_TAB_ID),
+      : (menus[0]?.id ?? DEFAULT_TAB_ID),
+  )
+  const [shownLayout, setShownLayout] = useState<ToolbarLayout>(
+    layout === 'hidden' ? 'ribbon' : layout,
   )
   const tabRefs = useRef(new Map<EditorMenuId, HTMLButtonElement>())
-  const active = tabs.find((menu) => menu.id === selectedId) ?? tabs[0]
+  const active = menus.find((menu) => menu.id === selectedId) ?? menus[0]
 
   const selectTab = (id: EditorMenuId, keepTabFocus: boolean) => {
     setSelectedId(id)
@@ -80,76 +88,186 @@ export function EditorRibbon({
     else refocusCaret()
   }
 
+  const changeLayout = (next: ToolbarLayout) => {
+    if (next !== 'hidden') setShownLayout(next)
+    onLayout?.(next)
+  }
+
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!active) return
-    const index = tabs.findIndex((menu) => menu.id === active.id)
-    const next = nextTabIndex(event.key, index, tabs.length)
+    const index = menus.findIndex((menu) => menu.id === active.id)
+    const next = nextTabIndex(event.key, index, menus.length)
     if (next === undefined) return
-    const target = tabs[next]
+    const target = menus[next]
     if (!target) return
     event.preventDefault()
     selectTab(target.id, true)
   }
 
-  return (
-    <div className="shrink-0 bg-surface">
-      <div className="flex items-center gap-1 border-b border-line px-3 py-1">
-        {fileMenu ? <FileMenu menu={fileMenu} /> : null}
-        <div
-          role="tablist"
-          aria-label="Ribbon tabs"
-          className="flex items-center gap-0.5"
-          onKeyDown={onTabKeyDown}
-        >
-          {tabs.map((menu) => {
-            const selected = menu.id === active?.id
-            return (
-              <button
-                key={menu.id}
-                ref={(node) => {
-                  if (node) tabRefs.current.set(menu.id, node)
-                  else tabRefs.current.delete(menu.id)
-                }}
-                type="button"
-                role="tab"
-                id={tabId(menu.id)}
-                aria-selected={selected}
-                aria-controls={panelId(menu.id)}
-                tabIndex={selected ? 0 : -1}
-                className={tabClassName(selected)}
-                onClick={(event) => selectTab(menu.id, event.detail === 0)}
-              >
-                {menu.label}
-              </button>
-            )
-          })}
-        </div>
-        <div className="ms-auto flex shrink-0 items-center">
-          <AllCommands onOpenPalette={onOpenPalette} />
+  const panel = active ? (
+    <div
+      role="tabpanel"
+      id={panelId(active.id)}
+      aria-labelledby={tabId(active.id)}
+      className="flex shrink-0 items-center"
+    >
+      {active.groups.map((group) => (
+        <RibbonGroup key={group.label} group={group} />
+      ))}
+    </div>
+  ) : null
+
+  if (layout === 'hidden') {
+    return (
+      <div className="pointer-events-none fixed right-4 bottom-4 z-40">
+        <div className="pointer-events-auto rounded-full border border-line bg-raised p-1 shadow-lg">
+          <EditorIconButton
+            label="Show toolbar"
+            hint="Show toolbar"
+            onClick={() => changeLayout(shownLayout)}
+            icon={<CaretUp size={16} aria-hidden />}
+          />
         </div>
       </div>
+    )
+  }
+
+  if (layout === 'floating') {
+    return (
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+        <div
+          data-floating-toolbar
+          className="pointer-events-auto flex max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-raised px-2 py-1 shadow-lg"
+        >
+          <TabPicker
+            menus={menus}
+            active={active}
+            onSelect={(id) => selectTab(id, false)}
+          />
+          <ToolbarDivider />
+          <div
+            data-editor-toolbar
+            role="toolbar"
+            aria-label="Document toolbar"
+            className="flex min-w-0 items-center gap-1 overflow-x-auto"
+          >
+            <RibbonQuickAccess props={props} />
+            <ToolbarDivider />
+            {panel}
+          </div>
+          <ToolbarDivider />
+          <AllCommands onOpenPalette={onOpenPalette} />
+          <EditorIconButton
+            label="Dock toolbar at top"
+            hint="Dock toolbar at top"
+            onClick={() => changeLayout('ribbon')}
+            icon={<AlignTop size={16} aria-hidden />}
+          />
+          <EditorIconButton
+            label="Hide toolbar"
+            hint="Hide toolbar"
+            onClick={() => changeLayout('hidden')}
+            icon={<CaretDown size={16} aria-hidden />}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1">
+      <div
+        role="tablist"
+        aria-label="Ribbon tabs"
+        className="flex shrink-0 items-center gap-0.5"
+        onKeyDown={onTabKeyDown}
+      >
+        {menus.map((menu) => {
+          const selected = menu.id === active?.id
+          return (
+            <button
+              key={menu.id}
+              ref={(node) => {
+                if (node) tabRefs.current.set(menu.id, node)
+                else tabRefs.current.delete(menu.id)
+              }}
+              type="button"
+              role="tab"
+              id={tabId(menu.id)}
+              aria-selected={selected}
+              aria-controls={panelId(menu.id)}
+              tabIndex={selected ? 0 : -1}
+              className={tabClassName(selected)}
+              onClick={(event) => selectTab(menu.id, event.detail === 0)}
+            >
+              {menu.label}
+            </button>
+          )
+        })}
+      </div>
+      <ToolbarDivider />
       <div
         data-editor-toolbar
         role="toolbar"
         aria-label="Document toolbar"
-        className="flex min-w-0 items-stretch gap-2 overflow-x-auto border-b border-line px-3 py-1"
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
       >
         <RibbonQuickAccess props={props} />
         <ToolbarDivider />
-        {active ? (
-          <div
-            role="tabpanel"
-            id={panelId(active.id)}
-            aria-labelledby={tabId(active.id)}
-            className="flex shrink-0 items-stretch gap-1"
-          >
-            {active.groups.map((group) => (
-              <RibbonGroup key={group.label} group={group} />
-            ))}
-          </div>
+        {panel}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {onLayout ? (
+          <EditorIconButton
+            label="Float toolbar"
+            hint="Float the toolbar at the bottom of the page"
+            onClick={() => changeLayout('floating')}
+            icon={<AlignBottom size={16} aria-hidden />}
+          />
         ) : null}
+        <AllCommands onOpenPalette={onOpenPalette} />
       </div>
     </div>
+  )
+}
+
+function TabPicker({
+  menus,
+  active,
+  onSelect,
+}: {
+  menus: readonly EditorMenu[]
+  active: EditorMenu | undefined
+  onSelect: (id: EditorMenuId) => void
+}) {
+  return (
+    <Menu modal={false}>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Toolbar tab: ${active?.label ?? ''}`}
+            className={cn(tabClassName(false), 'gap-1 text-ink')}
+          />
+        }
+      >
+        {active?.label}
+        <CaretUp size={10} aria-hidden />
+      </MenuTrigger>
+      <MenuContent align="start" aria-label="Toolbar tabs" className="w-44 p-1">
+        <MenuRadioGroup value={active?.label ?? null}>
+          {menus.map((menu) => (
+            <EditorMenuItem
+              key={menu.id}
+              kind="radio"
+              label={menu.label}
+              checked={menu.id === active?.id}
+              onSelect={() => onSelect(menu.id)}
+            />
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   )
 }
 
@@ -257,7 +375,12 @@ function RibbonGroup({ group }: { group: EditorMenuGroup }) {
     : []
   if (!group.dropdown && !group.select && buttons.length === 0) return null
   return (
-    <div className="flex shrink-0 flex-col justify-center gap-0.5 border-e border-line px-1 last:border-e-0">
+    <div
+      role="group"
+      aria-label={group.label}
+      title={group.label}
+      className="flex shrink-0 items-center border-e border-line px-1.5 last:border-e-0"
+    >
       <div className="flex items-center gap-1">
         {group.select ? (
           <EditorSelect
@@ -290,7 +413,6 @@ function RibbonGroup({ group }: { group: EditorMenuGroup }) {
           />
         ) : null}
       </div>
-      <span className="px-1 text-caption text-subtle">{group.label}</span>
     </div>
   )
 }
@@ -403,38 +525,6 @@ function commandHint(command: EditorCommand): string | undefined {
   if (command.hint)
     return shortcut ? `${command.hint} (${shortcut})` : command.hint
   return shortcut ? label : undefined
-}
-
-function FileMenu({ menu }: { menu: EditorMenu }) {
-  const refocus = useCaretRefocus()
-  return (
-    <Menu modal={false} onOpenChangeComplete={refocus.onOpenChangeComplete}>
-      <MenuTrigger
-        render={
-          <button type="button" className={cn(tabClassName(false), 'me-1')} />
-        }
-      >
-        {menu.label}
-      </MenuTrigger>
-      <MenuContent
-        align="start"
-        aria-label={menu.label}
-        className="max-h-[min(70vh,36rem)] w-96 overflow-y-auto p-1"
-      >
-        {menu.groups.map((group) => (
-          <Fragment key={group.label}>
-            <p className="px-3 pt-2 pb-1 text-caption text-subtle">
-              {group.label}
-            </p>
-            <MenuGroupCommands
-              commands={group.commands}
-              onEdit={refocus.onCommand}
-            />
-          </Fragment>
-        ))}
-      </MenuContent>
-    </Menu>
-  )
 }
 
 function MenuGroupCommands({

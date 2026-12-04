@@ -100,11 +100,6 @@ function selectTab(label: string) {
   if (tab.getAttribute('aria-selected') !== 'true') fireEvent.click(tab)
 }
 
-function openFileMenu() {
-  if (screen.queryByRole('menu', { name: 'File' })) return
-  fireEvent.click(screen.getByRole('button', { name: 'File' }))
-}
-
 export function formattingPanelOpen() {
   return screen.queryByRole('dialog', { name: FORMATTING_PANEL }) !== null
 }
@@ -130,7 +125,6 @@ function openRibbonGroupMenus(name: string | RegExp) {
 
 function openSurface(surface: CommandHome) {
   if (surface === 'formatting') openFormattingPanel()
-  else if (surface === 'File') openFileMenu()
   else selectTab(surface)
 }
 

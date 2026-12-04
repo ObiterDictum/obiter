@@ -38,6 +38,7 @@ function stubPlatform(platform: string, userAgent: string) {
 
 afterEach(() => {
   stubPlatform(DEFAULT_PLATFORM, DEFAULT_USER_AGENT)
+  window.localStorage.removeItem('obiter.editor.toolbar-layout')
 })
 
 function mountDocument() {
@@ -62,7 +63,7 @@ describe('ribbon tabs', () => {
 
     expect(
       tabs().map((element) => element.getAttribute('aria-selected')),
-    ).toEqual(['false', 'false', 'true', 'false', 'false'])
+    ).toEqual(['false', 'false', 'false', 'true', 'false', 'false'])
     expect(screen.getByRole('tabpanel', { name: 'Format' })).toBeTruthy()
   })
 
@@ -90,9 +91,9 @@ describe('ribbon tabs', () => {
     expect(document.activeElement).toBe(tab('View'))
 
     fireEvent.keyDown(tab('View'), { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(tab('Edit'))
+    expect(document.activeElement).toBe(tab('File'))
 
-    fireEvent.keyDown(tab('Edit'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(tab('File'), { key: 'ArrowLeft' })
     expect(document.activeElement).toBe(tab('View'))
   })
 
@@ -102,6 +103,7 @@ describe('ribbon tabs', () => {
     fireEvent.click(tab('View'))
 
     expect(tabs().map((element) => element.getAttribute('tabindex'))).toEqual([
+      '-1',
       '-1',
       '-1',
       '-1',
@@ -121,15 +123,47 @@ describe('ribbon tabs', () => {
     }
   })
 
-  it('keeps the File menu as a menu of document commands, not a ribbon tab', () => {
+  it('shows File as a ribbon tab like the others', () => {
     mountDocument()
 
-    expect(screen.queryByRole('tab', { name: 'File' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'File' }))
+    fireEvent.click(tab('File'))
 
-    const menu = screen.getByRole('menu', { name: 'File' })
-    expect(within(menu).getByRole('menuitem', { name: 'Print' })).toBeTruthy()
-    expect(within(menu).getByRole('menuitem', { name: 'Export' })).toBeTruthy()
+    const panel = screen.getByRole('tabpanel', { name: 'File' })
+    expect(within(panel).getByRole('button', { name: 'Print' })).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Export' })).toBeTruthy()
+    expect(screen.queryByRole('menu', { name: 'File' })).toBeNull()
+  })
+
+  it('floats the toolbar at the bottom, hides it and brings it back', () => {
+    mountDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Float toolbar' }))
+
+    expect(screen.queryByRole('tablist', { name: 'Ribbon tabs' })).toBeNull()
+    expect(
+      document.querySelector('[data-floating-toolbar] [role="toolbar"]'),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Toolbar tab: Format' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy()
+    expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
+      'floating',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide toolbar' }))
+    expect(
+      screen.queryByRole('toolbar', { name: 'Document toolbar' }),
+    ).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show toolbar' }))
+    expect(document.querySelector('[data-floating-toolbar]')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dock toolbar at top' }))
+    expect(screen.getByRole('tablist', { name: 'Ribbon tabs' })).toBeTruthy()
+    expect(window.localStorage.getItem('obiter.editor.toolbar-layout')).toBe(
+      'ribbon',
+    )
   })
 })
 
@@ -203,10 +237,8 @@ describe('ribbon commands', () => {
       fireEvent.click(tab(name))
       collectRibbon()
     }
-    fireEvent.click(screen.getByRole('button', { name: 'File' }))
-    const fileMenu = screen.getByRole('menu', { name: 'File' })
-    collect(fileMenu)
-    fireEvent.keyDown(fileMenu, { key: 'Escape' })
+    fireEvent.click(tab('File'))
+    collectRibbon()
     fireEvent.click(tab('Format'))
     fireEvent.click(
       screen.getByRole('button', { name: 'Font, paragraph and page' }),
