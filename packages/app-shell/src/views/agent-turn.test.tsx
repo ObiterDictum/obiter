@@ -211,7 +211,7 @@ describe('evidence panel', () => {
       }),
     )
     expect(screen.getByText('EWCA Civ')).toBeTruthy()
-    expect(screen.getByText('2025-02-14')).toBeTruthy()
+    expect(screen.getByText('14 Feb 2025')).toBeTruthy()
     expect(screen.getByText('Lord Justice Example')).toBeTruthy()
     expect(screen.getByText('Reasoning')).toBeTruthy()
     expect(screen.getByText('Not checked')).toBeTruthy()
