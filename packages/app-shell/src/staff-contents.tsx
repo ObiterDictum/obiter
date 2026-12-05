@@ -1,11 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '@obiter/ui'
-import { ArrowsClockwise, ChatText, GridNine, Warning } from '@obiter/ui/icons'
+import {
+  ArrowsClockwise,
+  ChatText,
+  GridNine,
+  UploadSimple,
+  Warning,
+} from '@obiter/ui/icons'
 import { CaretRight, ShieldCheck } from '@obiter/ui/icons/shell'
 import { useCurrentUser } from './current-user'
 import { rowClass } from './contents-sections'
-import { staffOverviewQueryOptions } from './staff'
+import { staffOverviewQueryOptions, staffReleaseQueryOptions } from './staff'
 
 const STAFF_SECTIONS = [
   { to: '/staff', label: 'Overview', icon: GridNine },
@@ -19,6 +25,10 @@ export function StaffContents({ pathname }: { pathname: string }) {
   const { data: me } = useCurrentUser()
   const overview = useQuery({
     ...staffOverviewQueryOptions(),
+    enabled: me.isStaff === true,
+  })
+  const release = useQuery({
+    ...staffReleaseQueryOptions(),
     enabled: me.isStaff === true,
   })
   if (!me.isStaff) return null
@@ -57,6 +67,16 @@ export function StaffContents({ pathname }: { pathname: string }) {
           </Link>
         )
       })}
+      {release.data ? (
+        <a
+          href="/staff/release"
+          aria-current={pathname === '/staff/release' ? 'page' : undefined}
+          className={cn(rowClass(pathname === '/staff/release'), 'gap-2.5')}
+        >
+          <UploadSimple size={16} aria-hidden className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">Release</span>
+        </a>
+      ) : null}
     </nav>
   )
 }

@@ -2147,9 +2147,12 @@
             <code>/staff</code> Overview, <code>/staff/access</code> Access
             review, <code>/staff/usage</code> Usage,
             <code>/staff/feedback</code> Feedback and
-            <code>/staff/errors</code> Errors shared screens. Approval emails
-            open <code>/request-access/setup</code>, reusing the account setup
-            form.
+            <code>/staff/errors</code> Errors shared screens. A
+            <code>/staff/release</code> Release screen appears only where the
+            deployment provides a release service (the pre-production
+            environment): it shows what would ship and promotes it to production
+            after a fresh authenticator code. Approval emails open
+            <code>/request-access/setup</code>, reusing the account setup form.
           </p>
           <p class="lede">
             Both clients are deliberately thin. Product screens live in
@@ -3094,8 +3097,13 @@
             <code>GET /api/staff/usage</code>,
             <code>GET /api/staff/feedback</code> and
             <code>POST /api/staff/feedback/:id/handled</code>. Non-staff receive
-            404. <code>POST /api/access-requests/setup</code> consumes a
-            hash-only, seven-day setup token.
+            404. <code>GET /api/staff/release</code>,
+            <code>POST /api/staff/release/promote</code> and
+            <code>GET /api/staff/release/promotions/:id</code> also return 404
+            unless a release service is configured; promotion needs a second
+            factor passed within the last five minutes.
+            <code>POST /api/access-requests/setup</code> consumes a hash-only,
+            seven-day setup token.
           </p>
           <p class="lede">
             Every route is served by <code>services/api</code> in the private

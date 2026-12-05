@@ -9,76 +9,47 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AgentRouteImport } from './routes/agent'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SearchRouteImport } from './routes/search'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as StaffRouteImport } from './routes/staff'
-import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
-import { Route as AgentSessionIdRouteImport } from './routes/agent_.$sessionId'
-import { Route as CaseCaseSlugRouteImport } from './routes/case/$caseSlug'
-import { Route as CasesCaseIdRouteImport } from './routes/cases/$caseId'
-import { Route as InvitesAcceptRouteImport } from './routes/invites/accept'
-import { Route as LnSplatRouteImport } from './routes/ln/$'
-import { Route as MattersIndexRouteImport } from './routes/matters/index'
-import { Route as MattersMatterIdRouteImport } from './routes/matters/$matterId'
-import { Route as RedactIndexRouteImport } from './routes/redact/index'
-import { Route as RedactRunIdRouteImport } from './routes/redact/$runId'
+import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as StaffRouteImport } from './routes/staff'
+import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SearchRouteImport } from './routes/search'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as AgentRouteImport } from './routes/agent'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as RequestAccessIndexRouteImport } from './routes/request-access/index'
-import { Route as RequestAccessConfirmRouteImport } from './routes/request-access/confirm'
-import { Route as RequestAccessSetupRouteImport } from './routes/request-access/setup'
-import { Route as StaffAccessRouteImport } from './routes/staff_.access'
-import { Route as StaffErrorsRouteImport } from './routes/staff_.errors'
-import { Route as StaffFeedbackRouteImport } from './routes/staff_.feedback'
+import { Route as RedactIndexRouteImport } from './routes/redact/index'
+import { Route as MattersIndexRouteImport } from './routes/matters/index'
 import { Route as StaffUsageRouteImport } from './routes/staff_.usage'
+import { Route as StaffReleaseRouteImport } from './routes/staff_.release'
+import { Route as StaffFeedbackRouteImport } from './routes/staff_.feedback'
+import { Route as StaffErrorsRouteImport } from './routes/staff_.errors'
+import { Route as StaffAccessRouteImport } from './routes/staff_.access'
+import { Route as RequestAccessSetupRouteImport } from './routes/request-access/setup'
+import { Route as RequestAccessConfirmRouteImport } from './routes/request-access/confirm'
+import { Route as RedactRunIdRouteImport } from './routes/redact/$runId'
+import { Route as MattersMatterIdRouteImport } from './routes/matters/$matterId'
+import { Route as LnSplatRouteImport } from './routes/ln/$'
+import { Route as InvitesAcceptRouteImport } from './routes/invites/accept'
+import { Route as CasesCaseIdRouteImport } from './routes/cases/$caseId'
+import { Route as CaseCaseSlugRouteImport } from './routes/case/$caseSlug'
+import { Route as AgentSessionIdRouteImport } from './routes/agent_.$sessionId'
 import { Route as MattersMatterIdIndexRouteImport } from './routes/matters/$matterId/index'
 import { Route as MattersMatterIdVerifyRouteImport } from './routes/matters/$matterId/verify'
-import { Route as MattersMatterIdDocumentsDocumentIdRouteImport } from './routes/matters/$matterId/documents/$documentId'
 import { Route as MattersMatterIdRedactRunIdRouteImport } from './routes/matters/$matterId/redact/$runId'
+import { Route as MattersMatterIdDocumentsDocumentIdRouteImport } from './routes/matters/$matterId/documents/$documentId'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AgentRoute = AgentRouteImport.update({
-  id: '/agent',
-  path: '/agent',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/agent.lazy').then((d) => d.Route))
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SearchRoute = SearchRouteImport.update({
-  id: '/search',
-  path: '/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignInRoute = SignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignUpRoute = SignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StaffRoute = StaffRouteImport.update({
@@ -86,14 +57,128 @@ const StaffRoute = StaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/staff.lazy').then((d) => d.Route))
-const VerifyRoute = VerifyRouteImport.update({
-  id: '/verify',
-  path: '/verify',
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkspaceRoute = WorkspaceRouteImport.update({
-  id: '/workspace',
-  path: '/workspace',
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentRoute = AgentRouteImport.update({
+  id: '/agent',
+  path: '/agent',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/agent.lazy').then((d) => d.Route))
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestAccessIndexRoute = RequestAccessIndexRouteImport.update({
+  id: '/request-access/',
+  path: '/request-access/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedactIndexRoute = RedactIndexRouteImport.update({
+  id: '/redact/',
+  path: '/redact/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MattersIndexRoute = MattersIndexRouteImport.update({
+  id: '/matters/',
+  path: '/matters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffUsageRoute = StaffUsageRouteImport.update({
+  id: '/staff_/usage',
+  path: '/staff/usage',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/staff_.usage.lazy').then((d) => d.Route))
+const StaffReleaseRoute = StaffReleaseRouteImport.update({
+  id: '/staff_/release',
+  path: '/staff/release',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/staff_.release.lazy').then((d) => d.Route),
+)
+const StaffFeedbackRoute = StaffFeedbackRouteImport.update({
+  id: '/staff_/feedback',
+  path: '/staff/feedback',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/staff_.feedback.lazy').then((d) => d.Route),
+)
+const StaffErrorsRoute = StaffErrorsRouteImport.update({
+  id: '/staff_/errors',
+  path: '/staff/errors',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/staff_.errors.lazy').then((d) => d.Route))
+const StaffAccessRoute = StaffAccessRouteImport.update({
+  id: '/staff_/access',
+  path: '/staff/access',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/staff_.access.lazy').then((d) => d.Route))
+const RequestAccessSetupRoute = RequestAccessSetupRouteImport.update({
+  id: '/request-access/setup',
+  path: '/request-access/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestAccessConfirmRoute = RequestAccessConfirmRouteImport.update({
+  id: '/request-access/confirm',
+  path: '/request-access/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedactRunIdRoute = RedactRunIdRouteImport.update({
+  id: '/redact/$runId',
+  path: '/redact/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MattersMatterIdRoute = MattersMatterIdRouteImport.update({
+  id: '/matters/$matterId',
+  path: '/matters/$matterId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LnSplatRoute = LnSplatRouteImport.update({
+  id: '/ln/$',
+  path: '/ln/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitesAcceptRoute = InvitesAcceptRouteImport.update({
+  id: '/invites/accept',
+  path: '/invites/accept',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CasesCaseIdRoute = CasesCaseIdRouteImport.update({
+  id: '/cases/$caseId',
+  path: '/cases/$caseId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaseCaseSlugRoute = CaseCaseSlugRouteImport.update({
+  id: '/case/$caseSlug',
+  path: '/case/$caseSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgentSessionIdRoute = AgentSessionIdRouteImport.update({
@@ -103,83 +188,6 @@ const AgentSessionIdRoute = AgentSessionIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/agent_.$sessionId.lazy').then((d) => d.Route),
 )
-const CaseCaseSlugRoute = CaseCaseSlugRouteImport.update({
-  id: '/case/$caseSlug',
-  path: '/case/$caseSlug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CasesCaseIdRoute = CasesCaseIdRouteImport.update({
-  id: '/cases/$caseId',
-  path: '/cases/$caseId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InvitesAcceptRoute = InvitesAcceptRouteImport.update({
-  id: '/invites/accept',
-  path: '/invites/accept',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LnSplatRoute = LnSplatRouteImport.update({
-  id: '/ln/$',
-  path: '/ln/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MattersIndexRoute = MattersIndexRouteImport.update({
-  id: '/matters/',
-  path: '/matters/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MattersMatterIdRoute = MattersMatterIdRouteImport.update({
-  id: '/matters/$matterId',
-  path: '/matters/$matterId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RedactIndexRoute = RedactIndexRouteImport.update({
-  id: '/redact/',
-  path: '/redact/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RedactRunIdRoute = RedactRunIdRouteImport.update({
-  id: '/redact/$runId',
-  path: '/redact/$runId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RequestAccessIndexRoute = RequestAccessIndexRouteImport.update({
-  id: '/request-access/',
-  path: '/request-access/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RequestAccessConfirmRoute = RequestAccessConfirmRouteImport.update({
-  id: '/request-access/confirm',
-  path: '/request-access/confirm',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RequestAccessSetupRoute = RequestAccessSetupRouteImport.update({
-  id: '/request-access/setup',
-  path: '/request-access/setup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StaffAccessRoute = StaffAccessRouteImport.update({
-  id: '/staff_/access',
-  path: '/staff/access',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.access.lazy').then((d) => d.Route))
-const StaffErrorsRoute = StaffErrorsRouteImport.update({
-  id: '/staff_/errors',
-  path: '/staff/errors',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.errors.lazy').then((d) => d.Route))
-const StaffFeedbackRoute = StaffFeedbackRouteImport.update({
-  id: '/staff_/feedback',
-  path: '/staff/feedback',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/staff_.feedback.lazy').then((d) => d.Route),
-)
-const StaffUsageRoute = StaffUsageRouteImport.update({
-  id: '/staff_/usage',
-  path: '/staff/usage',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.usage.lazy').then((d) => d.Route))
 const MattersMatterIdIndexRoute = MattersMatterIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -190,16 +198,16 @@ const MattersMatterIdVerifyRoute = MattersMatterIdVerifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => MattersMatterIdRoute,
 } as any)
-const MattersMatterIdDocumentsDocumentIdRoute =
-  MattersMatterIdDocumentsDocumentIdRouteImport.update({
-    id: '/documents/$documentId',
-    path: '/documents/$documentId',
-    getParentRoute: () => MattersMatterIdRoute,
-  } as any)
 const MattersMatterIdRedactRunIdRoute =
   MattersMatterIdRedactRunIdRouteImport.update({
     id: '/redact/$runId',
     path: '/redact/$runId',
+    getParentRoute: () => MattersMatterIdRoute,
+  } as any)
+const MattersMatterIdDocumentsDocumentIdRoute =
+  MattersMatterIdDocumentsDocumentIdRouteImport.update({
+    id: '/documents/$documentId',
+    path: '/documents/$documentId',
     getParentRoute: () => MattersMatterIdRoute,
   } as any)
 
@@ -227,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/staff/access': typeof StaffAccessRoute
   '/staff/errors': typeof StaffErrorsRoute
   '/staff/feedback': typeof StaffFeedbackRoute
+  '/staff/release': typeof StaffReleaseRoute
   '/staff/usage': typeof StaffUsageRoute
   '/matters/': typeof MattersIndexRoute
   '/redact/': typeof RedactIndexRoute
@@ -259,6 +268,7 @@ export interface FileRoutesByTo {
   '/staff/access': typeof StaffAccessRoute
   '/staff/errors': typeof StaffErrorsRoute
   '/staff/feedback': typeof StaffFeedbackRoute
+  '/staff/release': typeof StaffReleaseRoute
   '/staff/usage': typeof StaffUsageRoute
   '/matters': typeof MattersIndexRoute
   '/redact': typeof RedactIndexRoute
@@ -293,6 +303,7 @@ export interface FileRoutesById {
   '/staff_/access': typeof StaffAccessRoute
   '/staff_/errors': typeof StaffErrorsRoute
   '/staff_/feedback': typeof StaffFeedbackRoute
+  '/staff_/release': typeof StaffReleaseRoute
   '/staff_/usage': typeof StaffUsageRoute
   '/matters/': typeof MattersIndexRoute
   '/redact/': typeof RedactIndexRoute
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/staff/access'
     | '/staff/errors'
     | '/staff/feedback'
+    | '/staff/release'
     | '/staff/usage'
     | '/matters/'
     | '/redact/'
@@ -360,6 +372,7 @@ export interface FileRouteTypes {
     | '/staff/access'
     | '/staff/errors'
     | '/staff/feedback'
+    | '/staff/release'
     | '/staff/usage'
     | '/matters'
     | '/redact'
@@ -393,6 +406,7 @@ export interface FileRouteTypes {
     | '/staff_/access'
     | '/staff_/errors'
     | '/staff_/feedback'
+    | '/staff_/release'
     | '/staff_/usage'
     | '/matters/'
     | '/redact/'
@@ -427,6 +441,7 @@ export interface RootRouteChildren {
   StaffAccessRoute: typeof StaffAccessRoute
   StaffErrorsRoute: typeof StaffErrorsRoute
   StaffFeedbackRoute: typeof StaffFeedbackRoute
+  StaffReleaseRoute: typeof StaffReleaseRoute
   StaffUsageRoute: typeof StaffUsageRoute
   MattersIndexRoute: typeof MattersIndexRoute
   RedactIndexRoute: typeof RedactIndexRoute
@@ -435,67 +450,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agent': {
-      id: '/agent'
-      path: '/agent'
-      fullPath: '/agent'
-      preLoaderRoute: typeof AgentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/search': {
-      id: '/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
-      preLoaderRoute: typeof SignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-up': {
-      id: '/sign-up'
-      path: '/sign-up'
-      fullPath: '/sign-up'
-      preLoaderRoute: typeof SignUpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff': {
-      id: '/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffRouteImport
+    '/workspace': {
+      id: '/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof WorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -505,74 +464,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workspace': {
-      id: '/workspace'
-      path: '/workspace'
-      fullPath: '/workspace'
-      preLoaderRoute: typeof WorkspaceRouteImport
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/agent_/$sessionId': {
-      id: '/agent_/$sessionId'
-      path: '/agent/$sessionId'
-      fullPath: '/agent/$sessionId'
-      preLoaderRoute: typeof AgentSessionIdRouteImport
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/case/$caseSlug': {
-      id: '/case/$caseSlug'
-      path: '/case/$caseSlug'
-      fullPath: '/case/$caseSlug'
-      preLoaderRoute: typeof CaseCaseSlugRouteImport
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cases/$caseId': {
-      id: '/cases/$caseId'
-      path: '/cases/$caseId'
-      fullPath: '/cases/$caseId'
-      preLoaderRoute: typeof CasesCaseIdRouteImport
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/invites/accept': {
-      id: '/invites/accept'
-      path: '/invites/accept'
-      fullPath: '/invites/accept'
-      preLoaderRoute: typeof InvitesAcceptRouteImport
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ln/$': {
-      id: '/ln/$'
-      path: '/ln/$'
-      fullPath: '/ln/$'
-      preLoaderRoute: typeof LnSplatRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/matters/': {
-      id: '/matters/'
-      path: '/matters'
-      fullPath: '/matters/'
-      preLoaderRoute: typeof MattersIndexRouteImport
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/matters/$matterId': {
-      id: '/matters/$matterId'
-      path: '/matters/$matterId'
-      fullPath: '/matters/$matterId'
-      preLoaderRoute: typeof MattersMatterIdRouteImport
+    '/agent': {
+      id: '/agent'
+      path: '/agent'
+      fullPath: '/agent'
+      preLoaderRoute: typeof AgentRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/redact/': {
-      id: '/redact/'
-      path: '/redact'
-      fullPath: '/redact/'
-      preLoaderRoute: typeof RedactIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/redact/$runId': {
-      id: '/redact/$runId'
-      path: '/redact/$runId'
-      fullPath: '/redact/$runId'
-      preLoaderRoute: typeof RedactRunIdRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/request-access/': {
@@ -582,32 +534,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RequestAccessIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/request-access/confirm': {
-      id: '/request-access/confirm'
-      path: '/request-access/confirm'
-      fullPath: '/request-access/confirm'
-      preLoaderRoute: typeof RequestAccessConfirmRouteImport
+    '/redact/': {
+      id: '/redact/'
+      path: '/redact'
+      fullPath: '/redact/'
+      preLoaderRoute: typeof RedactIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/request-access/setup': {
-      id: '/request-access/setup'
-      path: '/request-access/setup'
-      fullPath: '/request-access/setup'
-      preLoaderRoute: typeof RequestAccessSetupRouteImport
+    '/matters/': {
+      id: '/matters/'
+      path: '/matters'
+      fullPath: '/matters/'
+      preLoaderRoute: typeof MattersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/staff_/access': {
-      id: '/staff_/access'
-      path: '/staff/access'
-      fullPath: '/staff/access'
-      preLoaderRoute: typeof StaffAccessRouteImport
+    '/staff_/usage': {
+      id: '/staff_/usage'
+      path: '/staff/usage'
+      fullPath: '/staff/usage'
+      preLoaderRoute: typeof StaffUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/staff_/errors': {
-      id: '/staff_/errors'
-      path: '/staff/errors'
-      fullPath: '/staff/errors'
-      preLoaderRoute: typeof StaffErrorsRouteImport
+    '/staff_/release': {
+      id: '/staff_/release'
+      path: '/staff/release'
+      fullPath: '/staff/release'
+      preLoaderRoute: typeof StaffReleaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/staff_/feedback': {
@@ -617,11 +569,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFeedbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/staff_/usage': {
-      id: '/staff_/usage'
-      path: '/staff/usage'
-      fullPath: '/staff/usage'
-      preLoaderRoute: typeof StaffUsageRouteImport
+    '/staff_/errors': {
+      id: '/staff_/errors'
+      path: '/staff/errors'
+      fullPath: '/staff/errors'
+      preLoaderRoute: typeof StaffErrorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff_/access': {
+      id: '/staff_/access'
+      path: '/staff/access'
+      fullPath: '/staff/access'
+      preLoaderRoute: typeof StaffAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request-access/setup': {
+      id: '/request-access/setup'
+      path: '/request-access/setup'
+      fullPath: '/request-access/setup'
+      preLoaderRoute: typeof RequestAccessSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request-access/confirm': {
+      id: '/request-access/confirm'
+      path: '/request-access/confirm'
+      fullPath: '/request-access/confirm'
+      preLoaderRoute: typeof RequestAccessConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redact/$runId': {
+      id: '/redact/$runId'
+      path: '/redact/$runId'
+      fullPath: '/redact/$runId'
+      preLoaderRoute: typeof RedactRunIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/matters/$matterId': {
+      id: '/matters/$matterId'
+      path: '/matters/$matterId'
+      fullPath: '/matters/$matterId'
+      preLoaderRoute: typeof MattersMatterIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ln/$': {
+      id: '/ln/$'
+      path: '/ln/$'
+      fullPath: '/ln/$'
+      preLoaderRoute: typeof LnSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invites/accept': {
+      id: '/invites/accept'
+      path: '/invites/accept'
+      fullPath: '/invites/accept'
+      preLoaderRoute: typeof InvitesAcceptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cases/$caseId': {
+      id: '/cases/$caseId'
+      path: '/cases/$caseId'
+      fullPath: '/cases/$caseId'
+      preLoaderRoute: typeof CasesCaseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/case/$caseSlug': {
+      id: '/case/$caseSlug'
+      path: '/case/$caseSlug'
+      fullPath: '/case/$caseSlug'
+      preLoaderRoute: typeof CaseCaseSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent_/$sessionId': {
+      id: '/agent_/$sessionId'
+      path: '/agent/$sessionId'
+      fullPath: '/agent/$sessionId'
+      preLoaderRoute: typeof AgentSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matters/$matterId/': {
@@ -638,18 +660,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MattersMatterIdVerifyRouteImport
       parentRoute: typeof MattersMatterIdRoute
     }
-    '/matters/$matterId/documents/$documentId': {
-      id: '/matters/$matterId/documents/$documentId'
-      path: '/documents/$documentId'
-      fullPath: '/matters/$matterId/documents/$documentId'
-      preLoaderRoute: typeof MattersMatterIdDocumentsDocumentIdRouteImport
-      parentRoute: typeof MattersMatterIdRoute
-    }
     '/matters/$matterId/redact/$runId': {
       id: '/matters/$matterId/redact/$runId'
       path: '/redact/$runId'
       fullPath: '/matters/$matterId/redact/$runId'
       preLoaderRoute: typeof MattersMatterIdRedactRunIdRouteImport
+      parentRoute: typeof MattersMatterIdRoute
+    }
+    '/matters/$matterId/documents/$documentId': {
+      id: '/matters/$matterId/documents/$documentId'
+      path: '/documents/$documentId'
+      fullPath: '/matters/$matterId/documents/$documentId'
+      preLoaderRoute: typeof MattersMatterIdDocumentsDocumentIdRouteImport
       parentRoute: typeof MattersMatterIdRoute
     }
   }
@@ -698,6 +720,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffAccessRoute: StaffAccessRoute,
   StaffErrorsRoute: StaffErrorsRoute,
   StaffFeedbackRoute: StaffFeedbackRoute,
+  StaffReleaseRoute: StaffReleaseRoute,
   StaffUsageRoute: StaffUsageRoute,
   MattersIndexRoute: MattersIndexRoute,
   RedactIndexRoute: RedactIndexRoute,
