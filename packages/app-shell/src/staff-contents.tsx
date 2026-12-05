@@ -19,7 +19,6 @@ const STAFF_SECTIONS = [
   { to: '/staff/usage', label: 'Usage', icon: ArrowsClockwise },
   { to: '/staff/feedback', label: 'Feedback', icon: ChatText },
   { to: '/staff/errors', label: 'Errors', icon: Warning },
-  { to: '/staff/release', label: 'Release', icon: UploadSimple },
 ] as const
 
 export function StaffContents({ pathname }: { pathname: string }) {
@@ -42,9 +41,7 @@ export function StaffContents({ pathname }: { pathname: string }) {
       aria-label="Staff sections"
       className="flex flex-col gap-px px-1.5 pt-1"
     >
-      {STAFF_SECTIONS.filter(
-        ({ to }) => to !== '/staff/release' || Boolean(release.data),
-      ).map(({ to, label, icon: Icon }) => {
+      {STAFF_SECTIONS.map(({ to, label, icon: Icon }) => {
         const current = pathname === to
         const count = counts.get(to)
         return (
@@ -70,6 +67,16 @@ export function StaffContents({ pathname }: { pathname: string }) {
           </Link>
         )
       })}
+      {release.data ? (
+        <a
+          href="/staff/release"
+          aria-current={pathname === '/staff/release' ? 'page' : undefined}
+          className={cn(rowClass(pathname === '/staff/release'), 'gap-2.5')}
+        >
+          <UploadSimple size={16} aria-hidden className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">Release</span>
+        </a>
+      ) : null}
     </nav>
   )
 }

@@ -132,10 +132,6 @@ const StaffFeedbackRouteView = lazy(async () => ({
   default: (await import('@obiter/app-shell/views/staff-feedback'))
     .StaffFeedbackRouteView,
 }))
-const StaffReleaseRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff-release'))
-    .StaffReleaseRouteView,
-}))
 
 function RouteLoading() {
   return (
@@ -164,7 +160,6 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/staff/usage',
   '/staff/feedback',
   '/staff/errors',
-  '/staff/release',
   '/request-access/setup',
   '/settings',
   '/verify',
@@ -401,20 +396,6 @@ const staffErrorsRoute = createRoute({
   component: () => (
     <Suspense fallback={<RouteLoading />}>
       <StaffErrorsRouteView />
-    </Suspense>
-  ),
-})
-const staffReleaseRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff/release',
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-  },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffReleaseRouteView />
     </Suspense>
   ),
 })
@@ -768,7 +749,6 @@ const routeTree = rootRoute.addChildren([
   staffUsageRoute,
   staffFeedbackRoute,
   staffErrorsRoute,
-  staffReleaseRoute,
   accessSetupRoute,
   settingsRoute,
   agentRoute,
