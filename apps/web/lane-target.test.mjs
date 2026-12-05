@@ -35,6 +35,12 @@ async function laneWorktree(env) {
 
 const LANE_ENV = 'OBITER_WEB_PORT=3004\nPORT=8791\n'
 const SHA = 'a'.repeat(40)
+const OTHER_CHECKOUT = join(tmpdir(), 'obiter-other-lane')
+const OTHER_ENV_FILE = join(OTHER_CHECKOUT, '.env')
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 test('defaults to the checkout that holds this suite', () => {
   assert.ok(existsSync(join(WORKTREE_ROOT, 'bun.lock')))
@@ -174,11 +180,11 @@ test('fails closed when the web server serves another checkout', async () => {
       worktreeRoot: root,
       fetchImpl: fakeServers({
         root,
-        webRoot: '/home/karl/Source/Obiter/obiter-live',
+        webRoot: OTHER_CHECKOUT,
         envFile: join(root, '.env'),
       }),
     }),
-    /serves \/home\/karl\/Source\/Obiter\/obiter-live, not this worktree/,
+    new RegExp(`serves ${escapeRegExp(OTHER_CHECKOUT)}, not this worktree`),
   )
 })
 
@@ -190,11 +196,11 @@ test('fails closed when the API serves another checkout', async () => {
       worktreeRoot: root,
       fetchImpl: fakeServers({
         root,
-        apiRoot: '/home/karl/Source/Obiter/obiter-live',
+        apiRoot: OTHER_CHECKOUT,
         envFile: join(root, '.env'),
       }),
     }),
-    /The API at .* serves \/home\/karl\/Source\/Obiter\/obiter-live/,
+    new RegExp(`The API at .* serves ${escapeRegExp(OTHER_CHECKOUT)}`),
   )
 })
 
@@ -219,10 +225,12 @@ test('fails closed when the API resolved another worktree .env', async () => {
       worktreeRoot: root,
       fetchImpl: fakeServers({
         root,
-        envFile: '/home/karl/Source/Obiter/.env',
+        envFile: OTHER_ENV_FILE,
       }),
     }),
-    /resolved its configuration from \/home\/karl\/Source\/Obiter\/\.env/,
+    new RegExp(
+      `resolved its configuration from ${escapeRegExp(OTHER_ENV_FILE)}`,
+    ),
   )
 })
 
