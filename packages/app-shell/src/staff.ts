@@ -16,6 +16,8 @@ import {
   staffFeedbackHandledResponseSchema,
   staffBuzzResponseSchema,
   staffBuzzInviteResponseSchema,
+  staffPromotionSchema,
+  staffReleaseResponseSchema,
   type MeResponse,
   type StaffFeedbackHandledResponse,
   type StaffFeedbackListResponse,
@@ -24,6 +26,9 @@ import {
   type StaffBuzzInviteResponse,
   type StaffBuzzResponse,
   type StaffBuzzRole,
+  type StaffPromoteInput,
+  type StaffPromotion,
+  type StaffReleaseResponse,
 } from '@obiter/contracts'
 import { apiFetch, ApiError } from './api'
 
@@ -235,5 +240,60 @@ export function staffBuzzRolesMutationOptions(): MutationOptions<
         }),
       ),
     onSuccess: (data) => queryClient.setQueryData(STAFF_BUZZ_QUERY_KEY, data),
+  }
+}
+
+export const STAFF_RELEASE_QUERY_KEY: QueryKey = ['staff', 'release']
+
+export function staffReleaseQueryOptions() {
+  return queryOptions({
+    queryKey: STAFF_RELEASE_QUERY_KEY,
+    retry: false,
+    queryFn: async (): Promise<StaffReleaseResponse | null> => {
+      try {
+        return staffReleaseResponseSchema.parse(
+          await apiFetch('/api/staff/release'),
+        )
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null
+        throw error
+      }
+    },
+  })
+}
+
+export function staffPromotionQueryOptions(id: string | null) {
+  return queryOptions({
+    queryKey: ['staff', 'release', 'promotion', id],
+    enabled: id !== null,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state
+      return state === 'done' || state === 'failed' ? false : 3000
+    },
+    queryFn: async (): Promise<StaffPromotion> =>
+      staffPromotionSchema.parse(
+        await apiFetch(
+          `/api/staff/release/promotions/${encodeURIComponent(id ?? '')}`,
+        ),
+      ),
+  })
+}
+
+export function staffPromoteMutationOptions(): MutationOptions<
+  StaffPromotion,
+  ApiError,
+  StaffPromoteInput
+> {
+  const queryClient = useQueryClient()
+  return {
+    mutationFn: async (input) =>
+      staffPromotionSchema.parse(
+        await apiFetch('/api/staff/release/promote', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      ),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: STAFF_RELEASE_QUERY_KEY }),
   }
 }

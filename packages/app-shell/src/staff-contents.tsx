@@ -1,11 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '@obiter/ui'
-import { ArrowsClockwise, ChatText, GridNine, Warning } from '@obiter/ui/icons'
+import {
+  ArrowsClockwise,
+  ChatText,
+  GridNine,
+  UploadSimple,
+  Warning,
+} from '@obiter/ui/icons'
 import { CaretRight, ShieldCheck } from '@obiter/ui/icons/shell'
 import { useCurrentUser } from './current-user'
 import { rowClass } from './contents-sections'
-import { staffOverviewQueryOptions } from './staff'
+import { staffOverviewQueryOptions, staffReleaseQueryOptions } from './staff'
 
 const STAFF_SECTIONS = [
   { to: '/staff', label: 'Overview', icon: GridNine },
@@ -13,12 +19,17 @@ const STAFF_SECTIONS = [
   { to: '/staff/usage', label: 'Usage', icon: ArrowsClockwise },
   { to: '/staff/feedback', label: 'Feedback', icon: ChatText },
   { to: '/staff/errors', label: 'Errors', icon: Warning },
+  { to: '/staff/release', label: 'Release', icon: UploadSimple },
 ] as const
 
 export function StaffContents({ pathname }: { pathname: string }) {
   const { data: me } = useCurrentUser()
   const overview = useQuery({
     ...staffOverviewQueryOptions(),
+    enabled: me.isStaff === true,
+  })
+  const release = useQuery({
+    ...staffReleaseQueryOptions(),
     enabled: me.isStaff === true,
   })
   if (!me.isStaff) return null
@@ -31,7 +42,9 @@ export function StaffContents({ pathname }: { pathname: string }) {
       aria-label="Staff sections"
       className="flex flex-col gap-px px-1.5 pt-1"
     >
-      {STAFF_SECTIONS.map(({ to, label, icon: Icon }) => {
+      {STAFF_SECTIONS.filter(
+        ({ to }) => to !== '/staff/release' || Boolean(release.data),
+      ).map(({ to, label, icon: Icon }) => {
         const current = pathname === to
         const count = counts.get(to)
         return (
