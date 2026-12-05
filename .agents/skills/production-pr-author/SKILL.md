@@ -223,18 +223,21 @@ Bad:
 
 Required for any change with a user-visible surface; the test is whether a
 reviewer could look at the result and disagree that it is better. Publish the
-media on the repository's `evidence` branch and paste the block the script
+media to the configured private evidence store and paste the block the script
 prints:
 
 ```bash
 scripts/pr-evidence.sh before-01-search.png after-01-search.png
 ```
 
-Use `.gif` when motion matters. Capture from the lane the provenance block
-names and use synthetic or disposable data only — never a client matter, a real
-name, or a private document on screen. Do not commit media to the feature
-branch: it bloats the diff and the file-size ceiling rejects it. See `PR.md`
-("Before / After").
+The block carries only a private evidence id and retrieval command. Paste it
+unchanged; never substitute public media URLs. Missing private storage
+configuration blocks the upload and is never a reason to use a repository
+branch as a fallback. Use `.gif` when motion matters. Capture from the lane the
+provenance block names and use synthetic or disposable data only — never a
+client matter, a real name, or a private document on screen. Do not commit
+media to the feature branch: it bloats the diff and the file-size ceiling
+rejects it. See `PR.md` ("Before / After").
 
 ### Risks / Follow-Ups
 

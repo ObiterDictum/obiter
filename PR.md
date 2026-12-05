@@ -113,23 +113,42 @@ the PR body, not only a prose claim that it works. The test for "relevant" is
 whether a reviewer could look at the result and disagree that it is better; an
 API, schema, migration or internal refactor gets no media.
 
-Publish the media on the `evidence` branch — assets only, never merged — and
-paste the block the script prints:
+Publish the media to the configured private evidence store and paste the block
+the script prints:
 
 ```bash
 scripts/pr-evidence.sh before-01-search.png after-01-search.png
 ```
 
-Take the AFTER media from the final pushed commit and post them as a PR
-comment once the last commit is in, so a reviewer sees the result without
-scrolling a long body. Refresh them if a later commit changes the surface.
+The script requires `OBITER_PR_EVIDENCE_ENDPOINT`,
+`OBITER_PR_EVIDENCE_REGION`, `OBITER_PR_EVIDENCE_BUCKET`,
+`OBITER_PR_EVIDENCE_ACCESS_KEY_ID` and
+`OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY`. Operators supply those values outside
+this repository; `OBITER_PR_EVIDENCE_SESSION_TOKEN`,
+`OBITER_PR_EVIDENCE_PREFIX` and `OBITER_PR_EVIDENCE_ADDRESSING` are optional.
+Missing configuration is a hard
+failure. The script must never write evidence to this repository, any of its
+branches, or a public fallback. Use a private bucket with least-privilege
+credentials; do not reuse the runtime matter-data bucket.
 
-The script writes `<branch>/<file>` through the GitHub git-data API and prints
-`## Before / After` with `raw.githubusercontent.com` image tags, which render
-in a PR body. Use `.gif` when motion matters; GitHub does not inline `.mp4` and
-the script links video instead. Capture from the lane the provenance block
-names, so the media and the committed sha agree. Synthetic or disposable data
-only: never a client matter, a real name, or a private document on screen.
+The script uploads the files under a unique evidence id and prints a
+`## Before / After` block that names only that private id and the retrieval
+command. Paste the block unchanged: PR bodies and comments may say
+`evidence: stored privately, id <id>`, but must not embed
+`raw.githubusercontent.com` or any other public media URL. Reviewers with
+private storage access retrieve the files with:
+
+```bash
+scripts/pr-evidence.sh --download <evidence-id>
+```
+
+Take the AFTER media from the final pushed commit and post the evidence id as
+a PR comment once the last commit is in, so a reviewer sees where the result is
+stored without scrolling a long body. Refresh it if a later commit changes the
+surface. Use `.gif` when motion matters. Capture from the lane the provenance
+block names, so the media and the committed sha agree. Synthetic or disposable
+data only: never a client matter, a real name, or a private document on
+screen.
 
 ## Writing Rules
 

@@ -5498,8 +5498,8 @@
             email address; unset logs a startup notice.
           </p>
           <p class="lede">
-            The public clients read a small set of variables. The web dev server
-            resolves one API origin through
+            The public clients and operator-facing scripts read a small set of
+            variables. The web dev server resolves one API origin through
             <code>apps/web/dev-api-origin.mjs</code> and gives the same value to
             its Vite proxy and its in-process SSR handler, so a lane cannot
             serve its UI while authenticating against the shared API. The origin
@@ -5541,6 +5541,28 @@
                 <tr>
                   <td class="id">OBITER_E2E_RENDERER_PORT</td>
                   <td>Port of the renderer the web e2e suite starts</td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    OBITER_PR_EVIDENCE_ENDPOINT · OBITER_PR_EVIDENCE_REGION ·
+                    OBITER_PR_EVIDENCE_BUCKET · OBITER_PR_EVIDENCE_ACCESS_KEY_ID
+                    · OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY
+                  </td>
+                  <td>
+                    Private S3-compatible object storage used only by
+                    <code>scripts/pr-evidence.sh</code>; the script refuses to
+                    run when any required value is absent
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    OBITER_PR_EVIDENCE_SESSION_TOKEN · OBITER_PR_EVIDENCE_PREFIX
+                    · OBITER_PR_EVIDENCE_ADDRESSING
+                  </td>
+                  <td>
+                    Optional temporary credential, key prefix and object-storage
+                    addressing mode for the private PR evidence store
+                  </td>
                 </tr>
                 <tr>
                   <td class="id">
