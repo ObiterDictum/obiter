@@ -519,7 +519,7 @@ If requesting changes, make clear which issues must be fixed before approval.
 
 The canonical local review knowledge repo for Obiter is:
 
-- `C:/Users/karl-/Documents/source/Obiter/review`
+- `<review-repo>`
 
 Use that path for durable review knowledge. Do not create parallel knowledge bases under `../review`, `../obiter-review`, or inside the product repo unless explicitly instructed.
 

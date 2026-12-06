@@ -23,7 +23,7 @@ Screenshots in this directory were produced by
 | API        | `http://127.0.0.1:8810` (`OBITER_API_ORIGIN` pinned to IPv4)                                                                |
 | Database   | `obiter_e50_repair` (task-owned; created and migrated, never shared)                                                        |
 | Migrations | `0001 … 0026, 0027` applied in lexical order — both coexist                                                                 |
-| Provenance | `/api/health` reported `checkoutRoot=/home/karl/Source/Obiter/lane-editor`, `commitSha=8fe0745…`                            |
+| Provenance | `/api/health` reported `checkoutRoot=<backend-repo>`, `commitSha=8fe0745…`                                                  |
 | Accounts   | synthetic, created through the product sign-up endpoint; email verified directly in the task-owned database (no email sent) |
 | Fixture    | `data/evals/redact/demo-fixture.docx`                                                                                       |
 
