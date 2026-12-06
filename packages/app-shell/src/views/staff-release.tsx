@@ -10,7 +10,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  Input,
   Skeleton,
 } from '@obiter/ui'
 import type { BadgeTone } from '@obiter/ui'
@@ -22,7 +21,6 @@ import {
   staffPromotionQueryOptions,
   staffReleaseQueryOptions,
 } from '../staff'
-import { confirmTwoFactorEnrolment } from '../two-factor'
 import { ShellNotFound } from '../shell-states'
 import { ErrorNotice } from './settings-fields'
 
@@ -288,36 +286,20 @@ function PromoteDialog({
   onStarted: (id: string) => void
 }) {
   const promote = useMutation(staffPromoteMutationOptions())
-  const [code, setCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
 
-  async function confirm() {
-    if (submitting) return
-    setError(null)
-    setSubmitting(true)
-    try {
-      const verified = await confirmTwoFactorEnrolment(code.trim())
-      if (!verified.ok) {
-        setError(verified.message ?? 'That code did not work. Try again.')
-        return
-      }
-      const promotion = await promote.mutateAsync({ commit })
-      onStarted(promotion.id)
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Could not start promotion.',
-      )
-    } finally {
-      setSubmitting(false)
-    }
+  function confirm() {
+    if (promote.isPending) return
+    promote.mutate(
+      { commit },
+      { onSuccess: (promotion) => onStarted(promotion.id) },
+    )
   }
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !submitting) onClose()
+        if (!open && !promote.isPending) onClose()
       }}
     >
       <DialogContent size="md">
@@ -325,39 +307,20 @@ function PromoteDialog({
         <DialogDescription>
           {`Production will run ${short(commit)}${changeCount ? `, with ${changeCount} change${changeCount === 1 ? '' : 's'}` : ''}. Main moves in every repository first, then the tested images deploy.`}
         </DialogDescription>
-        {error ? <ErrorNotice message={error} /> : null}
-        <form
-          className="mt-4 flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void confirm()
-          }}
-          noValidate
-        >
-          <Input
-            label="Authenticator code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={6}
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+        {promote.isError ? (
+          <ErrorNotice
+            message={promote.error?.message ?? 'Could not start promotion.'}
           />
-        </form>
+        ) : null}
         <div className="mt-6 flex justify-end gap-2">
           <DialogClose
             render={
-              <Button variant="ghost" disabled={submitting}>
+              <Button variant="ghost" disabled={promote.isPending}>
                 Cancel
               </Button>
             }
           />
-          <Button
-            disabled={submitting || code.length !== 6}
-            loading={submitting}
-            onClick={() => void confirm()}
-          >
+          <Button loading={promote.isPending} onClick={confirm}>
             Promote
           </Button>
         </div>

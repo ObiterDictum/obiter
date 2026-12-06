@@ -30,8 +30,8 @@ it('shows Buzz as planned, with no action, when the API says it is unavailable',
   expect(screen.queryByText('Your agents')).toBeNull()
 })
 
-it('shows the invite URL, Copy and Open buttons, and its expiry', async () => {
-  renderBuzz(buzzView())
+it('creates an invite with a JSON content type and no body, then shows the link', async () => {
+  const { server } = renderBuzz(buzzView())
   fireEvent.click(await screen.findByRole('button', { name: 'Get an invite' }))
   const link = (await screen.findByLabelText('Invite link')) as HTMLInputElement
   expect(link.value).toBe('https://buzz.example/invite/synthetic')
@@ -46,6 +46,10 @@ it('shows the invite URL, Copy and Open buttons, and its expiry', async () => {
       'Open it with the Buzz app installed to join the Obiter workspace.',
     ),
   ).toBeTruthy()
+  const post = server.requests.find((request) => request.method === 'POST')
+  expect(post?.path).toContain('/api/staff/buzz/invite')
+  expect(post?.contentType).toBe('application/json')
+  expect(post?.body).toBeNull()
 })
 
 it('says Buzz is unavailable when an invite answers 503', async () => {
@@ -124,7 +128,7 @@ it('offers Check again to someone whose key is saved but not joined', async () =
   )
 })
 
-it('shows the shortened npub and unlinks it only after confirmation', async () => {
+it('unlinks a key with a JSON content type and no body only after confirmation', async () => {
   const { server } = renderBuzz(
     buzzView({ me: { npub: NPUB, status: 'active' } }),
   )
@@ -145,6 +149,12 @@ it('shows the shortened npub and unlinks it only after confirmation', async () =
       true,
     ),
   )
+  const deletion = server.requests.find(
+    (request) => request.method === 'DELETE',
+  )
+  expect(deletion?.path).toContain('/api/staff/buzz/key')
+  expect(deletion?.contentType).toBe('application/json')
+  expect(deletion?.body).toBeNull()
   expect(
     await screen.findByRole('button', { name: 'Get an invite' }),
   ).toBeTruthy()
