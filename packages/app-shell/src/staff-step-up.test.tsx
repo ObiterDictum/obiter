@@ -75,6 +75,7 @@ function OrganisationInviteMutation() {
 function renderWithStepUp(
   children: ReactNode,
   respond: (attempt: number) => Response,
+  loadDialog?: () => Promise<typeof import('./staff-step-up-dialog')>,
 ) {
   let attempts = 0
   const paths: string[] = []
@@ -91,7 +92,9 @@ function renderWithStepUp(
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
-      <StaffStepUpProvider>{children}</StaffStepUpProvider>
+      <StaffStepUpProvider loadDialog={loadDialog}>
+        {children}
+      </StaffStepUpProvider>
     </QueryClientProvider>,
   )
   return {
@@ -177,6 +180,49 @@ it('keeps the prompt open and does not retry after a wrong code', async () => {
       'That code is not correct. Check it and try again.',
     ),
   ).toBeTruthy()
+  expect(server.attempts()).toBe(1)
+  expect(
+    screen.getByRole('dialog', { name: 'Confirm staff action' }),
+  ).toBeTruthy()
+})
+
+it('settles the mutation when the step-up prompt cannot load', async () => {
+  const server = renderWithStepUp(
+    <InviteMutation />,
+    () => stepUpRequired(),
+    async () => {
+      throw new Error('chunk missing')
+    },
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Create invite' }))
+  expect(
+    await screen.findByText(
+      'Could not load the staff step-up prompt. Try again.',
+    ),
+  ).toBeTruthy()
+  expect(server.attempts()).toBe(1)
+  expect(verifyTotp).not.toHaveBeenCalled()
+  expect(
+    screen.queryByRole('dialog', { name: 'Confirm staff action' }),
+  ).toBeNull()
+})
+
+it('keeps the prompt open and does not retry when verification fails to reach the server', async () => {
+  verifyTotp.mockRejectedValueOnce(new Error('network down'))
+  const server = renderInvite((attempt) =>
+    attempt === 1 ? stepUpRequired() : inviteResponse(),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Create invite' }))
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Confirm staff action',
+  })
+  fireEvent.change(within(dialog).getByLabelText('Authenticator code'), {
+    target: { value: '123456' },
+  })
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Verify and retry' }),
+  )
+  expect(await within(dialog).findByText('network down')).toBeTruthy()
   expect(server.attempts()).toBe(1)
   expect(
     screen.getByRole('dialog', { name: 'Confirm staff action' }),

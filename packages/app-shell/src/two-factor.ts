@@ -13,10 +13,29 @@ export interface TwoFactorActionResult<T> {
   code?: string
 }
 
-function actionError(error: { message?: unknown; code?: unknown }) {
-  const code = typeof error.code === 'string' ? error.code : undefined
-  const fallback = typeof error.message === 'string' ? error.message : undefined
-  return { message: twoFactorActionMessage(code, fallback), code }
+function stringValue(value: unknown) {
+  return typeof value === 'string' ? value : undefined
+}
+
+function nestedError(value: unknown) {
+  if (typeof value !== 'object' || value === null) return null
+  return {
+    code: 'code' in value ? value.code : undefined,
+    message: 'message' in value ? value.message : undefined,
+  }
+}
+
+function actionError(error: {
+  message?: unknown
+  code?: unknown
+  status?: unknown
+  error?: unknown
+}) {
+  const nested = nestedError(error.error)
+  const code = stringValue(error.code) ?? stringValue(nested?.code)
+  const fallback = stringValue(error.message) ?? stringValue(nested?.message)
+  const effectiveCode = error.status === 429 ? 'rate_limited' : code
+  return { message: twoFactorActionMessage(effectiveCode, fallback), code }
 }
 
 function twoFactorActionMessage(
@@ -24,6 +43,8 @@ function twoFactorActionMessage(
   fallback?: string,
 ): string {
   switch (code) {
+    case 'rate_limited':
+      return 'Too many attempts. Try again later.'
     case 'INVALID_PASSWORD':
       return 'Your password is incorrect.'
     case 'INVALID_CODE':

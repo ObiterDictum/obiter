@@ -11,11 +11,7 @@ import {
   Input,
 } from '@obiter/ui'
 import { confirmTwoFactorEnrolment } from './two-factor'
-
-interface StaffStepUpRequest {
-  retry: () => Promise<void>
-  cancel: () => void
-}
+import type { StaffStepUpRequest } from './staff-step-up'
 
 export function StaffStepUpDialog({
   request,

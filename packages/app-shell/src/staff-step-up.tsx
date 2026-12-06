@@ -4,28 +4,38 @@ import {
   Suspense,
   useCallback,
   useContext,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import { ApiError } from './api'
 
-interface StaffStepUpRequest {
+export interface StaffStepUpRequest {
   retry: () => Promise<void>
   cancel: () => void
 }
 
 type EnqueueStaffStepUp = (request: StaffStepUpRequest) => void
+type StaffStepUpDialogModule = typeof import('./staff-step-up-dialog')
+type LoadStaffStepUpDialog = () => Promise<StaffStepUpDialogModule>
 
-const StaffStepUpContext = createContext<EnqueueStaffStepUp | null>(null)
+interface StaffStepUpContextValue {
+  enqueue: EnqueueStaffStepUp
+  loadDialog: LoadStaffStepUpDialog
+}
 
-const StaffStepUpDialogLazy = lazy(() =>
-  import('./staff-step-up-dialog').then((module) => ({
-    default: module.StaffStepUpDialog,
-  })),
-)
+const StaffStepUpContext = createContext<StaffStepUpContextValue | null>(null)
+
+const loadStaffStepUpDialog: LoadStaffStepUpDialog = () =>
+  import('./staff-step-up-dialog')
+
+const StaffStepUpDialogLazy = lazy(async () => {
+  const module = await loadStaffStepUpDialog()
+  return { default: module.StaffStepUpDialog }
+})
 
 export function useStaffStepUp() {
-  const enqueue = useContext(StaffStepUpContext)
+  const stepUpContext = useContext(StaffStepUpContext)
   return async function stepUp<T>(operation: () => Promise<T>): Promise<T> {
     try {
       return await operation()
@@ -36,11 +46,16 @@ export function useStaffStepUp() {
       ) {
         throw caught
       }
-      if (!enqueue) {
+      if (!stepUpContext) {
         throw new Error('Staff step-up is unavailable on this screen.')
       }
+      try {
+        await stepUpContext.loadDialog()
+      } catch {
+        throw new Error('Could not load the staff step-up prompt. Try again.')
+      }
       return await new Promise<T>((resolve, reject) => {
-        enqueue({
+        stepUpContext.enqueue({
           retry: async () => {
             try {
               resolve(await operation())
@@ -55,20 +70,29 @@ export function useStaffStepUp() {
   }
 }
 
-export function StaffStepUpProvider({ children }: { children: ReactNode }) {
+export function StaffStepUpProvider({
+  children,
+  loadDialog = loadStaffStepUpDialog,
+}: {
+  children: ReactNode
+  loadDialog?: LoadStaffStepUpDialog
+}) {
   const [requests, setRequests] = useState<StaffStepUpRequest[]>([])
 
   const enqueue = useCallback((request: StaffStepUpRequest) => {
     setRequests((current) => [...current, request])
   }, [])
-
+  const context = useMemo(
+    () => ({ enqueue, loadDialog }),
+    [enqueue, loadDialog],
+  )
   function finish(request: StaffStepUpRequest) {
     setRequests((current) => current.filter((item) => item !== request))
   }
 
   const current = requests[0]
   return (
-    <StaffStepUpContext.Provider value={enqueue}>
+    <StaffStepUpContext.Provider value={context}>
       {children}
       {current ? (
         <Suspense fallback={null}>

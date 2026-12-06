@@ -220,10 +220,7 @@ export function staffBuzzInviteMutationOptions(): MutationOptions<
     mutationFn: async () =>
       staffBuzzInviteResponseSchema.parse(
         await stepUp(() =>
-          apiFetch('/api/staff/buzz/invite', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-          }),
+          apiFetch('/api/staff/buzz/invite', { method: 'POST' }),
         ),
       ),
   }
@@ -261,10 +258,7 @@ export function staffBuzzUnlinkMutationOptions(): MutationOptions<
     mutationFn: async () =>
       staffBuzzResponseSchema.parse(
         await stepUp(() =>
-          apiFetch('/api/staff/buzz/key', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-          }),
+          apiFetch('/api/staff/buzz/key', { method: 'DELETE' }),
         ),
       ),
     onSuccess: (data) => queryClient.setQueryData(STAFF_BUZZ_QUERY_KEY, data),

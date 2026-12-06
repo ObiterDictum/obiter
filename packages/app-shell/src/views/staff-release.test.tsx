@@ -1,8 +1,9 @@
 import '@obiter/test-dom'
 import { verifyTotp } from '../auth-test-support'
-import { afterEach, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
 import { Suspense } from 'react'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -96,7 +97,7 @@ function renderRelease(
             id: '20261205T120000Z-a1b2c3',
             commit: staging,
             requestedBy: 'staff@synthetic.test',
-            state: 'deploying',
+            state: 'done',
             startedAt: '2026-12-05T12:00:00Z',
             log: '12:00:01 Synthetic deploy log line\n',
           })
@@ -145,6 +146,10 @@ function renderRelease(
   )
   return log
 }
+
+beforeEach(() => {
+  spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+})
 
 afterEach(() => {
   cleanup()
@@ -210,9 +215,11 @@ it('prompts after the step-up error, then verifies and retries the promotion', a
   fireEvent.change(within(stepUp).getByLabelText('Authenticator code'), {
     target: { value: '123456' },
   })
-  fireEvent.click(
-    within(stepUp).getByRole('button', { name: 'Verify and retry' }),
-  )
+  await act(async () => {
+    fireEvent.click(
+      within(stepUp).getByRole('button', { name: 'Verify and retry' }),
+    )
+  })
   await waitFor(() =>
     expect(log.posts).toEqual([{ commit: staging }, { commit: staging }]),
   )
