@@ -27,6 +27,7 @@ import { PagePanelProvider } from './page-panel'
 import type { RightSlotTabId } from './right-slot'
 import { ShellContentsProvider } from './shell-contents'
 import { MatterPreviewProvider } from './matter-preview'
+import { StaffStepUpProvider } from './staff-step-up'
 import {
   contentsPanelName,
   documentIdFromPath,
@@ -110,7 +111,7 @@ export function AppShellLayout({
 
   return (
     <ToastProvider>
-      {body}
+      <StaffStepUpProvider>{body}</StaffStepUpProvider>
       <Toaster />
     </ToastProvider>
   )

@@ -1,11 +1,6 @@
 import { StaffGate } from './staff-gate'
 import { useState } from 'react'
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import {
   Button,
   Dialog,
@@ -21,18 +16,13 @@ import {
   TH,
   THead,
   TR,
-  useToast,
 } from '@obiter/ui'
-import {
-  staffDecisionResponseSchema,
-  type StaffDecision,
-  type StaffDecisionInput,
-} from '@obiter/contracts'
-import { apiFetch } from '../api'
+import type { StaffDecision, StaffDecisionInput } from '@obiter/contracts'
 import { PageScaffold } from '../page-scaffold'
 import { SegmentedControl } from '../segmented-control'
 import { formatDateTime } from '../format'
 import {
+  staffDecisionMutationOptions,
   staffQueueQueryOptions,
   staffDecisionsQueryOptions,
   staffOrganisationsQueryOptions,
@@ -138,29 +128,7 @@ function DecisionDialog({
     enabled: needsOrganisations,
   })
   const [organisationId, setOrganisationId] = useState('')
-  const client = useQueryClient()
-  const { toast } = useToast()
-  const mutation = useMutation({
-    mutationFn: async () =>
-      staffDecisionResponseSchema.parse(
-        await apiFetch('/api/staff/access/decisions', {
-          method: 'POST',
-          body: JSON.stringify({
-            ...input,
-            ...(organisationId ? { organisationId } : {}),
-          }),
-        }),
-      ),
-    onSuccess: async (data) => {
-      await client.invalidateQueries({ queryKey: ['staff'] })
-      toast({
-        title:
-          input.decision === 'approve' ? 'Access approved' : 'Access declined',
-        description: `${data.count} request(s) updated.`,
-      })
-      onClose()
-    },
-  })
+  const mutation = useMutation(staffDecisionMutationOptions())
   const title =
     input.decision === 'approve' ? 'Confirm approval' : 'Confirm decline'
   return (
@@ -212,7 +180,15 @@ function DecisionDialog({
           <Button
             variant={input.decision === 'approve' ? 'primary' : 'danger'}
             loading={mutation.isPending}
-            onClick={() => mutation.mutate()}
+            onClick={() =>
+              mutation.mutate(
+                {
+                  ...input,
+                  ...(organisationId ? { organisationId } : {}),
+                },
+                { onSuccess: onClose },
+              )
+            }
           >
             {title}
           </Button>

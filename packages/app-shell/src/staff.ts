@@ -29,8 +29,12 @@ import {
   type StaffPromoteInput,
   type StaffPromotion,
   type StaffReleaseResponse,
+  staffDecisionResponseSchema,
+  type StaffDecisionInput,
+  type StaffDecisionResponse,
 } from '@obiter/contracts'
 import { apiFetch, ApiError } from './api'
+import { useStaffStepUp } from './staff-step-up'
 
 export function staffQueueQueryOptions() {
   return queryOptions({
@@ -56,6 +60,35 @@ export function staffOrganisationsQueryOptions() {
         await apiFetch('/api/staff/organisations'),
       ),
   })
+}
+
+export function staffDecisionMutationOptions(): MutationOptions<
+  StaffDecisionResponse,
+  ApiError,
+  StaffDecisionInput
+> {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const stepUp = useStaffStepUp()
+  return {
+    mutationFn: async (input) =>
+      staffDecisionResponseSchema.parse(
+        await stepUp(() =>
+          apiFetch('/api/staff/access/decisions', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+        ),
+      ),
+    onSuccess: async (data, input) => {
+      await queryClient.invalidateQueries({ queryKey: ['staff'] })
+      toast({
+        title:
+          input.decision === 'approve' ? 'Access approved' : 'Access declined',
+        description: `${data.count} request(s) updated.`,
+      })
+    },
+  }
 }
 
 export function staffOverviewQueryOptions() {
@@ -103,13 +136,16 @@ export function staffFeedbackHandledMutationOptions(): MutationOptions<
 > {
   const queryClient = useQueryClient()
   const { toast } = useToast()
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async (input) =>
       staffFeedbackHandledResponseSchema.parse(
-        await apiFetch(`/api/staff/feedback/${input.id}/handled`, {
-          method: 'POST',
-          body: JSON.stringify({ handled: input.handled }),
-        }),
+        await stepUp(() =>
+          apiFetch(`/api/staff/feedback/${input.id}/handled`, {
+            method: 'POST',
+            body: JSON.stringify({ handled: input.handled }),
+          }),
+        ),
       ),
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: ['staff', 'feedback'] })
@@ -179,10 +215,16 @@ export function staffBuzzInviteMutationOptions(): MutationOptions<
   ApiError,
   void
 > {
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async () =>
       staffBuzzInviteResponseSchema.parse(
-        await apiFetch('/api/staff/buzz/invite', { method: 'POST' }),
+        await stepUp(() =>
+          apiFetch('/api/staff/buzz/invite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
       ),
   }
 }
@@ -193,13 +235,16 @@ export function staffBuzzKeyMutationOptions(): MutationOptions<
   StaffBuzzKeyInput
 > {
   const queryClient = useQueryClient()
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async (input) =>
       staffBuzzResponseSchema.parse(
-        await apiFetch('/api/staff/buzz/key', {
-          method: 'PUT',
-          body: JSON.stringify(input),
-        }),
+        await stepUp(() =>
+          apiFetch('/api/staff/buzz/key', {
+            method: 'PUT',
+            body: JSON.stringify(input),
+          }),
+        ),
       ),
     onSuccess: (data) => queryClient.setQueryData(STAFF_BUZZ_QUERY_KEY, data),
   }
@@ -211,10 +256,16 @@ export function staffBuzzUnlinkMutationOptions(): MutationOptions<
   void
 > {
   const queryClient = useQueryClient()
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async () =>
       staffBuzzResponseSchema.parse(
-        await apiFetch('/api/staff/buzz/key', { method: 'DELETE' }),
+        await stepUp(() =>
+          apiFetch('/api/staff/buzz/key', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
       ),
     onSuccess: (data) => queryClient.setQueryData(STAFF_BUZZ_QUERY_KEY, data),
   }
@@ -231,13 +282,16 @@ export function staffBuzzRolesMutationOptions(): MutationOptions<
   StaffBuzzRolesVariables
 > {
   const queryClient = useQueryClient()
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async (input) =>
       staffBuzzResponseSchema.parse(
-        await apiFetch(`/api/staff/buzz/members/${input.userId}/roles`, {
-          method: 'PUT',
-          body: JSON.stringify({ roles: input.roles }),
-        }),
+        await stepUp(() =>
+          apiFetch(`/api/staff/buzz/members/${input.userId}/roles`, {
+            method: 'PUT',
+            body: JSON.stringify({ roles: input.roles }),
+          }),
+        ),
       ),
     onSuccess: (data) => queryClient.setQueryData(STAFF_BUZZ_QUERY_KEY, data),
   }
@@ -285,13 +339,16 @@ export function staffPromoteMutationOptions(): MutationOptions<
   StaffPromoteInput
 > {
   const queryClient = useQueryClient()
+  const stepUp = useStaffStepUp()
   return {
     mutationFn: async (input) =>
       staffPromotionSchema.parse(
-        await apiFetch('/api/staff/release/promote', {
-          method: 'POST',
-          body: JSON.stringify(input),
-        }),
+        await stepUp(() =>
+          apiFetch('/api/staff/release/promote', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+        ),
       ),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: STAFF_RELEASE_QUERY_KEY }),

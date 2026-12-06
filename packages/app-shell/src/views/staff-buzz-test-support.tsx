@@ -68,6 +68,7 @@ export interface BuzzRequest {
   method: string
   path: string
   body: unknown
+  contentType: string | null
 }
 
 export interface BuzzServer {
@@ -140,7 +141,12 @@ export function renderIntegrations({
         const body = init?.body
           ? (JSON.parse(String(init.body)) as unknown)
           : null
-        server.requests.push({ method, path, body })
+        server.requests.push({
+          method,
+          path,
+          body,
+          contentType: new Headers(init?.headers).get('content-type'),
+        })
         if (path.endsWith('/api/staff/buzz/invite')) {
           if (server.inviteStatus) {
             return apiError(

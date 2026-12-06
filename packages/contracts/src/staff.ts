@@ -44,6 +44,7 @@ export type StaffQueueResponse = z.infer<typeof staffQueueResponseSchema>
 export const staffDecisionResponseSchema = z.object({
   count: z.number().int().nonnegative(),
 })
+export type StaffDecisionResponse = z.infer<typeof staffDecisionResponseSchema>
 export const staffDecisionsResponseSchema = z.object({
   decisions: z.array(
     z.object({
