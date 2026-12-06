@@ -1,13 +1,15 @@
 import '@obiter/test-dom'
 import { verifyTotp } from '../auth-test-support'
-import { afterEach, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
 import { Suspense } from 'react'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -18,6 +20,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { ToastProvider, Toaster } from '@obiter/ui'
+import { StaffStepUpProvider } from '../staff-step-up'
 import { StaffReleaseRouteView } from './staff-release'
 
 const staging = 'a'.repeat(40)
@@ -39,6 +42,7 @@ function status(overrides: Record<string, unknown> = {}) {
 
 interface ReleaseLog {
   posts: unknown[]
+  failFirstPromote?: boolean
 }
 
 function json(body: unknown, init: ResponseInit = {}) {
@@ -46,6 +50,19 @@ function json(body: unknown, init: ResponseInit = {}) {
     ...init,
     headers: { 'content-type': 'application/json' },
   })
+}
+
+function stepUpRequired() {
+  return json(
+    {
+      error: {
+        code: 'release_step_up_required',
+        message: 'Fresh two-factor verification is required.',
+        requestId: 'req_test',
+      },
+    },
+    { status: 403 },
+  )
 }
 
 function renderRelease(
@@ -61,6 +78,9 @@ function renderRelease(
         const path = String(input)
         if (path.endsWith('/api/staff/release/promote')) {
           log.posts.push(JSON.parse(String(init?.body)))
+          if (log.failFirstPromote && log.posts.length === 1) {
+            return stepUpRequired()
+          }
           return json(
             {
               id: '20261205T120000Z-a1b2c3',
@@ -77,7 +97,7 @@ function renderRelease(
             id: '20261205T120000Z-a1b2c3',
             commit: staging,
             requestedBy: 'staff@synthetic.test',
-            state: 'deploying',
+            state: 'done',
             startedAt: '2026-12-05T12:00:00Z',
             log: '12:00:01 Synthetic deploy log line\n',
           })
@@ -115,15 +135,21 @@ function renderRelease(
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <Toaster />
-        <Suspense fallback={<p>Loading…</p>}>
-          <RouterProvider router={router} />
-        </Suspense>
+        <StaffStepUpProvider>
+          <Toaster />
+          <Suspense fallback={<p>Loading…</p>}>
+            <RouterProvider router={router} />
+          </Suspense>
+        </StaffStepUpProvider>
       </ToastProvider>
     </QueryClientProvider>,
   )
   return log
 }
+
+beforeEach(() => {
+  spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+})
 
 afterEach(() => {
   cleanup()
@@ -170,35 +196,33 @@ it('is not found where release is not available', async () => {
   expect(screen.queryByText('Ready to promote')).toBeNull()
 })
 
-it('checks a fresh authenticator code, then promotes the staging commit', async () => {
+it('prompts after the step-up error, then verifies and retries the promotion', async () => {
   verifyTotp.mockResolvedValueOnce({ error: null, data: { token: 'tok' } })
-  const log = renderRelease(() => json(status()))
+  const log = renderRelease(() => json(status()), {
+    posts: [],
+    failFirstPromote: true,
+  })
   fireEvent.click(
     await screen.findByRole('button', { name: 'Promote to production' }),
   )
-  fireEvent.change(screen.getByLabelText('Authenticator code'), {
+  expect(screen.queryByLabelText('Authenticator code')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Promote' }))
+  const stepUp = await screen.findByRole('dialog', {
+    name: 'Confirm staff action',
+  })
+  expect(log.posts).toEqual([{ commit: staging }])
+  expect(verifyTotp).not.toHaveBeenCalled()
+  fireEvent.change(within(stepUp).getByLabelText('Authenticator code'), {
     target: { value: '123456' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Promote' }))
-  await waitFor(() => expect(log.posts).toEqual([{ commit: staging }]))
+  await act(async () => {
+    fireEvent.click(
+      within(stepUp).getByRole('button', { name: 'Verify and retry' }),
+    )
+  })
+  await waitFor(() =>
+    expect(log.posts).toEqual([{ commit: staging }, { commit: staging }]),
+  )
   expect(verifyTotp).toHaveBeenCalledWith({ code: '123456' })
   expect(await screen.findByText(/Synthetic deploy log line/)).toBeTruthy()
-})
-
-it('does not promote when the code is wrong', async () => {
-  verifyTotp.mockResolvedValueOnce({
-    error: { status: 401, message: 'Invalid code' },
-    data: null,
-  })
-  const log = renderRelease(() => json(status()))
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Promote to production' }),
-  )
-  fireEvent.change(screen.getByLabelText('Authenticator code'), {
-    target: { value: '000000' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Promote' }))
-  await waitFor(() => expect(verifyTotp).toHaveBeenCalled())
-  expect(log.posts).toEqual([])
-  expect(screen.getByRole('dialog')).toBeTruthy()
 })

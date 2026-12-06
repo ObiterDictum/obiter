@@ -12,6 +12,8 @@ import {
   verifyTotp,
 } from './auth-test-support'
 
+const { confirmTwoFactorEnrolment } = await import('./two-factor')
+
 beforeEach(() => {
   vi.clearAllMocks()
   refetch.mockResolvedValue(undefined)
@@ -177,6 +179,39 @@ describe('useAuth — two-factor sign-in verification', () => {
       ok: false,
       message: 'Could not verify your second factor. Try again.',
       code: undefined,
+    })
+  })
+})
+
+describe('confirmTwoFactorEnrolment', () => {
+  it('surfaces the backend rate-limit payload', async () => {
+    verifyTotp.mockResolvedValueOnce({
+      error: {
+        error: {
+          code: 'rate_limited',
+          message: 'Too many attempts. Please try again later.',
+        },
+      },
+      data: null,
+    })
+
+    await expect(confirmTwoFactorEnrolment('123456')).resolves.toEqual({
+      ok: false,
+      message: 'Too many attempts. Try again later.',
+      code: 'rate_limited',
+    })
+  })
+
+  it('treats a 429 without a nested code as rate limited', async () => {
+    verifyTotp.mockResolvedValueOnce({
+      error: { status: 429, message: 'Too many requests' },
+      data: null,
+    })
+
+    await expect(confirmTwoFactorEnrolment('123456')).resolves.toEqual({
+      ok: false,
+      message: 'Too many attempts. Try again later.',
+      code: 'rate_limited',
     })
   })
 })
