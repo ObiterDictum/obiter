@@ -13,12 +13,12 @@ import { ApiError } from './api'
 
 export interface StaffStepUpRequest {
   id: number
-  retry: () => Promise<boolean>
+  retry: () => Promise<void>
   cancel: () => void
 }
 
 interface StaffStepUpOperation {
-  retry: () => Promise<boolean>
+  retry: () => Promise<void>
   cancel: () => void
 }
 
@@ -67,10 +67,8 @@ export function useStaffStepUp() {
           retry: async () => {
             try {
               resolve(await operation())
-              return true
             } catch (error) {
               reject(error)
-              return false
             }
           },
           cancel: () => reject(caught),

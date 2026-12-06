@@ -201,7 +201,7 @@ it('keeps the prompt open and does not retry after a wrong code', async () => {
   ).toBeTruthy()
 })
 
-it('keeps the prompt open when the verified retry fails', async () => {
+it('closes the prompt when the verified retry fails', async () => {
   verifyTotp.mockResolvedValueOnce({ error: null, data: { token: 'tok' } })
   const server = renderInvite((attempt) =>
     attempt === 1 ? stepUpRequired() : inviteFailed(),
@@ -216,14 +216,14 @@ it('keeps the prompt open when the verified retry fails', async () => {
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Verify and retry' }),
   )
-  expect(
-    await within(dialog).findByText('The staff action could not be completed.'),
-  ).toBeTruthy()
+  expect(await screen.findByText('Buzz invite failed.')).toBeTruthy()
   expect(server.attempts()).toBe(2)
   expect(verifyTotp).toHaveBeenCalledTimes(1)
-  expect(
-    screen.getByRole('dialog', { name: 'Confirm staff action' }),
-  ).toBeTruthy()
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Confirm staff action' }),
+    ).toBeNull(),
+  )
 })
 
 it('mounts a fresh empty prompt for each queued mutation', async () => {
