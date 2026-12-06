@@ -8,7 +8,6 @@ import {
   uploadEvidence,
   validateEvidenceId,
   validateNamespace,
-  type EvidenceConfig,
   type EvidenceFile,
 } from './pr-evidence-storage'
 
@@ -27,7 +26,7 @@ reconstruct one evidence id in a local directory. No public repository branch or
 public object URL is used.
 
 Required environment:
-  OBITER_PR_EVIDENCE_ENDPOINT
+  OBITER_PR_EVIDENCE_ENDPOINT (plain service URL; HTTPS outside loopback)
   OBITER_PR_EVIDENCE_REGION
   OBITER_PR_EVIDENCE_BUCKET
   OBITER_PR_EVIDENCE_ACCESS_KEY_ID
@@ -125,22 +124,6 @@ function defaultDownloadDir(id: string): string {
   return path.join('tmp', 'pr-evidence', ...validateEvidenceId(id).split('/'))
 }
 
-function sanitiseError(error: unknown, config?: EvidenceConfig): string {
-  let message = error instanceof Error ? error.message : String(error)
-  if (!config) return message
-  for (const value of [
-    config.secretAccessKey,
-    config.accessKeyId,
-    config.sessionToken,
-    config.bucket,
-    config.endpoint,
-  ]) {
-    if (value)
-      message = message.split(value).join('<configured-private-evidence-value>')
-  }
-  return message
-}
-
 export async function runCommand(
   args: string[],
   env: NodeJS.ProcessEnv,
@@ -151,34 +134,28 @@ export async function runCommand(
     return 0
   }
   const config = loadEvidenceConfig(env)
-  try {
-    const client = createEvidenceClient(config)
-    if (command.kind === 'download') {
-      const outputDir = command.outputDir ?? defaultDownloadDir(command.id)
-      const written = await downloadEvidence({
-        client,
-        config,
-        id: command.id,
-        outputDir,
-      })
-      console.log(
-        `downloaded ${written.length} evidence file(s) to ${outputDir}`,
-      )
-      return 0
-    }
-    const result = await uploadEvidence({
+  const client = createEvidenceClient(config)
+  if (command.kind === 'download') {
+    const outputDir = command.outputDir ?? defaultDownloadDir(command.id)
+    const written = await downloadEvidence({
       client,
       config,
-      namespace: command.namespace ?? defaultNamespace(),
-      files: command.files,
-      revision: defaultRevision(),
-      worktreeDirty: defaultWorktreeDirty(),
+      id: command.id,
+      outputDir,
     })
-    console.log(evidenceBlock(result.id, result.files))
+    console.log(`downloaded ${written.length} evidence file(s) to ${outputDir}`)
     return 0
-  } catch (error) {
-    throw new Error(sanitiseError(error, config))
   }
+  const result = await uploadEvidence({
+    client,
+    config,
+    namespace: command.namespace ?? defaultNamespace(),
+    files: command.files,
+    revision: defaultRevision(),
+    worktreeDirty: defaultWorktreeDirty(),
+  })
+  console.log(evidenceBlock(result.id, result.files))
+  return 0
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

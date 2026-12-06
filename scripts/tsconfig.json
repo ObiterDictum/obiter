@@ -3,5 +3,10 @@
   "compilerOptions": {
     "types": ["node", "bun"]
   },
-  "include": ["pr-evidence.ts", "pr-evidence-storage.ts", "pr-evidence.test.ts"]
+  "include": [
+    "pr-evidence.ts",
+    "pr-evidence-storage.ts",
+    "pr-evidence-object-store.ts",
+    "pr-evidence.test.ts"
+  ]
 }

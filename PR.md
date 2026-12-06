@@ -126,10 +126,13 @@ The script requires `OBITER_PR_EVIDENCE_ENDPOINT`,
 `OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY`. Operators supply those values outside
 this repository; `OBITER_PR_EVIDENCE_SESSION_TOKEN`,
 `OBITER_PR_EVIDENCE_PREFIX` and `OBITER_PR_EVIDENCE_ADDRESSING` are optional.
-Missing configuration is a hard
-failure. The script must never write evidence to this repository, any of its
-branches, or a public fallback. Use a private bucket with least-privilege
-credentials; do not reuse the runtime matter-data bucket.
+The endpoint is a plain service URL without credentials, query or fragment;
+HTTPS is required except for loopback test endpoints. Uploads are capped at
+20 files, 32 MiB each and 128 MiB in total.
+Missing configuration is a hard failure. The script must never write evidence
+to this repository, any of its branches, or a public fallback. Use a private
+bucket with least-privilege credentials; do not reuse the runtime matter-data
+bucket.
 
 The script uploads the files under a unique evidence id and prints a
 `## Before / After` block that names only that private id and the retrieval

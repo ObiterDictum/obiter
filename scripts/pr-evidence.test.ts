@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { evidenceBlock } from './pr-evidence'
@@ -8,6 +8,8 @@ import {
   createEvidenceClient,
   downloadEvidence,
   evidenceClientEndpoint,
+  evidenceLimits,
+  evidenceManifestKey,
   evidenceObjectKey,
   loadEvidenceConfig,
   normalisePrefix,
@@ -18,6 +20,8 @@ import {
 const roots: string[] = []
 const fixedNow = new Date('2026-01-02T03:04:05.000Z')
 const fixedRandom = () => '12345678-0000-4000-8000-000000000000'
+const fullEvidenceId =
+  'change/abcdef123456-20260102T030405Z-12345678-0000-4000-8000-000000000000'
 
 function config(endpoint: string): EvidenceConfig {
   return {
@@ -46,6 +50,23 @@ function root(): string {
   const directory = mkdtempSync(path.join(tmpdir(), 'obiter-pr-evidence-'))
   roots.push(directory)
   return directory
+}
+
+async function uploadFixture(
+  client: ReturnType<typeof createEvidenceClient>,
+  evidenceConfig: EvidenceConfig,
+  file: string,
+) {
+  return uploadEvidence({
+    client,
+    config: evidenceConfig,
+    namespace: 'change',
+    files: [file],
+    now: fixedNow,
+    random: fixedRandom,
+    revision: 'abcdef123456',
+    worktreeDirty: false,
+  })
 }
 
 afterEach(() => {
@@ -90,6 +111,21 @@ describe('private evidence storage configuration', () => {
       }),
     ).toBe('https://evidence-test.storage.example.test')
   })
+
+  test('requires HTTPS outside loopback test endpoints', () => {
+    expect(() =>
+      evidenceClientEndpoint(config('http://storage.example.test')),
+    ).toThrow('HTTPS')
+    expect(evidenceClientEndpoint(config('https://storage.example.test'))).toBe(
+      'https://storage.example.test',
+    )
+    expect(evidenceClientEndpoint(config('http://127.0.0.1:9000'))).toBe(
+      'http://127.0.0.1:9000',
+    )
+    expect(evidenceClientEndpoint(config('http://localhost:9000'))).toBe(
+      'http://localhost:9000',
+    )
+  })
 })
 
 describe('private evidence blocks', () => {
@@ -102,46 +138,45 @@ describe('private evidence blocks', () => {
     )
     expect(block).toContain('scripts/pr-evidence.sh --download')
     expect(block).not.toContain('http')
-    expect(block).not.toContain('raw.githubusercontent.com')
   })
 })
 
-describe('private evidence object storage', () => {
-  async function withStore(
-    run: (input: {
-      endpoint: string
-      objects: Map<string, Buffer>
-    }) => Promise<void>,
-  ) {
-    const objects = new Map<string, Buffer>()
-    const server = Bun.serve({
-      port: 0,
-      async fetch(request) {
-        const url = new URL(request.url)
-        const key = decodeURIComponent(url.pathname.slice(1)).replace(
-          /^evidence-test\//,
-          '',
-        )
-        if (request.method === 'PUT') {
-          objects.set(key, Buffer.from(await request.arrayBuffer()))
-          return new Response('', { headers: { ETag: '"test"' } })
-        }
-        if (request.method === 'GET') {
-          const body = objects.get(key)
-          return body
-            ? new Response(new Uint8Array(body))
-            : new Response('not found', { status: 404 })
-        }
-        return new Response('method not allowed', { status: 405 })
-      },
-    })
-    try {
-      await run({ endpoint: `http://127.0.0.1:${server.port}`, objects })
-    } finally {
-      server.stop(true)
-    }
+async function withStore(
+  run: (input: {
+    endpoint: string
+    objects: Map<string, Buffer>
+  }) => Promise<void>,
+) {
+  const objects = new Map<string, Buffer>()
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url)
+      const key = decodeURIComponent(url.pathname.slice(1)).replace(
+        /^evidence-test\//,
+        '',
+      )
+      if (request.method === 'PUT') {
+        objects.set(key, Buffer.from(await request.arrayBuffer()))
+        return new Response('', { headers: { ETag: '"test"' } })
+      }
+      if (request.method === 'GET') {
+        const body = objects.get(key)
+        return body
+          ? new Response(new Uint8Array(body))
+          : new Response('not found', { status: 404 })
+      }
+      return new Response('method not allowed', { status: 405 })
+    },
+  })
+  try {
+    await run({ endpoint: `http://127.0.0.1:${server.port}`, objects })
+  } finally {
+    server.stop(true)
   }
+}
 
+describe('private evidence object storage', () => {
   test('stores and retrieves evidence through the configured private object store', async () => {
     await withStore(async ({ endpoint, objects }) => {
       const directory = root()
@@ -149,17 +184,10 @@ describe('private evidence object storage', () => {
       await writeFile(input, 'png bytes')
       const evidenceConfig = config(endpoint)
       const client = createEvidenceClient(evidenceConfig)
-      const uploaded = await uploadEvidence({
-        client,
-        config: evidenceConfig,
-        namespace: 'change',
-        files: [input],
-        now: fixedNow,
-        random: fixedRandom,
-        revision: 'abcdef123456',
-        worktreeDirty: false,
-      })
-      expect(uploaded.id).toBe('change/abcdef123456-20260102T030405Z-12345678')
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
+      expect(uploaded.id).toBe(
+        'change/abcdef123456-20260102T030405Z-12345678-0000-4000-8000-000000000000',
+      )
       expect(
         objects.has(
           evidenceObjectKey(evidenceConfig.prefix, uploaded.id, 'before.png'),
@@ -184,16 +212,7 @@ describe('private evidence object storage', () => {
       await writeFile(input, 'png bytes')
       const evidenceConfig = config(endpoint)
       const client = createEvidenceClient(evidenceConfig)
-      const uploaded = await uploadEvidence({
-        client,
-        config: evidenceConfig,
-        namespace: 'change',
-        files: [input],
-        now: fixedNow,
-        random: fixedRandom,
-        revision: 'abcdef123456',
-        worktreeDirty: false,
-      })
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
       objects.set(
         evidenceObjectKey(evidenceConfig.prefix, uploaded.id, 'before.png'),
         Buffer.from('changed bytes'),
@@ -207,5 +226,275 @@ describe('private evidence object storage', () => {
         }),
       ).rejects.toThrow('failed integrity verification')
     })
+  })
+
+  test('leaves a pre-existing download target untouched', async () => {
+    await withStore(async ({ endpoint }) => {
+      const directory = root()
+      const input = path.join(directory, 'before.png')
+      await writeFile(input, 'png bytes')
+      const evidenceConfig = config(endpoint)
+      const client = createEvidenceClient(evidenceConfig)
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
+      const outputDir = path.join(directory, 'downloaded')
+      await mkdir(outputDir, { recursive: true })
+      await writeFile(path.join(outputDir, 'before.png'), 'keep me', {
+        flag: 'wx',
+      })
+      await expect(
+        downloadEvidence({
+          client,
+          config: evidenceConfig,
+          id: uploaded.id,
+          outputDir,
+        }),
+      ).rejects.toThrow('already exists')
+      expect(await readFile(path.join(outputDir, 'before.png'), 'utf8')).toBe(
+        'keep me',
+      )
+    })
+  })
+
+  test('does not follow a symlink at a download target', async () => {
+    await withStore(async ({ endpoint }) => {
+      const directory = root()
+      const input = path.join(directory, 'before.png')
+      const outside = path.join(directory, 'outside.txt')
+      const outputDir = path.join(directory, 'downloaded')
+      await writeFile(input, 'png bytes')
+      await writeFile(outside, 'outside bytes')
+      const evidenceConfig = config(endpoint)
+      const client = createEvidenceClient(evidenceConfig)
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
+      await mkdir(outputDir, { recursive: true })
+      await symlink(outside, path.join(outputDir, 'before.png'))
+      await expect(
+        downloadEvidence({
+          client,
+          config: evidenceConfig,
+          id: uploaded.id,
+          outputDir,
+        }),
+      ).rejects.toThrow('already exists')
+      expect(await readFile(outside, 'utf8')).toBe('outside bytes')
+    })
+  })
+})
+
+describe('private evidence limits', () => {
+  test('rejects a local file over the per-file byte limit before writing', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const directory = root()
+      const input = path.join(directory, 'large.png')
+      await writeFile(input, '')
+      await truncate(input, evidenceLimits.fileBytes + 1)
+      const evidenceConfig = config(endpoint)
+      await expect(
+        uploadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          namespace: 'change',
+          files: [input],
+          now: fixedNow,
+          random: fixedRandom,
+          revision: 'abcdef123456',
+          worktreeDirty: false,
+        }),
+      ).rejects.toThrow('per-file byte limit')
+      expect(objects.size).toBe(0)
+    })
+  })
+
+  test('rejects more files than the evidence file count limit', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const directory = root()
+      const files: string[] = []
+      for (let index = 0; index < evidenceLimits.fileCount + 1; index += 1) {
+        const file = path.join(directory, `file-${index}.txt`)
+        await writeFile(file, 'x')
+        files.push(file)
+      }
+      const evidenceConfig = config(endpoint)
+      await expect(
+        uploadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          namespace: 'change',
+          files,
+          now: fixedNow,
+          random: fixedRandom,
+          revision: 'abcdef123456',
+          worktreeDirty: false,
+        }),
+      ).rejects.toThrow('file count limit')
+      expect(objects.size).toBe(0)
+    })
+  })
+
+  test('rejects an upload over the total byte limit before writing', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const directory = root()
+      const fileCount =
+        Math.floor(evidenceLimits.totalBytes / evidenceLimits.fileBytes) + 1
+      const files: string[] = []
+      for (let index = 0; index < fileCount; index += 1) {
+        const file = path.join(directory, `large-${index}.png`)
+        await writeFile(file, '')
+        await truncate(file, evidenceLimits.fileBytes)
+        files.push(file)
+      }
+      const evidenceConfig = config(endpoint)
+      await expect(
+        uploadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          namespace: 'change',
+          files,
+          now: fixedNow,
+          random: fixedRandom,
+          revision: 'abcdef123456',
+          worktreeDirty: false,
+        }),
+      ).rejects.toThrow('total byte limit')
+      expect(objects.size).toBe(0)
+    })
+  })
+
+  test('rejects an oversized manifest while streaming it', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const evidenceConfig = config(endpoint)
+      objects.set(
+        evidenceManifestKey(evidenceConfig.prefix, fullEvidenceId),
+        Buffer.alloc(evidenceLimits.manifestBytes + 1),
+      )
+      await expect(
+        downloadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          id: fullEvidenceId,
+          outputDir: path.join(root(), 'downloaded'),
+        }),
+      ).rejects.toThrow('manifest byte limit')
+    })
+  })
+
+  test('rejects manifest-declared count and byte caps before fetching artifacts', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const evidenceConfig = config(endpoint)
+      const manifestKey = evidenceManifestKey(
+        evidenceConfig.prefix,
+        fullEvidenceId,
+      )
+      const entries = (count: number, size: number) =>
+        Array.from({ length: count }, (_, index) => ({
+          name: `file-${index}.txt`,
+          sha256: '0'.repeat(64),
+          size,
+        }))
+      const storeManifest = (files: ReturnType<typeof entries>) => {
+        objects.set(
+          manifestKey,
+          Buffer.from(
+            JSON.stringify({
+              version: 1,
+              id: fullEvidenceId,
+              revision: 'abcdef123456',
+              worktreeDirty: false,
+              createdAt: fixedNow.toISOString(),
+              files,
+            }),
+          ),
+        )
+      }
+      const outputDir = path.join(root(), 'downloaded')
+      const client = createEvidenceClient(evidenceConfig)
+      const download = () =>
+        downloadEvidence({
+          client,
+          config: evidenceConfig,
+          id: fullEvidenceId,
+          outputDir,
+        })
+
+      storeManifest(entries(evidenceLimits.fileCount + 1, 0))
+      await expect(download()).rejects.toThrow('file count limit')
+
+      storeManifest(entries(1, evidenceLimits.fileBytes + 1))
+      await expect(download()).rejects.toThrow('per-file byte limit')
+
+      const totalFileCount =
+        Math.floor(evidenceLimits.totalBytes / evidenceLimits.fileBytes) + 1
+      storeManifest(entries(totalFileCount, evidenceLimits.fileBytes))
+      await expect(download()).rejects.toThrow('total byte limit')
+    })
+  })
+
+  test('enforces the per-file byte limit while streaming an artifact', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const directory = root()
+      const input = path.join(directory, 'before.png')
+      await writeFile(input, 'png bytes')
+      const evidenceConfig = config(endpoint)
+      const client = createEvidenceClient(evidenceConfig)
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
+      objects.set(
+        evidenceObjectKey(evidenceConfig.prefix, uploaded.id, 'before.png'),
+        Buffer.alloc(evidenceLimits.fileBytes + 1),
+      )
+      await expect(
+        downloadEvidence({
+          client,
+          config: evidenceConfig,
+          id: uploaded.id,
+          outputDir: path.join(directory, 'downloaded'),
+        }),
+      ).rejects.toThrow('per-file byte limit')
+    })
+  })
+})
+
+describe('private evidence storage errors', () => {
+  test('does not propagate sensitive storage response content', async () => {
+    let signature = ''
+    const server = Bun.serve({
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        signature = url.searchParams.get('X-Amz-Signature') ?? signature
+        const headers = `host=${request.headers.get('host')} authorization=${request.headers.get('authorization')}`
+        return new Response(
+          `endpoint host ${request.headers.get('host')} key test-access-key token test-session-token Signature=${signature} headers ${headers} query ${url.search}`,
+          { status: 403 },
+        )
+      },
+    })
+    try {
+      const evidenceConfig = {
+        ...config(`http://127.0.0.1:${server.port}`),
+        sessionToken: 'test-session-token',
+      }
+      let message = ''
+      try {
+        await downloadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          id: fullEvidenceId,
+          outputDir: path.join(root(), 'downloaded'),
+        })
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error)
+      }
+      expect(message).toBe(
+        'private evidence storage download manifest failed with HTTP 403',
+      )
+      expect(signature).not.toBe('')
+      expect(message).not.toContain('test-access-key')
+      expect(message).not.toContain('test-session-token')
+      expect(message).not.toContain('Signature=')
+      expect(message).not.toContain(signature)
+      expect(message).not.toContain('127.0.0.1')
+    } finally {
+      server.stop(true)
+    }
   })
 })

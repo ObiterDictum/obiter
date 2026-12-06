@@ -1,7 +1,13 @@
 import { S3Client } from 'bun'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { isIP } from 'node:net'
 import path from 'node:path'
+import {
+  getObject,
+  putObject,
+  readStreamLimited,
+} from './pr-evidence-object-store'
 
 type EvidenceConfigKey =
   | 'OBITER_PR_EVIDENCE_ENDPOINT'
@@ -65,6 +71,13 @@ const configKeys: EvidenceConfigKey[] = [
 const safeSegment = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/
 const sha256Pattern = /^[0-9a-f]{64}$/
 const defaultPrefix = 'pull-requests'
+
+export const evidenceLimits = {
+  manifestBytes: 64 * 1024,
+  fileCount: 20,
+  fileBytes: 32 * 1024 * 1024,
+  totalBytes: 128 * 1024 * 1024,
+} as const
 
 function requiredEnv(env: NodeJS.ProcessEnv, key: EvidenceConfigKey): string {
   const value = env[key]?.trim()
@@ -164,8 +177,15 @@ export function createEvidenceId(
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}Z$/, 'Z')
   return validateEvidenceId(
-    `${validateNamespace(namespace)}/${revision}-${stamp}-${random().slice(0, 8)}`,
+    `${validateNamespace(namespace)}/${revision}-${stamp}-${random()}`,
   )
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  if (isIP(host) === 4) return host.startsWith('127.')
+  return host === '::1'
 }
 
 export function evidenceClientEndpoint(config: EvidenceConfig): string {
@@ -184,6 +204,11 @@ export function evidenceClientEndpoint(config: EvidenceConfig): string {
   ) {
     throw new Error(
       'OBITER_PR_EVIDENCE_ENDPOINT must be a plain HTTP or HTTPS service URL',
+    )
+  }
+  if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+    throw new Error(
+      'OBITER_PR_EVIDENCE_ENDPOINT must use HTTPS outside loopback test endpoints',
     )
   }
   if (config.addressing === 'path') return config.endpoint
@@ -210,13 +235,45 @@ function sha256Bytes(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+function fileCountError(): Error {
+  return new Error(
+    `too many evidence files: file count limit is ${evidenceLimits.fileCount}`,
+  )
+}
+
+function perFileBytesError(): Error {
+  return new Error(
+    `evidence artifact exceeds the per-file byte limit of ${evidenceLimits.fileBytes} bytes`,
+  )
+}
+
+function totalBytesError(operation: 'upload' | 'download'): Error {
+  return new Error(
+    `evidence ${operation} exceeds the total byte limit of ${evidenceLimits.totalBytes} bytes`,
+  )
+}
+
+function validateFileLimits(
+  files: { size: number }[],
+  operation: 'upload' | 'download',
+): void {
+  if (files.length > evidenceLimits.fileCount) throw fileCountError()
+  let total = 0
+  for (const file of files) {
+    if (file.size > evidenceLimits.fileBytes) throw perFileBytesError()
+    total += file.size
+    if (total > evidenceLimits.totalBytes) throw totalBytesError(operation)
+  }
+}
+
 export async function uploadEvidence(
   input: UploadEvidenceInput,
 ): Promise<{ id: string; files: EvidenceFile[] }> {
   const namespace = validateNamespace(input.namespace)
   const now = input.now ?? new Date()
   const id = createEvidenceId(namespace, input.revision, now, input.random)
-  const uploaded: EvidenceFile[] = []
+  if (input.files.length > evidenceLimits.fileCount) throw fileCountError()
+  const candidates: { file: string; name: string; size: number }[] = []
   const names = new Set<string>()
   for (const file of input.files) {
     const fileStat = await stat(file)
@@ -225,13 +282,33 @@ export async function uploadEvidence(
     if (names.has(name))
       throw new Error(`duplicate evidence artifact name: ${name}`)
     names.add(name)
-    const bytes = new Uint8Array(await Bun.file(file).arrayBuffer())
+    candidates.push({ file, name, size: fileStat.size })
+  }
+  validateFileLimits(candidates, 'upload')
+  const uploaded: EvidenceFile[] = []
+  let totalRead = 0
+  for (const candidate of candidates) {
+    const remaining = evidenceLimits.totalBytes - totalRead
+    const byteLimit = Math.min(evidenceLimits.fileBytes, remaining)
+    const bytes = await readStreamLimited({
+      stream: Bun.file(candidate.file).stream(),
+      limit: byteLimit,
+      limitError:
+        byteLimit === evidenceLimits.fileBytes
+          ? perFileBytesError
+          : () => totalBytesError('upload'),
+      readFailure: `failed to read evidence artifact: ${candidate.name}`,
+    })
+    totalRead += bytes.byteLength
+    if (totalRead > evidenceLimits.totalBytes) throw totalBytesError('upload')
     const sha256 = sha256Bytes(bytes)
-    await input.client.write(
-      evidenceObjectKey(input.config.prefix, id, name),
+    await putObject(
+      input.client,
+      evidenceObjectKey(input.config.prefix, id, candidate.name),
       bytes,
+      'upload artifact',
     )
-    uploaded.push({ name, sha256, size: bytes.byteLength })
+    uploaded.push({ name: candidate.name, sha256, size: bytes.byteLength })
   }
   const manifest: EvidenceManifest = {
     version: 1,
@@ -241,10 +318,19 @@ export async function uploadEvidence(
     createdAt: now.toISOString(),
     files: uploaded,
   }
-  await input.client.write(
-    evidenceManifestKey(input.config.prefix, id),
+  const manifestBytes = new TextEncoder().encode(
     `${JSON.stringify(manifest, null, 2)}\n`,
-    { type: 'application/json' },
+  )
+  if (manifestBytes.byteLength > evidenceLimits.manifestBytes) {
+    throw new Error(
+      `evidence manifest exceeds the manifest byte limit of ${evidenceLimits.manifestBytes} bytes`,
+    )
+  }
+  await putObject(
+    input.client,
+    evidenceManifestKey(input.config.prefix, id),
+    manifestBytes,
+    'upload manifest',
   )
   return { id, files: uploaded }
 }
@@ -298,26 +384,66 @@ function parseManifest(text: string): EvidenceManifest {
   }
 }
 
+function validateManifestLimits(manifest: EvidenceManifest): void {
+  validateFileLimits(manifest.files, 'download')
+}
+
 export async function downloadEvidence(
   input: DownloadEvidenceInput,
 ): Promise<string[]> {
   const id = validateEvidenceId(input.id)
   const manifestKey = evidenceManifestKey(input.config.prefix, id)
-  const manifest = parseManifest(await input.client.file(manifestKey).text())
+  const manifestBytes = await getObject({
+    client: input.client,
+    key: manifestKey,
+    limit: evidenceLimits.manifestBytes,
+    limitError: () =>
+      new Error(
+        `evidence manifest exceeds the manifest byte limit of ${evidenceLimits.manifestBytes} bytes`,
+      ),
+    operation: 'download manifest',
+  })
+  const manifest = parseManifest(new TextDecoder().decode(manifestBytes))
   if (manifest.id !== id)
     throw new Error('evidence manifest id does not match its key')
+  validateManifestLimits(manifest)
   await mkdir(input.outputDir, { recursive: true })
   const written: string[] = []
+  let totalRead = 0
   for (const file of manifest.files) {
     const key = evidenceObjectKey(input.config.prefix, id, file.name)
-    const bytes = new Uint8Array(await input.client.file(key).arrayBuffer())
+    const remaining = evidenceLimits.totalBytes - totalRead
+    const byteLimit = Math.min(evidenceLimits.fileBytes, remaining)
+    const bytes = await getObject({
+      client: input.client,
+      key,
+      limit: byteLimit,
+      limitError:
+        byteLimit === evidenceLimits.fileBytes
+          ? perFileBytesError
+          : () => totalBytesError('download'),
+      operation: 'download artifact',
+    })
+    totalRead += bytes.byteLength
+    if (totalRead > evidenceLimits.totalBytes) throw totalBytesError('download')
     if (bytes.byteLength !== file.size || sha256Bytes(bytes) !== file.sha256) {
       throw new Error(
         `evidence artifact failed integrity verification: ${file.name}`,
       )
     }
     const target = path.join(input.outputDir, file.name)
-    await writeFile(target, bytes)
+    try {
+      await writeFile(target, bytes, { flag: 'wx' })
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EEXIST'
+      ) {
+        throw new Error(`evidence download target already exists: ${file.name}`)
+      }
+      throw error
+    }
     written.push(target)
   }
   return written

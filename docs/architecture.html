@@ -5550,7 +5550,9 @@
                   </td>
                   <td>
                     Private S3-compatible object storage used only by
-                    <code>scripts/pr-evidence.sh</code>; the script refuses to
+                    <code>scripts/pr-evidence.sh</code>; the endpoint is a plain
+                    service URL without credentials, query or fragment, with
+                    HTTPS required outside loopback, and the script refuses to
                     run when any required value is absent
                   </td>
                 </tr>
