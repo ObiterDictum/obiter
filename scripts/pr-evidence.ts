@@ -55,11 +55,10 @@ export function parseArgs(args: string[]): Command {
 }
 
 function parsePrNumber(value: string): number {
-  const prNumber = Number(value)
-  if (!Number.isSafeInteger(prNumber) || prNumber < 1) {
+  if (!/^[1-9][0-9]*$/.test(value)) {
     throw new Error('--pr requires a positive integer')
   }
-  return prNumber
+  return Number(value)
 }
 
 function detectPrNumber(): number {
@@ -80,29 +79,36 @@ function detectPrNumber(): number {
   }
 }
 
-function assertPrivateRemote(): boolean {
-  let privacy: string
+function verifyEvidenceRemote(): boolean {
+  const identity =
+    '.private == true and .full_name == "ObiterDictum/pr-evidence" and .id == 1486177301'
+  let verified: string
   try {
-    privacy = execFileSync(
+    verified = execFileSync(
       'gh',
-      ['api', 'repos/ObiterDictum/pr-evidence', '--jq', '.private'],
-      { encoding: 'utf8' },
+      ['api', 'repos/ObiterDictum/pr-evidence', '--jq', identity],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     ).trim()
   } catch {
     throw new Error(
       'could not verify the private evidence repository; refusing to upload',
     )
   }
-  return privacy === 'true'
+  return verified === 'true'
+}
+
+function markdownLabel(name: string): string {
+  return name.replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
 }
 
 export function evidenceBlock(upload: EvidenceUpload, webUrl: string): string {
   const lines = upload.files.map((file) => {
     const url = `${webUrl}/blob/${upload.sha}/${file.path}`
-    const extension = path.extname(file.name).toLowerCase()
+    const label = markdownLabel(file.name)
+    const extension = path.extname(file.path).toLowerCase()
     return imageExtensions.has(extension)
-      ? `![${file.name}](${url}?raw=true)`
-      : `[${file.name}](${url})`
+      ? `![${label}](${url}?raw=true)`
+      : `[${label}](${url})`
   })
   return ['## Before / After', '', ...lines].join('\n')
 }
@@ -115,7 +121,7 @@ export async function runCommand(args: string[]): Promise<number> {
   }
   const upload = await uploadEvidence({
     remoteUrl: evidenceRemoteUrl,
-    privateRemote: assertPrivateRemote(),
+    verifyRemote: verifyEvidenceRemote,
     prNumber: command.prNumber ?? detectPrNumber(),
     files: command.files,
   })

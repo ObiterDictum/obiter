@@ -63,7 +63,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 ## PRs and tests
 
 - PR summaries: what changed, why, implementation notes, exact tests run, risks and follow-ups. Engineer-to-engineer tone, no filler. Details in [PR.md](PR.md).
-- This repository is public. PR titles and descriptions, commit messages, review comments and issues never mention private repositories: not their names, PRs, branches, file paths, stages or plans. Describe server-side work as "the API" or "a later change", and add no new references to private repositories in docs.
+- This repository is public. PR titles and descriptions, commit messages, review comments and issues never mention private repositories: not their names, PRs, branches, file paths, stages or plans. Describe server-side work as "the API" or "a later change", and add no new references to private repositories in docs. The single exception is the private evidence repository: links produced by `scripts/pr-evidence.sh` point into it by design, as described in [PR.md](PR.md).
 - PR evidence never goes in this public repository or its branches. Use the private evidence workflow in [PR.md](PR.md); public PR text may link evidence in the private `ObiterDictum/pr-evidence` repository, never a public evidence media URL.
 - Work only in your own worktree or clone. Never check out, reset, stash or commit in a checkout you did not create.
 - Verify proportionate to risk; legal-critical paths need happy path plus failure path. Do not claim done without the appropriate verification. Details in [TESTING.md](TESTING.md).

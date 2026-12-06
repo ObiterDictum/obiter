@@ -15,29 +15,26 @@ export type EvidenceUpload = {
 
 type UploadEvidenceInput = {
   remoteUrl: string
-  privateRemote: boolean
+  verifyRemote: () => boolean
   prNumber: number
   files: string[]
   now?: Date
   random?: () => string
 }
 
-export function validateArtifactName(name: string): string {
-  if (
-    !name ||
-    name === '.' ||
-    name === '..' ||
-    name !== name.trim() ||
-    name.includes('/') ||
-    name.includes('\\') ||
-    [...name].some((char) => {
-      const code = char.charCodeAt(0)
-      return code < 32 || code === 127
-    })
-  ) {
-    throw new Error(`unsafe evidence artifact name: ${JSON.stringify(name)}`)
+export function normaliseArtifactName(name: string): string {
+  const normalised = name
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[^a-z0-9]+/, '')
+  if (!normalised) {
+    throw new Error(
+      `evidence artifact name has no safe characters: ${JSON.stringify(name)}`,
+    )
   }
-  return name
+  return normalised
 }
 
 function createEvidenceId(
@@ -77,19 +74,23 @@ function pushWithRetry(repoDir: string): void {
   }
 }
 
+function verifyPrivateRemote(verifyRemote: () => boolean): void {
+  if (!verifyRemote()) {
+    throw new Error(
+      'evidence remote is not verified as the private evidence repository; refusing to upload',
+    )
+  }
+}
+
 export async function uploadEvidence(
   input: UploadEvidenceInput,
 ): Promise<EvidenceUpload> {
-  if (!input.privateRemote) {
-    throw new Error(
-      'evidence remote is not a private repository; refusing to upload',
-    )
-  }
+  verifyPrivateRemote(input.verifyRemote)
   if (!Number.isSafeInteger(input.prNumber) || input.prNumber < 1) {
     throw new Error('evidence upload requires a valid PR number')
   }
-  const candidates: { file: string; name: string }[] = []
-  const names = new Set<string>()
+  const candidates: { file: string; name: string; storageName: string }[] = []
+  const storageNames = new Set<string>()
   for (const file of input.files) {
     const fileStat = await stat(file)
     if (!fileStat.isFile()) throw new Error(`not a file: ${file}`)
@@ -98,12 +99,13 @@ export async function uploadEvidence(
         `evidence artifact exceeds the per-file byte limit of ${evidenceFileByteLimit} bytes`,
       )
     }
-    const name = validateArtifactName(path.basename(file))
-    if (names.has(name)) {
-      throw new Error(`duplicate evidence artifact name: ${name}`)
+    const name = path.basename(file)
+    const storageName = normaliseArtifactName(name)
+    if (storageNames.has(storageName)) {
+      throw new Error(`duplicate evidence artifact name: ${storageName}`)
     }
-    names.add(name)
-    candidates.push({ file, name })
+    storageNames.add(storageName)
+    candidates.push({ file, name, storageName })
   }
   const id = createEvidenceId(input.now ?? new Date(), input.random)
   const evidenceDir = `pull-requests/${input.prNumber}/${id}`
@@ -123,17 +125,25 @@ export async function uploadEvidence(
     await mkdir(targetDir, { recursive: true })
     const files: { name: string; path: string }[] = []
     for (const candidate of candidates) {
-      await copyFile(candidate.file, path.join(targetDir, candidate.name))
+      await copyFile(
+        candidate.file,
+        path.join(targetDir, candidate.storageName),
+      )
       files.push({
         name: candidate.name,
-        path: `${evidenceDir}/${candidate.name}`,
+        path: `${evidenceDir}/${candidate.storageName}`,
       })
     }
     git(repoDir, ['add', '--sparse', evidenceDir])
     git(repoDir, ['commit', '-m', `Evidence for PR #${input.prNumber}`])
+    verifyPrivateRemote(input.verifyRemote)
     pushWithRetry(repoDir)
     return { id, sha: git(repoDir, ['rev-parse', 'HEAD']), files }
   } finally {
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
+    await rm(scratch, { recursive: true, force: true }).catch((error) => {
+      console.error(
+        `warning: failed to remove the temporary evidence clone at ${scratch}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    })
   }
 }

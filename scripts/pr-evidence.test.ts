@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { mkdir, truncate, writeFile } from 'node:fs/promises'
+import { truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { evidenceBlock, parseArgs } from './pr-evidence'
 import {
   evidenceFileByteLimit,
+  normaliseArtifactName,
   uploadEvidence,
-  validateArtifactName,
 } from './pr-evidence-storage'
 
 process.env.GIT_AUTHOR_NAME = 'Evidence Test'
@@ -46,6 +46,7 @@ function git(cwd: string, args: string[]): string {
 function bareGit(bare: string, args: string[]): string {
   return execFileSync('git', ['--git-dir', bare, ...args], {
     encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
 }
 
@@ -57,6 +58,7 @@ function makeRemote(): { url: string; bare: string } {
   git(directory, ['clone', bare, seed])
   execFileSync('git', ['commit', '--allow-empty', '-m', 'seed'], {
     cwd: seed,
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
   git(seed, ['push', 'origin', 'HEAD:main'])
   return { url: `file://${bare}`, bare }
@@ -65,12 +67,12 @@ function makeRemote(): { url: string; bare: string } {
 function upload(input: {
   remoteUrl: string
   files: string[]
-  privateRemote?: boolean
+  verifyRemote?: () => boolean
   prNumber?: number
 }) {
   return uploadEvidence({
     remoteUrl: input.remoteUrl,
-    privateRemote: input.privateRemote ?? true,
+    verifyRemote: input.verifyRemote ?? (() => true),
     prNumber: input.prNumber ?? 609,
     files: input.files,
     now: fixedNow,
@@ -95,21 +97,29 @@ describe('pr evidence arguments', () => {
   test('rejects invalid input', () => {
     expect(() => parseArgs([])).toThrow('at least one evidence file')
     expect(() => parseArgs(['--pr', 'zero', 'a.png'])).toThrow('--pr')
+    expect(() => parseArgs(['--pr', '0609', 'a.png'])).toThrow('--pr')
+    expect(() => parseArgs(['--pr', '6.5', 'a.png'])).toThrow('--pr')
     expect(() => parseArgs(['--bogus', 'a.png'])).toThrow('unknown option')
   })
 })
 
 describe('evidence artifact names', () => {
-  test('accepts ordinary file names', () => {
-    expect(validateArtifactName('before-01.png')).toBe('before-01.png')
+  test('normalises a macOS-style screenshot name', () => {
+    expect(
+      normaliseArtifactName('Screen Shot 2026-01-02 at 3.04.05 PM.png'),
+    ).toBe('screen-shot-2026-01-02-at-3.04.05-pm.png')
   })
 
-  test('rejects unsafe names', () => {
-    expect(() => validateArtifactName('')).toThrow('unsafe')
-    expect(() => validateArtifactName('..')).toThrow('unsafe')
-    expect(() => validateArtifactName('a/b.png')).toThrow('unsafe')
-    expect(() => validateArtifactName('bad\nname.png')).toThrow('unsafe')
-    expect(() => validateArtifactName(' padded.png')).toThrow('unsafe')
+  test('normalises characters that break links', () => {
+    expect(normaliseArtifactName('a#b.png')).toBe('a-b.png')
+    expect(normaliseArtifactName('a?b%c(d).png')).toBe('a-b-c-d-.png')
+    expect(normaliseArtifactName('  padded  spaced .png ')).toBe(
+      'padded-spaced-.png-',
+    )
+  })
+
+  test('rejects a name with no safe characters', () => {
+    expect(() => normaliseArtifactName('###')).toThrow('no safe characters')
   })
 })
 
@@ -163,19 +173,80 @@ describe('private evidence upload', () => {
     expect(block).not.toContain('notes.txt?raw=true')
   })
 
-  test('rejects duplicate artifact names before touching the remote', async () => {
+  test('stores normalised names and labels links with the original names', async () => {
     const remote = makeRemote()
     const directory = root()
-    const first = path.join(directory, 'one')
-    const second = path.join(directory, 'two')
-    await mkdir(first)
-    await mkdir(second)
-    await writeFile(path.join(first, 'same.png'), 'one')
-    await writeFile(path.join(second, 'same.png'), 'two')
+    const shot = path.join(
+      directory,
+      'Screen Shot 2026-01-02 at 3.04.05 PM.png',
+    )
+    const hash = path.join(directory, 'a#b.png')
+    await writeFile(shot, 'shot bytes')
+    await writeFile(hash, 'hash bytes')
+    const result = await upload({
+      remoteUrl: remote.url,
+      files: [shot, hash],
+    })
+    expect(result.files).toEqual([
+      {
+        name: 'Screen Shot 2026-01-02 at 3.04.05 PM.png',
+        path: `pull-requests/609/${evidenceId}/screen-shot-2026-01-02-at-3.04.05-pm.png`,
+      },
+      {
+        name: 'a#b.png',
+        path: `pull-requests/609/${evidenceId}/a-b.png`,
+      },
+    ])
+    expect(
+      bareGit(remote.bare, [
+        'show',
+        `main:pull-requests/609/${evidenceId}/screen-shot-2026-01-02-at-3.04.05-pm.png`,
+      ]),
+    ).toBe('shot bytes')
+    expect(
+      bareGit(remote.bare, [
+        'show',
+        `main:pull-requests/609/${evidenceId}/a-b.png`,
+      ]),
+    ).toBe('hash bytes')
+    const block = evidenceBlock(result, webUrl)
+    expect(block).toContain(
+      `![Screen Shot 2026-01-02 at 3.04.05 PM.png](${webUrl}/blob/${result.sha}/pull-requests/609/${evidenceId}/screen-shot-2026-01-02-at-3.04.05-pm.png?raw=true)`,
+    )
+    expect(block).toContain(
+      `![a#b.png](${webUrl}/blob/${result.sha}/pull-requests/609/${evidenceId}/a-b.png?raw=true)`,
+    )
+  })
+
+  test('escapes Markdown brackets in link labels', () => {
+    const block = evidenceBlock(
+      {
+        id: evidenceId,
+        sha: 'a'.repeat(40),
+        files: [
+          {
+            name: 'before [final].png',
+            path: `pull-requests/609/${evidenceId}/before-final-.png`,
+          },
+        ],
+      },
+      webUrl,
+    )
+    expect(block).toContain('![before \\[final\\].png](')
+  })
+
+  test('rejects duplicates after normalisation before touching the remote', async () => {
+    const remote = makeRemote()
+    const directory = root()
+    await writeFile(path.join(directory, 'a#b.png'), 'one')
+    await writeFile(path.join(directory, 'a?b.png'), 'two')
     await expect(
       upload({
         remoteUrl: remote.url,
-        files: [path.join(first, 'same.png'), path.join(second, 'same.png')],
+        files: [
+          path.join(directory, 'a#b.png'),
+          path.join(directory, 'a?b.png'),
+        ],
       }),
     ).rejects.toThrow('duplicate evidence artifact name')
     expect(bareGit(remote.bare, ['rev-list', '--count', 'main'])).toBe('1')
@@ -192,29 +263,66 @@ describe('private evidence upload', () => {
     expect(bareGit(remote.bare, ['rev-list', '--count', 'main'])).toBe('1')
   })
 
-  test('refuses a remote that is not private', async () => {
+  test('refuses a remote that is not verified as private', async () => {
     const remote = makeRemote()
     const file = path.join(root(), 'before.png')
     await writeFile(file, 'png bytes')
     await expect(
-      upload({ remoteUrl: remote.url, files: [file], privateRemote: false }),
-    ).rejects.toThrow('not a private repository')
+      upload({
+        remoteUrl: remote.url,
+        files: [file],
+        verifyRemote: () => false,
+      }),
+    ).rejects.toThrow('not verified as the private evidence repository')
     expect(bareGit(remote.bare, ['rev-list', '--count', 'main'])).toBe('1')
   })
 
-  test('rebases and retries after a rejected push', async () => {
+  test('verifies the remote again right before pushing', async () => {
+    const remote = makeRemote()
+    const file = path.join(root(), 'before.png')
+    await writeFile(file, 'png bytes')
+    let calls = 0
+    const result = await upload({
+      remoteUrl: remote.url,
+      files: [file],
+      verifyRemote: () => {
+        calls += 1
+        return true
+      },
+    })
+    expect(result.sha).toMatch(/^[0-9a-f]{40}$/)
+    expect(calls).toBe(2)
+  })
+
+  test('rebases and retries after a competing commit rejects the push', async () => {
     const remote = makeRemote()
     const hook = path.join(remote.bare, 'hooks', 'pre-receive')
-    const marker = path.join(remote.bare, 'push-rejected-once')
+    const marker = path.join(remote.bare, 'competing-created')
     await writeFile(
       hook,
-      `#!/bin/sh\nif [ ! -f '${marker}' ]; then\n  touch '${marker}'\n  echo 'rejected: test hook' >&2\n  exit 1\nfi\n`,
+      `#!/bin/sh
+if [ ! -f '${marker}' ]; then
+  touch '${marker}'
+  (
+    unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_QUARANTINE_PATH
+    blob=$(echo competing | git hash-object -w --stdin) || exit 1
+    tree=$(printf '100644 blob %s\\tcompeting.txt\\n' "$blob" | git mktree) || exit 1
+    commit=$(git commit-tree "$tree" -p main -m 'competing') || exit 1
+    git update-ref refs/heads/main "$commit" || exit 1
+  )
+  echo 'rejected: first push declined by test hook' >&2
+  exit 1
+fi
+`,
     )
     execFileSync('chmod', ['+x', hook])
     const file = path.join(root(), 'before.png')
     await writeFile(file, 'png bytes')
     const result = await upload({ remoteUrl: remote.url, files: [file] })
-    expect(result.sha).toMatch(/^[0-9a-f]{40}$/)
+    expect(result.sha).toBe(bareGit(remote.bare, ['rev-parse', 'main']))
+    expect(bareGit(remote.bare, ['show', 'main:competing.txt'])).toBe(
+      'competing',
+    )
     expect(
       bareGit(remote.bare, [
         'show',
