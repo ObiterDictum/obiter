@@ -120,7 +120,7 @@ Path edits required in `backend`:
 | `scripts/generate-synthetic-data.ts`       |     1 | Redaction synthetic data; no API.                                                                                        |
 | `scripts/lint/check-comments.mjs`          |     1 | Lint; stays.                                                                                                             |
 | `scripts/perf/`                            |     6 | Web bundle and desktop size budgets; no API.                                                                             |
-| `scripts/pr-evidence.sh`                   |     1 | PR evidence branch helper; no API.                                                                                       |
+| `scripts/pr-evidence.sh`                   |     1 | PR evidence helper; no API.                                                                                              |
 | `scripts/redact-acceptance/`               |     2 | Synthetic generator acceptance test; no API. The whole-stack Redact acceptance is `scripts/word-roundtrip`, which moves. |
 | `scripts/synthetic-v2/`                    |    50 | Redaction corpus pipeline; subsequently relocated to a separate private repository.                                      |
 

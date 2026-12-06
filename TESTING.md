@@ -116,6 +116,11 @@ When summarizing work:
 - state any manual flows exercised
 - state what could not be tested
 - do not imply coverage that does not exist
+- attach visual or artifact evidence through the private evidence workflow in
+  [PR.md](PR.md); cite its private evidence id rather than embedding a public
+  media URL
+- treat missing private evidence configuration as a blocked upload, not as a
+  reason to use this repository or any public branch as a fallback
 
 ## Real-corpus relevance
 
