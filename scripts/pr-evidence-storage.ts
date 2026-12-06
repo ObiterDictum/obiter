@@ -254,8 +254,7 @@ function parseManifest(text: string): EvidenceManifest {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('evidence manifest is not an object')
   }
-  // SAFETY: the object check above only permits property reads; every value used
-  // below is validated before it enters EvidenceManifest.
+  // SAFETY: only property reads; each value is validated before entering EvidenceManifest.
   const record = parsed as Record<string, unknown>
   if (
     record.version !== 1 ||
@@ -271,8 +270,7 @@ function parseManifest(text: string): EvidenceManifest {
     if (typeof file !== 'object' || file === null || Array.isArray(file)) {
       throw new Error('evidence manifest file entry is not an object')
     }
-    // SAFETY: the object check above only permits property reads; every value is
-    // validated before it enters the returned EvidenceFile.
+    // SAFETY: only property reads; each value is validated before entering EvidenceFile.
     const entry = file as Record<string, unknown>
     if (
       typeof entry.name !== 'string' ||
