@@ -1,6 +1,14 @@
 import { S3Client } from 'bun'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
 import { isIP } from 'node:net'
 import path from 'node:path'
 import {
@@ -352,6 +360,7 @@ function parseManifest(text: string): EvidenceManifest {
   ) {
     throw new Error('evidence manifest has an invalid shape')
   }
+  const names = new Set<string>()
   const files = record.files.map((file) => {
     if (typeof file !== 'object' || file === null || Array.isArray(file)) {
       throw new Error('evidence manifest file entry is not an object')
@@ -368,8 +377,13 @@ function parseManifest(text: string): EvidenceManifest {
     ) {
       throw new Error('evidence manifest file entry has an invalid shape')
     }
+    const name = validateArtifactName(entry.name)
+    if (names.has(name)) {
+      throw new Error('evidence manifest has duplicate artifact names')
+    }
+    names.add(name)
     return {
-      name: validateArtifactName(entry.name),
+      name,
       sha256: entry.sha256,
       size: entry.size,
     }
@@ -408,43 +422,67 @@ export async function downloadEvidence(
     throw new Error('evidence manifest id does not match its key')
   validateManifestLimits(manifest)
   await mkdir(input.outputDir, { recursive: true })
-  const written: string[] = []
-  let totalRead = 0
-  for (const file of manifest.files) {
-    const key = evidenceObjectKey(input.config.prefix, id, file.name)
-    const remaining = evidenceLimits.totalBytes - totalRead
-    const byteLimit = Math.min(evidenceLimits.fileBytes, remaining)
-    const bytes = await getObject({
-      client: input.client,
-      key,
-      limit: byteLimit,
-      limitError:
-        byteLimit === evidenceLimits.fileBytes
-          ? perFileBytesError
-          : () => totalBytesError('download'),
-      operation: 'download artifact',
-    })
-    totalRead += bytes.byteLength
-    if (totalRead > evidenceLimits.totalBytes) throw totalBytesError('download')
-    if (bytes.byteLength !== file.size || sha256Bytes(bytes) !== file.sha256) {
-      throw new Error(
-        `evidence artifact failed integrity verification: ${file.name}`,
-      )
-    }
-    const target = path.join(input.outputDir, file.name)
-    try {
-      await writeFile(target, bytes, { flag: 'wx' })
-    } catch (error) {
+  const stagingDir = await mkdtemp(path.join(input.outputDir, '.evidence-'))
+  const installed: string[] = []
+  try {
+    const staged: { name: string; stagingPath: string }[] = []
+    let totalRead = 0
+    for (const file of manifest.files) {
+      const key = evidenceObjectKey(input.config.prefix, id, file.name)
+      const remaining = evidenceLimits.totalBytes - totalRead
+      const byteLimit = Math.min(evidenceLimits.fileBytes, remaining)
+      const bytes = await getObject({
+        client: input.client,
+        key,
+        limit: byteLimit,
+        limitError:
+          byteLimit === evidenceLimits.fileBytes
+            ? perFileBytesError
+            : () => totalBytesError('download'),
+        operation: 'download artifact',
+      })
+      totalRead += bytes.byteLength
+      if (totalRead > evidenceLimits.totalBytes)
+        throw totalBytesError('download')
       if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'EEXIST'
+        bytes.byteLength !== file.size ||
+        sha256Bytes(bytes) !== file.sha256
       ) {
-        throw new Error(`evidence download target already exists: ${file.name}`)
+        throw new Error(
+          `evidence artifact failed integrity verification: ${file.name}`,
+        )
       }
-      throw error
+      const stagingPath = path.join(stagingDir, file.name)
+      await writeFile(stagingPath, bytes, { flag: 'wx' })
+      staged.push({ name: file.name, stagingPath })
     }
-    written.push(target)
+    for (const entry of staged) {
+      const target = path.join(input.outputDir, entry.name)
+      try {
+        await link(entry.stagingPath, target)
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'EEXIST'
+        ) {
+          throw new Error(
+            `evidence download target already exists: ${entry.name}`,
+          )
+        }
+        throw error
+      }
+      installed.push(target)
+    }
+    return installed
+  } catch (error) {
+    for (const target of installed) {
+      await unlink(target).catch(() => undefined)
+    }
+    throw error
+  } finally {
+    await rm(stagingDir, { recursive: true, force: true }).catch(
+      () => undefined,
+    )
   }
-  return written
 }

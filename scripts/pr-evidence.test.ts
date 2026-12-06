@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { mkdir, readFile, symlink, truncate, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  readFile,
+  readdir,
+  symlink,
+  truncate,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { evidenceBlock } from './pr-evidence'
@@ -145,9 +152,11 @@ async function withStore(
   run: (input: {
     endpoint: string
     objects: Map<string, Buffer>
+    types: Map<string, string>
   }) => Promise<void>,
 ) {
   const objects = new Map<string, Buffer>()
+  const types = new Map<string, string>()
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -158,6 +167,7 @@ async function withStore(
       )
       if (request.method === 'PUT') {
         objects.set(key, Buffer.from(await request.arrayBuffer()))
+        types.set(key, request.headers.get('content-type') ?? '')
         return new Response('', { headers: { ETag: '"test"' } })
       }
       if (request.method === 'GET') {
@@ -170,7 +180,7 @@ async function withStore(
     },
   })
   try {
-    await run({ endpoint: `http://127.0.0.1:${server.port}`, objects })
+    await run({ endpoint: `http://127.0.0.1:${server.port}`, objects, types })
   } finally {
     server.stop(true)
   }
@@ -178,7 +188,7 @@ async function withStore(
 
 describe('private evidence object storage', () => {
   test('stores and retrieves evidence through the configured private object store', async () => {
-    await withStore(async ({ endpoint, objects }) => {
+    await withStore(async ({ endpoint, objects, types }) => {
       const directory = root()
       const input = path.join(directory, 'before.png')
       await writeFile(input, 'png bytes')
@@ -188,11 +198,16 @@ describe('private evidence object storage', () => {
       expect(uploaded.id).toBe(
         'change/abcdef123456-20260102T030405Z-12345678-0000-4000-8000-000000000000',
       )
+      const artifactKey = evidenceObjectKey(
+        evidenceConfig.prefix,
+        uploaded.id,
+        'before.png',
+      )
+      expect(objects.has(artifactKey)).toBe(true)
+      expect(types.get(artifactKey)).toBe('image/png')
       expect(
-        objects.has(
-          evidenceObjectKey(evidenceConfig.prefix, uploaded.id, 'before.png'),
-        ),
-      ).toBe(true)
+        types.get(evidenceManifestKey(evidenceConfig.prefix, uploaded.id)),
+      ).toContain('application/json')
       const outputDir = path.join(directory, 'downloaded')
       const written = await downloadEvidence({
         client,
@@ -202,6 +217,111 @@ describe('private evidence object storage', () => {
       })
       expect(written).toEqual([path.join(outputDir, 'before.png')])
       expect(await readFile(written[0], 'utf8')).toBe('png bytes')
+      expect((await readdir(outputDir)).sort()).toEqual(['before.png'])
+    })
+  })
+
+  test('leaves nothing behind after a failure in a later manifest entry', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const directory = root()
+      const first = path.join(directory, 'first.txt')
+      const second = path.join(directory, 'second.txt')
+      await writeFile(first, 'first bytes')
+      await writeFile(second, 'second bytes')
+      const evidenceConfig = config(endpoint)
+      const client = createEvidenceClient(evidenceConfig)
+      const uploaded = await uploadEvidence({
+        client,
+        config: evidenceConfig,
+        namespace: 'change',
+        files: [first, second],
+        now: fixedNow,
+        random: fixedRandom,
+        revision: 'abcdef123456',
+        worktreeDirty: false,
+      })
+      const secondKey = evidenceObjectKey(
+        evidenceConfig.prefix,
+        uploaded.id,
+        'second.txt',
+      )
+      const original = objects.get(secondKey)
+      expect(original).toBeDefined()
+      objects.set(secondKey, Buffer.from('tampered bytes'))
+      const outputDir = path.join(directory, 'downloaded')
+      await expect(
+        downloadEvidence({
+          client,
+          config: evidenceConfig,
+          id: uploaded.id,
+          outputDir,
+        }),
+      ).rejects.toThrow('failed integrity verification')
+      expect(await readdir(outputDir)).toEqual([])
+      objects.set(secondKey, original as Buffer)
+      const written = await downloadEvidence({
+        client,
+        config: evidenceConfig,
+        id: uploaded.id,
+        outputDir,
+      })
+      expect(written).toEqual([
+        path.join(outputDir, 'first.txt'),
+        path.join(outputDir, 'second.txt'),
+      ])
+      expect(await readFile(written[0], 'utf8')).toBe('first bytes')
+      expect(await readFile(written[1], 'utf8')).toBe('second bytes')
+    })
+  })
+
+  test('leaves nothing behind after a mid-write failure and retries cleanly', async () => {
+    await withStore(async ({ endpoint }) => {
+      const directory = root()
+      const input = path.join(directory, 'large.bin')
+      const content = 'x'.repeat(16 * 1024)
+      await writeFile(input, content)
+      const evidenceConfig = config(endpoint)
+      const client = createEvidenceClient(evidenceConfig)
+      const uploaded = await uploadFixture(client, evidenceConfig, input)
+      const outputDir = path.join(directory, 'downloaded')
+      const cli = path.join(import.meta.dir, 'pr-evidence.ts')
+      const cliEnv = {
+        ...process.env,
+        OBITER_PR_EVIDENCE_ENDPOINT: endpoint,
+        OBITER_PR_EVIDENCE_REGION: evidenceConfig.region,
+        OBITER_PR_EVIDENCE_BUCKET: evidenceConfig.bucket,
+        OBITER_PR_EVIDENCE_ACCESS_KEY_ID: evidenceConfig.accessKeyId,
+        OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY: evidenceConfig.secretAccessKey,
+      }
+      const downloadWithLimit = async (fileLimit?: number) => {
+        const child = Bun.spawn(
+          [
+            'bash',
+            '-c',
+            `${fileLimit ? `ulimit -f ${fileLimit}; ` : ''}exec "$2" "$3" --download "$0" --output "$1"`,
+            uploaded.id,
+            outputDir,
+            process.execPath,
+            cli,
+          ],
+          { env: cliEnv, stdout: 'pipe', stderr: 'pipe' },
+        )
+        const [status, stdout, stderr] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        return { status, stdout, stderr }
+      }
+      const failed = await downloadWithLimit(4)
+      expect(failed.status).not.toBe(0)
+      expect(await readdir(outputDir)).toEqual([])
+      const retried = await downloadWithLimit()
+      expect(retried.status).toBe(0)
+      expect(retried.stderr).toBe('')
+      expect(await readFile(path.join(outputDir, 'large.bin'), 'utf8')).toBe(
+        content,
+      )
     })
   })
 
@@ -357,6 +477,34 @@ describe('private evidence limits', () => {
         }),
       ).rejects.toThrow('total byte limit')
       expect(objects.size).toBe(0)
+    })
+  })
+
+  test('rejects a manifest with duplicate artifact names', async () => {
+    await withStore(async ({ endpoint, objects }) => {
+      const evidenceConfig = config(endpoint)
+      const entry = { name: 'same.txt', sha256: '0'.repeat(64), size: 0 }
+      objects.set(
+        evidenceManifestKey(evidenceConfig.prefix, fullEvidenceId),
+        Buffer.from(
+          JSON.stringify({
+            version: 1,
+            id: fullEvidenceId,
+            revision: 'abcdef123456',
+            worktreeDirty: false,
+            createdAt: fixedNow.toISOString(),
+            files: [entry, entry],
+          }),
+        ),
+      )
+      await expect(
+        downloadEvidence({
+          client: createEvidenceClient(evidenceConfig),
+          config: evidenceConfig,
+          id: fullEvidenceId,
+          outputDir: path.join(root(), 'downloaded'),
+        }),
+      ).rejects.toThrow('duplicate artifact names')
     })
   })
 

@@ -8,6 +8,8 @@ function storageFailure(operation: string, status?: number): Error {
   )
 }
 
+const requestTimeoutMs = 60_000
+
 async function storageRequest(input: {
   client: S3Client
   key: string
@@ -24,12 +26,16 @@ async function storageRequest(input: {
   } catch {
     throw storageFailure(input.operation)
   }
+  const headers: Record<string, string> = {}
+  if (input.method === 'PUT') headers['content-type'] = Bun.file(input.key).type
   let response: Response
   try {
     response = await fetch(url, {
       method: input.method,
       body: input.body,
+      headers,
       redirect: 'error',
+      signal: AbortSignal.timeout(requestTimeoutMs),
     })
   } catch {
     throw storageFailure(input.operation)
