@@ -113,41 +113,32 @@ the PR body, not only a prose claim that it works. The test for "relevant" is
 whether a reviewer could look at the result and disagree that it is better; an
 API, schema, migration or internal refactor gets no media.
 
-Publish the media to the configured private evidence store and paste the block
-the script prints:
+Publish the media to the private `ObiterDictum/pr-evidence` repository and
+paste the block the script prints:
 
 ```bash
 scripts/pr-evidence.sh before-01-search.png after-01-search.png
 ```
 
-The script requires `OBITER_PR_EVIDENCE_ENDPOINT`,
-`OBITER_PR_EVIDENCE_REGION`, `OBITER_PR_EVIDENCE_BUCKET`,
-`OBITER_PR_EVIDENCE_ACCESS_KEY_ID` and
-`OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY`. Operators supply those values outside
-this repository; `OBITER_PR_EVIDENCE_SESSION_TOKEN`,
-`OBITER_PR_EVIDENCE_PREFIX` and `OBITER_PR_EVIDENCE_ADDRESSING` are optional.
-The endpoint is a plain service URL without credentials, query or fragment;
-HTTPS is required except for loopback test endpoints. Uploads are capped at
-20 files, 32 MiB each and 128 MiB in total.
-Missing configuration is a hard failure. The script must never write evidence
-to this repository, any of its branches, or a public fallback. Use a private
-bucket with least-privilege credentials; do not reuse the runtime matter-data
-bucket.
+The script uses the caller's existing `gh` and git authentication; there is no
+configuration. It verifies the evidence repository is private, commits the
+files under `pull-requests/<pr>/<evidence-id>/` and pushes, so git itself
+provides integrity and history. Files are capped at 32 MiB each. The PR number
+is detected from the current branch or passed with `--pr <number>`. Failure to
+reach or verify the private repository is a hard failure. The script must
+never write evidence to this repository, any of its branches, or a public
+fallback.
 
-The script uploads the files under a unique evidence id and prints a
-`## Before / After` block that names only that private id and the retrieval
-command. Paste the block unchanged: PR bodies and comments may say
-`evidence: stored privately, id <id>`, but must not embed
-`raw.githubusercontent.com` or any other public media URL. Reviewers with
-private storage access retrieve the files with:
+The printed `## Before / After` block embeds links pinned to the pushed
+evidence commit. They render for organisation members only, but they are still
+private-repository links: paste the block unchanged and never substitute
+media URLs that resolve publicly, including `raw.githubusercontent.com` URLs
+for this repository or any of its branches. Reviewers open the links; there is
+nothing to download through the script.
 
-```bash
-scripts/pr-evidence.sh --download <evidence-id>
-```
-
-Take the AFTER media from the final pushed commit and post the evidence id as
-a PR comment once the last commit is in, so a reviewer sees where the result is
-stored without scrolling a long body. Refresh it if a later commit changes the
+Take the AFTER media from the final pushed commit and post the evidence block
+as a PR comment once the last commit is in, so a reviewer sees the result
+without scrolling a long body. Refresh it if a later commit changes the
 surface. Use `.gif` when motion matters. Capture from the lane the provenance
 block names, so the media and the committed sha agree. Synthetic or disposable
 data only: never a client matter, a real name, or a private document on

@@ -229,7 +229,7 @@ if [ "$expected_marker_given" = 'yes' ]; then
 else
   echo 'revision freshness: NOT CHECKED (no expected-marker given)'
 fi
-echo "evidence: run scripts/pr-evidence.sh and paste its private evidence id here (web provenance: $web_pass)"
+echo "evidence: publish with scripts/pr-evidence.sh and paste its private evidence links here (web provenance: $web_pass)"
 echo '============================================================='
 
 [ "$web_pass" = 'PASS' ]

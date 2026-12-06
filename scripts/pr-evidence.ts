@@ -1,166 +1,131 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import {
-  createEvidenceClient,
-  downloadEvidence,
-  loadEvidenceConfig,
-  uploadEvidence,
-  validateEvidenceId,
-  validateNamespace,
-  type EvidenceFile,
-} from './pr-evidence-storage'
+import { uploadEvidence, type EvidenceUpload } from './pr-evidence-storage'
 
 type Command =
-  | { kind: 'help' }
-  | { kind: 'upload'; namespace?: string; files: string[] }
-  | { kind: 'download'; id: string; outputDir?: string }
+  { kind: 'help' } | { kind: 'upload'; prNumber?: number; files: string[] }
+
+const evidenceRemoteUrl = 'https://github.com/ObiterDictum/pr-evidence.git'
+const evidenceWebUrl = 'https://github.com/ObiterDictum/pr-evidence'
+const imageExtensions = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.avif',
+])
 
 const usage = `Usage:
-  scripts/pr-evidence.sh [--namespace <slug>] <file> [file...]
-  scripts/pr-evidence.sh --download <evidence-id> [--output <dir>]
+  scripts/pr-evidence.sh [--pr <number>] <file> [file...]
 
-Uploads evidence files to the configured private S3-compatible object store and
-prints a paste-ready PR block containing only the private evidence id. Downloads
-reconstruct one evidence id in a local directory. No public repository branch or
-public object URL is used.
-
-Required environment:
-  OBITER_PR_EVIDENCE_ENDPOINT (plain service URL; HTTPS outside loopback)
-  OBITER_PR_EVIDENCE_REGION
-  OBITER_PR_EVIDENCE_BUCKET
-  OBITER_PR_EVIDENCE_ACCESS_KEY_ID
-  OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY
-
-Optional environment:
-  OBITER_PR_EVIDENCE_SESSION_TOKEN
-  OBITER_PR_EVIDENCE_PREFIX (default: pull-requests)
-  OBITER_PR_EVIDENCE_ADDRESSING (path or virtual, default: path)
+Publishes evidence files to the private ObiterDictum/pr-evidence repository
+under pull-requests/<pr>/<evidence-id>/ and prints a paste-ready PR block with
+links pinned to the pushed commit. The links render for organisation members
+only. Uses the caller's existing gh and git authentication; there is no
+configuration and no public fallback. When --pr is omitted, the PR number is
+detected from the current branch with gh pr view.
 `
 
 export function parseArgs(args: string[]): Command {
   if (args.includes('--help') || args.includes('-h')) return { kind: 'help' }
-  let namespace: string | undefined
-  let download: string | undefined
-  let outputDir: string | undefined
+  let prNumber: number | undefined
   const files: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
-    if (arg === '--namespace') {
-      namespace = args[index + 1]
-      if (!namespace) throw new Error('--namespace requires a value')
+    if (arg === '--pr') {
+      const value = args[index + 1]
+      if (!value) throw new Error('--pr requires a value')
+      prNumber = parsePrNumber(value)
       index += 1
-    } else if (arg.startsWith('--namespace=')) {
-      namespace = arg.slice('--namespace='.length)
-      if (!namespace) throw new Error('--namespace requires a value')
-    } else if (arg === '--download') {
-      download = args[index + 1]
-      if (!download) throw new Error('--download requires an evidence id')
-      index += 1
-    } else if (arg.startsWith('--download=')) {
-      download = arg.slice('--download='.length)
-      if (!download) throw new Error('--download requires an evidence id')
-    } else if (arg === '--output') {
-      outputDir = args[index + 1]
-      if (!outputDir) throw new Error('--output requires a directory')
-      index += 1
-    } else if (arg.startsWith('--output=')) {
-      outputDir = arg.slice('--output='.length)
-      if (!outputDir) throw new Error('--output requires a directory')
+    } else if (arg.startsWith('--pr=')) {
+      prNumber = parsePrNumber(arg.slice('--pr='.length))
     } else if (arg.startsWith('-')) {
       throw new Error(`unknown option: ${arg}`)
     } else {
       files.push(arg)
     }
   }
-  if (download) {
-    if (files.length > 0 || namespace) {
-      throw new Error('--download does not accept files or --namespace')
-    }
-    return { kind: 'download', id: validateEvidenceId(download), outputDir }
-  }
-  if (outputDir) throw new Error('--output requires --download')
-  if (files.length === 0)
+  if (files.length === 0) {
     throw new Error('at least one evidence file is required')
-  return {
-    kind: 'upload',
-    namespace: namespace ? validateNamespace(namespace) : undefined,
-    files,
+  }
+  return { kind: 'upload', prNumber, files }
+}
+
+function parsePrNumber(value: string): number {
+  const prNumber = Number(value)
+  if (!Number.isSafeInteger(prNumber) || prNumber < 1) {
+    throw new Error('--pr requires a positive integer')
+  }
+  return prNumber
+}
+
+function detectPrNumber(): number {
+  try {
+    return parsePrNumber(
+      execFileSync(
+        'gh',
+        ['pr', 'view', '--json', 'number', '--jq', '.number'],
+        {
+          encoding: 'utf8',
+        },
+      ).trim(),
+    )
+  } catch {
+    throw new Error(
+      'could not detect a PR for the current branch; pass --pr <number>',
+    )
   }
 }
 
-function git(args: string[]): string {
-  return execFileSync('git', args, { encoding: 'utf8' }).trim()
+function assertPrivateRemote(): boolean {
+  let privacy: string
+  try {
+    privacy = execFileSync(
+      'gh',
+      ['api', 'repos/ObiterDictum/pr-evidence', '--jq', '.private'],
+      { encoding: 'utf8' },
+    ).trim()
+  } catch {
+    throw new Error(
+      'could not verify the private evidence repository; refusing to upload',
+    )
+  }
+  return privacy === 'true'
 }
 
-function defaultNamespace(): string {
-  const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
-  if (branch !== 'HEAD') return validateNamespace(branch.replaceAll('/', '-'))
-  return git(['rev-parse', '--short=12', 'HEAD'])
+export function evidenceBlock(upload: EvidenceUpload, webUrl: string): string {
+  const lines = upload.files.map((file) => {
+    const url = `${webUrl}/blob/${upload.sha}/${file.path}`
+    const extension = path.extname(file.name).toLowerCase()
+    return imageExtensions.has(extension)
+      ? `![${file.name}](${url}?raw=true)`
+      : `[${file.name}](${url})`
+  })
+  return ['## Before / After', '', ...lines].join('\n')
 }
 
-function defaultRevision(): string {
-  return git(['rev-parse', '--short=12', 'HEAD'])
-}
-
-function defaultWorktreeDirty(): boolean {
-  return git(['status', '--porcelain']).length > 0
-}
-
-export function evidenceBlock(id: string, files: EvidenceFile[]): string {
-  return [
-    '## Before / After',
-    '',
-    `Evidence: stored privately, id \`${id}\``,
-    '',
-    ...files.map((file) => `- \`${file.name}\``),
-    '',
-    'Reviewers with private storage access can retrieve the files with:',
-    `\`scripts/pr-evidence.sh --download ${id}\``,
-  ].join('\n')
-}
-
-function defaultDownloadDir(id: string): string {
-  return path.join('tmp', 'pr-evidence', ...validateEvidenceId(id).split('/'))
-}
-
-export async function runCommand(
-  args: string[],
-  env: NodeJS.ProcessEnv,
-): Promise<number> {
+export async function runCommand(args: string[]): Promise<number> {
   const command = parseArgs(args)
   if (command.kind === 'help') {
     console.log(usage)
     return 0
   }
-  const config = loadEvidenceConfig(env)
-  const client = createEvidenceClient(config)
-  if (command.kind === 'download') {
-    const outputDir = command.outputDir ?? defaultDownloadDir(command.id)
-    const written = await downloadEvidence({
-      client,
-      config,
-      id: command.id,
-      outputDir,
-    })
-    console.log(`downloaded ${written.length} evidence file(s) to ${outputDir}`)
-    return 0
-  }
-  const result = await uploadEvidence({
-    client,
-    config,
-    namespace: command.namespace ?? defaultNamespace(),
+  const upload = await uploadEvidence({
+    remoteUrl: evidenceRemoteUrl,
+    privateRemote: assertPrivateRemote(),
+    prNumber: command.prNumber ?? detectPrNumber(),
     files: command.files,
-    revision: defaultRevision(),
-    worktreeDirty: defaultWorktreeDirty(),
   })
-  console.log(evidenceBlock(result.id, result.files))
+  console.log(evidenceBlock(upload, evidenceWebUrl))
   return 0
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
-    process.exitCode = await runCommand(process.argv.slice(2), process.env)
+    process.exitCode = await runCommand(process.argv.slice(2))
   } catch (error) {
     console.error(
       `error: ${error instanceof Error ? error.message : String(error)}`,

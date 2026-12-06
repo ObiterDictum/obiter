@@ -25,7 +25,7 @@ Follow the milestone order in [docs/roadmap.md](docs/roadmap.md). Do not jump ah
 ## Tests and evidence
 
 - End-to-end specs live in `apps/web/e2e`; how they run is in [TESTING.md](TESTING.md).
-- Screenshots and other PR media go to the configured private evidence store; how to publish them is in [PR.md](PR.md).
+- Screenshots and other PR media go to the private evidence repository; how to publish them is in [PR.md](PR.md).
 
 ## Synthetic Redaction Corpus
 

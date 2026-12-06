@@ -5544,30 +5544,6 @@
                 </tr>
                 <tr>
                   <td class="id">
-                    OBITER_PR_EVIDENCE_ENDPOINT · OBITER_PR_EVIDENCE_REGION ·
-                    OBITER_PR_EVIDENCE_BUCKET · OBITER_PR_EVIDENCE_ACCESS_KEY_ID
-                    · OBITER_PR_EVIDENCE_SECRET_ACCESS_KEY
-                  </td>
-                  <td>
-                    Private S3-compatible object storage used only by
-                    <code>scripts/pr-evidence.sh</code>; the endpoint is a plain
-                    service URL without credentials, query or fragment, with
-                    HTTPS required outside loopback, and the script refuses to
-                    run when any required value is absent
-                  </td>
-                </tr>
-                <tr>
-                  <td class="id">
-                    OBITER_PR_EVIDENCE_SESSION_TOKEN · OBITER_PR_EVIDENCE_PREFIX
-                    · OBITER_PR_EVIDENCE_ADDRESSING
-                  </td>
-                  <td>
-                    Optional temporary credential, key prefix and object-storage
-                    addressing mode for the private PR evidence store
-                  </td>
-                </tr>
-                <tr>
-                  <td class="id">
                     REDACTION_RENDERER_HOST · REDACTION_RENDERER_PORT
                   </td>
                   <td>
