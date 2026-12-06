@@ -35,7 +35,10 @@ function actionError(error: {
   const code = stringValue(error.code) ?? stringValue(nested?.code)
   const fallback = stringValue(error.message) ?? stringValue(nested?.message)
   const effectiveCode = error.status === 429 ? 'rate_limited' : code
-  return { message: twoFactorActionMessage(effectiveCode, fallback), code }
+  return {
+    message: twoFactorActionMessage(effectiveCode, fallback),
+    code: effectiveCode,
+  }
 }
 
 function twoFactorActionMessage(

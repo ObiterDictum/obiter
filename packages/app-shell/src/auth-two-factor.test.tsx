@@ -211,7 +211,7 @@ describe('confirmTwoFactorEnrolment', () => {
     await expect(confirmTwoFactorEnrolment('123456')).resolves.toEqual({
       ok: false,
       message: 'Too many attempts. Try again later.',
-      code: undefined,
+      code: 'rate_limited',
     })
   })
 })

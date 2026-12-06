@@ -5,19 +5,27 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { ApiError } from './api'
 
 export interface StaffStepUpRequest {
-  retry: () => Promise<void>
+  id: number
+  retry: () => Promise<boolean>
   cancel: () => void
 }
 
-type EnqueueStaffStepUp = (request: StaffStepUpRequest) => void
-type StaffStepUpDialogModule = typeof import('./staff-step-up-dialog')
-type LoadStaffStepUpDialog = () => Promise<StaffStepUpDialogModule>
+interface StaffStepUpOperation {
+  retry: () => Promise<boolean>
+  cancel: () => void
+}
+
+type EnqueueStaffStepUp = (request: StaffStepUpOperation) => void
+type LoadStaffStepUpDialog = () => Promise<
+  typeof import('./staff-step-up-dialog')
+>
 
 interface StaffStepUpContextValue {
   enqueue: EnqueueStaffStepUp
@@ -59,8 +67,10 @@ export function useStaffStepUp() {
           retry: async () => {
             try {
               resolve(await operation())
+              return true
             } catch (error) {
               reject(error)
+              return false
             }
           },
           cancel: () => reject(caught),
@@ -78,14 +88,17 @@ export function StaffStepUpProvider({
   loadDialog?: LoadStaffStepUpDialog
 }) {
   const [requests, setRequests] = useState<StaffStepUpRequest[]>([])
+  const nextRequestId = useRef(1)
 
-  const enqueue = useCallback((request: StaffStepUpRequest) => {
+  const enqueue = useCallback((operation: StaffStepUpOperation) => {
+    const request = { ...operation, id: nextRequestId.current++ }
     setRequests((current) => [...current, request])
   }, [])
   const context = useMemo(
     () => ({ enqueue, loadDialog }),
     [enqueue, loadDialog],
   )
+
   function finish(request: StaffStepUpRequest) {
     setRequests((current) => current.filter((item) => item !== request))
   }
@@ -97,6 +110,7 @@ export function StaffStepUpProvider({
       {current ? (
         <Suspense fallback={null}>
           <StaffStepUpDialogLazy
+            key={current.id}
             request={current}
             onFinished={() => finish(current)}
           />

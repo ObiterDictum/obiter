@@ -34,7 +34,11 @@ export function StaffStepUpDialog({
         setError(verified.message ?? 'That code did not work. Try again.')
         return
       }
-      await request.retry()
+      const retried = await request.retry()
+      if (!retried) {
+        setError('The staff action could not be completed.')
+        return
+      }
       onFinished()
     } catch (caught) {
       setError(

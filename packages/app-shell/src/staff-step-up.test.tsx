@@ -8,10 +8,12 @@ import {
 } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { useCreateOrganisationInvite } from './organisation-membership'
@@ -38,12 +40,25 @@ function inviteResponse() {
   })
 }
 
-function InviteMutation() {
+function inviteFailed() {
+  return Response.json(
+    {
+      error: {
+        code: 'buzz_unavailable',
+        message: 'Buzz invite failed.',
+        requestId: 'req_test',
+      },
+    },
+    { status: 500 },
+  )
+}
+
+function InviteMutation({ label = 'Create invite' }: { label?: string }) {
   const invite = useMutation(staffBuzzInviteMutationOptions())
   return (
     <>
       <button type="button" onClick={() => invite.mutate()}>
-        Create invite
+        {label}
       </button>
       {invite.isSuccess ? <p>{invite.data.url}</p> : null}
       {invite.isError ? <p>{invite.error.message}</p> : null}
@@ -184,6 +199,86 @@ it('keeps the prompt open and does not retry after a wrong code', async () => {
   expect(
     screen.getByRole('dialog', { name: 'Confirm staff action' }),
   ).toBeTruthy()
+})
+
+it('keeps the prompt open when the verified retry fails', async () => {
+  verifyTotp.mockResolvedValueOnce({ error: null, data: { token: 'tok' } })
+  const server = renderInvite((attempt) =>
+    attempt === 1 ? stepUpRequired() : inviteFailed(),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Create invite' }))
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Confirm staff action',
+  })
+  fireEvent.change(within(dialog).getByLabelText('Authenticator code'), {
+    target: { value: '123456' },
+  })
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Verify and retry' }),
+  )
+  expect(
+    await within(dialog).findByText('The staff action could not be completed.'),
+  ).toBeTruthy()
+  expect(server.attempts()).toBe(2)
+  expect(verifyTotp).toHaveBeenCalledTimes(1)
+  expect(
+    screen.getByRole('dialog', { name: 'Confirm staff action' }),
+  ).toBeTruthy()
+})
+
+it('mounts a fresh empty prompt for each queued mutation', async () => {
+  verifyTotp.mockResolvedValue({ error: null, data: { token: 'tok' } })
+  const server = renderWithStepUp(
+    <>
+      <InviteMutation label="Create first invite" />
+      <InviteMutation label="Create second invite" />
+    </>,
+    (attempt) => (attempt <= 2 ? stepUpRequired() : inviteResponse()),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Create first invite' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create second invite' }))
+
+  const firstDialog = await screen.findByRole('dialog', {
+    name: 'Confirm staff action',
+  })
+  const firstInput = within(firstDialog).getByLabelText('Authenticator code')
+  expect(firstInput).toHaveProperty('value', '')
+  fireEvent.change(firstInput, { target: { value: '123456' } })
+  await act(async () => {
+    fireEvent.click(
+      within(firstDialog).getByRole('button', { name: 'Verify and retry' }),
+    )
+  })
+
+  let secondDialog: HTMLElement | null = null
+  await waitFor(() => {
+    const dialog = screen.getByRole('dialog', { name: 'Confirm staff action' })
+    expect(dialog).not.toBe(firstDialog)
+    secondDialog = dialog
+  })
+  if (!secondDialog) throw new Error('second step-up dialog did not mount')
+  const mountedSecondDialog = secondDialog
+  const secondInput =
+    within(mountedSecondDialog).getByLabelText('Authenticator code')
+  expect(secondInput).toHaveProperty('value', '')
+
+  fireEvent.change(secondInput, { target: { value: '654321' } })
+  await act(async () => {
+    fireEvent.click(
+      within(mountedSecondDialog).getByRole('button', {
+        name: 'Verify and retry',
+      }),
+    )
+  })
+  await waitFor(() =>
+    expect(
+      screen.getAllByText('https://buzz.example/invite/synthetic'),
+    ).toHaveLength(2),
+  )
+  expect(server.attempts()).toBe(4)
+  expect(verifyTotp).toHaveBeenCalledTimes(2)
+  expect(verifyTotp).toHaveBeenNthCalledWith(1, { code: '123456' })
+  expect(verifyTotp).toHaveBeenNthCalledWith(2, { code: '654321' })
 })
 
 it('settles the mutation when the step-up prompt cannot load', async () => {
