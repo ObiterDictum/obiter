@@ -5498,8 +5498,8 @@
             email address; unset logs a startup notice.
           </p>
           <p class="lede">
-            The public clients read a small set of variables. The web dev server
-            resolves one API origin through
+            The public clients and operator-facing scripts read a small set of
+            variables. The web dev server resolves one API origin through
             <code>apps/web/dev-api-origin.mjs</code> and gives the same value to
             its Vite proxy and its in-process SSR handler, so a lane cannot
             serve its UI while authenticating against the shared API. The origin

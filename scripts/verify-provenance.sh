@@ -219,7 +219,7 @@ if [ -n "$web_note" ]; then
 fi
 
 echo
-echo 'PR evidence block (paste into the PR body) ======'
+echo 'Verification provenance block (paste into the PR body) ======'
 echo "checkout HEAD: $current_sha ($dirty)"
 if [ -n "$web_root" ]; then
   echo "served: $web_root"
@@ -229,7 +229,7 @@ if [ "$expected_marker_given" = 'yes' ]; then
 else
   echo 'revision freshness: NOT CHECKED (no expected-marker given)'
 fi
-echo "[screenshot]  (web provenance: $web_pass)"
-echo '=================================================='
+echo "evidence: publish with scripts/pr-evidence.sh and paste its private evidence links here (web provenance: $web_pass)"
+echo '============================================================='
 
 [ "$web_pass" = 'PASS' ]

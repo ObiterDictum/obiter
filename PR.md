@@ -113,23 +113,36 @@ the PR body, not only a prose claim that it works. The test for "relevant" is
 whether a reviewer could look at the result and disagree that it is better; an
 API, schema, migration or internal refactor gets no media.
 
-Publish the media on the `evidence` branch — assets only, never merged — and
+Publish the media to the private `ObiterDictum/pr-evidence` repository and
 paste the block the script prints:
 
 ```bash
 scripts/pr-evidence.sh before-01-search.png after-01-search.png
 ```
 
-Take the AFTER media from the final pushed commit and post them as a PR
-comment once the last commit is in, so a reviewer sees the result without
-scrolling a long body. Refresh them if a later commit changes the surface.
+The script uses the caller's existing `gh` and git authentication; there is no
+configuration. It verifies the evidence repository is private, commits the
+files under `pull-requests/<pr>/<evidence-id>/` and pushes, so git itself
+provides integrity and history. Files are capped at 32 MiB each. The PR number
+is detected from the current branch or passed with `--pr <number>`. Failure to
+reach or verify the private repository is a hard failure. The script must
+never write evidence to this repository, any of its branches, or a public
+fallback.
 
-The script writes `<branch>/<file>` through the GitHub git-data API and prints
-`## Before / After` with `raw.githubusercontent.com` image tags, which render
-in a PR body. Use `.gif` when motion matters; GitHub does not inline `.mp4` and
-the script links video instead. Capture from the lane the provenance block
-names, so the media and the committed sha agree. Synthetic or disposable data
-only: never a client matter, a real name, or a private document on screen.
+The printed `## Before / After` block embeds links pinned to the pushed
+evidence commit. They render for organisation members only, but they are still
+private-repository links: paste the block unchanged and never substitute
+media URLs that resolve publicly, including `raw.githubusercontent.com` URLs
+for this repository or any of its branches. Reviewers open the links; there is
+nothing to download through the script.
+
+Take the AFTER media from the final pushed commit and post the evidence block
+as a PR comment once the last commit is in, so a reviewer sees the result
+without scrolling a long body. Refresh it if a later commit changes the
+surface. Use `.gif` when motion matters. Capture from the lane the provenance
+block names, so the media and the committed sha agree. Synthetic or disposable
+data only: never a client matter, a real name, or a private document on
+screen.
 
 ## Writing Rules
 
