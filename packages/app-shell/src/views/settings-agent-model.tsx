@@ -161,7 +161,7 @@ export function AgentModelForm({
         helperText={
           errors.modelId
             ? undefined
-            : `A ${providerMeta.label} model id, for example ${providerMeta.modelIdExample}.`
+            : `The ${providerMeta.label} model id, for example ${providerMeta.modelIdExample}.`
         }
         onChange={(event) => {
           const value = event.target.value
