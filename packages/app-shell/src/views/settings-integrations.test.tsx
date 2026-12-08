@@ -1,24 +1,71 @@
 import '@obiter/test-dom'
-import { afterEach, expect, it, mock } from 'bun:test'
+import { afterEach, expect, it } from 'bun:test'
 import {
   cleanup,
   fireEvent,
+  render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
-  MEMBER_ME,
-  NPUB,
-  STAFF_MEMBER_ME,
-  buzzView,
-  renderIntegrations,
-} from './staff-buzz-test-support'
-import { staffBuzzAgents } from '@obiter/contracts'
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import type { MeResponse } from '@obiter/contracts'
+import { IntegrationsSection } from './settings-integrations'
+
+const OWNER_ME: MeResponse = {
+  user: {
+    id: 'usr_1',
+    email: 'owner@firm.example',
+    name: 'Owner',
+    role: 'owner',
+  },
+  organisation: {
+    id: 'org_1',
+    name: 'Harrington Vale LLP',
+    plan: 'private_beta',
+  },
+}
+
+const MEMBER_ME: MeResponse = {
+  user: {
+    id: 'usr_2',
+    email: 'member@firm.example',
+    name: 'Member',
+    role: 'member',
+  },
+  organisation: OWNER_ME.organisation,
+}
+
+function renderIntegrations(
+  me: MeResponse = OWNER_ME,
+  url = '/settings?section=integrations',
+) {
+  const rootRoute = createRootRoute()
+  const settingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/settings',
+    component: () => <IntegrationsSection me={me} />,
+  })
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([settingsRoute]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  })
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+}
 
 afterEach(() => {
   cleanup()
-  mock.restore()
 })
 
 function card(name: string) {
@@ -36,10 +83,8 @@ function searchField() {
   return screen.getByRole('searchbox', { name: 'Search integrations' })
 }
 
-it('groups every integration and shows Buzz connected when the API reports an active key', async () => {
-  renderIntegrations({
-    buzz: buzzView({ me: { npub: NPUB, status: 'active' } }),
-  })
+it('groups every integration and marks Buzz and Slack as planned', async () => {
+  renderIntegrations()
   expect(await screen.findByRole('heading', { name: 'Team chat' })).toBeTruthy()
   for (const group of [
     'Email and calendar',
@@ -50,7 +95,7 @@ it('groups every integration and shows Buzz connected when the API reports an ac
   ]) {
     expect(screen.getByRole('heading', { name: group })).toBeTruthy()
   }
-  await waitFor(() => expect(card('Buzz').getByText('Connected')).toBeTruthy())
+  expect(card('Buzz').getByText('Planned')).toBeTruthy()
   expect(card('Buzz').queryByRole('link', { name: 'Connect Buzz' })).toBeNull()
   expect(card('Slack').getByText('Planned')).toBeTruthy()
 })
@@ -66,31 +111,19 @@ it('marks a planned integration and offers it no Connect action', async () => {
   ).toBeNull()
 })
 
-it('offers Connect for Buzz while its key is not linked and opens its detail', async () => {
-  renderIntegrations({ buzz: buzzView() })
-  const connect = await screen.findByRole('link', { name: 'Connect Buzz' })
-  fireEvent.click(connect)
-  expect(
-    await screen.findByRole('heading', { name: 'Buzz', level: 2 }),
-  ).toBeTruthy()
-})
-
 it('filters the directory by status', async () => {
-  renderIntegrations({
-    buzz: buzzView({ me: { npub: NPUB, status: 'active' } }),
-  })
+  renderIntegrations()
   await screen.findByRole('link', { name: 'Open Slack' })
 
   fireEvent.click(filterRow().getByRole('button', { name: 'Connected' }))
-  expect(screen.getByRole('heading', { name: 'Buzz', level: 4 })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: 'Slack', level: 4 })).toBeNull()
-
-  fireEvent.click(filterRow().getByRole('button', { name: 'Planned' }))
-  expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: 'Buzz', level: 4 })).toBeNull()
+  expect(screen.getByText('No integrations are connected yet.')).toBeTruthy()
 
   fireEvent.click(filterRow().getByRole('button', { name: 'Available' }))
   expect(screen.getByText('No integrations match this filter.')).toBeTruthy()
+
+  fireEvent.click(filterRow().getByRole('button', { name: 'Planned' }))
+  expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Buzz', level: 4 })).toBeTruthy()
 })
 
 it('filters the directory by name', async () => {
@@ -139,43 +172,6 @@ it('opens a planned integration from its card with every toggle disabled and the
   ).toBeTruthy()
 })
 
-it('features a connected integration above the groups with what is switched on', async () => {
-  renderIntegrations({
-    buzz: buzzView({
-      me: {
-        npub: NPUB,
-        status: 'active',
-        agents: staffBuzzAgents(['operations']),
-      },
-    }),
-  })
-  expect(
-    await screen.findByRole('heading', { name: 'Connected', level: 3 }),
-  ).toBeTruthy()
-  expect(screen.getByText('Linked as npub1gutg…cky8')).toBeTruthy()
-  expect(screen.getByText('5 agents')).toBeTruthy()
-  expect(
-    screen.getAllByRole('heading', { name: 'Buzz', level: 4 }),
-  ).toHaveLength(1)
-})
-
-it('invites the first connection when nothing is connected yet', async () => {
-  renderIntegrations({ buzz: buzzView() })
-  expect(await screen.findByText('Nothing connected yet')).toBeTruthy()
-  expect(
-    (await screen.findByRole('link', { name: 'Start with Buzz' })).getAttribute(
-      'href',
-    ),
-  ).toContain('integration=buzz')
-})
-
-it('keeps the connection prompt out of the planned filter', async () => {
-  renderIntegrations({ buzz: buzzView() })
-  await screen.findByRole('link', { name: 'Open Slack' })
-  fireEvent.click(filterRow().getByRole('button', { name: 'Planned' }))
-  expect(screen.queryByText('Nothing connected yet')).toBeNull()
-})
-
 it('says what a planned integration will bring when it ships', async () => {
   renderIntegrations()
   fireEvent.click(
@@ -211,24 +207,14 @@ it('returns to the directory from the detail page', async () => {
   expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
 })
 
-it('offers nobody but an owner or admin the connect action or the Buzz blocks', async () => {
-  renderIntegrations({ me: STAFF_MEMBER_ME, buzz: buzzView() })
-  await screen.findByRole('link', { name: 'Open Buzz' })
-  expect(screen.queryByRole('link', { name: 'Connect Buzz' })).toBeNull()
-  fireEvent.click(screen.getByRole('link', { name: 'Open Buzz' }))
+it('shows Buzz as planned with read-only access copy for members', async () => {
+  renderIntegrations(MEMBER_ME)
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Buzz' }))
   expect(
     await screen.findByRole('heading', { name: 'Buzz', level: 2 }),
   ).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Get an invite' })).toBeNull()
+  expect(screen.getByText('Planned. Not available yet.')).toBeTruthy()
   expect(
     screen.getByText('Only an owner or admin can change this.'),
   ).toBeTruthy()
-})
-
-it('treats Buzz as planned for someone the Buzz API does not answer for', async () => {
-  const { server } = renderIntegrations({ me: MEMBER_ME })
-  await waitFor(() => expect(card('Buzz').getByText('Planned')).toBeTruthy())
-  expect(
-    server.requests.filter((request) => request.path.includes('/buzz')),
-  ).toHaveLength(0)
 })

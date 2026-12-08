@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import type { AppPlatform } from '@obiter/contracts'
 import { ObiterMark, cn } from '@obiter/ui'
-import { GearSix, ShieldCheck } from '@obiter/ui/icons'
+import { GearSix } from '@obiter/ui/icons'
 import { AccountMenu } from './account-menu'
 import { useIsMacPlatform } from './keyboard-platform'
 import { PaletteTrigger } from './palette-trigger'
@@ -11,15 +11,12 @@ import { MODULES, matterIdFromPath, resolveSection } from './navigation'
 import { ThemeToggle } from './theme-toggle'
 
 export function Sidebar({
-  isStaff = false,
   orgName,
   platform,
   onCollapse,
 }: {
-  isStaff?: boolean
   orgName?: string | null
   platform: AppPlatform
-
   onCollapse: () => void
 }) {
   const currentPath = useRouterState({
@@ -86,19 +83,6 @@ export function Sidebar({
               ))}
             </ul>
           </div>
-        ) : null}
-
-        {isStaff ? (
-          <ul className="mt-4 flex flex-col gap-px">
-            <li>
-              <ModuleRow
-                label="Staff"
-                to="/staff"
-                icon={ShieldCheck}
-                current={section === 'staff'}
-              />
-            </li>
-          </ul>
         ) : null}
       </nav>
 

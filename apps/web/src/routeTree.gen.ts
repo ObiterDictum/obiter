@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as VerifyRouteImport } from './routes/verify'
-import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -23,11 +22,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as RequestAccessIndexRouteImport } from './routes/request-access/index'
 import { Route as RedactIndexRouteImport } from './routes/redact/index'
 import { Route as MattersIndexRouteImport } from './routes/matters/index'
-import { Route as StaffUsageRouteImport } from './routes/staff_.usage'
-import { Route as StaffReleaseRouteImport } from './routes/staff_.release'
-import { Route as StaffFeedbackRouteImport } from './routes/staff_.feedback'
-import { Route as StaffErrorsRouteImport } from './routes/staff_.errors'
-import { Route as StaffAccessRouteImport } from './routes/staff_.access'
 import { Route as RequestAccessSetupRouteImport } from './routes/request-access/setup'
 import { Route as RequestAccessConfirmRouteImport } from './routes/request-access/confirm'
 import { Route as RedactRunIdRouteImport } from './routes/redact/$runId'
@@ -52,11 +46,6 @@ const VerifyRoute = VerifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StaffRoute = StaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff.lazy').then((d) => d.Route))
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
@@ -112,35 +101,6 @@ const MattersIndexRoute = MattersIndexRouteImport.update({
   path: '/matters/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StaffUsageRoute = StaffUsageRouteImport.update({
-  id: '/staff_/usage',
-  path: '/staff/usage',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.usage.lazy').then((d) => d.Route))
-const StaffReleaseRoute = StaffReleaseRouteImport.update({
-  id: '/staff_/release',
-  path: '/staff/release',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/staff_.release.lazy').then((d) => d.Route),
-)
-const StaffFeedbackRoute = StaffFeedbackRouteImport.update({
-  id: '/staff_/feedback',
-  path: '/staff/feedback',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() =>
-  import('./routes/staff_.feedback.lazy').then((d) => d.Route),
-)
-const StaffErrorsRoute = StaffErrorsRouteImport.update({
-  id: '/staff_/errors',
-  path: '/staff/errors',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.errors.lazy').then((d) => d.Route))
-const StaffAccessRoute = StaffAccessRouteImport.update({
-  id: '/staff_/access',
-  path: '/staff/access',
-  getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/staff_.access.lazy').then((d) => d.Route))
 const RequestAccessSetupRoute = RequestAccessSetupRouteImport.update({
   id: '/request-access/setup',
   path: '/request-access/setup',
@@ -220,7 +180,6 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/staff': typeof StaffRoute
   '/verify': typeof VerifyRoute
   '/workspace': typeof WorkspaceRoute
   '/agent/$sessionId': typeof AgentSessionIdRoute
@@ -232,11 +191,6 @@ export interface FileRoutesByFullPath {
   '/redact/$runId': typeof RedactRunIdRoute
   '/request-access/confirm': typeof RequestAccessConfirmRoute
   '/request-access/setup': typeof RequestAccessSetupRoute
-  '/staff/access': typeof StaffAccessRoute
-  '/staff/errors': typeof StaffErrorsRoute
-  '/staff/feedback': typeof StaffFeedbackRoute
-  '/staff/release': typeof StaffReleaseRoute
-  '/staff/usage': typeof StaffUsageRoute
   '/matters/': typeof MattersIndexRoute
   '/redact/': typeof RedactIndexRoute
   '/request-access/': typeof RequestAccessIndexRoute
@@ -254,7 +208,6 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/staff': typeof StaffRoute
   '/verify': typeof VerifyRoute
   '/workspace': typeof WorkspaceRoute
   '/agent/$sessionId': typeof AgentSessionIdRoute
@@ -265,11 +218,6 @@ export interface FileRoutesByTo {
   '/redact/$runId': typeof RedactRunIdRoute
   '/request-access/confirm': typeof RequestAccessConfirmRoute
   '/request-access/setup': typeof RequestAccessSetupRoute
-  '/staff/access': typeof StaffAccessRoute
-  '/staff/errors': typeof StaffErrorsRoute
-  '/staff/feedback': typeof StaffFeedbackRoute
-  '/staff/release': typeof StaffReleaseRoute
-  '/staff/usage': typeof StaffUsageRoute
   '/matters': typeof MattersIndexRoute
   '/redact': typeof RedactIndexRoute
   '/request-access': typeof RequestAccessIndexRoute
@@ -288,7 +236,6 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/staff': typeof StaffRoute
   '/verify': typeof VerifyRoute
   '/workspace': typeof WorkspaceRoute
   '/agent_/$sessionId': typeof AgentSessionIdRoute
@@ -300,11 +247,6 @@ export interface FileRoutesById {
   '/redact/$runId': typeof RedactRunIdRoute
   '/request-access/confirm': typeof RequestAccessConfirmRoute
   '/request-access/setup': typeof RequestAccessSetupRoute
-  '/staff_/access': typeof StaffAccessRoute
-  '/staff_/errors': typeof StaffErrorsRoute
-  '/staff_/feedback': typeof StaffFeedbackRoute
-  '/staff_/release': typeof StaffReleaseRoute
-  '/staff_/usage': typeof StaffUsageRoute
   '/matters/': typeof MattersIndexRoute
   '/redact/': typeof RedactIndexRoute
   '/request-access/': typeof RequestAccessIndexRoute
@@ -324,7 +266,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sign-in'
     | '/sign-up'
-    | '/staff'
     | '/verify'
     | '/workspace'
     | '/agent/$sessionId'
@@ -336,11 +277,6 @@ export interface FileRouteTypes {
     | '/redact/$runId'
     | '/request-access/confirm'
     | '/request-access/setup'
-    | '/staff/access'
-    | '/staff/errors'
-    | '/staff/feedback'
-    | '/staff/release'
-    | '/staff/usage'
     | '/matters/'
     | '/redact/'
     | '/request-access/'
@@ -358,7 +294,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sign-in'
     | '/sign-up'
-    | '/staff'
     | '/verify'
     | '/workspace'
     | '/agent/$sessionId'
@@ -369,11 +304,6 @@ export interface FileRouteTypes {
     | '/redact/$runId'
     | '/request-access/confirm'
     | '/request-access/setup'
-    | '/staff/access'
-    | '/staff/errors'
-    | '/staff/feedback'
-    | '/staff/release'
-    | '/staff/usage'
     | '/matters'
     | '/redact'
     | '/request-access'
@@ -391,7 +321,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sign-in'
     | '/sign-up'
-    | '/staff'
     | '/verify'
     | '/workspace'
     | '/agent_/$sessionId'
@@ -403,11 +332,6 @@ export interface FileRouteTypes {
     | '/redact/$runId'
     | '/request-access/confirm'
     | '/request-access/setup'
-    | '/staff_/access'
-    | '/staff_/errors'
-    | '/staff_/feedback'
-    | '/staff_/release'
-    | '/staff_/usage'
     | '/matters/'
     | '/redact/'
     | '/request-access/'
@@ -426,7 +350,6 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
-  StaffRoute: typeof StaffRoute
   VerifyRoute: typeof VerifyRoute
   WorkspaceRoute: typeof WorkspaceRoute
   AgentSessionIdRoute: typeof AgentSessionIdRoute
@@ -438,11 +361,6 @@ export interface RootRouteChildren {
   RedactRunIdRoute: typeof RedactRunIdRoute
   RequestAccessConfirmRoute: typeof RequestAccessConfirmRoute
   RequestAccessSetupRoute: typeof RequestAccessSetupRoute
-  StaffAccessRoute: typeof StaffAccessRoute
-  StaffErrorsRoute: typeof StaffErrorsRoute
-  StaffFeedbackRoute: typeof StaffFeedbackRoute
-  StaffReleaseRoute: typeof StaffReleaseRoute
-  StaffUsageRoute: typeof StaffUsageRoute
   MattersIndexRoute: typeof MattersIndexRoute
   RedactIndexRoute: typeof RedactIndexRoute
   RequestAccessIndexRoute: typeof RequestAccessIndexRoute
@@ -462,13 +380,6 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff': {
-      id: '/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-up': {
@@ -546,41 +457,6 @@ declare module '@tanstack/react-router' {
       path: '/matters'
       fullPath: '/matters/'
       preLoaderRoute: typeof MattersIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff_/usage': {
-      id: '/staff_/usage'
-      path: '/staff/usage'
-      fullPath: '/staff/usage'
-      preLoaderRoute: typeof StaffUsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff_/release': {
-      id: '/staff_/release'
-      path: '/staff/release'
-      fullPath: '/staff/release'
-      preLoaderRoute: typeof StaffReleaseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff_/feedback': {
-      id: '/staff_/feedback'
-      path: '/staff/feedback'
-      fullPath: '/staff/feedback'
-      preLoaderRoute: typeof StaffFeedbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff_/errors': {
-      id: '/staff_/errors'
-      path: '/staff/errors'
-      fullPath: '/staff/errors'
-      preLoaderRoute: typeof StaffErrorsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/staff_/access': {
-      id: '/staff_/access'
-      path: '/staff/access'
-      fullPath: '/staff/access'
-      preLoaderRoute: typeof StaffAccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/request-access/setup': {
@@ -705,7 +581,6 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
-  StaffRoute: StaffRoute,
   VerifyRoute: VerifyRoute,
   WorkspaceRoute: WorkspaceRoute,
   AgentSessionIdRoute: AgentSessionIdRoute,
@@ -717,11 +592,6 @@ const rootRouteChildren: RootRouteChildren = {
   RedactRunIdRoute: RedactRunIdRoute,
   RequestAccessConfirmRoute: RequestAccessConfirmRoute,
   RequestAccessSetupRoute: RequestAccessSetupRoute,
-  StaffAccessRoute: StaffAccessRoute,
-  StaffErrorsRoute: StaffErrorsRoute,
-  StaffFeedbackRoute: StaffFeedbackRoute,
-  StaffReleaseRoute: StaffReleaseRoute,
-  StaffUsageRoute: StaffUsageRoute,
   MattersIndexRoute: MattersIndexRoute,
   RedactIndexRoute: RedactIndexRoute,
   RequestAccessIndexRoute: RequestAccessIndexRoute,

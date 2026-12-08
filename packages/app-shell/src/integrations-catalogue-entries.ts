@@ -62,10 +62,10 @@ export const INTEGRATIONS: readonly Integration[] = [
     id: 'buzz',
     name: 'Buzz',
     group: 'team-chat',
-    status: 'available',
-    summary: "Reach the team in Obiter's own Buzz workspace.",
+    status: 'planned',
+    summary: 'Answer questions and post updates in your Buzz workspace.',
     description:
-      'Buzz is the team’s own workspace. Link your key and the agent works in the channels and direct messages your Buzz roles unlock.',
+      'Bring the agent into the Buzz channels and direct messages where the team works, so questions are answered in the thread and matter updates arrive where people will see them.',
     visual: { kind: 'lettermark', letters: 'B', hex: '#6E56A8' },
     capabilities: capabilities(...CHAT),
     leaves: 'Message text and channel names',

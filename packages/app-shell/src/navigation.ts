@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 
 export type ModuleId =
   'home' | 'search' | 'matters' | 'verify' | 'redact' | 'agent'
-export type ShellSection = ModuleId | 'settings' | 'staff' | 'other'
+export type ShellSection = ModuleId | 'settings' | 'other'
 
 export interface ModuleItem {
   id: ModuleId
@@ -46,7 +46,6 @@ export function resolveSection(path: string): ShellSection {
   if (path === '/verify' || path.startsWith('/verify/')) return 'verify'
   if (path === '/redact' || path.startsWith('/redact/')) return 'redact'
   if (path === '/agent' || path.startsWith('/agent/')) return 'agent'
-  if (path === '/staff' || path.startsWith('/staff/')) return 'staff'
   if (path === '/settings' || path.startsWith('/settings/')) return 'settings'
   return 'other'
 }
@@ -59,7 +58,6 @@ const SECTION_LABELS = {
   redact: 'Redact',
   agent: 'Agent',
   settings: 'Settings',
-  staff: 'Staff',
   other: 'Obiter',
 } satisfies Record<ShellSection, string>
 
@@ -84,21 +82,8 @@ export interface Crumb {
   to?: string
 }
 
-const STAFF_SCREENS = new Map([
-  ['/staff', 'Overview'],
-  ['/staff/access', 'Access review'],
-  ['/staff/usage', 'Usage'],
-  ['/staff/feedback', 'Feedback'],
-  ['/staff/errors', 'Errors'],
-])
-
-export function staffScreenLabel(path: string): string {
-  return STAFF_SCREENS.get(path) ?? 'Page not found'
-}
-
 export interface BreadcrumbOptions {
   settingsSection?: string
-  staff?: boolean
 }
 
 export function breadcrumbTrail(
@@ -109,10 +94,6 @@ export function breadcrumbTrail(
 ): Crumb[] {
   const section = resolveSection(path)
   if (section === 'home') return [{ label: 'Home' }]
-  if (section === 'staff') {
-    if (options.staff === false) return [{ label: 'Page not found' }]
-    return [{ label: 'Staff', to: '/staff' }, { label: staffScreenLabel(path) }]
-  }
   if (section === 'settings') {
     const crumbs: Crumb[] = [{ label: 'Settings' }]
     if (options.settingsSection) crumbs.push({ label: options.settingsSection })
@@ -156,8 +137,6 @@ export function contentsPanelName(
       return 'redaction runs'
     case 'settings':
       return 'settings sections'
-    case 'staff':
-      return 'staff sections'
     default:
       return null
   }

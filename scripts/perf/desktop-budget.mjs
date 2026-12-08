@@ -5,15 +5,15 @@ import { pathToFileURL } from 'node:url'
 import { classifyManifest } from './desktop-manifest.mjs'
 
 export const BUDGETS = {
-  rendererInitialJsBytes: 861_000,
+  rendererInitialJsBytes: 851_000,
   rendererInitialCssBytes: 93_000,
-  lazyChunksBytes: 2_000_000,
-  largestLazyChunkBytes: 560_000,
-  workerPayloadBytes: 1_150_000,
-  productAssetsBytes: 790_000,
+  lazyChunksBytes: 1_838_000,
+  largestLazyChunkBytes: 420_000,
+  workerPayloadBytes: 1_099_000,
+  productAssetsBytes: 425_000,
   mainBundleBytes: 380_000,
-  preloadBundleBytes: 2_000,
-  applicationPayloadBytes: 5_480_000,
+  preloadBundleBytes: 1_500,
+  applicationPayloadBytes: 5_352_000,
 }
 
 const MANIFEST_PARTS = ['renderer', '.vite', 'manifest.json']

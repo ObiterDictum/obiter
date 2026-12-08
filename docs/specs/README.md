@@ -12,7 +12,6 @@ These folders hold the executable planning layer for the modules built in this r
 - [Verification Evidence](verification-evidence.md)
 - [Matter Artefacts](matter-artefacts.md)
 - [Pi Agent Framework](pi-agent-framework.md)
-- [Staff Admin Panel](staff-admin.md) — the Obiter-only area for access review, usage and system health
 - [Account lifecycle](account-lifecycle.md) — email change, member roles, ownership transfer, leaving and account deletion
 - [Legislation search and reading](legislation.md)
 

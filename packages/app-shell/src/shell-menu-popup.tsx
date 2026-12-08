@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { PopoverPopup, PopoverPositioner, cn } from '@obiter/ui'
-import { GearSix, ShieldCheck } from '@obiter/ui/icons'
+import { GearSix } from '@obiter/ui/icons'
 import type { MeResponse } from '@obiter/contracts'
 import { MODULES, type ShellSection } from './navigation'
 import { MatterRow, ModuleRow } from './sidebar-rows'
@@ -41,15 +41,6 @@ export default function ShellMenuPopup({
               onClick={onClose}
             />
           ))}
-          {me?.isStaff ? (
-            <ModuleRow
-              label="Staff"
-              to="/staff"
-              icon={ShieldCheck}
-              current={section === 'staff'}
-              onClick={onClose}
-            />
-          ) : null}
         </nav>
 
         {recent.length > 0 ? (

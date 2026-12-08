@@ -129,3 +129,15 @@ export const confirmAccessRequestResponseSchema = z.discriminatedUnion(
 export type ConfirmAccessRequestResponse = z.infer<
   typeof confirmAccessRequestResponseSchema
 >
+
+export const accessSetupInputSchema = z.object({
+  token: z.string().min(1).max(256),
+})
+export type AccessSetupInput = z.infer<typeof accessSetupInputSchema>
+
+export const accessSetupResponseSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('verified'), email: z.string().email() }),
+  z.object({ status: z.literal('invalid') }),
+  z.object({ status: z.literal('expired') }),
+])
+export type AccessSetupResponse = z.infer<typeof accessSetupResponseSchema>

@@ -14,12 +14,11 @@ import {
   filterIntegrations,
   integrationById,
   integrationCounts,
-  liveStatus,
 } from './integrations-filter'
 
 const GROUP_IDS = new Set(INTEGRATION_GROUPS.map((group) => group.id))
 const statusOf = (integration: Integration): IntegrationStatus =>
-  integration.id === 'buzz' ? 'connected' : integration.status
+  integration.id === 'slack' ? 'connected' : integration.status
 
 function ids(integrations: readonly Integration[]) {
   return integrations.map((integration) => integration.id)
@@ -80,19 +79,9 @@ describe('integrations catalogue', () => {
     }
   })
 
-  it('keeps every integration planned except Buzz, which is the only one available', () => {
+  it('keeps every public catalogue integration planned', () => {
     for (const integration of INTEGRATIONS) {
-      expect(integration.status).toBe(
-        integration.id === 'buzz' ? 'available' : 'planned',
-      )
-    }
-  })
-
-  it('takes its live status only from Buzz and never invents a connection', () => {
-    for (const integration of INTEGRATIONS) {
-      expect(liveStatus(integration, 'connected')).toBe(
-        integration.id === 'buzz' ? 'connected' : integration.status,
-      )
+      expect(integration.status).toBe('planned')
     }
   })
 
@@ -105,7 +94,7 @@ describe('integrations catalogue', () => {
           statusOf,
         }),
       ),
-    ).toEqual(['buzz'])
+    ).toEqual(['slack'])
     expect(
       ids(
         filterIntegrations(INTEGRATIONS, {
@@ -126,11 +115,11 @@ describe('integrations catalogue', () => {
       ids(
         filterIntegrations(INTEGRATIONS, {
           filter: 'planned',
-          query: 'slack',
+          query: 'buzz',
           statusOf,
         }),
       ),
-    ).toEqual(['slack'])
+    ).toEqual(['buzz'])
   })
 
   it('counts each status for the filter row', () => {
