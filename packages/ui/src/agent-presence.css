@@ -1,0 +1,47 @@
+.agent-presence {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: var(--obiter-radius-pill);
+  background: var(--obiter-text-subtle);
+}
+
+.agent-presence--thinking {
+  background: var(--obiter-status-info);
+}
+
+.agent-presence--working {
+  background: var(--obiter-brand);
+}
+
+.agent-presence--needs_approval {
+  background: var(--obiter-status-warning);
+}
+
+.agent-presence--done {
+  background: var(--obiter-status-success);
+}
+
+.agent-presence--stuck {
+  background: var(--obiter-status-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-presence--live:is(
+    .agent-presence--thinking,
+    .agent-presence--working
+  ) {
+    animation: agent-presence-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes agent-presence-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}

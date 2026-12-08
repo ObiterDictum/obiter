@@ -1,5 +1,5 @@
 import { PagePanelToggle } from '../page-panel'
-import { RatioMascot } from '@obiter/ui/ratio-mascot'
+import { AgentPresence } from '@obiter/ui/agent-presence'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
@@ -32,9 +32,9 @@ export function AgentWindowView() {
       <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col py-6">
         {sessionId ? null : (
           <header className="mb-6 mt-auto flex flex-col items-center gap-3 text-center">
-            <RatioMascot state="idle" size={112} />
+            <AgentPresence state="idle" size={14} />
             <h1 className="text-title text-ink">
-              Ask Ratio about the law of England and Wales
+              Ask Heilbron about the law of England and Wales
             </h1>
             <p className="text-meta text-muted">
               Only you can see this conversation. It searches case law and

@@ -136,20 +136,9 @@ Bench should measure:
 - whether final output included inspectable evidence
 - whether unsafe or unsupported actions were avoided
 
-## Ratio
+## Heilbron
 
-Ratio is the agent's animated badger mascot: barrister's wig, gown and bands, holding a brief tied with pink tape. It sits beside each agent turn, in the empty agent window and in the matter-side agent panel header. The app renders it from `@obiter/ui`; static avatars for Slack, Teams and Buzz are written to `apps/web/public/ratio/` by `scripts/ratio-avatars.ts`.
-
-| State            | Reads as                      | Motion                                    |
-| ---------------- | ----------------------------- | ----------------------------------------- |
-| `idle`           | waiting for you               | sway, blink, brief wave                   |
-| `thinking`       | planning before it acts       | head up, eyes up, thought dots, paw tap   |
-| `working`        | reading or drafting           | open brief, scanning eyes, lines lighting |
-| `needs_approval` | holding out the brief         | raised brows, amber pulse ring            |
-| `done`           | finished the task             | closed eyes, nod, tick, sparkles          |
-| `stuck`          | failed or needs more from you | puzzled tilt, glancing eyes, sweat drop   |
-
-### Derivation
+Heilbron is Obiter's agent, named after Rose Heilbron, the first woman KC in England. Agent screens show its state with a plain status indicator.
 
 `agentPresence(run, latestEvent?)` in `@obiter/contracts` derives the state from what the API already reports. The harness never declares presence: it has no UI and no presence channel.
 
@@ -162,14 +151,14 @@ Ratio is the agent's animated badger mascot: barrister's wig, gown and bands, ho
 | `completed`            | —                                       | `done`           |
 | `failed` or `refused`  | —                                       | `stuck`          |
 
-### Ownership
+Ownership:
 
 - harness: no UI, never sets presence
 - API: sets run status
 - `@obiter/contracts`: the derivation and its schema
-- `@obiter/ui`: the art, keyframes and still pose
+- `@obiter/ui`: the status indicator
 
-Live instances animate: the current or latest turn in the agent window, the matter panel header and the empty agent window. A state change eases the new pose in, so it is not a hard swap. `done` celebrates twice, then settles into a calm loop with the tick still showing; `stuck` keeps the sweat drop and puzzled loop. Earlier turns show the still pose so history does not keep moving. Below 40px the mascot drops the gown and brief but keeps motion: blink, sway, thought dots, the amber approval ring and the done tick. `prefers-reduced-motion: reduce` is the only other still state.
+Live instances pulse gently only while Heilbron is thinking or working. Earlier turns and non-live instances are still. `prefers-reduced-motion: reduce` removes the pulse.
 
 ## Acceptance Criteria
 

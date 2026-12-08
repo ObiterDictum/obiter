@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ObiterMark, RatioMascot } from '@obiter/ui'
+import { ObiterMark, AgentPresence } from '@obiter/ui'
 import {
   Eraser,
   Folders,
@@ -117,14 +117,14 @@ export function welcomeSteps(isMac: boolean): WelcomeStep[] {
       ),
     },
     {
-      id: 'ratio',
-      title: 'Ratio, the agent',
-      art: <RatioMascot state="idle" size={36} label="Ratio" live={false} />,
+      id: 'heilbron',
+      title: 'Heilbron, the agent',
+      art: <AgentPresence state="idle" size={10} live={false} />,
       body: (
         <Paragraphs
           items={[
-            'Ratio is Obiter’s agent. Open the Agent panel in a matter to use it alongside your work.',
-            'Ratio needs a model before it can answer. An owner or admin of your organisation connects one in Settings → Agent.',
+            'Heilbron is Obiter’s agent. Open the Agent panel in a matter to use it alongside your work.',
+            'Heilbron needs a model before it can answer. An owner or admin of your organisation connects one in Settings → Agent.',
           ]}
         />
       ),
@@ -137,7 +137,7 @@ export function welcomeSteps(isMac: boolean): WelcomeStep[] {
         <Paragraphs
           items={[
             'Matter data stays in your organisation’s workspace, where access is controlled by matter permissions.',
-            'Ratio sends your prompt to your organisation’s model provider. It can retrieve matter document text for the model only if an owner or admin enables Send matter documents to the model provider in Settings → Agent. The setting is off by default.',
+            'Heilbron sends your prompt to your organisation’s model provider. It can retrieve matter document text for the model only if an owner or admin enables Send matter documents to the model provider in Settings → Agent. The setting is off by default.',
             'Obiter runs redaction detection within its own service.',
           ]}
         />

@@ -3,6 +3,7 @@ import type { IconWeight } from '../src/icon-base'
 const boldIcons = new Set(['ArrowRight', 'Check', 'Minus', 'Plus', 'Question'])
 const filledIcons = new Set([
   'CheckCircle',
+  'Feather',
   'Flag',
   'Folders',
   'House',

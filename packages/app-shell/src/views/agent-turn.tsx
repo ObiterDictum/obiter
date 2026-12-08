@@ -1,4 +1,4 @@
-import { RatioMascot } from '@obiter/ui/ratio-mascot'
+import { AgentPresence } from '@obiter/ui/agent-presence'
 import type { AgentSessionRun } from '@obiter/contracts'
 import { useRunPresence } from '../agent-presence'
 import { shortModelLabel, thinkingFooterLabel } from '../agent-models'
@@ -98,9 +98,9 @@ export function AgentTurn({
         {run.goal}
       </p>
       <div className="flex min-h-12 gap-3">
-        <RatioMascot state={presence} size={32} live={live} />
+        <AgentPresence state={presence} size={10} live={live} />
         <div className="flex min-w-0 flex-1 flex-col gap-3 break-words text-body text-ink">
-          <div className="text-caption text-muted">Ratio</div>
+          <div className="text-caption text-muted">Heilbron</div>
           {run.status === 'completed' ? (
             <>
               {run.stopReason === 'insufficient_evidence' ? (

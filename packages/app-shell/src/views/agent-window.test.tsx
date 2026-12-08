@@ -154,19 +154,19 @@ it('announces live research politely and disables the thread composer', async ()
     screen.getByRole('textbox', { name: 'Message' }).hasAttribute('disabled'),
   ).toBe(true)
 })
-it('shows Ratio thinking beside a live research turn', async () => {
+it('shows Heilbron thinking beside a live research turn', async () => {
   setup('/agent/s1', true)
   expect(
-    await screen.findByRole('img', { name: 'Ratio, thinking' }),
+    await screen.findByRole('img', { name: 'Heilbron, thinking' }),
   ).toBeTruthy()
-  expect(screen.getByText('Ratio')).toBeTruthy()
+  expect(screen.getByText('Heilbron')).toBeTruthy()
 })
 it('animates only the latest turn and holds past turns still', async () => {
   setup('/agent/s1', true, false, ['completed', 'running'])
-  const past = await screen.findByRole('img', { name: 'Ratio, done' })
-  const live = await screen.findByRole('img', { name: 'Ratio, thinking' })
-  expect(past.getAttribute('class')).toContain('ratio-mascot--still')
-  expect(live.getAttribute('class')).toContain('ratio-mascot--live')
+  const past = await screen.findByRole('img', { name: 'Heilbron, done' })
+  const live = await screen.findByRole('img', { name: 'Heilbron, thinking' })
+  expect(past.getAttribute('class')).toContain('agent-presence--still')
+  expect(live.getAttribute('class')).toContain('agent-presence--live')
 })
 it('shows the shell not-found state for an inaccessible conversation', async () => {
   setup('/agent/s1', false, true)

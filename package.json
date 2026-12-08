@@ -12,7 +12,6 @@
     "lint": "oxlint && eslint . && bun scripts/lint/check-comments.mjs && bun scripts/lint/check-private-paths.mjs",
     "perf:bundle-budget": "bun scripts/perf/bundle-budget.mjs",
     "perf:desktop-budget": "bun scripts/perf/desktop-budget.mjs",
-    "ratio:avatars": "bun scripts/ratio-avatars.ts",
     "test": "bun run --workspaces --if-present test && bun test --isolate scripts/perf scripts/redact-acceptance scripts/lint scripts/pr-evidence.test.ts",
     "typecheck": "bun run --workspaces --if-present typecheck && tsc --noEmit -p scripts/redact-acceptance/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json"
   },
