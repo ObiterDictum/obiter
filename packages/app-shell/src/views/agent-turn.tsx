@@ -4,10 +4,12 @@ import { useRunPresence } from '../agent-presence'
 import { shortModelLabel, thinkingFooterLabel } from '../agent-models'
 import { AnswerActions } from './agent-answer-actions'
 import { ClaimList, claimNumbers, runClaims } from './agent-claims'
+import { AgentDiagram } from './agent-diagram'
 import {
   DocumentChangeSet,
   FailureNotice,
   InsufficientEvidenceNotice,
+  PendingApprovalNotice,
   RemovedClaims,
   SearchRecord,
 } from './agent-outcome'
@@ -78,6 +80,8 @@ function Deliverables({ run }: { run: CompletedRun }) {
           return <SearchRecord key={index} block={block} />
         if (block.kind === 'removed_claims')
           return <RemovedClaims key={index} block={block} />
+        if (block.kind === 'diagram')
+          return <AgentDiagram key={index} block={block} run={run} />
         return <DocumentChangeSet key={index} block={block} />
       })}
     </>
@@ -117,6 +121,8 @@ export function AgentTurn({
             <p>{run.refusal.message}</p>
           ) : run.status === 'cancelled' ? (
             <p>This turn was cancelled.</p>
+          ) : run.status === 'waiting_for_approval' ? (
+            <PendingApprovalNotice approval={run.pendingApproval} />
           ) : (
             <p aria-live="polite" className="text-meta text-muted">
               <span
@@ -125,11 +131,9 @@ export function AgentTurn({
               >
                 •••
               </span>
-              {run.status === 'waiting_for_approval'
-                ? 'Waiting for approval.'
-                : run.status === 'queued'
-                  ? 'Waiting to start…'
-                  : 'Researching your question…'}
+              {run.status === 'queued'
+                ? 'Waiting to start…'
+                : 'Researching your question…'}
             </p>
           )}
           {run.modelLabel && run.thinking ? (

@@ -1,5 +1,9 @@
 import { agentModelUsageSchema } from './agent-connections'
 import { z } from 'zod'
+import {
+  agentDiagramBlockSchema,
+  stagedDocumentPreviewSchema,
+} from './agent-diagram'
 import { agentThinkingLevelSchema } from './agent-models'
 import {
   claimEvidenceReferences,
@@ -28,6 +32,7 @@ export const agentSessionToolIdSchema = z.enum([
   'read_matter_document',
   'map_matter_documents',
   'stage_document_changes',
+  'stage_matter_document',
   'read_tool_result',
   'toolbox',
   ...agentToolIdSchema.options,
@@ -71,9 +76,10 @@ export type AgentSession = z.infer<typeof agentSessionSchema>
 export const pendingApprovalSummarySchema = z
   .object({
     id: idSchema,
-    kind: z.enum(['document_changes', 'mcp_egress']),
+    kind: z.enum(['document_changes', 'document_creation', 'mcp_egress']),
     payloadSha256: z.string().regex(/^[a-f0-9]{64}$/),
     baseVersionId: idSchema.nullable(),
+    documentPreview: stagedDocumentPreviewSchema.optional(),
     expiresAt: timestampSchema,
   })
   .strict()
@@ -224,6 +230,7 @@ export const agentDeliverableBlockSchema = z.discriminatedUnion('kind', [
         .min(1),
     })
     .strict(),
+  agentDiagramBlockSchema,
 ])
 export type AgentDeliverableBlock = z.infer<typeof agentDeliverableBlockSchema>
 
@@ -369,6 +376,25 @@ export const agentSessionRunSchema = z
           path: ['deliverables', blockIndex, 'rows'],
           message: 'Table rows must match the header count.',
         })
+      if (block.kind === 'diagram') {
+        for (const node of block.nodes) {
+          if (node.target && !evidenceIds.has(node.target.evidenceId))
+            context.addIssue({
+              code: 'custom',
+              path: ['deliverables', blockIndex, 'nodes'],
+              message:
+                'Every diagram reference must refer to supplied evidence.',
+            })
+        }
+        for (const edge of block.edges) {
+          if (edge.evidenceIds.some((id) => !evidenceIds.has(id)))
+            context.addIssue({
+              code: 'custom',
+              path: ['deliverables', blockIndex, 'edges'],
+              message: 'Every diagram edge must refer to supplied evidence.',
+            })
+        }
+      }
     }
 
     const claimsById = new Map<string, AgentSessionClaim>()
