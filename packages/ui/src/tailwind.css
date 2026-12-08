@@ -2,7 +2,7 @@
 @import './tokens.css';
 @import './fonts.css';
 @import './print.css';
-@import './ratio-mascot.css';
+@import './agent-presence.css';
 
 @custom-variant dark (&:where([data-theme='dark'] *));
 

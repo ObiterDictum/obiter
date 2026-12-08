@@ -2,7 +2,7 @@ import {
   Folders,
   GearSix,
   Lock,
-  Ratio,
+  Feather,
   ShareNetwork,
   User,
   Users,
@@ -454,7 +454,7 @@ const settingsIcons = {
   organisation: Folders,
   members: Users,
   integrations: ShareNetwork,
-  agent: Ratio,
+  agent: Feather,
 } satisfies Record<SettingsSectionId, typeof User>
 
 export function SettingsContents() {

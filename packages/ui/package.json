@@ -8,7 +8,7 @@
     ".": "./src/index.ts",
     "./person-name": "./src/person-name.tsx",
     "./brand/*": "./src/brand/*",
-    "./ratio-mascot": "./src/ratio-mascot.tsx",
+    "./agent-presence": "./src/agent-presence.tsx",
     "./icons": "./src/icons/index.ts",
     "./icons/shell": "./src/icons/shell.ts",
     "./tokens.css": "./src/tokens.css",

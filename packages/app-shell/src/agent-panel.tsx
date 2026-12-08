@@ -1,4 +1,4 @@
-import { RatioMascot } from '@obiter/ui/ratio-mascot'
+import { AgentPresence } from '@obiter/ui/agent-presence'
 import { useState } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { AgentRunView } from './agent-run-view'
@@ -44,7 +44,7 @@ function MatterAgent({
     <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <RatioMascot state={presence} size={28} />
+          <AgentPresence state={presence} size={10} />
           <button
             type="button"
             onClick={() => {
@@ -77,9 +77,9 @@ function MatterAgent({
       </div>
       {!id ? (
         <div className="mt-3 flex flex-col items-center gap-2 text-center">
-          <RatioMascot state="idle" size={56} />
+          <AgentPresence state="idle" size={14} />
           <h2 className="text-body font-medium text-ink">
-            Ask Ratio about this matter
+            Ask Heilbron about this matter
           </h2>
         </div>
       ) : null}
