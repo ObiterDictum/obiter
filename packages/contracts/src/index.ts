@@ -512,7 +512,6 @@ export type DocumentVersionRestoreResponse = z.infer<
   typeof documentVersionRestoreResponseSchema
 >
 
-export * from './staff'
 export {
   judgmentPageSchema,
   judgmentPaginationSchema,
