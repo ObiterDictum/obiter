@@ -1,5 +1,5 @@
 import { AgentConnections } from './settings-agent-connections'
-import { AnthropicBlock } from './settings-agent-anthropic'
+import { OrganisationModelBlock } from './settings-agent-anthropic'
 import { UserAgentModelSection } from './settings-agent-user-route'
 import {
   AGENT_PROVIDERS,
@@ -83,7 +83,7 @@ export function OrganisationAgentSettingsSection({
           <ErrorNotice message={settings.error.message} />
         ) : canChange ? (
           <>
-            <AnthropicBlock
+            <OrganisationModelBlock
               organisationId={organisationId}
               settings={settings.data}
             />
@@ -172,6 +172,13 @@ export function OrganisationAgentSettingsSection({
                   value={settings.data.model.modelId}
                   helper={ADMIN_ONLY}
                 />
+                {settings.data.model.baseUrl ? (
+                  <ReadOnlyField
+                    label="Base URL"
+                    value={settings.data.model.baseUrl}
+                    helper={ADMIN_ONLY}
+                  />
+                ) : null}
               </>
             ) : (
               <ReadOnlyField

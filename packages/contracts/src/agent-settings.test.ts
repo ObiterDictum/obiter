@@ -35,7 +35,12 @@ describe('agent model choice', () => {
       agentModelChoiceSchema.safeParse({ ...stored.model, provider: 'acme' })
         .success,
     ).toBe(false)
-    expect(Object.keys(AGENT_PROVIDERS)).toEqual(['anthropic'])
+    expect(Object.keys(AGENT_PROVIDERS)).toEqual([
+      'anthropic',
+      'openai',
+      'gemini',
+      'openai_compatible',
+    ])
   })
 
   it('rejects a model id that does not match the provider format', () => {
@@ -64,6 +69,51 @@ describe('agent model choice', () => {
         modelId: '  claude-opus-4-1 ',
       }).modelId,
     ).toBe('claude-opus-4-1')
+  })
+
+  it('accepts each organisation provider with its model id format', () => {
+    for (const [provider, modelId] of [
+      ['anthropic', 'claude-sonnet-4-5'],
+      ['openai', 'gpt-model'],
+      ['gemini', 'gemini-model'],
+    ] as const) {
+      const parsed = agentModelChoiceSchema.parse({
+        provider,
+        modelId,
+        snapshot: null,
+      })
+      expect(parsed.baseUrl).toBeNull()
+    }
+  })
+
+  it('requires a secure base URL only for OpenAI compatible models', () => {
+    const compatible = {
+      provider: 'openai_compatible',
+      modelId: 'subq-savant-latest',
+      snapshot: null,
+      baseUrl: 'https://api.subq.ai/v1',
+    }
+    expect(agentModelChoiceSchema.parse(compatible).baseUrl).toBe(
+      'https://api.subq.ai/v1',
+    )
+    expect(
+      agentModelChoiceSchema.safeParse({ ...compatible, baseUrl: null })
+        .success,
+    ).toBe(false)
+    expect(
+      agentModelChoiceSchema.safeParse({
+        provider: 'openai',
+        modelId: 'gpt-model',
+        snapshot: null,
+        baseUrl: 'https://api.openai.com/v1',
+      }).success,
+    ).toBe(false)
+    expect(
+      agentModelChoiceSchema.safeParse({
+        ...compatible,
+        baseUrl: 'http://api.subq.ai/v1',
+      }).success,
+    ).toBe(false)
   })
 })
 
@@ -102,6 +152,34 @@ describe('organisation agent settings response', () => {
     const settings = organisationAgentSettingsSchema.parse(stored)
     expect(settings.allowUserRoutes).toBe(false)
     expect(settings.userRoutesMatterText).toBe(false)
+  })
+
+  it('keeps existing Anthropic settings valid when the model has no base URL', () => {
+    const settings = organisationAgentSettingsSchema.parse(stored)
+    expect(settings.model?.provider).toBe('anthropic')
+    expect(settings.model?.baseUrl).toBeNull()
+  })
+
+  it('applies thinking levels only to Anthropic models', () => {
+    const openai = {
+      provider: 'openai',
+      modelId: 'gpt-model',
+      snapshot: null,
+    }
+    expect(
+      organisationAgentSettingsSchema.safeParse({
+        ...stored,
+        model: openai,
+        thinking: 'high',
+      }).success,
+    ).toBe(false)
+    expect(
+      organisationAgentSettingsSchema.safeParse({
+        ...stored,
+        model: openai,
+        thinking: 'off',
+      }).success,
+    ).toBe(true)
   })
 
   it('allows user-route matter text only when user routes are allowed', () => {
@@ -176,6 +254,29 @@ describe('organisation agent settings update', () => {
     expect(
       organisationAgentSettingsUpdateSchema.safeParse({
         userRoutesMatterText: true,
+      }).success,
+    ).toBe(true)
+  })
+
+  it('rejects thinking with a non-Anthropic model update', () => {
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        thinking: 'high',
+        model: {
+          provider: 'openai',
+          modelId: 'gpt-model',
+          snapshot: null,
+        },
+      }).success,
+    ).toBe(false)
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        thinking: 'off',
+        model: {
+          provider: 'openai',
+          modelId: 'gpt-model',
+          snapshot: null,
+        },
       }).success,
     ).toBe(true)
   })

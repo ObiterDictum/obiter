@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { agentThinkingLevelSchema } from './agent-models'
+import { agentProviderSchema, agentThinkingLevelSchema } from './agent-models'
 import { secureHttpsUrlSchema } from './agent-secure-url'
 
-export const agentProviderSchema = z.enum(['anthropic'])
+export { agentProviderSchema } from './agent-models'
 export type AgentProvider = z.infer<typeof agentProviderSchema>
 
 export const AGENT_PROVIDERS = {
@@ -10,6 +10,21 @@ export const AGENT_PROVIDERS = {
     label: 'Anthropic',
     modelIdPattern: /^claude-[a-z0-9]+(?:[.-][a-z0-9]+)*$/,
     modelIdExample: 'claude-sonnet-4-5',
+  },
+  openai: {
+    label: 'OpenAI',
+    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
+    modelIdExample: 'gpt-model',
+  },
+  gemini: {
+    label: 'Gemini',
+    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
+    modelIdExample: 'gemini-model',
+  },
+  openai_compatible: {
+    label: 'OpenAI compatible',
+    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
+    modelIdExample: 'model-name',
   },
 } as const satisfies Record<
   AgentProvider,
@@ -23,6 +38,7 @@ export const agentModelChoiceSchema = z
     provider: agentProviderSchema,
     modelId: modelIdSchema,
     snapshot: modelIdSchema.nullable(),
+    baseUrl: secureHttpsUrlSchema.nullable().default(null),
   })
   .strict()
   .superRefine((choice, context) => {
@@ -37,6 +53,18 @@ export const agentModelChoiceSchema = z
           message: `${label} model ids look like ${modelIdExample}.`,
         })
     }
+    if (choice.provider === 'openai_compatible' && choice.baseUrl === null)
+      context.addIssue({
+        code: 'custom',
+        path: ['baseUrl'],
+        message: 'OpenAI compatible models need a base URL.',
+      })
+    if (choice.provider !== 'openai_compatible' && choice.baseUrl !== null)
+      context.addIssue({
+        code: 'custom',
+        path: ['baseUrl'],
+        message: `Only OpenAI compatible models use a base URL.`,
+      })
   })
 export type AgentModelChoice = z.infer<typeof agentModelChoiceSchema>
 
@@ -69,6 +97,19 @@ export const organisationAgentSettingsSchema = z
       path: ['userRoutesMatterText'],
     },
   )
+  .superRefine((settings, context) => {
+    if (
+      settings.model &&
+      settings.model.provider !== 'anthropic' &&
+      settings.thinking !== undefined &&
+      settings.thinking !== 'off'
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['thinking'],
+        message: 'Thinking levels apply only to Anthropic models.',
+      })
+  })
 export type OrganisationAgentSettings = z.infer<
   typeof organisationAgentSettingsSchema
 >
@@ -100,6 +141,19 @@ export const organisationAgentSettingsUpdateSchema = z
       path: ['userRoutesMatterText'],
     },
   )
+  .superRefine((update, context) => {
+    if (
+      update.model &&
+      update.model.provider !== 'anthropic' &&
+      update.thinking !== undefined &&
+      update.thinking !== 'off'
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['thinking'],
+        message: 'Thinking levels apply only to Anthropic models.',
+      })
+  })
 export type OrganisationAgentSettingsUpdate = z.infer<
   typeof organisationAgentSettingsUpdateSchema
 >
@@ -115,27 +169,15 @@ export const agentSessionProviderSchema = z.enum([
 ])
 export type AgentSessionProvider = z.infer<typeof agentSessionProviderSchema>
 export const AGENT_SESSION_PROVIDERS = {
-  ...AGENT_PROVIDERS,
+  anthropic: AGENT_PROVIDERS.anthropic,
   obiter_eu: {
     label: 'Managed EU',
     modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
     modelIdExample: 'managed-model',
   },
-  openai: {
-    label: 'OpenAI',
-    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
-    modelIdExample: 'gpt-model',
-  },
-  gemini: {
-    label: 'Gemini',
-    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
-    modelIdExample: 'gemini-model',
-  },
-  openai_compatible: {
-    label: 'OpenAI compatible',
-    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
-    modelIdExample: 'model-name',
-  },
+  openai: AGENT_PROVIDERS.openai,
+  gemini: AGENT_PROVIDERS.gemini,
+  openai_compatible: AGENT_PROVIDERS.openai_compatible,
 } as const satisfies Record<
   AgentSessionProvider,
   { label: string; modelIdPattern: RegExp; modelIdExample: string }

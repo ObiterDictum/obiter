@@ -5,7 +5,7 @@ import { thinkingName } from '../agent-models'
 import { AgentModelForm } from './settings-agent-model'
 import { SectionHeading } from './settings-fields'
 
-export function AnthropicBlock({
+export function OrganisationModelBlock({
   organisationId,
   settings,
 }: {
@@ -19,8 +19,8 @@ export function AnthropicBlock({
       <SectionHeading
         id="settings-agent-heading"
         level="h3"
-        title="Anthropic"
-        description="Your organisation's own Anthropic account, and the default model for new conversations."
+        title="Organisation model"
+        description="Your organisation's own model provider account, and the default model for new conversations."
       />
       {editing || !settings.model || !settings.keyLastFour ? (
         <AgentModelForm
@@ -28,6 +28,7 @@ export function AnthropicBlock({
             settings.model?.provider,
             settings.model?.modelId,
             settings.model?.snapshot,
+            settings.model?.baseUrl,
             settings.keySetAt,
           ].join('|')}
           organisationId={organisationId}
@@ -39,7 +40,7 @@ export function AnthropicBlock({
           <div className="flex min-w-0 flex-col gap-1">
             <div className="text-item text-ink">{settings.model.modelId}</div>
             <div className="text-caption text-muted">
-              {`${thinkingName(settings.thinking ?? 'off')} thinking · Key ending ${settings.keyLastFour}`}
+              {`${settings.model.provider === 'anthropic' ? `${thinkingName(settings.thinking ?? 'off')} thinking · ` : ''}Key ending ${settings.keyLastFour}`}
             </div>
           </div>
           <Button variant="secondary" onClick={() => setEditing(true)}>

@@ -1,5 +1,12 @@
 import { z } from 'zod'
 
+export const agentProviderSchema = z.enum([
+  'anthropic',
+  'openai',
+  'gemini',
+  'openai_compatible',
+])
+
 export const agentThinkingLevelSchema = z.enum(['off', 'low', 'medium', 'high'])
 export type AgentThinkingLevel = z.infer<typeof agentThinkingLevelSchema>
 export const agentAvailableModelSchema = z
@@ -7,7 +14,7 @@ export const agentAvailableModelSchema = z
     id: z.string().min(1).max(200),
     source: z.enum(['anthropic', 'connection']).optional(),
     recommended: z.boolean().optional(),
-    provider: z.enum(['anthropic', 'openai_compatible']),
+    provider: agentProviderSchema,
     connectionId: z.string().uuid().nullable().optional(),
     rawModelId: z.string().min(1).optional(),
     group: z.string().min(1).optional(),
