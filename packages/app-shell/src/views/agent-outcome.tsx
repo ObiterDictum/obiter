@@ -1,4 +1,8 @@
-import type { AgentDeliverableBlock, AgentSessionRun } from '@obiter/contracts'
+import type {
+  AgentDeliverableBlock,
+  AgentSessionRun,
+  PendingApprovalSummary,
+} from '@obiter/contracts'
 
 const REMOVAL_REASONS = {
   unsupported: 'No source supported it.',
@@ -108,5 +112,38 @@ export function DocumentChangeSet({
         ? ` ${block.untrackedStructuralCount} structural changes are not tracked.`
         : ''}
     </p>
+  )
+}
+
+export function PendingApprovalNotice({
+  approval,
+}: {
+  approval: PendingApprovalSummary
+}) {
+  const preview = approval.documentPreview
+  const label =
+    approval.kind === 'document_creation'
+      ? 'Document draft staged for approval'
+      : approval.kind === 'document_changes'
+        ? 'Document changes staged for approval'
+        : 'External request waiting for approval'
+  return (
+    <section
+      aria-label={label}
+      className="flex flex-col gap-1.5 rounded-md border border-line-strong bg-surface px-3 py-2.5 text-meta text-ink"
+    >
+      <p className="font-medium">{label}</p>
+      {preview ? (
+        <p className="text-caption text-muted">
+          {`${preview.title} (${preview.filename}) · ${preview.sectionCount} ${preview.sectionCount === 1 ? 'section' : 'sections'}`}
+          {preview.wordCount !== undefined
+            ? ` · ${preview.wordCount} words`
+            : ''}
+        </p>
+      ) : null}
+      <p className="text-caption text-muted">
+        Nothing has been written yet. Review and approve to apply.
+      </p>
+    </section>
   )
 }
