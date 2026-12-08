@@ -35,6 +35,7 @@ const STORED: OrganisationAgentSettings = {
     provider: 'anthropic',
     modelId: 'claude-sonnet-4-5',
     snapshot: 'claude-sonnet-4-5-20250929',
+    baseUrl: null,
   },
   keyLastFour: 'x9Qa',
   keySetAt: '2026-11-04T09:30:00.000Z',
@@ -113,10 +114,12 @@ async function renderEditing(role: UserRole) {
 describe('settings agent model, empty', () => {
   it('an owner with nothing configured is asked for a model and a key', async () => {
     const section = await renderSection('owner')
-    expect(await within(section).findByLabelText('Model')).toBeTruthy()
-    expect(within(section).getByLabelText('API key').getAttribute('type')).toBe(
-      'password',
-    )
+    expect(
+      await within(section).findByLabelText('Anthropic model id'),
+    ).toBeTruthy()
+    expect(
+      within(section).getByLabelText('Anthropic API key').getAttribute('type'),
+    ).toBe('password')
     expect(within(section).queryByText(/Key ending/)).toBeNull()
     expect(
       within(section).getByText(
@@ -127,10 +130,13 @@ describe('settings agent model, empty', () => {
 
   it('saving sends the provider, the trimmed model and the pasted key', async () => {
     const section = await renderSection('owner')
-    fireEvent.change(await within(section).findByLabelText('Model'), {
-      target: { value: ' claude-sonnet-4-5 ' },
-    })
-    fireEvent.change(within(section).getByLabelText('API key'), {
+    fireEvent.change(
+      await within(section).findByLabelText('Anthropic model id'),
+      {
+        target: { value: ' claude-sonnet-4-5 ' },
+      },
+    )
+    fireEvent.change(within(section).getByLabelText('Anthropic API key'), {
       target: { value: 'sk-ant-api03-abcdefghijklmnop' },
     })
     fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
@@ -140,17 +146,54 @@ describe('settings agent model, empty', () => {
         provider: 'anthropic',
         modelId: 'claude-sonnet-4-5',
         snapshot: null,
+        baseUrl: null,
       },
       thinking: 'off',
       key: { action: 'replace', value: 'sk-ant-api03-abcdefghijklmnop' },
     })
   })
 
+  it('OpenAI compatible shows the base URL field and sends the target route', async () => {
+    const section = await renderSection('owner')
+    expect(within(section).queryByLabelText('Base URL')).toBeNull()
+    await within(section).findByLabelText('Anthropic model id')
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'OpenAI compatible' }),
+    )
+    expect(within(section).getByLabelText('Base URL')).toBeTruthy()
+    fireEvent.change(within(section).getByLabelText('Base URL'), {
+      target: { value: 'https://api.subq.ai/v1' },
+    })
+    fireEvent.change(
+      within(section).getByLabelText('OpenAI compatible model id'),
+      { target: { value: 'subq-savant-latest' } },
+    )
+    fireEvent.change(
+      within(section).getByLabelText('OpenAI compatible API key'),
+      { target: { value: 'subq-secret-1234567890' } },
+    )
+    fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toEqual({
+      model: {
+        provider: 'openai_compatible',
+        modelId: 'subq-savant-latest',
+        snapshot: null,
+        baseUrl: 'https://api.subq.ai/v1',
+      },
+      thinking: 'off',
+      key: { action: 'replace', value: 'subq-secret-1234567890' },
+    })
+  })
+
   it('a model id in the wrong format is caught before it is sent', async () => {
     const section = await renderSection('admin')
-    fireEvent.change(await within(section).findByLabelText('Model'), {
-      target: { value: 'gpt-5' },
-    })
+    fireEvent.change(
+      await within(section).findByLabelText('Anthropic model id'),
+      {
+        target: { value: 'gpt-5' },
+      },
+    )
     fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
     expect(
       await within(section).findByText(
@@ -169,11 +212,13 @@ describe('settings agent model, stored key', () => {
   it('a configured account shows a one-line summary until Edit', async () => {
     const section = await renderSection('owner')
     expect(await within(section).findByText(/Key ending x9Qa/)).toBeTruthy()
-    expect(within(section).queryByLabelText('Model')).toBeNull()
+    expect(within(section).queryByLabelText('Anthropic model id')).toBeNull()
     fireEvent.click(within(section).getByRole('button', { name: 'Edit' }))
-    expect(await within(section).findByLabelText('Model')).toBeTruthy()
+    expect(
+      await within(section).findByLabelText('Anthropic model id'),
+    ).toBeTruthy()
     fireEvent.click(within(section).getByRole('button', { name: 'Cancel' }))
-    expect(within(section).queryByLabelText('Model')).toBeNull()
+    expect(within(section).queryByLabelText('Anthropic model id')).toBeNull()
   })
 
   it('shows only the last four characters and the date the key was set', async () => {
@@ -181,7 +226,7 @@ describe('settings agent model, stored key', () => {
     expect(
       await within(section).findByText('Key ending x9Qa, set 4 Nov 2026'),
     ).toBeTruthy()
-    expect(within(section).queryByLabelText('API key')).toBeNull()
+    expect(within(section).queryByLabelText('Anthropic API key')).toBeNull()
   })
 
   it('Replace opens an empty password field for the new key', async () => {
@@ -189,16 +234,19 @@ describe('settings agent model, stored key', () => {
     fireEvent.click(
       await within(section).findByRole('button', { name: 'Replace key' }),
     )
-    const field = within(section).getByLabelText('New API key')
+    const field = within(section).getByLabelText('New Anthropic API key')
     expect(field.getAttribute('type')).toBe('password')
     expect((field as HTMLInputElement).value).toBe('')
   })
 
   it('saving the model without a new key leaves the stored key alone', async () => {
     const section = await renderEditing('owner')
-    fireEvent.change(await within(section).findByLabelText('Model'), {
-      target: { value: 'claude-opus-4-1' },
-    })
+    fireEvent.change(
+      await within(section).findByLabelText('Anthropic model id'),
+      {
+        target: { value: 'claude-opus-4-1' },
+      },
+    )
     fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0]).toEqual({
@@ -206,6 +254,7 @@ describe('settings agent model, stored key', () => {
         provider: 'anthropic',
         modelId: 'claude-opus-4-1',
         snapshot: 'claude-sonnet-4-5-20250929',
+        baseUrl: null,
       },
       thinking: 'off',
     })
@@ -218,7 +267,9 @@ describe('settings agent model, stored key', () => {
       await within(section).findByRole('button', { name: 'Remove key' }),
     )
     await waitFor(() => expect(puts).toEqual([{ key: { action: 'remove' } }]))
-    expect(await within(section).findByLabelText('API key')).toBeTruthy()
+    expect(
+      await within(section).findByLabelText('Anthropic API key'),
+    ).toBeTruthy()
   })
 })
 
@@ -260,10 +311,13 @@ describe('settings agent model, save error', () => {
         422,
       )
     const section = await renderSection('owner')
-    fireEvent.change(await within(section).findByLabelText('Model'), {
-      target: { value: 'claude-sonnet-4-5' },
-    })
-    fireEvent.change(within(section).getByLabelText('API key'), {
+    fireEvent.change(
+      await within(section).findByLabelText('Anthropic model id'),
+      {
+        target: { value: 'claude-sonnet-4-5' },
+      },
+    )
+    fireEvent.change(within(section).getByLabelText('Anthropic API key'), {
       target: { value: 'sk-ant-api03-abcdefghijklmnop' },
     })
     fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
@@ -271,7 +325,8 @@ describe('settings agent model, save error', () => {
       'Anthropic rejected this key.',
     )
     expect(
-      (within(section).getByLabelText('API key') as HTMLInputElement).value,
+      (within(section).getByLabelText('Anthropic API key') as HTMLInputElement)
+        .value,
     ).toBe('sk-ant-api03-abcdefghijklmnop')
   })
 

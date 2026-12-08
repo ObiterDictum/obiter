@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   AGENT_PROVIDERS,
+  agentProviderSchema,
   organisationAgentSettingsUpdateSchema,
   type AgentProvider,
   type OrganisationAgentSettings,
@@ -15,15 +16,18 @@ import {
 } from '../agent-models'
 import { useUpdateOrganisationAgentSettings } from '../agent-runs'
 import { formatDate } from '../format'
+import { SegmentedControl } from '../segmented-control'
 import { ErrorNotice } from './settings-fields'
 import { ThinkingChoice } from './agent-thinking-choice'
-const PROVIDER_OPTIONS = Object.entries(AGENT_PROVIDERS).map(
-  ([value, provider]) => ({ value, label: provider.label }),
-)
-function isProvider(value: string | null): value is AgentProvider {
-  return value !== null && value in AGENT_PROVIDERS
-}
-type FieldErrors = Partial<Record<'modelId' | 'snapshot' | 'key', string>>
+
+const PROVIDER_OPTIONS = agentProviderSchema.options.map((value) => ({
+  value,
+  label: AGENT_PROVIDERS[value].label,
+}))
+
+type FieldErrors = Partial<
+  Record<'modelId' | 'snapshot' | 'baseUrl' | 'key', string>
+>
 
 export function AgentModelForm({
   organisationId,
@@ -45,30 +49,49 @@ export function AgentModelForm({
   )
   const [modelId, setModelId] = useState(settings.model?.modelId ?? '')
   const [snapshot, setSnapshot] = useState(settings.model?.snapshot ?? '')
+  const [baseUrl, setBaseUrl] = useState(settings.model?.baseUrl ?? '')
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const selectedModel = catalogue.data?.models?.find(
-    (model) => model.id === modelId,
-  )
+  const providerMeta = AGENT_PROVIDERS[provider]
+  const selectedModel =
+    provider === 'anthropic'
+      ? catalogue.data?.models?.find((model) => model.id === modelId)
+      : undefined
   const stored =
     settings.keyLastFour && settings.keySetAt
       ? { lastFour: settings.keyLastFour, setAt: settings.keySetAt }
       : null
   const busy = save.isPending || remove.isPending
 
+  function chooseProvider(next: AgentProvider) {
+    setProvider(next)
+    if (next !== 'anthropic') setThinking('off')
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
     const parsed = organisationAgentSettingsUpdateSchema.safeParse({
-      thinking,
-      model: { provider, modelId, snapshot: snapshot.trim() || null },
+      thinking: provider === 'anthropic' ? thinking : 'off',
+      model: {
+        provider,
+        modelId,
+        snapshot: snapshot.trim() || null,
+        baseUrl:
+          provider === 'openai_compatible' ? baseUrl.trim() || null : null,
+      },
       ...(key ? { key: { action: 'replace', value: key } } : {}),
     })
     if (!parsed.success) {
       const next: FieldErrors = {}
       for (const issue of parsed.error.issues) {
         const field = issue.path[0] === 'key' ? 'key' : issue.path[1]
-        if (field === 'modelId' || field === 'snapshot' || field === 'key')
+        if (
+          field === 'modelId' ||
+          field === 'snapshot' ||
+          field === 'baseUrl' ||
+          field === 'key'
+        )
           next[field] ??= issue.message
       }
       setErrors(next)
@@ -80,16 +103,34 @@ export function AgentModelForm({
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
-      <Select
-        label="Provider"
-        options={PROVIDER_OPTIONS}
-        value={provider}
-        onValueChange={(value) => {
-          if (isProvider(value)) setProvider(value)
-        }}
-        disabled={busy}
-      />
-      {catalogue.data?.models?.length ? (
+      <div className="flex flex-col gap-2">
+        <span className="text-meta text-ink">Provider</span>
+        <SegmentedControl
+          label="Provider"
+          options={PROVIDER_OPTIONS}
+          value={provider}
+          onChange={chooseProvider}
+          disabled={busy}
+          className="flex-wrap"
+        />
+      </div>
+      {provider === 'openai_compatible' ? (
+        <Input
+          label="Base URL"
+          value={baseUrl}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="https://api.example.com/v1"
+          error={errors.baseUrl}
+          helperText={
+            errors.baseUrl
+              ? undefined
+              : 'The HTTPS endpoint for your OpenAI-compatible provider.'
+          }
+          onChange={(event) => setBaseUrl(event.target.value)}
+        />
+      ) : null}
+      {provider === 'anthropic' && catalogue.data?.models?.length ? (
         <Select
           label="Suggested model"
           value={modelId}
@@ -111,23 +152,24 @@ export function AgentModelForm({
         />
       ) : null}
       <Input
-        label="Model"
+        label={`${providerMeta.label} model id`}
         value={modelId}
         autoComplete="off"
         spellCheck={false}
-        placeholder={AGENT_PROVIDERS[provider].modelIdExample}
+        placeholder={providerMeta.modelIdExample}
         error={errors.modelId}
         helperText={
           errors.modelId
             ? undefined
-            : `The provider's model id, for example ${AGENT_PROVIDERS[provider].modelIdExample}.`
+            : `A ${providerMeta.label} model id, for example ${providerMeta.modelIdExample}.`
         }
         onChange={(event) => {
           const value = event.target.value
           setModelId(value)
-          const model = catalogue.data?.models?.find(
-            (item) => item.id === value,
-          )
+          const model =
+            provider === 'anthropic'
+              ? catalogue.data?.models?.find((item) => item.id === value)
+              : undefined
           setThinking(model ? thinkingForModel(model, thinking) : 'off')
         }}
       />
@@ -144,7 +186,9 @@ export function AgentModelForm({
         }
         onChange={(event) => setSnapshot(event.target.value)}
       />
-      {selectedModel && offersThinking(selectedModel) ? (
+      {provider === 'anthropic' &&
+      selectedModel &&
+      offersThinking(selectedModel) ? (
         <div className="flex items-center gap-3">
           <span className="text-meta text-ink">Default thinking</span>
           <ThinkingChoice
@@ -184,7 +228,11 @@ export function AgentModelForm({
         </div>
       ) : (
         <Input
-          label={stored ? 'New API key' : 'API key'}
+          label={
+            stored
+              ? `New ${providerMeta.label} API key`
+              : `${providerMeta.label} API key`
+          }
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -193,7 +241,7 @@ export function AgentModelForm({
           helperText={
             errors.key
               ? undefined
-              : `Your organisation's ${AGENT_PROVIDERS[provider].label} API key. Obiter stores it encrypted and never shows it again.`
+              : `Your organisation's ${providerMeta.label} key. Obiter stores it encrypted and never shows it again.`
           }
           onChange={(event) => setKey(event.target.value)}
         />

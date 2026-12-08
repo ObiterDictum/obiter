@@ -7538,19 +7538,23 @@
           <h2>Agent workflow</h2>
           <p>
             <code>GET /api/agent/models</code> supplies the organisation’s
-            Anthropic catalogue plus named OpenAI-compatible connections. Each
-            model carries source, recommended=false, provider, connection
-            identity and a raw model id. POST/GET /api/agent/connections and
-            PATCH/DELETE /api/agent/connections/:id manage owner/admin
-            connections; POST /api/agent/connections/:id/test lists the
-            provider’s models with display names (capped at 500, flagged when
-            truncated) or, given a <code>modelId</code>, probes that one model
-            with a chat request. A connection’s <code>modelIds</code> are the
-            models an admin turned on; an empty list means every listed model.
-            Requests identify as <code>obiter-heilbron/&lt;build&gt;</code> and
-            send the agent session id as <code>x-opencode-session</code> to
-            opencode.ai only. Provider 400/404/422 responses surface a short,
-            sanitised provider reason instead of “unavailable”. Migration
+            configured Anthropic, OpenAI, Gemini or OpenAI-compatible model plus
+            named OpenAI-compatible connections. An OpenAI-compatible
+            organisation model carries its own HTTPS base URL; the other
+            providers use their fixed service endpoints. Anthropic thinking
+            levels apply only to Anthropic models. Each model carries source,
+            recommended=false, provider, connection identity and a raw model id.
+            POST/GET /api/agent/connections and PATCH/DELETE
+            /api/agent/connections/:id manage owner/admin connections; POST
+            /api/agent/connections/:id/test lists the provider’s models with
+            display names (capped at 500, flagged when truncated) or, given a
+            <code>modelId</code>, probes that one model with a chat request. A
+            connection’s <code>modelIds</code> are the models an admin turned
+            on; an empty list means every listed model. Requests identify as
+            <code>obiter-heilbron/&lt;build&gt;</code> and send the agent
+            session id as <code>x-opencode-session</code> to opencode.ai only.
+            Provider 400/404/422 responses surface a short, sanitised provider
+            reason instead of “unavailable”. Migration
             <code>0060_agent_connections.sql</code> adds encrypted connection
             keys and column-based per-call usage records;
             <code>0062</code> stores the display names of enabled models.

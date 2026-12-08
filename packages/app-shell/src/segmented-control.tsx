@@ -13,12 +13,14 @@ export function SegmentedControl<Value extends string>({
   options,
   onChange,
   className,
+  disabled = false,
 }: {
   label: string
   value: Value
   options: SegmentedOption<Value>[]
   onChange: (value: Value) => void
   className?: string
+  disabled?: boolean
 }) {
   return (
     <div
@@ -36,9 +38,10 @@ export function SegmentedControl<Value extends string>({
             key={option.value}
             type="button"
             aria-pressed={active}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex h-7 items-center justify-center gap-1 rounded-sm px-2 text-caption whitespace-nowrap',
+              'inline-flex h-7 items-center justify-center gap-1 rounded-sm px-2 text-caption whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45',
               'transition-[color,background-color,box-shadow] duration-150',
               active
                 ? 'bg-raised font-medium text-ink shadow-sm ring-1 ring-brand/40'

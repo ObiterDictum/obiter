@@ -136,7 +136,7 @@ test('one menu carries the model and thinking level, and the answer records it',
   await page.goto('/settings?section=agent')
   await page
     .getByRole('region', { name: 'Agent' })
-    .getByLabel('Model', { exact: true })
+    .getByLabel('Anthropic model id', { exact: true })
     .fill('e2e-scripted')
   const defaultThinking = page.getByRole('radiogroup', {
     name: 'Default thinking',
