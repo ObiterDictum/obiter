@@ -59,20 +59,6 @@ const MAIL = [
 
 export const INTEGRATIONS: readonly Integration[] = [
   {
-    id: 'buzz',
-    name: 'Buzz',
-    group: 'team-chat',
-    status: 'planned',
-    summary: 'Answer questions and post updates in your Buzz workspace.',
-    description:
-      'Bring the agent into the Buzz channels and direct messages where the team works, so questions are answered in the thread and matter updates arrive where people will see them.',
-    visual: { kind: 'lettermark', letters: 'B', hex: '#6E56A8' },
-    capabilities: capabilities(...CHAT),
-    leaves: 'Message text and channel names',
-    dataLeaves:
-      'Message text, channel names and the matter updates the agent posts.',
-  },
-  {
     id: 'slack',
     name: 'Slack',
     group: 'team-chat',

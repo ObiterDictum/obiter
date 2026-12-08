@@ -29,7 +29,7 @@ describe('integrations catalogue', () => {
     for (const integration of INTEGRATIONS) {
       expect(GROUP_IDS.has(integration.group)).toBe(true)
     }
-    expect(INTEGRATIONS).toHaveLength(25)
+    expect(INTEGRATIONS).toHaveLength(24)
   })
 
   it('gives each integration a unique addressable id', () => {
@@ -115,19 +115,19 @@ describe('integrations catalogue', () => {
       ids(
         filterIntegrations(INTEGRATIONS, {
           filter: 'planned',
-          query: 'buzz',
+          query: 'discord',
           statusOf,
         }),
       ),
-    ).toEqual(['buzz'])
+    ).toEqual(['discord'])
   })
 
   it('counts each status for the filter row', () => {
     expect(integrationCounts(INTEGRATIONS, statusOf)).toEqual({
-      all: 25,
+      all: 24,
       connected: 1,
       available: 0,
-      planned: 24,
+      planned: 23,
       checking: 0,
     })
     expect(INTEGRATION_FILTERS.map((filter) => filter.id)).toEqual([

@@ -83,7 +83,7 @@ function searchField() {
   return screen.getByRole('searchbox', { name: 'Search integrations' })
 }
 
-it('groups every integration and marks Buzz and Slack as planned', async () => {
+it('groups every integration and marks Slack as planned', async () => {
   renderIntegrations()
   expect(await screen.findByRole('heading', { name: 'Team chat' })).toBeTruthy()
   for (const group of [
@@ -95,9 +95,10 @@ it('groups every integration and marks Buzz and Slack as planned', async () => {
   ]) {
     expect(screen.getByRole('heading', { name: group })).toBeTruthy()
   }
-  expect(card('Buzz').getByText('Planned')).toBeTruthy()
-  expect(card('Buzz').queryByRole('link', { name: 'Connect Buzz' })).toBeNull()
   expect(card('Slack').getByText('Planned')).toBeTruthy()
+  expect(
+    card('Slack').queryByRole('link', { name: 'Connect Slack' }),
+  ).toBeNull()
 })
 
 it('marks a planned integration and offers it no Connect action', async () => {
@@ -123,7 +124,6 @@ it('filters the directory by status', async () => {
 
   fireEvent.click(filterRow().getByRole('button', { name: 'Planned' }))
   expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Buzz', level: 4 })).toBeTruthy()
 })
 
 it('filters the directory by name', async () => {
@@ -207,11 +207,11 @@ it('returns to the directory from the detail page', async () => {
   expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
 })
 
-it('shows Buzz as planned with read-only access copy for members', async () => {
+it('shows a planned integration with read-only access copy for members', async () => {
   renderIntegrations(MEMBER_ME)
-  fireEvent.click(await screen.findByRole('link', { name: 'Open Buzz' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Slack' }))
   expect(
-    await screen.findByRole('heading', { name: 'Buzz', level: 2 }),
+    await screen.findByRole('heading', { name: 'Slack', level: 2 }),
   ).toBeTruthy()
   expect(screen.getByText('Planned. Not available yet.')).toBeTruthy()
   expect(
