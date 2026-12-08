@@ -37,7 +37,6 @@ mock.module('../two-factor', () => ({
 const { TwoFactorSection } = await import('./settings-two-factor')
 
 const ME_OFF: MeResponse = {
-  isStaff: false,
   twoFactorEnabled: false,
   user: { id: 'usr_1', email: 'lex@obiter.dev', name: 'Lex', role: 'owner' },
   organisation: { id: 'org_1', name: 'Obiter', plan: 'private_beta' },

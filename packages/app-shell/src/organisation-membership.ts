@@ -17,7 +17,6 @@ import type {
 } from '@obiter/contracts'
 import { apiFetch, ApiError } from './api'
 import { mattersKeys } from './matters'
-import { useStaffStepUp } from './staff-step-up'
 
 export const organisationMembershipKeys = {
   members: (organisationId: string) =>
@@ -128,17 +127,14 @@ export function useOrganisationInvites(
 
 export function useCreateOrganisationInvite(organisationId: string) {
   const queryClient = useQueryClient()
-  const stepUp = useStaffStepUp()
   return useMutation({
     mutationFn: async (input: CreateOrganisationInviteInput) => {
-      const response = await stepUp(() =>
-        apiFetch<{ invite: OrganisationInvite }>(
-          `/api/organisations/${organisationId}/invites`,
-          {
-            method: 'POST',
-            body: JSON.stringify(input),
-          },
-        ),
+      const response = await apiFetch<{ invite: OrganisationInvite }>(
+        `/api/organisations/${organisationId}/invites`,
+        {
+          method: 'POST',
+          body: JSON.stringify(input),
+        },
       )
       return response.invite
     },

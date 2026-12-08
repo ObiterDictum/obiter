@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  accessSetupInputSchema,
+  accessSetupResponseSchema,
   confirmAccessRequestInputSchema,
   confirmAccessRequestResponseSchema,
   createAccessRequestInputSchema,
@@ -181,6 +183,36 @@ describe('access request confirmation', () => {
     expect(
       confirmAccessRequestResponseSchema.safeParse({ status: 'approved' })
         .success,
+    ).toBe(false)
+  })
+})
+
+describe('access setup', () => {
+  it('requires a non-empty setup token within the maximum length', () => {
+    expect(accessSetupInputSchema.parse({ token: 'tok_abc' })).toEqual({
+      token: 'tok_abc',
+    })
+    expect(accessSetupInputSchema.safeParse({ token: '' }).success).toBe(false)
+    expect(
+      accessSetupInputSchema.safeParse({ token: 'a'.repeat(257) }).success,
+    ).toBe(false)
+  })
+
+  it('parses verified, invalid and expired setup responses', () => {
+    expect(
+      accessSetupResponseSchema.parse({
+        status: 'verified',
+        email: 'alex@harringtonvale.example',
+      }),
+    ).toEqual({ status: 'verified', email: 'alex@harringtonvale.example' })
+    expect(accessSetupResponseSchema.parse({ status: 'invalid' })).toEqual({
+      status: 'invalid',
+    })
+    expect(accessSetupResponseSchema.parse({ status: 'expired' })).toEqual({
+      status: 'expired',
+    })
+    expect(
+      accessSetupResponseSchema.safeParse({ status: 'verified' }).success,
     ).toBe(false)
   })
 })

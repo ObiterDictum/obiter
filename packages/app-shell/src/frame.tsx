@@ -27,7 +27,6 @@ import { PagePanelProvider } from './page-panel'
 import type { RightSlotTabId } from './right-slot'
 import { ShellContentsProvider } from './shell-contents'
 import { MatterPreviewProvider } from './matter-preview'
-import { StaffStepUpProvider } from './staff-step-up'
 import {
   contentsPanelName,
   documentIdFromPath,
@@ -111,7 +110,7 @@ export function AppShellLayout({
 
   return (
     <ToastProvider>
-      <StaffStepUpProvider>{body}</StaffStepUpProvider>
+      {body}
       <Toaster />
     </ToastProvider>
   )
@@ -256,14 +255,9 @@ export function ShellFrame({
         <RightSlotPortalProvider onShow={showRightSlotTab}>
           <div className="flex h-dvh bg-canvas text-ink max-md:flex-col-reverse">
             {focusMode || chrome !== 'sidebar' ? null : rail ? (
-              <SidebarRail
-                isStaff={me?.isStaff}
-                platform={platform}
-                onExpand={toggleSidebar}
-              />
+              <SidebarRail platform={platform} onExpand={toggleSidebar} />
             ) : (
               <Sidebar
-                isStaff={me?.isStaff}
                 orgName={me?.organisation?.name}
                 platform={platform}
                 onCollapse={toggleSidebar}

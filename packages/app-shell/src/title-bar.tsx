@@ -52,7 +52,6 @@ export function TitleBar({
   })
   const trail = breadcrumbTrail(pathname, matterName, sourceTitle, {
     settingsSection,
-    staff: me?.isStaff === true,
   })
   if (sessionId && session.data)
     trail[trail.length - 1] = { label: session.data.session.title }

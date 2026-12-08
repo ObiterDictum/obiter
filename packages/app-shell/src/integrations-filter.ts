@@ -21,13 +21,6 @@ export function integrationById(id: string): Integration | undefined {
   return INTEGRATIONS.find((integration) => integration.id === id)
 }
 
-export function liveStatus(
-  integration: Integration,
-  buzz: IntegrationStatus,
-): IntegrationStatus {
-  return integration.id === 'buzz' ? buzz : integration.status
-}
-
 export function filterIntegrations(
   integrations: readonly Integration[],
   {

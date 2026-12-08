@@ -123,21 +123,18 @@ function renderSidebar(
   path = '/',
   variant: 'full' | 'rail' = 'full',
   rightSlotOpen = false,
-  isStaff = false,
 ) {
   window.localStorage.setItem('obiter.rightSlot.open', String(rightSlotOpen))
   const rootRoute = createRootRoute()
   const sidebar = () =>
     variant === 'full' ? (
       <Sidebar
-        isStaff={isStaff}
         orgName="Harrington Vale LLP"
         platform="web"
         onCollapse={() => collapseClicks.push('collapse')}
       />
     ) : (
       <SidebarRail
-        isStaff={isStaff}
         platform="web"
         onExpand={() => collapseClicks.push('expand')}
       />
@@ -156,11 +153,6 @@ function renderSidebar(
     createRoute({
       getParentRoute: () => rootRoute,
       path: '/matters',
-      component: sidebar,
-    }),
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: '/staff',
       component: sidebar,
     }),
     createRoute({
@@ -462,34 +454,3 @@ describe('SidebarRail', () => {
     expect(toggleClicks).toEqual([])
   })
 })
-
-for (const variant of ['full', 'rail'] as const) {
-  it(`hides Staff from non-staff in the ${variant} sidebar`, async () => {
-    renderSidebar('/', variant)
-    await screen.findByRole('link', { name: 'Settings' })
-    expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull()
-  })
-  it(`shows Staff to staff in the ${variant} sidebar`, async () => {
-    renderSidebar('/', variant, false, true)
-    expect(await screen.findByRole('link', { name: 'Staff' })).toBeTruthy()
-  })
-  it(`marks Staff current on a staff route in the ${variant} sidebar`, async () => {
-    renderSidebar('/staff', variant, false, true)
-    const staff = await screen.findByRole('link', { name: 'Staff' })
-    expect(staff.getAttribute('aria-current')).toBe('page')
-  })
-  it(`sits Staff at the bottom of the module column above Settings in the ${variant} sidebar`, async () => {
-    renderSidebar('/', variant, false, true)
-    const staff = await screen.findByRole('link', { name: 'Staff' })
-    const settings = screen.getByRole('link', { name: 'Settings' })
-    expect(
-      staff.compareDocumentPosition(settings) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    if (variant === 'full') {
-      const nav = screen.getByRole('navigation', { name: 'Workspace' })
-      expect(nav.contains(staff)).toBe(true)
-      expect(staff.className).toContain('text-meta')
-    }
-  })
-}

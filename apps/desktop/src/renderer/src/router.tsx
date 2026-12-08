@@ -24,9 +24,6 @@ import {
   resolveCaseDocumentIdFromSlug,
   useMatterTabsOptional,
   validateSettingsSearch,
-  validateStaffFeedbackSearch,
-  validateStaffUsageSearch,
-  validateStaffErrorsSearch,
   validateLegalSearchSearch,
 } from '@obiter/app-shell'
 import type { QueryClient } from '@tanstack/react-query'
@@ -116,22 +113,6 @@ const DesktopVerifyPage = lazy(async () => ({
 const MatterVerifyView = lazy(async () => ({
   default: (await import('@obiter/app-shell/views/verify')).VerifyRouteView,
 }))
-const StaffOverviewRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff-overview'))
-    .StaffOverviewRouteView,
-}))
-const StaffUsageRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff-usage'))
-    .StaffUsageRouteView,
-}))
-const StaffErrorsRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff-errors'))
-    .StaffErrorsRouteView,
-}))
-const StaffFeedbackRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff-feedback'))
-    .StaffFeedbackRouteView,
-}))
 
 function RouteLoading() {
   return (
@@ -155,11 +136,6 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/redact',
   '/redact/$runId',
   '/search',
-  '/staff',
-  '/staff/access',
-  '/staff/usage',
-  '/staff/feedback',
-  '/staff/errors',
   '/request-access/setup',
   '/settings',
   '/verify',
@@ -343,77 +319,6 @@ const verifyRoute = createRoute({
   component: DesktopVerifyRoute,
 })
 
-const StaffRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/staff')).StaffRouteView,
-}))
-const staffRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff',
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-  },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffOverviewRouteView />
-    </Suspense>
-  ),
-})
-const staffAccessRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff/access',
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-  },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffRouteView />
-    </Suspense>
-  ),
-})
-const staffUsageRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff/usage',
-  validateSearch: validateStaffUsageSearch,
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-  },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffUsageRouteView />
-    </Suspense>
-  ),
-})
-const staffErrorsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff/errors',
-  validateSearch: validateStaffErrorsSearch,
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffErrorsRouteView />
-    </Suspense>
-  ),
-})
-const staffFeedbackRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'staff/feedback',
-  validateSearch: validateStaffFeedbackSearch,
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-  },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <StaffFeedbackRouteView />
-    </Suspense>
-  ),
-})
 const accessSetupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'request-access/setup',
@@ -744,11 +649,6 @@ const routeTree = rootRoute.addChildren([
   redactReviewRoute,
   searchRoute,
   verifyRoute,
-  staffRoute,
-  staffAccessRoute,
-  staffUsageRoute,
-  staffFeedbackRoute,
-  staffErrorsRoute,
   accessSetupRoute,
   settingsRoute,
   agentRoute,

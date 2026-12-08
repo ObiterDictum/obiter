@@ -1,6 +1,5 @@
 import { Skeleton, cn } from '@obiter/ui'
 import { Suspense, lazy, type ReactNode } from 'react'
-import { useCurrentUser } from './current-user'
 import {
   contentsPanelName,
   matterIdFromPath,
@@ -21,12 +20,6 @@ const AgentContents = lazy(() =>
   import('./views/agent-contents').then((m) => ({ default: m.AgentContents })),
 )
 
-const StaffContents = lazy(() =>
-  import('./staff-contents').then((module) => ({
-    default: module.StaffContents,
-  })),
-)
-
 const SECTION_TITLES = {
   home: 'Home',
   agent: 'Conversations',
@@ -35,7 +28,6 @@ const SECTION_TITLES = {
   verify: 'Verify runs',
   redact: 'Redaction runs',
   settings: 'Settings',
-  staff: 'Staff',
   other: 'Contents',
 } satisfies Record<ShellSection, string>
 
@@ -96,12 +88,6 @@ function ContentsBody({
       return <RedactContents />
     case 'search':
       return <SearchContents />
-    case 'staff':
-      return (
-        <Suspense fallback={null}>
-          <StaffContents pathname={pathname} />
-        </Suspense>
-      )
     case 'settings':
       return <SettingsContents />
     default:
@@ -115,28 +101,7 @@ function contentsLabel(section: ShellSection, pathname: string): string {
   return SECTION_TITLES[section]
 }
 
-export function ContentsPanel(props: {
-  section: ShellSection
-  pathname: string
-  overlay: boolean
-  onDismiss?: () => void
-}): ReactNode {
-  if (props.section === 'staff') return <StaffContentsPanel {...props} />
-  return <ContentsPanelFrame {...props} />
-}
-
-function StaffContentsPanel(props: {
-  section: ShellSection
-  pathname: string
-  overlay: boolean
-  onDismiss?: () => void
-}): ReactNode {
-  const { data: me } = useCurrentUser()
-  if (!me.isStaff) return null
-  return <ContentsPanelFrame {...props} />
-}
-
-function ContentsPanelFrame({
+export function ContentsPanel({
   section,
   pathname,
   overlay,

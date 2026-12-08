@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
 import { Input } from '@obiter/ui'
 import { MagnifyingGlass } from '@obiter/ui/icons'
-import type { MeResponse, StaffBuzzResponse } from '@obiter/contracts'
+import type { MeResponse } from '@obiter/contracts'
 import {
   INTEGRATION_GROUPS,
   INTEGRATIONS,
@@ -14,12 +13,9 @@ import {
   INTEGRATION_FILTERS,
   filterIntegrations,
   integrationById,
-  liveStatus,
   type IntegrationFilter,
 } from '../integrations-filter'
 import { SegmentedControl } from '../segmented-control'
-import { shortNpub } from '../staff-buzz-data'
-import { staffBuzzQueryOptions } from '../staff'
 import {
   ConnectedStrip,
   type ConnectedIntegration,
@@ -35,25 +31,14 @@ export function IntegrationsSection({ me }: { me: MeResponse }) {
   })
   const [filter, setFilter] = useState<IntegrationFilter>('all')
   const [query, setQuery] = useState('')
-  const buzz = useQuery({
-    ...staffBuzzQueryOptions(),
-    enabled: me.isStaff === true,
-  })
   const organisation = me.organisation
   if (!organisation) return null
 
   const canManage = me.user.role === 'owner' || me.user.role === 'admin'
-  const buzzStatus: IntegrationStatus =
-    me.isStaff === true ? buzzIntegrationStatus(buzz) : 'planned'
-  const statusOf = (integration: Integration) =>
-    liveStatus(integration, buzzStatus)
+  const statusOf = (integration: Integration): IntegrationStatus =>
+    integration.status
   const selected = integrationId ? integrationById(integrationId) : undefined
-  const connected = INTEGRATIONS.filter(
-    (integration) => statusOf(integration) === 'connected',
-  ).map((integration): ConnectedIntegration => ({
-    integration,
-    facts: integration.id === 'buzz' ? buzzFacts(buzz) : [],
-  }))
+  const connected: ConnectedIntegration[] = []
   const firstAvailable = canManage
     ? INTEGRATIONS.find((integration) => statusOf(integration) === 'available')
     : undefined
@@ -66,7 +51,6 @@ export function IntegrationsSection({ me }: { me: MeResponse }) {
           status={statusOf(selected)}
           organisationName={organisation.name}
           canManage={canManage}
-          buzz={selected.id === 'buzz' ? buzz : undefined}
         />
       ) : (
         <IntegrationsDirectory
@@ -82,24 +66,6 @@ export function IntegrationsSection({ me }: { me: MeResponse }) {
       )}
     </section>
   )
-}
-
-function buzzIntegrationStatus(
-  view: UseQueryResult<StaffBuzzResponse>,
-): IntegrationStatus {
-  if (view.isPending) return 'checking'
-  if (view.isError || !view.data.available) return 'planned'
-  return view.data.me.status === 'active' ? 'connected' : 'available'
-}
-
-function buzzFacts(view: UseQueryResult<StaffBuzzResponse>) {
-  const data = view.data
-  if (!data || data.me.status !== 'active') return []
-  const agents = data.me.agents.length
-  return [
-    ...(data.me.npub ? [`Linked as ${shortNpub(data.me.npub)}`] : []),
-    agents === 1 ? '1 agent' : `${agents} agents`,
-  ]
 }
 
 function IntegrationsDirectory({

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ObiterMark, cn } from '@obiter/ui'
-import { GearSix, ShieldCheck } from '@obiter/ui/icons'
+import { GearSix } from '@obiter/ui/icons'
 import type { AppPlatform, MeResponse } from '@obiter/contracts'
 import { AccountMenu } from './account-menu'
 import { ModuleTabs } from './module-tabs'
@@ -61,16 +61,6 @@ export function TabsTitleBar({
           <GearSix size={16} aria-hidden />
         </Link>
         <ThemeToggle />
-        {me?.isStaff ? (
-          <Link
-            to="/staff"
-            aria-label="Staff"
-            aria-current={section === 'staff' ? 'page' : undefined}
-            className={titleIconClass}
-          >
-            <ShieldCheck size={16} aria-hidden />
-          </Link>
-        ) : null}
         <AccountMenu platform={platform} />
       </div>
     </header>

@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
   cn,
 } from '@obiter/ui'
-import { GearSix, ShieldCheck } from '@obiter/ui/icons'
+import { GearSix } from '@obiter/ui/icons'
 import type { ReactNode } from 'react'
 import { AccountMenu } from './account-menu'
 import { useIsMacPlatform } from './keyboard-platform'
@@ -18,13 +18,10 @@ import { moduleShortcut } from './shell-shortcuts'
 import { ThemeToggle } from './theme-toggle'
 
 export function SidebarRail({
-  isStaff = false,
   platform,
   onExpand,
 }: {
-  isStaff?: boolean
   platform: AppPlatform
-
   onExpand: () => void
 }) {
   const currentPath = useRouterState({
@@ -64,7 +61,6 @@ export function SidebarRail({
         />
       ))}
       <span className="flex-1" />
-      {isStaff ? <RailStaffLink current={section === 'staff'} /> : null}
       <RailSettingsLink current={section === 'settings'} />
       <RailSlot>
         <ThemeToggle />
@@ -94,27 +90,6 @@ function RailSlot({
     <div className={cn('grid size-9 shrink-0 place-items-center', className)}>
       {children}
     </div>
-  )
-}
-
-function RailStaffLink({ current }: { current: boolean }) {
-  const link = (
-    <Link
-      to="/staff"
-      aria-label="Staff"
-      aria-current={current ? 'page' : undefined}
-      className="relative grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-hover hover:text-ink"
-    >
-      <ShieldCheck size={16} aria-hidden />
-    </Link>
-  )
-  return (
-    <Tooltip>
-      <TooltipTrigger render={link} />
-      <TooltipContent side="right" className="max-md:hidden">
-        Staff
-      </TooltipContent>
-    </Tooltip>
   )
 }
 
