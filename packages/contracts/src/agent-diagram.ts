@@ -80,6 +80,26 @@ export const agentDiagramBlockSchema = z
     edges: z.array(agentDiagramEdgeSchema),
   })
   .strict()
+  .superRefine((block, context) => {
+    const nodeIds = new Set<string>()
+    for (const [index, node] of block.nodes.entries()) {
+      if (nodeIds.has(node.id))
+        context.addIssue({
+          code: 'custom',
+          path: ['nodes', index, 'id'],
+          message: 'Diagram node ids must be unique.',
+        })
+      nodeIds.add(node.id)
+    }
+    for (const [index, edge] of block.edges.entries()) {
+      if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to))
+        context.addIssue({
+          code: 'custom',
+          path: ['edges', index],
+          message: 'Diagram edges must connect nodes present in the diagram.',
+        })
+    }
+  })
 export type AgentDiagramBlock = z.infer<typeof agentDiagramBlockSchema>
 
 export const stagedDocumentPreviewSchema = z

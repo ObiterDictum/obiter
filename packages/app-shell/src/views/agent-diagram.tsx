@@ -28,7 +28,8 @@ function layoutDiagram(block: AgentDiagramBlock, groupFilter: string | null) {
   }
   const rootNode =
     block.nodes.find((node) => (incomingCounts.get(node.id) ?? 0) === 0) ??
-    block.nodes[0]!
+    block.nodes[0]
+  if (!rootNode) return null
   const otherNodes = block.nodes.filter(
     (node) =>
       node.id !== rootNode.id &&
@@ -88,10 +89,9 @@ export function AgentDiagram({
     null,
   )
 
-  const { root, targets, visibleEdges, byId } = layoutDiagram(
-    block,
-    groupFilter,
-  )
+  const layout = layoutDiagram(block, groupFilter)
+  if (!layout) return null
+  const { root, targets, visibleEdges, byId } = layout
   const selectedNode = byId.get(selectedId)?.node ?? root.node
   const selectedEdge = visibleEdges.find((edge) => edge.id === selectedId)
   const busX = 224

@@ -122,5 +122,22 @@ describe('agent diagram and staged document creation contracts', () => {
         edges: [],
       }).success,
     ).toBe(true)
+    expect(
+      agentDeliverableBlockSchema.safeParse({
+        kind: 'diagram',
+        title: 'Dangling edge',
+        layout: 'graph',
+        nodes: [{ id: 'n1', label: 'Node' }],
+        edges: [
+          {
+            id: 'e1',
+            from: 'n1',
+            to: 'n_missing',
+            label: 'applies',
+            evidenceIds: ['ev1'],
+          },
+        ],
+      }).success,
+    ).toBe(false)
   })
 })
