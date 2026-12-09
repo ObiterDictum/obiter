@@ -37,6 +37,28 @@ describe('AuthorityMapExplorerView', () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
       requestedUrls.push(url)
+      if (url.includes('/api/search/documents/')) {
+        return new Response(
+          JSON.stringify({
+            document: {
+              id: 'uksc-2013-39',
+              title: 'Bank Mellat v HM Treasury (No 2)',
+              neutralCitation: '[2013] UKSC 39',
+              court: 'uksc',
+              dateDecided: '2013-06-19',
+              sourceUrl: 'https://caselaw.nationalarchives.gov.uk/uksc/2013/39',
+              paragraphs: [
+                {
+                  id: 'p-74',
+                  paragraphNumber: 74,
+                  text: 'It is necessary to determine whether the objective is sufficiently important.',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
       const isAuthority = url.includes('focusId=uksc-2013-39')
       return new Response(
         JSON.stringify({
@@ -91,10 +113,18 @@ describe('AuthorityMapExplorerView', () => {
             edges: [
               {
                 id: 'e1',
-                from: 'n2',
-                to: 'n1',
+                from: 'n1',
+                to: 'n2',
                 label: 'establishes',
                 relation: 'primary',
+                evidenceIds: ['ev:1'],
+              },
+              {
+                id: 'e2',
+                from: 'n1',
+                to: 'n2',
+                label: 'applies',
+                relation: 'support',
                 evidenceIds: ['ev:1'],
               },
             ],
@@ -125,6 +155,25 @@ describe('AuthorityMapExplorerView', () => {
     await waitFor(() => {
       expect(view.getByText('73,278 authorities')).toBeTruthy()
       expect(view.getByText('8,490 verified links')).toBeTruthy()
+      expect(view.getByText('establishes · applies')).toBeTruthy()
+    })
+
+    fireEvent.click(view.getByRole('button', { name: 'Open judgment' }))
+
+    await waitFor(() => {
+      expect(
+        view.getByText(
+          'It is necessary to determine whether the objective is sufficiently important.',
+        ),
+      ).toBeTruthy()
+    })
+
+    fireEvent.click(view.getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => {
+      expect(
+        view.getByRole('button', { name: /Bank Mellat v HM Treasury/i }),
+      ).toBeTruthy()
     })
 
     fireEvent.click(

@@ -1,90 +1,22 @@
 import { useState } from 'react'
-import type {
-  AgentDiagramBlock,
-  AgentDiagramNode,
-  AgentSessionRun,
-} from '@obiter/contracts'
+import type { AgentDiagramBlock, AgentSessionRun } from '@obiter/contracts'
 import { Button } from '@obiter/ui'
-import { EvidencePanel } from './agent-evidence-panel'
+import {
+  layoutDiagram,
+  mergeConnectors,
+  truncateDiagramText,
+  type PositionedNode,
+} from './agent-diagram-layout'
+import { EvidencePanel, type CaseLawEvidenceItem } from './agent-evidence-panel'
+import {
+  JudgmentPreviewDialog,
+  type JudgmentPreviewTarget,
+} from './JudgmentPreviewDialog'
 
 type DiagramRunContext = Pick<
   Extract<AgentSessionRun, { status: 'completed' }>,
   'id' | 'matterId' | 'evidence'
 >
-
-interface PositionedNode {
-  readonly node: AgentDiagramNode
-  readonly x: number
-  readonly y: number
-  readonly w: number
-  readonly h: number
-}
-
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text
-}
-
-function layoutDiagram(
-  block: AgentDiagramBlock,
-  groupFilter: string | null,
-  fullHeight: boolean,
-) {
-  const incomingCounts = new Map<string, number>()
-  for (const edge of block.edges) {
-    incomingCounts.set(edge.to, (incomingCounts.get(edge.to) ?? 0) + 1)
-  }
-  const rootNode =
-    block.nodes.find((node) => (incomingCounts.get(node.id) ?? 0) === 0) ??
-    block.nodes[0]
-  if (!rootNode) return null
-  const otherNodes = block.nodes.filter(
-    (node) =>
-      node.id !== rootNode.id &&
-      (groupFilter === null || node.group === groupFilter),
-  )
-  const rowH = fullHeight
-    ? otherNodes.length > 10
-      ? 48
-      : 54
-    : otherNodes.length > 9
-      ? 38
-      : 44
-  const rowGap = fullHeight ? 10 : otherNodes.length > 9 ? 6 : 8
-  const totalH =
-    otherNodes.length * rowH + Math.max(0, otherNodes.length - 1) * rowGap
-  const minViewH = fullHeight ? 560 : 420
-  const viewH = Math.max(minViewH, totalH + 64)
-  const viewW = fullHeight ? 840 : 580
-  const busX = fullHeight ? 308 : 224
-  const startY = Math.max(24, (viewH - totalH) / 2)
-
-  const rootW = fullHeight ? 256 : 184
-  const rootH = fullHeight ? 88 : 72
-  const root: PositionedNode = {
-    node: rootNode,
-    x: 20,
-    y: Math.max(28, startY + totalH / 2 - rootH / 2),
-    w: rootW,
-    h: rootH,
-  }
-  const targetX = fullHeight ? 412 : 300
-  const targetW = fullHeight ? 404 : 248
-  const targets: PositionedNode[] = otherNodes.map((node, index) => ({
-    node,
-    x: targetX,
-    y: startY + index * (rowH + rowGap),
-    w: targetW,
-    h: rowH,
-  }))
-  const byId = new Map<string, PositionedNode>([
-    [root.node.id, root],
-    ...targets.map((item) => [item.node.id, item] as const),
-  ])
-  const visibleEdges = block.edges.filter(
-    (edge) => byId.has(edge.from) && byId.has(edge.to),
-  )
-  return { root, targets, visibleEdges, byId, viewW, viewH, busX }
-}
 
 export function AgentDiagram({
   block,
@@ -111,21 +43,24 @@ export function AgentDiagram({
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number } | null>(
     null,
   )
+  const [previewJudgment, setPreviewJudgment] =
+    useState<JudgmentPreviewTarget | null>(null)
 
   const layout = layoutDiagram(block, groupFilter, fullHeight)
   if (!layout) return null
   const { root, targets, visibleEdges, byId, viewW, viewH, busX } = layout
+  const connectors = mergeConnectors(visibleEdges)
   const selectedNode = byId.get(selectedId)?.node ?? root.node
-  const selectedEdge = visibleEdges.find((edge) => edge.id === selectedId)
+  const selectedConnector = connectors.find((item) => item.id === selectedId)
   const rootY = root.y + root.h / 2
-  const edgeYs = visibleEdges
-    .map((edge) => byId.get(edge.to))
+  const edgeYs = connectors
+    .map((connector) => byId.get(connector.to))
     .filter((item): item is PositionedNode => item !== undefined)
     .map((item) => item.y + item.h / 2)
 
   const linkedEvidenceIds = new Set<string>()
-  if (selectedEdge) {
-    for (const id of selectedEdge.evidenceIds) linkedEvidenceIds.add(id)
+  if (selectedConnector) {
+    for (const id of selectedConnector.evidenceIds) linkedEvidenceIds.add(id)
   } else {
     if (selectedNode.target)
       linkedEvidenceIds.add(selectedNode.target.evidenceId)
@@ -138,6 +73,20 @@ export function AgentDiagram({
   const linkedEvidence = run.evidence.filter((item) =>
     linkedEvidenceIds.has(item.evidenceId),
   )
+
+  const handleOpenJudgment = fullHeight
+    ? (evidence: CaseLawEvidenceItem) => {
+        setPreviewJudgment({
+          authorityId: evidence.authorityId,
+          title:
+            evidence.kind === 'case_law_paragraph'
+              ? evidence.title
+              : (evidence.neutralCitation ?? evidence.authorityId),
+          neutralCitation: evidence.neutralCitation,
+          paragraphNumber: evidence.paragraphNumber,
+        })
+      }
+    : undefined
 
   return (
     <section
@@ -290,16 +239,17 @@ export function AgentDiagram({
                 </>
               ) : null}
 
-              {visibleEdges.map((edge) => {
-                const target = byId.get(edge.to)
+              {connectors.map((connector) => {
+                const target = byId.get(connector.to)
                 if (!target) return null
                 const targetY = target.y + target.h / 2
-                const active = selectedId === edge.id || selectedId === edge.to
+                const active =
+                  selectedId === connector.id || selectedId === connector.to
                 return (
                   <g
-                    key={edge.id}
+                    key={connector.id}
                     className="cursor-pointer"
-                    onClick={() => setSelectedId(edge.id)}
+                    onClick={() => setSelectedId(connector.id)}
                   >
                     <line
                       x1={busX}
@@ -314,8 +264,8 @@ export function AgentDiagram({
                       strokeWidth={active ? 1.8 : 1.1}
                     />
                     <text
-                      x={busX + (fullHeight ? 50 : 36)}
-                      y={targetY - 4}
+                      x={(busX + target.x) / 2}
+                      y={targetY - 5}
                       textAnchor="middle"
                       fontSize={fullHeight ? 10 : 9}
                       fill={
@@ -325,7 +275,10 @@ export function AgentDiagram({
                       }
                       className="font-mono"
                     >
-                      {truncate(edge.label, fullHeight ? 18 : 14)}
+                      {truncateDiagramText(
+                        connector.label,
+                        fullHeight ? 24 : 14,
+                      )}
                     </text>
                   </g>
                 )
@@ -373,7 +326,7 @@ export function AgentDiagram({
                       fontWeight={500}
                       fill="var(--obiter-text)"
                     >
-                      {truncate(
+                      {truncateDiagramText(
                         item.node.label,
                         item.w > 340 ? 52 : item.w > 220 ? 34 : 22,
                       )}
@@ -386,7 +339,7 @@ export function AgentDiagram({
                         fill="var(--obiter-text-muted)"
                         className="font-mono"
                       >
-                        {truncate(
+                        {truncateDiagramText(
                           item.node.subtitle,
                           item.w > 340 ? 56 : item.w > 220 ? 36 : 24,
                         )}
@@ -407,14 +360,16 @@ export function AgentDiagram({
               : 'flex flex-col gap-3 border-t border-line bg-surface p-3 lg:border-l lg:border-t-0'
           }
         >
-          {selectedEdge ? (
+          {selectedConnector ? (
             <>
               <div className="font-mono text-caption uppercase text-muted">
-                {selectedEdge.label}
+                {selectedConnector.label}
               </div>
-              {selectedEdge.note ? (
-                <p className="text-meta text-ink">{selectedEdge.note}</p>
-              ) : null}
+              {selectedConnector.notes.map((note, index) => (
+                <p key={index} className="text-meta text-ink">
+                  {note}
+                </p>
+              ))}
             </>
           ) : (
             <>
@@ -459,12 +414,22 @@ export function AgentDiagram({
                   id={`diagram-evidence-${run.id}-${evidence.evidenceId}`}
                   matterId={run.matterId}
                   evidence={evidence}
+                  onOpenJudgment={handleOpenJudgment}
                 />
               ))}
             </div>
           ) : null}
         </aside>
       </div>
+      {fullHeight ? (
+        <JudgmentPreviewDialog
+          target={previewJudgment}
+          open={previewJudgment !== null}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setPreviewJudgment(null)
+          }}
+        />
+      ) : null}
     </section>
   )
 }
