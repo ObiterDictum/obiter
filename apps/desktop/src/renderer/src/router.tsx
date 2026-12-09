@@ -107,6 +107,10 @@ const RedactionReviewView = lazy(async () => ({
 const DesktopSearchPage = lazy(async () => ({
   default: (await import('../../pages/search')).DesktopSearchPage,
 }))
+const AuthorityMapExplorerView = lazy(async () => ({
+  default: (await import('@obiter/app-shell/views/authority-map-explorer'))
+    .AuthorityMapExplorerView,
+}))
 const DesktopVerifyPage = lazy(async () => ({
   default: (await import('../../pages/verify')).DesktopVerifyRoute,
 }))
@@ -136,6 +140,7 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/redact',
   '/redact/$runId',
   '/search',
+  '/map',
   '/request-access/setup',
   '/settings',
   '/verify',
@@ -311,6 +316,48 @@ const searchRoute = createRoute({
   path: 'search',
   validateSearch: validateLegalSearchSearch,
   component: DesktopSearchRoute,
+})
+
+function DesktopMapRoute() {
+  const search = mapRoute.useSearch()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AuthorityMapExplorerView
+        initialQuery={search.q ?? ''}
+        initialFocusId={search.focusId ?? null}
+        initialFocusKind={search.focusKind ?? null}
+      />
+    </Suspense>
+  )
+}
+
+interface DesktopMapSearch {
+  q?: string
+  focusId?: string
+  focusKind?: 'concept' | 'test' | 'authority'
+}
+
+const mapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'map',
+  validateSearch: (search: Record<string, unknown>): DesktopMapSearch => {
+    const result: DesktopMapSearch = {}
+    if (typeof search.q === 'string' && search.q.trim()) {
+      result.q = search.q.trim()
+    }
+    if (typeof search.focusId === 'string' && search.focusId.trim()) {
+      result.focusId = search.focusId.trim()
+    }
+    if (
+      search.focusKind === 'concept' ||
+      search.focusKind === 'test' ||
+      search.focusKind === 'authority'
+    ) {
+      result.focusKind = search.focusKind
+    }
+    return result
+  },
+  component: DesktopMapRoute,
 })
 
 const verifyRoute = createRoute({
@@ -648,6 +695,7 @@ const routeTree = rootRoute.addChildren([
   redactRoute,
   redactReviewRoute,
   searchRoute,
+  mapRoute,
   verifyRoute,
   accessSetupRoute,
   settingsRoute,
