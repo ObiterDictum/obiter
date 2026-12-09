@@ -275,6 +275,7 @@ export const agentSessionEvidenceSchema = z.union([
       ]),
       treatmentStatus: z.enum(['not_checked', 'no_adverse', 'adverse']),
       treatmentNote: z.string().nullable(),
+      excerpt: z.string().nullable().optional(),
     })
     .strict(),
   z

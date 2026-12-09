@@ -109,11 +109,15 @@ export function DialogClose(
   return <BaseDialog.Close {...props} />
 }
 
-export function DialogCloseButton() {
+export function DialogCloseButton({ inline = false }: { inline?: boolean }) {
   return (
     <BaseDialog.Close
       aria-label="Close"
-      className="absolute right-4 top-4 rounded-sm p-1 text-muted hover:bg-hover hover:text-ink"
+      className={
+        inline
+          ? 'cursor-pointer rounded-sm p-1.5 text-muted hover:bg-hover hover:text-ink'
+          : 'absolute right-4 top-4 rounded-sm p-1 text-muted hover:bg-hover hover:text-ink'
+      }
     >
       <X size={16} aria-hidden="true" />
     </BaseDialog.Close>

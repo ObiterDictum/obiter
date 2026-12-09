@@ -31,10 +31,30 @@ function Field({ label, value }: { label: string; value: string }) {
   )
 }
 
+const SPEAKER_ROLE_LABELS = new Map<string, string>([
+  ['majority', 'Majority'],
+  ['concurring', 'Concurring'],
+  ['dissent', 'Dissent'],
+  ['plurality', 'Plurality'],
+])
+
+function formatSpeaker(speaker: string | null): string | null {
+  if (!speaker) return null
+  const trimmed = speaker.trim()
+  if (!trimmed || trimmed.toLowerCase() === 'unclassified') return null
+  return SPEAKER_ROLE_LABELS.get(trimmed.toLowerCase()) ?? trimmed
+}
+
 function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
-  if (evidence.kind === 'case_law_paragraph')
+  if (evidence.kind === 'case_law_paragraph') {
+    const speakerLabel = formatSpeaker(evidence.speaker)
     return (
       <>
+        {evidence.excerpt ? (
+          <blockquote className="border-l-2 border-accent/60 pl-2.5 text-meta leading-relaxed text-ink">
+            “{evidence.excerpt}”
+          </blockquote>
+        ) : null}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
           <Field label="Paragraph" value={`[${evidence.paragraphNumber}]`} />
           <Field
@@ -49,7 +69,7 @@ function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
                 : 'Not recorded'
             }
           />
-          <Field label="Speaker" value={evidence.speaker ?? 'Not recorded'} />
+          {speakerLabel ? <Field label="Speaker" value={speakerLabel} /> : null}
           <Field label="Passage" value={PASSAGE_LABELS[evidence.passageType]} />
           <Field
             label="Treatment"
@@ -61,6 +81,7 @@ function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
         ) : null}
       </>
     )
+  }
   if (evidence.kind === 'corpus_paragraph')
     return (
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">

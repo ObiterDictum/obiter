@@ -18,6 +18,41 @@ type DiagramRunContext = Pick<
   'id' | 'matterId' | 'evidence'
 >
 
+function ReasoningNotes({ notes }: { notes: readonly string[] }) {
+  if (notes.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2">
+      {notes.map((note, index) => {
+        const parts = note
+          .split(/\n{2,}/u)
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0)
+        return (
+          <div key={index} className="flex flex-col gap-1.5">
+            {parts.map((part, partIndex) =>
+              part.startsWith('“') || part.startsWith('"') ? (
+                <blockquote
+                  key={partIndex}
+                  className="border-l-2 border-accent/60 pl-2.5 text-caption leading-relaxed text-ink/90"
+                >
+                  {part}
+                </blockquote>
+              ) : (
+                <p
+                  key={partIndex}
+                  className="text-meta leading-relaxed text-ink"
+                >
+                  {part}
+                </p>
+              ),
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function AgentDiagram({
   block,
   run,
@@ -49,9 +84,12 @@ export function AgentDiagram({
   const layout = layoutDiagram(block, groupFilter, fullHeight)
   if (!layout) return null
   const { root, targets, visibleEdges, byId, viewW, viewH, busX } = layout
-  const connectors = mergeConnectors(visibleEdges)
+  const connectors = mergeConnectors(visibleEdges, root.node.id)
   const selectedNode = byId.get(selectedId)?.node ?? root.node
   const selectedConnector = connectors.find((item) => item.id === selectedId)
+  const nodeConnector = selectedConnector
+    ? undefined
+    : connectors.find((item) => item.to === selectedNode.id)
   const rootY = root.y + root.h / 2
   const edgeYs = connectors
     .map((connector) => byId.get(connector.to))
@@ -277,7 +315,7 @@ export function AgentDiagram({
                     >
                       {truncateDiagramText(
                         connector.label,
-                        fullHeight ? 24 : 14,
+                        fullHeight ? 28 : 18,
                       )}
                     </text>
                   </g>
@@ -365,11 +403,7 @@ export function AgentDiagram({
               <div className="font-mono text-caption uppercase text-muted">
                 {selectedConnector.label}
               </div>
-              {selectedConnector.notes.map((note, index) => (
-                <p key={index} className="text-meta text-ink">
-                  {note}
-                </p>
-              ))}
+              <ReasoningNotes notes={selectedConnector.notes} />
             </>
           ) : (
             <>
@@ -385,6 +419,14 @@ export function AgentDiagram({
                 <p className="text-caption text-muted">
                   {selectedNode.subtitle}
                 </p>
+              ) : null}
+              {nodeConnector ? (
+                <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+                  <div className="font-mono text-caption uppercase text-muted">
+                    {nodeConnector.label}
+                  </div>
+                  <ReasoningNotes notes={nodeConnector.notes} />
+                </div>
               ) : null}
               {selectedNode.details && selectedNode.details.length > 0 ? (
                 <ol className="flex flex-col gap-2 border-t border-line pt-2">

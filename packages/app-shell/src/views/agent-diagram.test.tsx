@@ -124,6 +124,68 @@ describe('AgentTurn diagram and document creation approval rendering', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   })
 
+  it('draws connectors for incoming citing edges and displays edge reasoning when a node is selected', async () => {
+    renderRun(
+      completedRun({
+        evidence: [
+          {
+            ...caseLawEvidence,
+            speaker: 'unclassified',
+          },
+        ],
+        deliverables: [
+          {
+            kind: 'diagram',
+            title: 'Denton authority map',
+            layout: 'hierarchy',
+            nodes: [
+              {
+                id: 'ewca-civ-2014-906',
+                label: '[2014] EWCA Civ 906',
+                subtitle: 'Denton v TH White',
+                group: 'Authority',
+              },
+              {
+                id: 'ewca-civ-2022-355',
+                label: '[2022] EWCA Civ 355',
+                subtitle: 'Good Law Project',
+                group: 'Authority',
+                target: {
+                  evidenceId: caseLawEvidence.evidenceId,
+                  citation: '[2022] EWCA Civ 355',
+                  pinpoint: '[79]',
+                },
+              },
+            ],
+            edges: [
+              {
+                id: 'e-in-1',
+                from: 'ewca-civ-2022-355',
+                to: 'ewca-civ-2014-906',
+                label: 'applies',
+                relation: 'support',
+                note: 'Applies the Denton three-stage test to late service.\n\n“The three-stage guidance in Denton applies by analogy.”',
+                evidenceIds: [caseLawEvidence.evidenceId],
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+    expect(await screen.findByText('Denton authority map')).toBeTruthy()
+    expect(screen.getAllByText('applied by').length).toBeGreaterThanOrEqual(2)
+    expect(
+      screen.getByText('Applies the Denton three-stage test to late service.'),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        '“The three-stage guidance in Denton applies by analogy.”',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('unclassified')).toBeNull()
+  })
+
   it('renders a clear staged document creation approval notice when waiting_for_approval', async () => {
     renderRun({
       ...runBase,
