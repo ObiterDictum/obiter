@@ -259,4 +259,24 @@ describe('OOXML package limits', () => {
     expect(error).toBeInstanceOf(OoxmlError)
     expect(error.code).toBe('invalid-package')
   })
+
+  it('detaches deflated entries from oversized backing slab buffers', async () => {
+    const inflated = new TextEncoder().encode('<w:document/>')
+    const deflated = new Uint8Array(deflateRawSync(inflated))
+    const zip = buildZipWithCentralDirectory([
+      {
+        name: 'word/document.xml',
+        compressedSize: deflated.byteLength,
+        uncompressedSize: inflated.byteLength,
+        payload: deflated,
+        method: 8,
+      },
+    ])
+
+    const entries = await loadOoxmlZipEntries(zip)
+    const entry = entries.get('word/document.xml')
+    expect(entry).toBeDefined()
+    expect(entry!.byteOffset).toBe(0)
+    expect(entry!.buffer.byteLength).toBe(entry!.byteLength)
+  })
 })

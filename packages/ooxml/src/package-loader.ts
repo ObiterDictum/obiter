@@ -201,11 +201,11 @@ function tryLoadNativeZipEntries(
     } else {
       try {
         const result = inflateRawSync(compressed, { maxOutputLength })
-        inflated = new Uint8Array(
-          result.buffer,
-          result.byteOffset,
-          result.byteLength,
-        )
+        inflated =
+          result.byteOffset === 0 &&
+          result.byteLength === result.buffer.byteLength
+            ? new Uint8Array(result.buffer, 0, result.byteLength)
+            : new Uint8Array(result)
       } catch (error) {
         const code =
           error instanceof Error && 'code' in error ? error.code : undefined
