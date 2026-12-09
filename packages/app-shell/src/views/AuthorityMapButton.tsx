@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import {
   authorityMapResponseSchema,
   type AuthorityMapResponse,
@@ -22,24 +21,18 @@ export interface AuthorityMapTarget {
   readonly title: string
 }
 
+type LoadState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'loaded'; readonly data: AuthorityMapResponse }
+  | { readonly status: 'error' }
+
 function authorityMapRequestUrl(target: AuthorityMapTarget): string {
   const params = new URLSearchParams()
   if (target.citation?.trim()) params.set('citation', target.citation.trim())
   if (target.statute?.trim()) params.set('statute', target.statute.trim())
   if (target.title.trim()) params.set('title', target.title.trim())
   return apiUrl(`/api/search/authority-map?${params.toString()}`)
-}
-
-async function fetchAuthorityMap(
-  target: AuthorityMapTarget,
-): Promise<AuthorityMapResponse> {
-  const response = await fetch(authorityMapRequestUrl(target), {
-    credentials: 'include',
-  })
-  if (!response.ok) {
-    throw new Error('Authority map could not be loaded.')
-  }
-  return authorityMapResponseSchema.parse(await response.json())
 }
 
 export function AuthorityMapButton({
@@ -50,19 +43,33 @@ export function AuthorityMapButton({
   appearance?: 'button' | 'link'
 }) {
   const [open, setOpen] = useState(false)
-  const queryKey = [
-    'authority-map',
-    target.citation ?? '',
-    target.statute ?? '',
-    target.title,
-  ] as const
-  const query = useQuery({
-    queryKey,
-    enabled: open,
-    staleTime: 60_000,
-    queryFn: () => fetchAuthorityMap(target),
-  })
+  const [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState<LoadState>({ status: 'idle' })
+  const requestUrl = authorityMapRequestUrl(target)
   const mapId = `authority-map-${target.citation ?? target.statute ?? target.title}`
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    setState({ status: 'loading' })
+    fetch(requestUrl, {
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Authority map could not be loaded.')
+        const parsed = authorityMapResponseSchema.parse(await response.json())
+        if (!controller.signal.aborted) {
+          setState({ status: 'loaded', data: parsed })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setState({ status: 'error' })
+        }
+      })
+    return () => controller.abort()
+  }, [open, requestUrl, attempt])
 
   return (
     <>
@@ -100,12 +107,12 @@ export function AuthorityMapButton({
             </div>
             <DialogCloseButton />
           </div>
-          {query.isPending ? (
+          {state.status === 'idle' || state.status === 'loading' ? (
             <div className="flex flex-col gap-3 py-4" aria-busy="true">
               <Skeleton className="h-8 w-64" />
               <Skeleton className="h-72 w-full" />
             </div>
-          ) : query.isError ? (
+          ) : state.status === 'error' ? (
             <div className="flex flex-col items-start gap-3 py-4">
               <p className="text-meta text-muted">
                 The authority map could not be loaded right now.
@@ -114,18 +121,18 @@ export function AuthorityMapButton({
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => void query.refetch()}
+                onClick={() => setAttempt((count) => count + 1)}
               >
                 Retry
               </Button>
             </div>
-          ) : query.data.diagram ? (
+          ) : state.data.diagram ? (
             <AgentDiagram
-              block={query.data.diagram}
+              block={state.data.diagram}
               run={{
                 id: mapId,
                 matterId: null,
-                evidence: query.data.evidence,
+                evidence: state.data.evidence,
               }}
             />
           ) : (
