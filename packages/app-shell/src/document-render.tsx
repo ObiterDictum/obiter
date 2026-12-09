@@ -17,6 +17,7 @@ import { DocumentModelPage } from './components/document-workspace/model-view'
 
 export type { LaidOutPage, PaintDocumentRun }
 export { documentImagePartNames } from './document-page-media'
+export { clearLineBreakCache } from './document-page-flow'
 export { useSourceImageUrls } from './document-workspace-downloads'
 
 export function layoutDocumentPages(model: DocumentModelWire): LaidOutPage[] {

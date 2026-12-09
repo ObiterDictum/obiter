@@ -98,6 +98,7 @@ export async function createDocxRenderer(
     }
     try {
       await page.evaluate(() => {
+        window.__obiterResetDocument?.()
         document.body.replaceChildren()
       })
     } catch {

@@ -55,9 +55,63 @@ const NO_INSERTS: LocalInsert[] = []
 const NO_DELETED_PARAGRAPH_IDS: string[] = []
 const NO_EXTRA_RUNS: ExtraRuns = {}
 
+const noteNumbersCache = new WeakMap<
+  DocumentModelWire,
+  ReturnType<typeof documentNoteNumbers>
+>()
+
+function cachedDocumentNoteNumbers(model: DocumentModelWire) {
+  let cached = noteNumbersCache.get(model)
+  if (!cached) {
+    cached = documentNoteNumbers(model)
+    noteNumbersCache.set(model, cached)
+  }
+  return cached
+}
+
+interface ModelDerived {
+  story: DocumentStoryWire | undefined
+  listMarkers: ReturnType<typeof documentListMarkers>
+  noteParagraphIds: Set<string>
+  noteMarks: Map<string, { mark: string; kind: 'footnote' | 'endnote' }>
+  storyOf: ReturnType<typeof paragraphStoryResolver>
+}
+
+const modelDerivedCache = new WeakMap<DocumentModelWire, ModelDerived>()
+
+function cachedModelDerived(model: DocumentModelWire): ModelDerived {
+  let cached = modelDerivedCache.get(model)
+  if (!cached) {
+    const story = model.stories.find((item) => item.kind === 'document')
+    const listMarkers = documentListMarkers(model)
+    const notes = documentNotes(model)
+    const noteParagraphIds = new Set(
+      notes.flatMap((note) => note.paragraphs.map((paragraph) => paragraph.id)),
+    )
+    const noteMarks = new Map(
+      notes.flatMap((note) => {
+        const first = note.paragraphs[0]
+        return first
+          ? [[first.id, { mark: note.mark, kind: note.kind }] as const]
+          : []
+      }),
+    )
+    const storyOf = paragraphStoryResolver(model)
+    cached = {
+      story,
+      listMarkers,
+      noteParagraphIds,
+      noteMarks,
+      storyOf,
+    }
+    modelDerivedCache.set(model, cached)
+  }
+  return cached
+}
+
 export function DocumentModelPage(props: Parameters<typeof ModelPage>[0]) {
   return (
-    <NoteNumbersContext value={documentNoteNumbers(props.model)}>
+    <NoteNumbersContext value={cachedDocumentNoteNumbers(props.model)}>
       <ModelPage {...props} />
     </NoteNumbersContext>
   )
@@ -155,30 +209,7 @@ function ModelPage({
   onOpenNoteEditing?: (paragraphId: string) => void
   chromeless?: boolean
 }) {
-  const derived = useMemo(() => {
-    const story = model.stories.find((item) => item.kind === 'document')
-    const listMarkers = documentListMarkers(model)
-    const notes = documentNotes(model)
-    const noteParagraphIds = new Set(
-      notes.flatMap((note) => note.paragraphs.map((paragraph) => paragraph.id)),
-    )
-    const noteMarks = new Map(
-      notes.flatMap((note) => {
-        const first = note.paragraphs[0]
-        return first
-          ? [[first.id, { mark: note.mark, kind: note.kind }] as const]
-          : []
-      }),
-    )
-    const storyOf = paragraphStoryResolver(model)
-    return {
-      story,
-      listMarkers,
-      noteParagraphIds,
-      noteMarks,
-      storyOf,
-    }
-  }, [model])
+  const derived = cachedModelDerived(model)
   const { story, listMarkers, noteParagraphIds, noteMarks, storyOf } = derived
 
   const { order, neighbors } = useMemo(() => {

@@ -220,6 +220,64 @@ function expired(updatedAt: string) {
   return !Number.isFinite(written) || Date.now() - written > EXPIRY_MS
 }
 
+const activeDraftIdCache = new WeakMap<DraftStorage, Map<string, string>>()
+
+function activeDraftCacheKey(scope: DraftScope): string {
+  return [
+    scope.organisationId,
+    scope.userId,
+    scope.documentId,
+    scope.tabId,
+  ].join('\0')
+}
+
+function getCachedActiveDraftId(
+  storage: DraftStorage,
+  scope: DraftScope,
+): string | undefined {
+  const byScope = activeDraftIdCache.get(storage)
+  const cached = byScope?.get(activeDraftCacheKey(scope))
+  if (!cached) return undefined
+  let raw: string | null = null
+  try {
+    raw = storage.getItem(documentDraftKey(scope, cached))
+  } catch {
+    byScope?.delete(activeDraftCacheKey(scope))
+    return undefined
+  }
+  if (!raw) {
+    byScope?.delete(activeDraftCacheKey(scope))
+    return undefined
+  }
+  const parsed = parseSnapshot(raw)
+  if (
+    !parsed ||
+    parsed.writerId !== scope.tabId ||
+    parsed.status !== 'active'
+  ) {
+    byScope?.delete(activeDraftCacheKey(scope))
+    return undefined
+  }
+  return cached
+}
+
+function setCachedActiveDraftId(
+  storage: DraftStorage,
+  scope: DraftScope,
+  draftId: string,
+) {
+  let byScope = activeDraftIdCache.get(storage)
+  if (!byScope) {
+    byScope = new Map()
+    activeDraftIdCache.set(storage, byScope)
+  }
+  byScope.set(activeDraftCacheKey(scope), draftId)
+}
+
+function clearCachedActiveDraftId(storage: DraftStorage, scope: DraftScope) {
+  activeDraftIdCache.get(storage)?.delete(activeDraftCacheKey(scope))
+}
+
 export function writeDocumentDraft(
   storage: DraftStorage,
   scope: DraftScope,
@@ -231,10 +289,13 @@ export function writeDocumentDraft(
   },
 ): boolean {
   if (documentDraftWritesSuspended()) return false
-  const active = scanPayloads(storage, scope).find(
-    (record) => record.writerId === scope.tabId && record.status === 'active',
-  )
-  const draftId = active?.draftId ?? newTabId()
+  let draftId = getCachedActiveDraftId(storage, scope)
+  if (!draftId) {
+    const active = scanPayloads(storage, scope).find(
+      (record) => record.writerId === scope.tabId && record.status === 'active',
+    )
+    draftId = active?.draftId ?? newTabId()
+  }
   const payload: DocumentDraftSnapshot = {
     schemaVersion: DOCUMENT_DRAFT_SCHEMA_VERSION,
     organisationId: scope.organisationId,
@@ -253,6 +314,7 @@ export function writeDocumentDraft(
   }
   try {
     storage.setItem(documentDraftKey(scope, draftId), JSON.stringify(payload))
+    setCachedActiveDraftId(storage, scope, draftId)
     return true
   } catch {
     return false
@@ -260,6 +322,7 @@ export function writeDocumentDraft(
 }
 
 export function clearDocumentDraft(storage: DraftStorage, scope: DraftScope) {
+  clearCachedActiveDraftId(storage, scope)
   for (const record of scanPayloads(storage, scope)) {
     if (record.writerId !== scope.tabId || record.status !== 'active') continue
     removeKey(storage, record.key)

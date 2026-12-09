@@ -46,6 +46,14 @@ type WorkspaceDrafts = ReturnType<typeof useWorkspaceDrafts>
 
 export type CaretPlacement = { paragraphId: string; offset: number }
 
+const EMPTY_SELECTION_SEGMENTS = new Map<
+  string,
+  ReturnType<typeof selectionSegmentMap> extends Map<string, infer V>
+    ? V
+    : never
+>()
+const EMPTY_STRING_SET = new Set<string>()
+
 export function useWorkspaceCaret({
   documentId,
   model,
@@ -100,24 +108,35 @@ export function useWorkspaceCaret({
         extraRuns: drafts.extraRuns,
       }
     : null
-  const order = storyFlowParagraphIds(
-    editingStory,
-    drafts.inserts,
-    drafts.deletedParagraphIds,
+  const order = useMemo(
+    () =>
+      storyFlowParagraphIds(
+        editingStory,
+        drafts.inserts,
+        drafts.deletedParagraphIds,
+      ),
+    [editingStory, drafts.inserts, drafts.deletedParagraphIds],
   )
   const context: SelectionOrder = {
     order,
     textOf: (paragraphId) =>
       model && state ? blockText(model, state, paragraphId) : '',
   }
-  const insertIds = new Set(drafts.inserts.map((item) => item.clientId))
+  const insertIds = useMemo(
+    () =>
+      drafts.inserts.length === 0
+        ? EMPTY_STRING_SET
+        : new Set(drafts.inserts.map((item) => item.clientId)),
+    [drafts.inserts],
+  )
   const story = editingStory
   const bodyIds = useMemo(
-    () => (story ? storyBodyParagraphIds(story) : new Set<string>()),
+    () => (story ? storyBodyParagraphIds(story) : EMPTY_STRING_SET),
     [story],
   )
-  const structuralIds = new Set(
-    order.filter((id) => !bodyIds.has(id) && !insertIds.has(id)),
+  const structuralIds = useMemo(
+    () => new Set(order.filter((id) => !bodyIds.has(id) && !insertIds.has(id))),
+    [order, bodyIds, insertIds],
   )
   const isTableCellParagraph = (paragraphId: string) => {
     if (!model) return false
@@ -132,7 +151,7 @@ export function useWorkspaceCaret({
   const resolvedSelection = reconcileSelection(context, selection)
   const segments = resolvedSelection
     ? selectionSegmentMap(context, resolvedSelection)
-    : new Map()
+    : EMPTY_SELECTION_SEGMENTS
   const selectionActive =
     resolvedSelection !== null && !selectionCollapsed(resolvedSelection)
   const selectionNotice = refusalMessage(
