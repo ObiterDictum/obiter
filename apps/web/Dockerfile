@@ -23,6 +23,18 @@ COPY apps/web ./apps/web
 RUN OBITER_BUILD_COMMIT="$OBITER_BUILD_COMMIT" OBITER_BUILD_DIRTY="$OBITER_BUILD_DIRTY" \
     bun --bun run --filter @obiter/web build
 
+FROM oven/bun:${BUN_VERSION}-slim AS production-deps
+ENV CI=1
+
+WORKDIR /repo
+
+COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
+COPY packages/ ./packages/
+COPY apps/web/package.json ./apps/web/package.json
+
+RUN --mount=type=cache,id=bun-install-cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --filter @obiter/web
+
 FROM oven/bun:${BUN_VERSION}-slim AS runtime
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
@@ -30,10 +42,12 @@ ENV PORT=3000
 
 WORKDIR /app
 
-COPY --from=build /repo/apps/web ./apps/web
-COPY --from=build /repo/node_modules ./node_modules
-COPY --from=build /repo/package.json /repo/bun.lock /repo/tsconfig.base.json ./
-COPY --from=build /repo/packages ./packages
+COPY --from=build /repo/apps/web/dist ./apps/web/dist
+COPY --from=build /repo/apps/web/*.mjs ./apps/web/
+COPY --from=build /repo/apps/web/package.json ./apps/web/package.json
+COPY --from=production-deps /repo/node_modules ./node_modules
+COPY --from=production-deps /repo/apps/web/node_modules ./apps/web/node_modules
+COPY --from=production-deps /repo/package.json ./package.json
 
 EXPOSE 3000
 
