@@ -24,28 +24,70 @@ export function truncateDiagramText(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+const INCOMING_EDGE_LABELS = new Map<string, string>([
+  ['applies', 'applied by'],
+  ['distinguishes', 'distinguished by'],
+  ['establishes', 'established by'],
+  ['interprets', 'interpreted by'],
+  ['refines', 'refined by'],
+  ['overrules', 'overruled by'],
+  ['doubts', 'doubted by'],
+  ['follows', 'followed by'],
+  ['cites', 'cited by'],
+  ['explains', 'explained by'],
+  ['considers', 'considered by'],
+  ['approves', 'approved by'],
+  ['disapproves', 'disapproved by'],
+  ['modifies', 'modified by'],
+])
+
+function formatIncomingLabel(label: string): string {
+  const lower = label.trim().toLowerCase()
+  const mapped = INCOMING_EDGE_LABELS.get(lower)
+  if (mapped) return mapped
+  if (lower.startsWith('cites ')) {
+    return `cited (${label.trim().slice(6)})`
+  }
+  return `${label} (citing)`
+}
+
 export function mergeConnectors(
   edges: readonly AgentDiagramEdge[],
+  rootId?: string,
 ): MergedConnector[] {
-  const byTarget = new Map<string, AgentDiagramEdge[]>()
+  const byPeer = new Map<
+    string,
+    { edges: AgentDiagramEdge[]; labels: string[] }
+  >()
   for (const edge of edges) {
-    const list = byTarget.get(edge.to)
-    if (list) list.push(edge)
-    else byTarget.set(edge.to, [edge])
+    const incoming =
+      rootId !== undefined && edge.to === rootId && edge.from !== rootId
+    const peer = incoming ? edge.from : edge.to
+    if (rootId !== undefined && peer === rootId) continue
+    const label = incoming ? formatIncomingLabel(edge.label) : edge.label
+    const existing = byPeer.get(peer)
+    if (existing) {
+      existing.edges.push(edge)
+      existing.labels.push(label)
+    } else {
+      byPeer.set(peer, { edges: [edge], labels: [label] })
+    }
   }
   const merged: MergedConnector[] = []
-  for (const [to, group] of byTarget) {
-    const first = group[0]
+  for (const [to, entry] of byPeer) {
+    const first = entry.edges[0]
     if (!first) continue
-    const labels = [...new Set(group.map((edge) => edge.label))]
+    const labels = [...new Set(entry.labels)]
     const notes = [
       ...new Set(
-        group
+        entry.edges
           .map((edge) => edge.note?.trim() ?? '')
           .filter((note) => note.length > 0),
       ),
     ]
-    const evidenceIds = [...new Set(group.flatMap((edge) => edge.evidenceIds))]
+    const evidenceIds = [
+      ...new Set(entry.edges.flatMap((edge) => edge.evidenceIds)),
+    ]
     merged.push({
       id: first.id,
       to,
@@ -62,13 +104,7 @@ export function layoutDiagram(
   groupFilter: string | null,
   fullHeight: boolean,
 ) {
-  const incomingCounts = new Map<string, number>()
-  for (const edge of block.edges) {
-    incomingCounts.set(edge.to, (incomingCounts.get(edge.to) ?? 0) + 1)
-  }
-  const rootNode =
-    block.nodes.find((node) => (incomingCounts.get(node.id) ?? 0) === 0) ??
-    block.nodes[0]
+  const rootNode = block.nodes[0]
   if (!rootNode) return null
   const otherNodes = block.nodes.filter(
     (node) =>
@@ -87,11 +123,11 @@ export function layoutDiagram(
     otherNodes.length * rowH + Math.max(0, otherNodes.length - 1) * rowGap
   const minViewH = fullHeight ? 560 : 420
   const viewH = Math.max(minViewH, totalH + 64)
-  const viewW = fullHeight ? 860 : 580
-  const busX = fullHeight ? 296 : 224
+  const viewW = fullHeight ? 900 : 600
+  const busX = fullHeight ? 288 : 216
   const startY = Math.max(24, (viewH - totalH) / 2)
 
-  const rootW = fullHeight ? 256 : 184
+  const rootW = fullHeight ? 248 : 180
   const rootH = fullHeight ? 88 : 72
   const root: PositionedNode = {
     node: rootNode,
@@ -100,8 +136,8 @@ export function layoutDiagram(
     w: rootW,
     h: rootH,
   }
-  const targetX = fullHeight ? 436 : 300
-  const targetW = fullHeight ? 404 : 248
+  const targetX = fullHeight ? 472 : 330
+  const targetW = fullHeight ? 408 : 250
   const targets: PositionedNode[] = otherNodes.map((node, index) => ({
     node,
     x: targetX,

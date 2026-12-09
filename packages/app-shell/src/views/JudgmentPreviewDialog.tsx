@@ -109,12 +109,12 @@ export function JudgmentPreviewDialog({
             {authorityId ? (
               <a
                 href={`/cases/${encodeURIComponent(authorityId)}${target?.paragraphNumber ? `#p-${target.paragraphNumber}` : ''}`}
-                className="rounded-sm border border-rule px-2.5 py-1 text-caption text-muted hover:text-ink"
+                className="whitespace-nowrap rounded-sm border border-rule px-2.5 py-1 text-caption text-muted hover:text-ink"
               >
                 Open full page
               </a>
             ) : null}
-            <DialogCloseButton />
+            <DialogCloseButton inline />
           </div>
         </div>
 

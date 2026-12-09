@@ -155,7 +155,9 @@ describe('AuthorityMapExplorerView', () => {
     await waitFor(() => {
       expect(view.getByText('73,278 authorities')).toBeTruthy()
       expect(view.getByText('8,490 verified links')).toBeTruthy()
-      expect(view.getByText('establishes · applies')).toBeTruthy()
+      expect(
+        view.getAllByText('establishes · applies').length,
+      ).toBeGreaterThanOrEqual(1)
     })
 
     fireEvent.click(view.getByRole('button', { name: 'Open judgment' }))
