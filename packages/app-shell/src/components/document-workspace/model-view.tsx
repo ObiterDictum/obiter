@@ -24,9 +24,10 @@ import { storyBlocks } from '../../document-page-tables'
 import type { LaidOutBlock } from '../../document-page-engine'
 import type { PageFloat, PageTextBox } from '../../document-page-floats'
 import type { ParagraphLinkOverlay } from '../../document-structure-overlays'
-import { documentListMarkers } from '../../document-page-lists'
-import { paragraphStoryResolver } from '../../document-model-text'
-import { documentNoteNumbers, documentNotes } from '../../document-page-notes'
+import {
+  cachedDocumentNoteNumbers,
+  cachedModelDerived,
+} from './model-derived-cache'
 import { pageClickHandlers } from './model-page-clicks'
 import { useLatestCallback } from './use-latest-callback'
 import type { ParagraphWordEdit } from './model-paragraph'
@@ -54,60 +55,6 @@ function footnoteContinues(blocks: readonly LaidOutBlock[]): boolean {
 const NO_INSERTS: LocalInsert[] = []
 const NO_DELETED_PARAGRAPH_IDS: string[] = []
 const NO_EXTRA_RUNS: ExtraRuns = {}
-
-const noteNumbersCache = new WeakMap<
-  DocumentModelWire,
-  ReturnType<typeof documentNoteNumbers>
->()
-
-function cachedDocumentNoteNumbers(model: DocumentModelWire) {
-  let cached = noteNumbersCache.get(model)
-  if (!cached) {
-    cached = documentNoteNumbers(model)
-    noteNumbersCache.set(model, cached)
-  }
-  return cached
-}
-
-interface ModelDerived {
-  story: DocumentStoryWire | undefined
-  listMarkers: ReturnType<typeof documentListMarkers>
-  noteParagraphIds: Set<string>
-  noteMarks: Map<string, { mark: string; kind: 'footnote' | 'endnote' }>
-  storyOf: ReturnType<typeof paragraphStoryResolver>
-}
-
-const modelDerivedCache = new WeakMap<DocumentModelWire, ModelDerived>()
-
-function cachedModelDerived(model: DocumentModelWire): ModelDerived {
-  let cached = modelDerivedCache.get(model)
-  if (!cached) {
-    const story = model.stories.find((item) => item.kind === 'document')
-    const listMarkers = documentListMarkers(model)
-    const notes = documentNotes(model)
-    const noteParagraphIds = new Set(
-      notes.flatMap((note) => note.paragraphs.map((paragraph) => paragraph.id)),
-    )
-    const noteMarks = new Map(
-      notes.flatMap((note) => {
-        const first = note.paragraphs[0]
-        return first
-          ? [[first.id, { mark: note.mark, kind: note.kind }] as const]
-          : []
-      }),
-    )
-    const storyOf = paragraphStoryResolver(model)
-    cached = {
-      story,
-      listMarkers,
-      noteParagraphIds,
-      noteMarks,
-      storyOf,
-    }
-    modelDerivedCache.set(model, cached)
-  }
-  return cached
-}
 
 export function DocumentModelPage(props: Parameters<typeof ModelPage>[0]) {
   return (
