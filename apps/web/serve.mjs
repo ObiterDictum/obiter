@@ -2,7 +2,13 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { createGzip, gzipSync } from 'node:zlib'
+import {
+  brotliCompressSync,
+  constants as zlibConstants,
+  createBrotliCompress,
+  createGzip,
+  gzipSync,
+} from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { basename, dirname, join } from 'node:path'
 import { verifyArtifactIntegrity } from './build-provenance.mjs'
@@ -55,21 +61,30 @@ const MIME = {
   '.wasm': 'application/wasm',
 }
 
-const gzipCache = new Map()
-const GZIP_CACHE_LIMIT = 128
+const compressedCache = new Map()
+const COMPRESSED_CACHE_LIMIT = 128
 
-function gzipAsset(key, body) {
-  const cached = gzipCache.get(key)
+function compressAsset(key, body, encoding) {
+  const cacheKey = `${encoding}\0${key}`
+  const cached = compressedCache.get(cacheKey)
   if (cached !== undefined) {
-    gzipCache.delete(key)
-    gzipCache.set(key, cached)
+    compressedCache.delete(cacheKey)
+    compressedCache.set(cacheKey, cached)
     return cached
   }
-  const compressed = gzipSync(body)
-  if (gzipCache.size >= GZIP_CACHE_LIMIT) {
-    gzipCache.delete(gzipCache.keys().next().value)
+  const compressed =
+    encoding === 'br'
+      ? brotliCompressSync(body, {
+          params: {
+            [zlibConstants.BROTLI_PARAM_QUALITY]: 6,
+            [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length,
+          },
+        })
+      : gzipSync(body)
+  if (compressedCache.size >= COMPRESSED_CACHE_LIMIT) {
+    compressedCache.delete(compressedCache.keys().next().value)
   }
-  gzipCache.set(key, compressed)
+  compressedCache.set(cacheKey, compressed)
   return compressed
 }
 
@@ -128,7 +143,17 @@ export function streamResponse(res, webRes, { compress = false } = {}) {
     return Promise.resolve()
   }
   const nodeStream = Readable.fromWeb(webRes.body)
-  if (compress) {
+  if (compress === 'br') {
+    return pipeline(
+      nodeStream,
+      createBrotliCompress({
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
+      }),
+      res,
+      { end: true },
+    )
+  }
+  if (compress === true || compress === 'gzip') {
     return pipeline(nodeStream, createGzip(), res, { end: true })
   }
   return pipeline(nodeStream, res, { end: true })
@@ -157,7 +182,7 @@ export function createRequestHandler(
     }
 
     const accepted = negotiateEncoding(req.headers['accept-encoding'])
-    if (!accepted.gzip && !accepted.identity) {
+    if (!accepted.br && !accepted.gzip && !accepted.identity) {
       res.writeHead(406, {
         'content-type': 'text/plain; charset=utf-8',
         vary: 'Accept-Encoding',
@@ -217,19 +242,25 @@ export function createRequestHandler(
         'text/html',
       )
       const alreadyEncoded = webRes.headers.has('content-encoding')
-      const compress =
-        accepted.gzip && !alreadyEncoded && (isHtml || !accepted.identity)
+      const wantCompressed = !alreadyEncoded && (isHtml || !accepted.identity)
+      const encoding = wantCompressed
+        ? accepted.br
+          ? 'br'
+          : accepted.gzip
+            ? 'gzip'
+            : false
+        : false
       applyResponseHeaders(
         res,
         webRes,
         {
           'cache-control': 'private, no-store',
           vary: 'Accept-Encoding',
-          ...(compress ? { 'content-encoding': 'gzip' } : {}),
+          ...(encoding ? { 'content-encoding': encoding } : {}),
         },
         { dropContentLength: true },
       )
-      await streamResponse(res, webRes, { compress })
+      await streamResponse(res, webRes, { compress: encoding })
     } catch (error) {
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
@@ -272,9 +303,14 @@ async function serveStatic(pathname, clientDir, accepted, immutableAssets) {
   }
   const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase()
   const hashed = immutableAssets?.has(basename(filePath)) ?? false
-  const compress = accepted.gzip && COMPRESSIBLE_EXTENSIONS.has(ext)
-  const wantGzip = compress || !accepted.identity
-  const cacheKey = `${filePath}\0${info.size}\0${info.mtimeMs}\0${wantGzip ? 'gz' : 'raw'}`
+  const compressible = COMPRESSIBLE_EXTENSIONS.has(ext)
+  const encoding =
+    accepted.br && (compressible || !accepted.identity)
+      ? 'br'
+      : accepted.gzip && (compressible || !accepted.identity)
+        ? 'gzip'
+        : null
+  const cacheKey = `${filePath}\0${info.size}\0${info.mtimeMs}\0${encoding ?? 'raw'}`
   const cached = staticBodyCache.get(cacheKey)
   if (cached !== undefined) {
     return new Response(cached.bytes, { headers: cached.headers })
@@ -290,14 +326,15 @@ async function serveStatic(pathname, clientDir, accepted, immutableAssets) {
     'cache-control': cacheControlFor(hashed),
     vary: 'Accept-Encoding',
   }
-  if (wantGzip) {
-    const compressed = gzipAsset(
+  if (encoding) {
+    const compressed = compressAsset(
       `${filePath}\0${info.size}\0${info.mtimeMs}`,
       body,
+      encoding,
     )
     const responseHeaders = {
       ...headers,
-      'content-encoding': 'gzip',
+      'content-encoding': encoding,
       'content-length': String(compressed.length),
     }
     rememberStatic(cacheKey, { bytes: compressed, headers: responseHeaders })

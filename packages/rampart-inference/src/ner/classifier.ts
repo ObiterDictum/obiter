@@ -57,11 +57,14 @@ export interface NerOptions {
   readonly minScore?: number
   readonly revision?: string
   readonly cacheDir?: string
+  readonly intraOpNumThreads?: number
+  readonly interOpNumThreads?: number
 }
 
 interface DirectTensor {
   readonly dims: readonly number[]
   readonly data: ArrayLike<number | bigint>
+  readonly dispose?: () => void
 }
 
 interface DirectTokenClassificationPipeline {
@@ -108,49 +111,57 @@ function createDirectBatchClassifier(
       truncation: true,
       return_tensors: 'pt',
     })
-    const { logits } = await model(inputs)
-    const batchSize = logits.dims[0] ?? 0
-    const seqLen = logits.dims[1] ?? 0
-    const numLabels = logits.dims[2] ?? 0
-    const data = logits.data
-    const inputIds = inputs.input_ids.data
-    const attn = inputs.attention_mask.data
-    const out: RawEntity[][] = []
-    for (let b = 0; b < batchSize; b += 1) {
-      const entities: RawEntity[] = []
-      for (let s = 0; s < seqLen; s += 1) {
-        const flatIdx = b * seqLen + s
-        if (Number(attn[flatIdx]) === 0) continue
-        const tokenId = Number(inputIds[flatIdx])
-        if (specialIds.has(tokenId)) continue
-        const base = flatIdx * numLabels
-        let maxVal = -Infinity
-        let maxIdx = 0
-        for (let l = 0; l < numLabels; l += 1) {
-          const v = Number(data[base + l])
-          if (v > maxVal) {
-            maxVal = v
-            maxIdx = l
+    let logits: DirectTensor | undefined
+    try {
+      const result = await model(inputs)
+      logits = result.logits
+      const batchSize = logits.dims[0] ?? 0
+      const seqLen = logits.dims[1] ?? 0
+      const numLabels = logits.dims[2] ?? 0
+      const data = logits.data
+      const inputIds = inputs.input_ids.data
+      const attn = inputs.attention_mask.data
+      const out: RawEntity[][] = []
+      for (let b = 0; b < batchSize; b += 1) {
+        const entities: RawEntity[] = []
+        for (let s = 0; s < seqLen; s += 1) {
+          const flatIdx = b * seqLen + s
+          if (Number(attn[flatIdx]) === 0) continue
+          const tokenId = Number(inputIds[flatIdx])
+          if (specialIds.has(tokenId)) continue
+          const base = flatIdx * numLabels
+          let maxVal = -Infinity
+          let maxIdx = 0
+          for (let l = 0; l < numLabels; l += 1) {
+            const v = Number(data[base + l])
+            if (v > maxVal) {
+              maxVal = v
+              maxIdx = l
+            }
           }
+          const label = id2label[maxIdx]
+          if (!label || label === 'O') continue
+          let sumExp = 0
+          for (let l = 0; l < numLabels; l += 1) {
+            sumExp += Math.exp(Number(data[base + l]) - maxVal)
+          }
+          entities.push({
+            entity: label,
+            score: 1 / sumExp,
+            index: s,
+            word: vocab[tokenId] ?? '',
+            start: 0,
+            end: 0,
+          })
         }
-        const label = id2label[maxIdx]
-        if (!label || label === 'O') continue
-        let sumExp = 0
-        for (let l = 0; l < numLabels; l += 1) {
-          sumExp += Math.exp(Number(data[base + l]) - maxVal)
-        }
-        entities.push({
-          entity: label,
-          score: 1 / sumExp,
-          index: s,
-          word: vocab[tokenId] ?? '',
-          start: 0,
-          end: 0,
-        })
+        out.push(entities)
       }
-      out.push(entities)
+      return out
+    } finally {
+      logits?.dispose?.()
+      inputs.input_ids.dispose?.()
+      inputs.attention_mask.dispose?.()
     }
-    return out
   }
 }
 
@@ -184,6 +195,10 @@ export async function loadNerClassifier(
       graphOptimizationLevel: 'all',
       enableCpuMemArena: true,
       enableMemPattern: true,
+      interOpNumThreads: merged.interOpNumThreads ?? 1,
+      ...(merged.intraOpNumThreads !== undefined
+        ? { intraOpNumThreads: merged.intraOpNumThreads }
+        : {}),
     },
   })
   // SAFETY: transformers.js token-classification pipeline exposes callable invocation, tokenizer, and model.
@@ -243,12 +258,18 @@ export async function detectNer(
   ).classifyBatch
 
   if (batchClassifier && windows.length > 1) {
+    const orderedWindows = [...windows].sort(
+      (left, right) => right.end - right.start - (left.end - left.start),
+    )
     for (
       let offset = 0;
-      offset < windows.length;
+      offset < orderedWindows.length;
       offset += NER_INFERENCE_BATCH_SIZE
     ) {
-      const batch = windows.slice(offset, offset + NER_INFERENCE_BATCH_SIZE)
+      const batch = orderedWindows.slice(
+        offset,
+        offset + NER_INFERENCE_BATCH_SIZE,
+      )
       const rawSlices = batch.map((window) =>
         raw.slice(window.start, window.end),
       )
@@ -417,9 +438,22 @@ function overlapStart(
   overlap: number,
   countTokens: TokenCounter,
 ): number {
-  let start = cut
-  while (start > from && countTokens(raw.slice(start, cut)) < overlap) start--
-  return start === from ? Math.min(cut, from + 1) : start
+  if (countTokens(raw.slice(from, cut)) < overlap) {
+    return Math.min(cut, from + 1)
+  }
+  let lo = from
+  let hi = cut
+  let best = from
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (countTokens(raw.slice(mid, cut)) >= overlap) {
+      best = mid
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return best === from ? Math.min(cut, from + 1) : best
 }
 
 function* wordSpans(raw: string): Generator<[number, number]> {

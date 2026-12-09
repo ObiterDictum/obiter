@@ -27,6 +27,7 @@ export const COMPRESSIBLE_EXTENSIONS = new Set([
   '.wasm',
 ])
 
+const BR = 'br'
 const GZIP = 'gzip'
 const IDENTITY = 'identity'
 
@@ -36,9 +37,10 @@ function parseQvalue(raw) {
 
 export function negotiateEncoding(header) {
   if (header === undefined || header === null)
-    return { gzip: false, identity: true }
-  if (typeof header !== 'string') return { gzip: false, identity: true }
-  if (header.trim() === '') return { gzip: false, identity: true }
+    return { br: false, gzip: false, identity: true }
+  if (typeof header !== 'string')
+    return { br: false, gzip: false, identity: true }
+  if (header.trim() === '') return { br: false, gzip: false, identity: true }
 
   let wildcard
   const explicit = new Map()
@@ -60,13 +62,14 @@ export function negotiateEncoding(header) {
     if (!explicit.has(token)) explicit.set(token, q)
   }
 
+  const brQ = explicit.has(BR) ? explicit.get(BR) : (wildcard ?? 0)
   const gzipQ = explicit.has(GZIP) ? explicit.get(GZIP) : (wildcard ?? 0)
   const identityQ = explicit.has(IDENTITY)
     ? explicit.get(IDENTITY)
     : wildcard === 0
       ? 0
       : 1
-  return { gzip: gzipQ > 0, identity: identityQ > 0 }
+  return { br: brQ > 0, gzip: gzipQ > 0, identity: identityQ > 0 }
 }
 
 export function acceptsGzip(header) {

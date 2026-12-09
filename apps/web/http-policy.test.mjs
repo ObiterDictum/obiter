@@ -15,7 +15,11 @@ import {
 test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) => {
   await t.test('accepts a plain gzip token', () => {
     assert.equal(acceptsGzip('gzip'), true)
-    assert.deepEqual(negotiateEncoding('gzip'), { gzip: true, identity: true })
+    assert.deepEqual(negotiateEncoding('gzip'), {
+      br: false,
+      gzip: true,
+      identity: true,
+    })
   })
 
   await t.test('is case-insensitive', () => {
@@ -38,6 +42,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
   await t.test('honours an explicit q=0 refusal', () => {
     assert.equal(acceptsGzip('gzip;q=0'), false)
     assert.deepEqual(negotiateEncoding('gzip;q=0'), {
+      br: false,
       gzip: false,
       identity: true,
     })
@@ -53,6 +58,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
   await t.test('wildcard exclusion loses to an explicit gzip entry', () => {
     assert.equal(acceptsGzip('gzip;q=0, *'), false)
     assert.deepEqual(negotiateEncoding('gzip;q=0, *'), {
+      br: true,
       gzip: false,
       identity: true,
     })
@@ -61,10 +67,12 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
 
   await t.test('*;q=0 excludes identity unless it is named', () => {
     assert.deepEqual(negotiateEncoding('*;q=0'), {
+      br: false,
       gzip: false,
       identity: false,
     })
     assert.deepEqual(negotiateEncoding('*;q=0, identity'), {
+      br: false,
       gzip: false,
       identity: true,
     })
@@ -74,6 +82,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
     'identity;q=0 with gzip not offered leaves nothing acceptable',
     () => {
       assert.deepEqual(negotiateEncoding('identity;q=0'), {
+        br: false,
         gzip: false,
         identity: false,
       })
@@ -82,6 +91,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
 
   await t.test('refusing br and gzip still leaves identity acceptable', () => {
     assert.deepEqual(negotiateEncoding('br;q=0, gzip;q=0'), {
+      br: false,
       gzip: false,
       identity: true,
     })
@@ -90,14 +100,23 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
 
   await t.test('an absent header leaves identity acceptable', () => {
     assert.deepEqual(negotiateEncoding(undefined), {
+      br: false,
       gzip: false,
       identity: true,
     })
-    assert.deepEqual(negotiateEncoding(null), { gzip: false, identity: true })
+    assert.deepEqual(negotiateEncoding(null), {
+      br: false,
+      gzip: false,
+      identity: true,
+    })
   })
 
   await t.test('an empty field value means no content coding', () => {
-    assert.deepEqual(negotiateEncoding(''), { gzip: false, identity: true })
+    assert.deepEqual(negotiateEncoding(''), {
+      br: false,
+      gzip: false,
+      identity: true,
+    })
     assert.equal(acceptsGzip(''), false)
   })
 
@@ -107,6 +126,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
     assert.equal(acceptsGzip('gzip;q=2'), false)
     assert.equal(acceptsGzip('gzip;q=1.0001'), false)
     assert.deepEqual(negotiateEncoding('gzip;q=abc'), {
+      br: false,
       gzip: false,
       identity: true,
     })
@@ -114,6 +134,7 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
 
   await t.test('a repeated coding keeps its first quality value', () => {
     assert.deepEqual(negotiateEncoding('gzip;q=0, gzip;q=1'), {
+      br: false,
       gzip: false,
       identity: true,
     })
@@ -122,6 +143,12 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
 
   await t.test('an unlisted coding is unacceptable without a wildcard', () => {
     assert.deepEqual(negotiateEncoding('br, deflate'), {
+      br: true,
+      gzip: false,
+      identity: true,
+    })
+    assert.deepEqual(negotiateEncoding('deflate, zstd'), {
+      br: false,
       gzip: false,
       identity: true,
     })

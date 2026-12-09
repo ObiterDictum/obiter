@@ -280,6 +280,20 @@ test('createRequestHandler over a real server', async (t) => {
     )
 
     await t.test(
+      'recorded hashed assets prefer brotli when br is accepted',
+      async () => {
+        const res = await fetch(`${origin}/assets/app-12345678.js`, {
+          headers: { 'accept-encoding': 'br, gzip' },
+        })
+        assert.equal(res.status, 200)
+        assert.equal(res.headers.get('content-encoding'), 'br')
+        assert.equal(res.headers.get('cache-control'), IMMUTABLE_CACHE_CONTROL)
+        assert.match(res.headers.get('vary') ?? '', /Accept-Encoding/i)
+        assert.equal(await res.text(), 'export const x = 1\n')
+      },
+    )
+
+    await t.test(
       'a file not recorded as hashed is only revalidated',
       async () => {
         const res = await fetch(`${origin}/assets/unhashed.js`, {

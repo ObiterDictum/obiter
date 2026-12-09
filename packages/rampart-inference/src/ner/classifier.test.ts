@@ -509,4 +509,52 @@ describe('detectNer', () => {
     ])
     expect(spans.every((span) => text.slice(span.start, span.end) === span.text)).toBe(true)
   })
+
+  it('finds hard-split overlap boundaries in logarithmic token-count calls', async () => {
+    const text = 'x'.repeat(2500)
+    let countCalls = 0
+    const classifier: TokenClassifier = async () => []
+    classifier.countTokens = (value) => {
+      countCalls += 1
+      return value.length
+    }
+
+    await detectNer(text, classifier, 0.4, 400)
+
+    expect(countCalls).toBeLessThan(200)
+  })
+
+  it('orders batched windows by length while returning spans sorted by document offset', async () => {
+    const prefix = `${'word '.repeat(250)}`
+    const tail = 'Alice'
+    const text = `${prefix}${tail}`
+    const batchLengths: number[][] = []
+    const classifier: TokenClassifier & {
+      classifyBatch?: (texts: string[]) => Promise<Array<Array<ReturnType<typeof aggregated>>>>
+    } = async () => []
+    classifier.countTokens = (value) => value.trim().split(/\s+/).filter(Boolean).length
+    classifier.classifyBatch = async (texts) => {
+      batchLengths.push(texts.map((item) => item.length))
+      return texts.map((item) => {
+        const index = item.indexOf('Alice')
+        return index === -1 ? [] : [aggregated('GIVEN_NAME', index, index + 5, 0.95)]
+      })
+    }
+
+    const spans = await detectNer(text, classifier, 0.4, 120)
+
+    expect(batchLengths.length).toBeGreaterThan(0)
+    for (const lengths of batchLengths) {
+      for (let i = 1; i < lengths.length; i += 1) {
+        expect(lengths[i - 1]!).toBeGreaterThanOrEqual(lengths[i]!)
+      }
+    }
+    expect(spans).toEqual([
+      expect.objectContaining({
+        text: 'Alice',
+        start: prefix.length,
+        end: text.length,
+      }),
+    ])
+  })
 })
