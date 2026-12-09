@@ -71,6 +71,10 @@ export function AppShellLayout({
   loadedBuild?: string | null
 }) {
   const { session, isPending } = useAuth()
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
   const currentPath = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -89,9 +93,9 @@ export function AppShellLayout({
 
   if (isAuthRoute) {
     body = children
-  } else if (isPending) {
+  } else if (isPending && !cachedMe) {
     body = <ShellBootLoading />
-  } else if (!session) {
+  } else if (!session && !(isPending && cachedMe)) {
     body = (
       <Navigate
         to="/sign-in"

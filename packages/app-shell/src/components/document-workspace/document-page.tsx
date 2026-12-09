@@ -36,6 +36,8 @@ export function DocumentPage({
   height = A4_HEIGHT_PX,
   fontFamily,
   chromeless = false,
+  frameRef,
+  pageIndex,
   children,
 }: {
   zoom?: number
@@ -43,12 +45,16 @@ export function DocumentPage({
   height?: number
   fontFamily?: string
   chromeless?: boolean
+  frameRef?: (node: HTMLDivElement | null) => void
+  pageIndex?: number
   children: ReactNode
 }) {
   const scale = zoom / 100
   return (
     <div
+      ref={frameRef}
       data-document-sheet-frame
+      data-page-index={pageIndex}
       data-page-zoom={zoom}
       className="relative"
       style={{
