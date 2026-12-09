@@ -1,7 +1,6 @@
 import { AgentPresence } from '@obiter/ui/agent-presence'
 import type { AgentSessionRun } from '@obiter/contracts'
 import { useRunPresence } from '../agent-presence'
-import { shortModelLabel, thinkingFooterLabel } from '../agent-models'
 import { AnswerActions } from './agent-answer-actions'
 import { ClaimList, claimNumbers, runClaims } from './agent-claims'
 import { AgentDiagram } from './agent-diagram'
@@ -136,11 +135,6 @@ export function AgentTurn({
                 : 'Researching your question…'}
             </p>
           )}
-          {run.modelLabel && run.thinking ? (
-            <p className="text-caption text-muted">
-              {`${run.modelGroup ? `${run.modelGroup} · ` : ''}${shortModelLabel(run.modelLabel)} · ${thinkingFooterLabel(run.thinking)}`}
-            </p>
-          ) : null}
         </div>
       </div>
     </article>

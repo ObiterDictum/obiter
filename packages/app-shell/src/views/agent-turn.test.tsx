@@ -282,4 +282,18 @@ describe('evidence panel', () => {
       screen.getByText('Open document').closest('a')?.getAttribute('href'),
     ).toBe('/matters/matter_1/documents/document-1')
   })
+
+  it('omits the provider, model, and thinking footer below the reply', async () => {
+    renderRun(
+      completedRun({
+        modelGroup: 'OpenAI compatible',
+        modelLabel: 'subq-savant-1.4',
+        thinking: 'off',
+      }),
+    )
+    expect(await screen.findByText('Heilbron')).toBeTruthy()
+    expect(screen.queryByText(/subq-savant-1\.4/)).toBeNull()
+    expect(screen.queryByText(/OpenAI compatible/)).toBeNull()
+    expect(screen.queryByText(/No thinking/)).toBeNull()
+  })
 })
