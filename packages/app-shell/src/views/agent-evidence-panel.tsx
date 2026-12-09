@@ -36,6 +36,7 @@ function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
     return (
       <>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <Field label="Paragraph" value={`[${evidence.paragraphNumber}]`} />
           <Field
             label="Court"
             value={evidence.court ? courtLabel(evidence.court) : 'Not recorded'}
@@ -115,15 +116,25 @@ function EvidenceDetail({ evidence }: { evidence: AgentSessionEvidence }) {
   return <p className="text-meta text-ink">{evidence.summary}</p>
 }
 
+export type CaseLawEvidenceItem = Extract<
+  AgentSessionEvidence,
+  { kind: 'case_law_paragraph' | 'corpus_paragraph' }
+>
+
 export function EvidencePanel({
   id,
   matterId,
   evidence,
+  onOpenJudgment,
 }: {
   id: string
   matterId: string | null
   evidence: AgentSessionEvidence
+  onOpenJudgment?: (evidence: CaseLawEvidenceItem) => void
 }) {
+  const isJudgment =
+    evidence.kind === 'case_law_paragraph' ||
+    evidence.kind === 'corpus_paragraph'
   return (
     <div
       id={id}
@@ -132,14 +143,21 @@ export function EvidencePanel({
       className="mt-2 flex flex-col gap-2 rounded-md border border-line bg-fill px-3 py-2"
     >
       <EvidenceDetail evidence={evidence} />
-      {evidence.kind !== 'search' && evidence.kind !== 'mcp_result' ? (
+      {isJudgment && onOpenJudgment ? (
+        <button
+          type="button"
+          className="cursor-pointer self-start text-caption text-brand underline"
+          onClick={() => onOpenJudgment(evidence)}
+        >
+          Open judgment
+        </button>
+      ) : evidence.kind !== 'search' && evidence.kind !== 'mcp_result' ? (
         <EvidenceLink
           matterId={matterId}
           evidence={evidence}
           className="self-start text-caption text-brand underline"
         >
-          {evidence.kind === 'case_law_paragraph' ||
-          evidence.kind === 'corpus_paragraph'
+          {isJudgment
             ? 'Open judgment'
             : evidence.kind === 'legislation_provision'
               ? 'Open legislation'
