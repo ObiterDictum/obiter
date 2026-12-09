@@ -1,3 +1,4 @@
+import { AuthorityMapButton } from './AuthorityMapButton'
 import { SourcePageLinks } from './SourcePageLinks'
 import { LegislationProvisionBody } from './LegislationProvisionBody'
 import { useQuery } from '@tanstack/react-query'
@@ -95,6 +96,12 @@ export function LegislationProvisionView({
       }
       actions={
         <>
+          <AuthorityMapButton
+            target={{
+              statute: provision.documentIdentity,
+              title: provision.title,
+            }}
+          />
           <SourceActions
             source={{
               kind: 'legislation',

@@ -1,3 +1,4 @@
+import { AuthorityMapButton } from './AuthorityMapButton'
 import { SourcePageLinks } from './SourcePageLinks'
 import { LegislationActReader } from './LegislationActReader'
 import { useQuery } from '@tanstack/react-query'
@@ -79,7 +80,17 @@ export function LegislationActView({
           <span>{legislationCheckedLabel(act)}</span>
         </span>
       }
-      actions={<SourcePageLinks sourceUrl={act.officialUrl} />}
+      actions={
+        <>
+          <AuthorityMapButton
+            target={{
+              statute: act.identity,
+              title: act.title,
+            }}
+          />
+          <SourcePageLinks sourceUrl={act.officialUrl} />
+        </>
+      }
     >
       <div className="space-y-2 text-meta text-muted">
         <p>
