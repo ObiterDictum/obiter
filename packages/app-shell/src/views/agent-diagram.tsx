@@ -7,7 +7,10 @@ import type {
 import { Button } from '@obiter/ui'
 import { EvidencePanel } from './agent-evidence-panel'
 
-type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
+type DiagramRunContext = Pick<
+  Extract<AgentSessionRun, { status: 'completed' }>,
+  'id' | 'matterId' | 'evidence'
+>
 
 interface PositionedNode {
   readonly node: AgentDiagramNode
@@ -70,7 +73,7 @@ export function AgentDiagram({
   run,
 }: {
   block: AgentDiagramBlock
-  run: CompletedRun
+  run: DiagramRunContext
 }) {
   const groups = [
     ...new Set(

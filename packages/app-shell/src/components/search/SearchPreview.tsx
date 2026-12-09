@@ -1,4 +1,5 @@
 import { ActSearchActions, ActSearchDetails } from './ActSearchDetails'
+import { AuthorityMapButton } from '../../views/AuthorityMapButton'
 import { Link } from '@tanstack/react-router'
 import { Card, CardBody, CardFoot, CardHead, StatusDot } from '@obiter/ui'
 import { Scales } from '@obiter/ui/icons'
@@ -95,6 +96,13 @@ function JudgmentPreview({
         >
           Open judgment
         </Link>
+        <AuthorityMapButton
+          appearance="link"
+          target={{
+            citation: hit.neutralCitation,
+            title: hit.title,
+          }}
+        />
         <a
           href={hit.sourceUrl}
           target="_blank"
@@ -132,6 +140,13 @@ function LegislationPreview({
         </CardBody>
         <CardFoot>
           <ActSearchActions hit={hit} />
+          <AuthorityMapButton
+            appearance="link"
+            target={{
+              statute: hit.documentIdentity,
+              title: hit.title,
+            }}
+          />
         </CardFoot>
       </Card>
     )
@@ -203,6 +218,13 @@ function LegislationPreview({
         >
           Open provision
         </Link>
+        <AuthorityMapButton
+          appearance="link"
+          target={{
+            statute: hit.documentIdentity,
+            title: hit.title,
+          }}
+        />
         <a
           href={hit.officialUrl}
           target="_blank"

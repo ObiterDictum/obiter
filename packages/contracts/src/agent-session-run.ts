@@ -463,3 +463,12 @@ export const agentSessionToolCallSchema = agentToolCallSchema.extend({
   tool: agentSessionToolIdSchema,
 })
 export type AgentSessionToolCall = z.infer<typeof agentSessionToolCallSchema>
+
+export const authorityMapResponseSchema = z
+  .object({
+    available: z.boolean(),
+    diagram: agentDiagramBlockSchema.nullable(),
+    evidence: z.array(agentSessionEvidenceSchema),
+  })
+  .strict()
+export type AuthorityMapResponse = z.infer<typeof authorityMapResponseSchema>

@@ -1,3 +1,4 @@
+import { AuthorityMapButton } from './AuthorityMapButton'
 import { SourcePageLinks } from './SourcePageLinks'
 import { placePages, isPdfPageMarker } from './judgment-pages'
 import {
@@ -219,6 +220,12 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
       }
       actions={
         <>
+          <AuthorityMapButton
+            target={{
+              citation: data.neutralCitation,
+              title: data.title,
+            }}
+          />
           <SourceActions
             source={{
               kind: 'judgment',
