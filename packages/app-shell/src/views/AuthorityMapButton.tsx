@@ -105,7 +105,15 @@ export function AuthorityMapButton({
                   : target.title}
               </DialogDescription>
             </div>
-            <DialogCloseButton />
+            <div className="flex items-center gap-2">
+              <a
+                href={`/map?q=${encodeURIComponent(target.citation ?? target.title)}`}
+                className="rounded-sm border border-rule px-2.5 py-1 text-meta text-muted hover:text-ink"
+              >
+                Open full map
+              </a>
+              <DialogCloseButton />
+            </div>
           </div>
           {state.status === 'idle' || state.status === 'loading' ? (
             <div className="flex flex-col gap-3 py-4" aria-busy="true">

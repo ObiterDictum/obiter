@@ -25,6 +25,7 @@ const SECTION_TITLES = {
   agent: 'Conversations',
   matters: 'Matters',
   search: 'Recent searches',
+  map: 'Authority map',
   verify: 'Verify runs',
   redact: 'Redaction runs',
   settings: 'Settings',
