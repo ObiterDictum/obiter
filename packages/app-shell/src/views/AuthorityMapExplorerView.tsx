@@ -230,11 +230,11 @@ export function AuthorityMapExplorerView({
           </div>
         </aside>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-6">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
           {state.status === 'loading' ? (
-            <div className="flex flex-col gap-4" aria-busy="true">
+            <div className="flex flex-1 flex-col gap-4" aria-busy="true">
               <Skeleton className="h-8 w-72" />
-              <Skeleton className="h-[460px] w-full" />
+              <Skeleton className="flex-1 w-full" />
             </div>
           ) : state.status === 'error' ? (
             <div className="flex flex-col items-start gap-3 rounded-sm border border-rule bg-surface p-6">
@@ -259,6 +259,7 @@ export function AuthorityMapExplorerView({
           ) : data.diagram ? (
             <AgentDiagram
               key={data.focusedId ?? data.diagram.title}
+              fullHeight
               block={data.diagram}
               run={{
                 id: `authority-map-explore-${data.focusedId ?? 'default'}`,

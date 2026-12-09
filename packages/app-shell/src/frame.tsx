@@ -135,7 +135,6 @@ export function ShellFrame({
   })
   const section = resolveSection(pathname)
   const matterId = matterIdFromPath(pathname)
-  const home = section === 'home'
   const narrow = useMediaQuery(NARROW_QUERY)
   const bottomBar = useMediaQuery(BOTTOM_BAR_QUERY)
   const navigate = useNavigate()
@@ -159,10 +158,12 @@ export function ShellFrame({
   const chrome = layout === 'tabs' && bottomBar ? 'sidebar' : layout
 
   const rail = bottomBar || sidebarCollapsed
-  const contentsVisible =
-    !home && !focusMode && (narrow ? contentsOpen : !contentsHidden)
-  const contentsExpanded = narrow ? contentsOpen : !contentsHidden
   const panelName = contentsPanelName(section, pathname)
+  const contentsVisible =
+    panelName !== null &&
+    !focusMode &&
+    (narrow ? contentsOpen : !contentsHidden)
+  const contentsExpanded = narrow ? contentsOpen : !contentsHidden
 
   function toggleSidebar() {
     setSidebarCollapsed(!sidebarCollapsed)
