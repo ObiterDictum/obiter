@@ -41,9 +41,16 @@ export function useParagraphFocus(input: {
         : restoreCaret != null
           ? `caret:${restoreCaret}`
           : null
-    if (target !== null && target === placed.current) {
+    const scheduleReveal = () => {
+      if (typeof requestAnimationFrame === 'function') {
+        const frame = requestAnimationFrame(() => revealTypingLine(node))
+        return () => cancelAnimationFrame(frame)
+      }
       revealTypingLine(node)
-      return
+      return undefined
+    }
+    if (target !== null && target === placed.current) {
+      return scheduleReveal()
     }
     placed.current = target
     const differs = (from: number, to: number) =>
@@ -66,6 +73,6 @@ export function useParagraphFocus(input: {
         node.setSelectionRange(display(offset), display(offset))
       written.current = { from: offset, to: offset }
     }
-    revealTypingLine(node)
+    return scheduleReveal()
   }, [selected, restoreCaret, from, to, direction, projection?.text])
 }

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import type { DocumentModelWire } from '@obiter/contracts'
 import {
   StaticDocumentPages,
+  clearLineBreakCache,
   layoutDocumentPages,
 } from '@obiter/app-shell/document-render'
 
@@ -17,6 +18,7 @@ declare global {
       model: DocumentModelWire,
       imageUrls: Record<string, string>,
     ) => Promise<DocumentRenderResult>
+    __obiterResetDocument?: () => void
   }
 }
 
@@ -71,4 +73,14 @@ async function renderDocument(
   }
 }
 
+function resetDocument(): void {
+  if (surface) {
+    surface.root.unmount()
+    surface.container.remove()
+    surface = undefined
+  }
+  clearLineBreakCache()
+}
+
 window.__obiterRenderDocument = renderDocument
+window.__obiterResetDocument = resetDocument
