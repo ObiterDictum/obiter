@@ -64,11 +64,12 @@ const DEFAULT_OPTIONS: Required<Pick<NerOptions, 'device' | 'minScore'>> = {
 const MODEL_MAX_TOKENS = 512
 const SPECIAL_TOKENS = 2
 export const NER_TOKEN_BUDGET = MODEL_MAX_TOKENS - SPECIAL_TOKENS - 10
-export const NER_DEFAULT_CHUNK_TOKENS = 400
+export const NER_DEFAULT_CHUNK_TOKENS = 480
 
 export const NER_TOKEN_OVERLAP = 64
 
 const COMBINING_MARKS_RE = /\p{M}/gu
+const NER_INFERENCE_BATCH_SIZE = 8
 
 export async function loadNerClassifier(
   options: NerOptions = {},
@@ -81,12 +82,32 @@ export async function loadNerClassifier(
     dtype: 'q4',
     device: merged.device,
     revision: options.revision ?? RAMPART_MODEL_REVISION,
+    session_options: {
+      graphOptimizationLevel: 'all',
+      enableCpuMemArena: true,
+      enableMemPattern: true,
+    },
   })
   const adapter: TokenClassifier = (text, opts) =>
-    (classifier as (input: string, options?: unknown) => Promise<RawEntity[]>)(
-      text,
-      opts,
-    )
+    (
+      classifier as (
+        input: string | string[],
+        options?: unknown,
+      ) => Promise<RawEntity[]>
+    )(text, opts)
+  const batchAdapter = adapter as TokenClassifier & {
+    classifyBatch?: (
+      texts: string[],
+      opts?: Record<string, unknown>,
+    ) => Promise<RawEntity[][]>
+  }
+  batchAdapter.classifyBatch = (texts, opts) =>
+    (
+      classifier as (
+        input: string[],
+        options?: unknown,
+      ) => Promise<RawEntity[][]>
+    )(texts, opts)
   const tokenizer = (
     classifier as unknown as {
       tokenizer?: {
@@ -127,6 +148,54 @@ export async function detectNer(
   }
 
   const spans: Span[] = []
+  const batchClassifier = (
+    classifier as TokenClassifier & {
+      classifyBatch?: (
+        texts: string[],
+        opts?: Record<string, unknown>,
+      ) => Promise<RawEntity[][]>
+    }
+  ).classifyBatch
+
+  if (batchClassifier && windows.length > 1) {
+    for (
+      let offset = 0;
+      offset < windows.length;
+      offset += NER_INFERENCE_BATCH_SIZE
+    ) {
+      const batch = windows.slice(offset, offset + NER_INFERENCE_BATCH_SIZE)
+      const rawSlices = batch.map((window) =>
+        raw.slice(window.start, window.end),
+      )
+      const inferTexts = rawSlices.map((slice) => slice.replaceAll('-', ' '))
+      const batchEntities = await batchClassifier(inferTexts, {
+        aggregation_strategy: 'simple',
+      })
+      for (let i = 0; i < batch.length; i += 1) {
+        const window = batch[i]
+        const slice = rawSlices[i]
+        const inferText = inferTexts[i]
+        const entities = batchEntities[i] ?? []
+        if (!window || slice === undefined || inferText === undefined) continue
+        const windowSpans = finishNerWindow(
+          slice,
+          inferText,
+          entities,
+          classifier,
+          minScore,
+        )
+        for (const span of windowSpans) {
+          spans.push({
+            ...span,
+            start: span.start + window.start,
+            end: span.end + window.start,
+          })
+        }
+      }
+    }
+    return completePersonSpans(raw, dedupeExactSpans(spans))
+  }
+
   for (const window of windows) {
     const windowSpans = await detectNerWindow(
       raw.slice(window.start, window.end),
@@ -169,6 +238,10 @@ function planTokenWindows(
   budget: number,
   overlap: number,
 ): CharWindow[] {
+  if (raw.length === 0) return []
+  if (raw.length <= budget * 6 && countTokens(raw) <= budget) {
+    return [{ start: 0, end: raw.length }]
+  }
   const segments = toSegments(raw, countTokens, budget, overlap)
   if (segments.length === 0) return []
 
@@ -204,29 +277,50 @@ interface Segment {
   readonly tokens: number
 }
 
+const SEGMENT_WORDS_PER_GROUP = 16
+
 function toSegments(
   raw: string,
   countTokens: TokenCounter,
   budget: number,
   overlap: number,
 ): Segment[] {
+  const words = [...wordSpans(raw)]
   const segments: Segment[] = []
-  for (const [start, end] of wordSpans(raw)) {
-    let from = start
-    while (from < end) {
-      const tokens = countTokens(raw.slice(from, end))
-      if (tokens <= budget) {
-        segments.push({ start: from, end, tokens })
-        break
-      }
-      const cut = fitCharsToBudget(raw, from, end, budget, countTokens)
-      segments.push({
-        start: from,
-        end: cut,
-        tokens: countTokens(raw.slice(from, cut)),
-      })
-      from = overlapStart(raw, from, cut, overlap, countTokens)
+  const maxGroupTokens = Math.max(1, Math.min(budget, Math.floor(overlap / 2)))
+  let index = 0
+  while (index < words.length) {
+    const groupEndIndex = Math.min(
+      words.length,
+      index + SEGMENT_WORDS_PER_GROUP,
+    )
+    const groupStart = words[index]![0]
+    const groupEnd = words[groupEndIndex - 1]![1]
+    const groupTokens = countTokens(raw.slice(groupStart, groupEnd))
+    if (groupTokens <= maxGroupTokens) {
+      segments.push({ start: groupStart, end: groupEnd, tokens: groupTokens })
+      index = groupEndIndex
+      continue
     }
+    for (let w = index; w < groupEndIndex; w += 1) {
+      const [start, end] = words[w]!
+      let from = start
+      while (from < end) {
+        const tokens = countTokens(raw.slice(from, end))
+        if (tokens <= budget) {
+          segments.push({ start: from, end, tokens })
+          break
+        }
+        const cut = fitCharsToBudget(raw, from, end, budget, countTokens)
+        segments.push({
+          start: from,
+          end: cut,
+          tokens: countTokens(raw.slice(from, cut)),
+        })
+        from = overlapStart(raw, from, cut, overlap, countTokens)
+      }
+    }
+    index = groupEndIndex
   }
   return segments
 }
@@ -286,6 +380,16 @@ async function detectNerWindow(
   const entities = await classifier(inferText, {
     aggregation_strategy: 'simple',
   })
+  return finishNerWindow(raw, inferText, entities, classifier, minScore)
+}
+
+function finishNerWindow(
+  raw: string,
+  inferText: string,
+  entities: RawEntity[],
+  classifier: TokenClassifier,
+  minScore: number,
+): Span[] {
   const folded = foldForModel(inferText)
   const indexOffsets =
     classifier.tokenize === undefined
@@ -329,24 +433,37 @@ interface FoldedProjection {
 }
 
 function foldForModel(raw: string): FoldedProjection {
-  let text = ''
+  const parts: string[] = []
   const rawStart: number[] = []
   const rawEnd: number[] = []
   let i = 0
-  for (const codePoint of raw) {
-    const folded = codePoint
+  while (i < raw.length) {
+    const code = raw.charCodeAt(i)
+    if (code < 128) {
+      parts.push(
+        code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : raw[i]!,
+      )
+      rawStart.push(i)
+      rawEnd.push(i + 1)
+      i += 1
+      continue
+    }
+    const cp = raw.codePointAt(i)!
+    const unitLen = cp > 0xffff ? 2 : 1
+    const folded = raw
+      .slice(i, i + unitLen)
       .toLowerCase()
       .normalize('NFKD')
       .replace(COMBINING_MARKS_RE, '')
     const start = i
-    i += codePoint.length
+    i += unitLen
     for (let unit = 0; unit < folded.length; unit++) {
       rawStart.push(start)
       rawEnd.push(i)
     }
-    text += folded
+    parts.push(folded)
   }
-  return { text, rawStart, rawEnd }
+  return { text: parts.join(''), rawStart, rawEnd }
 }
 
 function buildTokenIndexOffsets(

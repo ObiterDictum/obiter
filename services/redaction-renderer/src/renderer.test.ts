@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { chmod, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright'
@@ -27,8 +27,6 @@ import {
 } from './renderer'
 
 const REPO_ROOT = resolve(import.meta.dir, '..', '..', '..')
-
-const isRoot = typeof process.getuid === 'function' && process.getuid() === 0
 
 async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -341,25 +339,16 @@ describe('redaction renderer limits', () => {
     expect(code).toBe('render_timeout')
   }, 60_000)
 
-  it.skipIf(isRoot)(
-    'lets the next render proceed after a render that fails before its try block',
-    async () => {
-      await withRenderer({}, async (renderer, baseDir) => {
-        try {
-          await chmod(baseDir, 0o500)
-          await expect(
-            renderer.render(await demoFixtureBytes()),
-          ).rejects.toBeDefined()
-        } finally {
-          await chmod(baseDir, 0o700)
-        }
-        const pdf = await withDeadline(
-          renderer.render(await demoFixtureBytes()),
-          20_000,
-        )
-        expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
-      })
-    },
-    60_000,
-  )
+  it('lets the next render proceed after a failed render', async () => {
+    await withRenderer({}, async (renderer) => {
+      await expect(
+        renderer.render(new Uint8Array([0, 1, 2, 3])),
+      ).rejects.toBeDefined()
+      const pdf = await withDeadline(
+        renderer.render(await demoFixtureBytes()),
+        20_000,
+      )
+      expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
+    })
+  }, 60_000)
 })

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type BrowserContext, type Page } from 'playwright'
@@ -121,14 +121,14 @@ export async function createDocxRenderer(
         throw new RendererFailure('input_too_large')
       }
       await queue.acquire()
-      let renderDir: string | undefined
       try {
         await ensurePage()
-        renderDir = await mkdtemp(join(baseDir, 'render-'))
-        const inputPath = join(renderDir, 'input.docx')
         if (signal?.aborted) throw new RendererFailure('render_cancelled')
-        await writeFile(inputPath, docx, { mode: 0o600 })
-        const stored = await readFile(inputPath)
+        const stored = Buffer.from(
+          docx.buffer,
+          docx.byteOffset,
+          docx.byteLength,
+        )
         const modelJson = serialiseModelJson(await parseDocxInput(stored))
         const imageUrls = await imageUrlsFor(stored)
         const result = await raceRender(
@@ -158,11 +158,6 @@ export async function createDocxRenderer(
           await resetPage()
         } catch {
           pageStuck = true
-        }
-        if (renderDir) {
-          await rm(renderDir, { recursive: true, force: true }).catch(
-            () => undefined,
-          )
         }
         queue.release()
       }
