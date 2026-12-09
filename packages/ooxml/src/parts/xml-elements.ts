@@ -23,12 +23,14 @@ export function extendNamespaces(
   inherited: ReadonlyMap<string, string>,
   attributes: Iterable<QualifiedAttribute>,
 ) {
-  const namespaces = new Map(inherited)
+  let namespaces: Map<string, string> | undefined
 
   for (const attribute of attributes) {
     if (attribute.qualifiedName === 'xmlns') {
+      namespaces ??= new Map(inherited)
       namespaces.set('', decodeXmlReferences(attribute.value))
     } else if (attribute.qualifiedName.startsWith('xmlns:')) {
+      namespaces ??= new Map(inherited)
       namespaces.set(
         attribute.qualifiedName.slice('xmlns:'.length),
         decodeXmlReferences(attribute.value),
@@ -36,7 +38,7 @@ export function extendNamespaces(
     }
   }
 
-  return namespaces
+  return namespaces ?? inherited
 }
 
 export function resolveName(

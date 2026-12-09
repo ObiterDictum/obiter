@@ -249,42 +249,66 @@ function nodeRequestHeaders(req) {
   return headers
 }
 
+const staticBodyCache = new Map()
+const STATIC_BODY_CACHE_LIMIT = 256
+
+function rememberStatic(key, value) {
+  if (staticBodyCache.size >= STATIC_BODY_CACHE_LIMIT) {
+    staticBodyCache.delete(staticBodyCache.keys().next().value)
+  }
+  staticBodyCache.set(key, value)
+  return value
+}
+
 async function serveStatic(pathname, clientDir, accepted, immutableAssets) {
   if (pathname.includes('..') || pathname.includes('\0')) return null
   const filePath = join(clientDir, pathname)
   let info
-  let body
   try {
     info = await stat(filePath)
     if (!info.isFile()) return null
-    body = await readFile(filePath)
   } catch {
     return null
   }
   const ext = filePath.slice(filePath.lastIndexOf('.')).toLowerCase()
   const hashed = immutableAssets?.has(basename(filePath)) ?? false
+  const compress = accepted.gzip && COMPRESSIBLE_EXTENSIONS.has(ext)
+  const wantGzip = compress || !accepted.identity
+  const cacheKey = `${filePath}\0${info.size}\0${info.mtimeMs}\0${wantGzip ? 'gz' : 'raw'}`
+  const cached = staticBodyCache.get(cacheKey)
+  if (cached !== undefined) {
+    return new Response(cached.bytes, { headers: cached.headers })
+  }
+  let body
+  try {
+    body = await readFile(filePath)
+  } catch {
+    return null
+  }
   const headers = {
     'content-type': MIME[ext] ?? 'application/octet-stream',
     'cache-control': cacheControlFor(hashed),
     vary: 'Accept-Encoding',
   }
-  const compress = accepted.gzip && COMPRESSIBLE_EXTENSIONS.has(ext)
-  if (compress || !accepted.identity) {
+  if (wantGzip) {
     const compressed = gzipAsset(
       `${filePath}\0${info.size}\0${info.mtimeMs}`,
       body,
     )
-    return new Response(compressed, {
-      headers: {
-        ...headers,
-        'content-encoding': 'gzip',
-        'content-length': String(compressed.length),
-      },
-    })
+    const responseHeaders = {
+      ...headers,
+      'content-encoding': 'gzip',
+      'content-length': String(compressed.length),
+    }
+    rememberStatic(cacheKey, { bytes: compressed, headers: responseHeaders })
+    return new Response(compressed, { headers: responseHeaders })
   }
-  return new Response(body, {
-    headers: { ...headers, 'content-length': String(body.length) },
-  })
+  const responseHeaders = {
+    ...headers,
+    'content-length': String(body.length),
+  }
+  rememberStatic(cacheKey, { bytes: body, headers: responseHeaders })
+  return new Response(body, { headers: responseHeaders })
 }
 
 export async function start() {

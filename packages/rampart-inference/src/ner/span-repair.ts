@@ -138,7 +138,7 @@ function rescueCapitalizedParticles(
 
   let start = span.start
   let end = span.end
-  const left = LEFT_PARTICLE_RE.exec(raw.slice(0, start))
+  const left = LEFT_PARTICLE_RE.exec(raw.slice(Math.max(0, start - 24), start))
   if (
     left !== null &&
     CONNECTOR_RE.test(left[2]) &&
@@ -149,7 +149,7 @@ function rescueCapitalizedParticles(
     start -= left[0].length
   }
 
-  const right = RIGHT_PARTICLE_RE.exec(raw.slice(end))
+  const right = RIGHT_PARTICLE_RE.exec(raw.slice(end, Math.min(raw.length, end + 24)))
   if (
     span.label === 'SURNAME' &&
     right !== null &&
