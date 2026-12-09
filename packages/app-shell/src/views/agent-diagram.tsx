@@ -24,7 +24,11 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function layoutDiagram(block: AgentDiagramBlock, groupFilter: string | null) {
+function layoutDiagram(
+  block: AgentDiagramBlock,
+  groupFilter: string | null,
+  fullHeight: boolean,
+) {
   const incomingCounts = new Map<string, number>()
   for (const edge of block.edges) {
     incomingCounts.set(edge.to, (incomingCounts.get(edge.to) ?? 0) + 1)
@@ -38,24 +42,38 @@ function layoutDiagram(block: AgentDiagramBlock, groupFilter: string | null) {
       node.id !== rootNode.id &&
       (groupFilter === null || node.group === groupFilter),
   )
-  const rowH = otherNodes.length > 9 ? 38 : 44
-  const rowGap = otherNodes.length > 9 ? 6 : 8
+  const rowH = fullHeight
+    ? otherNodes.length > 10
+      ? 48
+      : 54
+    : otherNodes.length > 9
+      ? 38
+      : 44
+  const rowGap = fullHeight ? 10 : otherNodes.length > 9 ? 6 : 8
   const totalH =
     otherNodes.length * rowH + Math.max(0, otherNodes.length - 1) * rowGap
-  const startY = Math.max(24, (420 - totalH) / 2)
+  const minViewH = fullHeight ? 560 : 420
+  const viewH = Math.max(minViewH, totalH + 64)
+  const viewW = fullHeight ? 840 : 580
+  const busX = fullHeight ? 308 : 224
+  const startY = Math.max(24, (viewH - totalH) / 2)
 
+  const rootW = fullHeight ? 256 : 184
+  const rootH = fullHeight ? 88 : 72
   const root: PositionedNode = {
     node: rootNode,
-    x: 16,
-    y: Math.max(28, startY + totalH / 2 - 36),
-    w: 184,
-    h: 72,
+    x: 20,
+    y: Math.max(28, startY + totalH / 2 - rootH / 2),
+    w: rootW,
+    h: rootH,
   }
+  const targetX = fullHeight ? 412 : 300
+  const targetW = fullHeight ? 404 : 248
   const targets: PositionedNode[] = otherNodes.map((node, index) => ({
     node,
-    x: 300,
+    x: targetX,
     y: startY + index * (rowH + rowGap),
-    w: 248,
+    w: targetW,
     h: rowH,
   }))
   const byId = new Map<string, PositionedNode>([
@@ -65,15 +83,17 @@ function layoutDiagram(block: AgentDiagramBlock, groupFilter: string | null) {
   const visibleEdges = block.edges.filter(
     (edge) => byId.has(edge.from) && byId.has(edge.to),
   )
-  return { root, targets, visibleEdges, byId }
+  return { root, targets, visibleEdges, byId, viewW, viewH, busX }
 }
 
 export function AgentDiagram({
   block,
   run,
+  fullHeight = false,
 }: {
   block: AgentDiagramBlock
   run: DiagramRunContext
+  fullHeight?: boolean
 }) {
   const groups = [
     ...new Set(
@@ -92,12 +112,11 @@ export function AgentDiagram({
     null,
   )
 
-  const layout = layoutDiagram(block, groupFilter)
+  const layout = layoutDiagram(block, groupFilter, fullHeight)
   if (!layout) return null
-  const { root, targets, visibleEdges, byId } = layout
+  const { root, targets, visibleEdges, byId, viewW, viewH, busX } = layout
   const selectedNode = byId.get(selectedId)?.node ?? root.node
   const selectedEdge = visibleEdges.find((edge) => edge.id === selectedId)
-  const busX = 224
   const rootY = root.y + root.h / 2
   const edgeYs = visibleEdges
     .map((edge) => byId.get(edge.to))
@@ -123,7 +142,11 @@ export function AgentDiagram({
   return (
     <section
       aria-label={block.title}
-      className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface"
+      className={
+        fullHeight
+          ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface'
+          : 'flex flex-col overflow-hidden rounded-lg border border-line bg-surface'
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -198,9 +221,30 @@ export function AgentDiagram({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px]">
+      <div
+        className={
+          fullHeight
+            ? 'grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_320px]'
+            : 'grid grid-cols-1 lg:grid-cols-[1fr_280px]'
+        }
+      >
         <div
-          className="relative min-h-[340px] cursor-grab overflow-hidden bg-bg active:cursor-grabbing"
+          className={
+            fullHeight
+              ? 'relative min-h-[480px] flex-1 cursor-grab overflow-hidden bg-bg active:cursor-grabbing'
+              : 'relative min-h-[340px] cursor-grab overflow-hidden bg-bg active:cursor-grabbing'
+          }
+          onWheel={
+            fullHeight
+              ? (event) => {
+                  event.preventDefault()
+                  const factor = event.deltaY < 0 ? 1.08 : 1 / 1.08
+                  setScale((value) =>
+                    Math.min(2.5, Math.max(0.5, value * factor)),
+                  )
+                }
+              : undefined
+          }
           onMouseDown={(event) =>
             setDragOrigin({
               x: event.clientX - pan.x,
@@ -220,8 +264,9 @@ export function AgentDiagram({
           <svg
             role="img"
             aria-label={`${block.title} interactive diagram`}
-            className="h-[380px] w-full"
-            viewBox="0 0 580 420"
+            className={fullHeight ? 'h-full w-full' : 'h-[380px] w-full'}
+            viewBox={`0 0 ${viewW} ${viewH}`}
+            preserveAspectRatio="xMidYMid meet"
           >
             <g transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>
               {edgeYs.length > 0 ? (
@@ -269,10 +314,10 @@ export function AgentDiagram({
                       strokeWidth={active ? 1.8 : 1.1}
                     />
                     <text
-                      x={busX + 36}
+                      x={busX + (fullHeight ? 50 : 36)}
                       y={targetY - 4}
                       textAnchor="middle"
-                      fontSize={9}
+                      fontSize={fullHeight ? 10 : 9}
                       fill={
                         active
                           ? 'var(--obiter-text)'
@@ -280,7 +325,7 @@ export function AgentDiagram({
                       }
                       className="font-mono"
                     >
-                      {truncate(edge.label, 14)}
+                      {truncate(edge.label, fullHeight ? 18 : 14)}
                     </text>
                   </g>
                 )
@@ -323,22 +368,28 @@ export function AgentDiagram({
                     />
                     <text
                       x={12}
-                      y={item.h > 50 ? 28 : 18}
-                      fontSize={11.5}
+                      y={item.h > 60 ? 34 : item.h > 46 ? 21 : 18}
+                      fontSize={fullHeight ? 12.5 : 11.5}
                       fontWeight={500}
                       fill="var(--obiter-text)"
                     >
-                      {truncate(item.node.label, item.w > 200 ? 32 : 22)}
+                      {truncate(
+                        item.node.label,
+                        item.w > 340 ? 52 : item.w > 220 ? 34 : 22,
+                      )}
                     </text>
                     {item.node.subtitle ? (
                       <text
                         x={12}
-                        y={item.h > 50 ? 46 : 32}
-                        fontSize={9.5}
+                        y={item.h > 60 ? 54 : item.h > 46 ? 38 : 32}
+                        fontSize={fullHeight ? 10.5 : 9.5}
                         fill="var(--obiter-text-muted)"
                         className="font-mono"
                       >
-                        {truncate(item.node.subtitle, item.w > 200 ? 34 : 24)}
+                        {truncate(
+                          item.node.subtitle,
+                          item.w > 340 ? 56 : item.w > 220 ? 36 : 24,
+                        )}
                       </text>
                     ) : null}
                   </g>
@@ -350,7 +401,11 @@ export function AgentDiagram({
 
         <aside
           aria-label="Diagram details"
-          className="flex flex-col gap-3 border-t border-line bg-surface p-3 lg:border-l lg:border-t-0"
+          className={
+            fullHeight
+              ? 'flex min-h-0 flex-col gap-3 overflow-y-auto border-t border-line bg-surface p-4 lg:border-l lg:border-t-0'
+              : 'flex flex-col gap-3 border-t border-line bg-surface p-3 lg:border-l lg:border-t-0'
+          }
         >
           {selectedEdge ? (
             <>
