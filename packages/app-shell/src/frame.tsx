@@ -222,6 +222,7 @@ export function ShellFrame({
     'go-redact': () => void navigate({ to: '/redact' }),
     'go-agent': () => void navigate({ to: '/agent' }),
     'go-search': () => void navigate({ to: '/search' }),
+    'go-map': () => void navigate({ to: '/map' }),
   })
 
   useEffect(() => {

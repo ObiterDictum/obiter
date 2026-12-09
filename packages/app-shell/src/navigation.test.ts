@@ -5,6 +5,7 @@ describe('resolveSection', () => {
   it('names the module a path belongs to', () => {
     expect(resolveSection('/')).toBe('home')
     expect(resolveSection('/search')).toBe('search')
+    expect(resolveSection('/map')).toBe('map')
     expect(resolveSection('/case/wood-v-capita')).toBe('search')
     expect(resolveSection('/matters')).toBe('matters')
     expect(resolveSection('/matters/mtr_1/documents/doc_1')).toBe('matters')

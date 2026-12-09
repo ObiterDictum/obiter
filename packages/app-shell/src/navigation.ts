@@ -3,13 +3,14 @@ import {
   House,
   MagnifyingGlass,
   PencilSimple,
+  ShareNetwork,
   ShieldCheck,
   Feather,
 } from '@obiter/ui/icons/shell'
 import type { ReactNode } from 'react'
 
 export type ModuleId =
-  'home' | 'search' | 'matters' | 'verify' | 'redact' | 'agent'
+  'home' | 'search' | 'map' | 'matters' | 'verify' | 'redact' | 'agent'
 export type ShellSection = ModuleId | 'settings' | 'other'
 
 export interface ModuleItem {
@@ -24,10 +25,28 @@ export interface ModuleItem {
   }) => ReactNode
 }
 
+function MapIcon({
+  size,
+  className,
+  'aria-hidden': ariaHidden,
+}: {
+  size?: number
+  weight?: 'regular' | 'fill'
+  className?: string
+  'aria-hidden'?: boolean
+}) {
+  return ShareNetwork({
+    size,
+    className,
+    'aria-hidden': ariaHidden,
+  })
+}
+
 export const MODULES: ModuleItem[] = [
   { id: 'home', label: 'Home', to: '/', icon: House },
   { id: 'matters', label: 'Matters', to: '/matters', icon: Folders },
   { id: 'search', label: 'Search', to: '/search', icon: MagnifyingGlass },
+  { id: 'map', label: 'Map', to: '/map', icon: MapIcon },
   { id: 'verify', label: 'Verify', to: '/verify', icon: ShieldCheck },
   { id: 'redact', label: 'Redact', to: '/redact', icon: PencilSimple },
   { id: 'agent', label: 'Agent', to: '/agent', icon: Feather },
@@ -42,6 +61,7 @@ export function resolveSection(path: string): ShellSection {
     path.startsWith('/ln/')
   )
     return 'search'
+  if (path === '/map' || path.startsWith('/map/')) return 'map'
   if (path === '/matters' || path.startsWith('/matters/')) return 'matters'
   if (path === '/verify' || path.startsWith('/verify/')) return 'verify'
   if (path === '/redact' || path.startsWith('/redact/')) return 'redact'
@@ -53,6 +73,7 @@ export function resolveSection(path: string): ShellSection {
 const SECTION_LABELS = {
   home: 'Home',
   search: 'Search',
+  map: 'Authority map',
   matters: 'Matters',
   verify: 'Verify',
   redact: 'Redact',

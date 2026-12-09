@@ -314,6 +314,7 @@ describe('Sidebar', () => {
       'Home',
       expect.stringMatching(/^Matters/),
       'Search',
+      'Map',
       expect.stringMatching(/^Verify/),
       expect.stringMatching(/^Redact/),
       'Agent',
