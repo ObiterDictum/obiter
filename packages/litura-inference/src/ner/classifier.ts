@@ -283,7 +283,7 @@ export async function detectNer(
       const rawSlices = batch.map((window) =>
         raw.slice(window.start, window.end),
       )
-      const inferTexts = rawSlices.map((slice) => slice.replaceAll('-', ' '))
+      const inferTexts = rawSlices.map((slice) => prepareForNer(slice))
       const batchEntities = await batchClassifier(inferTexts, {
         aggregation_strategy: 'simple',
       })
@@ -500,12 +500,28 @@ function fitCharsToBudget(
   return best
 }
 
+const ALL_CAPS_WORD_RE = /\b[A-Z]{2,}\b/g
+
+function prepareForNer(raw: string): string {
+  const unfolded = raw.replaceAll('-', ' ')
+  return unfolded
+    .split('\n')
+    .map((line) => {
+      if (/[a-z]/.test(line) || !/[A-Z]{2}/.test(line)) return line
+      return line.replace(
+        ALL_CAPS_WORD_RE,
+        (word) => word[0]! + word.slice(1).toLowerCase(),
+      )
+    })
+    .join('\n')
+}
+
 async function detectNerWindow(
   raw: string,
   classifier: TokenClassifier,
   minScore: number = DEFAULT_OPTIONS.minScore,
 ): Promise<Span[]> {
-  const inferText = raw.replaceAll('-', ' ')
+  const inferText = prepareForNer(raw)
   const entities = await classifier(inferText, {
     aggregation_strategy: 'simple',
   })
@@ -529,13 +545,22 @@ function finishNerWindow(
     const label = GROUP_TO_LABEL[entity.group.toUpperCase()]
     if (label === undefined) continue
     if (entity.score < EXTEND_SCORE || entity.end <= entity.start) continue
+    let start = entity.start
+    let end = entity.end
+    while (start < end && (raw[start] === ' ' || raw[start] === '\t')) {
+      start += 1
+    }
+    while (end > start && (raw[end - 1] === ' ' || raw[end - 1] === '\t')) {
+      end -= 1
+    }
+    if (end <= start) continue
     candidates.push({
-      start: entity.start,
-      end: entity.end,
+      start,
+      end,
       label,
       score: entity.score,
       source: 'ner',
-      text: raw.slice(entity.start, entity.end),
+      text: raw.slice(start, end),
     })
   }
   return repairSpans(raw, candidates, minScore)
