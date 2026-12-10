@@ -3,8 +3,6 @@ import {
   type NerDevice,
   type RampartDtype,
   type RedactionModelId,
-  RAMPART_MODEL_ID,
-  RAMPART_MODEL_REVISION,
   resolveOnDeviceNerConfig,
 } from '../models'
 import { completePersonSpans, EXTEND_SCORE, repairSpans } from './span-repair'
@@ -51,14 +49,6 @@ const GROUP_TO_LABEL: Readonly<Record<string, PiiLabel>> = {
   CITY: 'CITY',
   STATE: 'STATE',
   ZIP_CODE: 'ZIP_CODE',
-}
-
-export {
-  RAMPART_MODEL_ID,
-  RAMPART_MODEL_REVISION,
-  type NerDevice,
-  type RampartDtype,
-  type RedactionModelId,
 }
 
 export interface NerOptions {
