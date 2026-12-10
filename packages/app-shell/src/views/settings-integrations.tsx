@@ -1,8 +1,13 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
 import { Input } from '@obiter/ui'
 import { MagnifyingGlass } from '@obiter/ui/icons'
-import type { MeResponse } from '@obiter/contracts'
+import type { DiscordIntegration, MeResponse } from '@obiter/contracts'
+import {
+  DISCORD_INTEGRATION_QUERY_KEY,
+  fetchDiscordIntegration,
+} from '../discord-integration-api'
 import {
   INTEGRATION_GROUPS,
   INTEGRATIONS,
@@ -24,6 +29,16 @@ import { IntegrationCard } from './integration-card'
 import { IntegrationRule } from './integration-rule'
 import { IntegrationDetail } from './settings-integration-detail'
 
+function discordConnectedFacts(config: DiscordIntegration): string[] {
+  const servers = config.teamGuildIds.length + config.studentGuildIds.length
+  const facts = [
+    config.botName,
+    servers === 1 ? '1 server' : `${servers} servers`,
+  ]
+  if (config.activityEnabled) facts.push('Discord Activity')
+  return facts
+}
+
 export function IntegrationsSection({ me }: { me: MeResponse }) {
   const integrationId = useRouterState({
     select: (state) =>
@@ -32,13 +47,36 @@ export function IntegrationsSection({ me }: { me: MeResponse }) {
   const [filter, setFilter] = useState<IntegrationFilter>('all')
   const [query, setQuery] = useState('')
   const organisation = me.organisation
+  const discordQuery = useQuery({
+    queryKey: DISCORD_INTEGRATION_QUERY_KEY,
+    queryFn: fetchDiscordIntegration,
+    enabled: Boolean(organisation),
+    retry: false,
+  })
   if (!organisation) return null
 
   const canManage = me.user.role === 'owner' || me.user.role === 'admin'
-  const statusOf = (integration: Integration): IntegrationStatus =>
-    integration.status
+  const discordConfig = discordQuery.data ?? null
+  const discordConnected = Boolean(
+    discordConfig?.enabled && discordConfig.hasBotToken,
+  )
+  const statusOf = (integration: Integration): IntegrationStatus => {
+    if (integration.id === 'discord') {
+      return discordConnected ? 'connected' : 'available'
+    }
+    return integration.status
+  }
   const selected = integrationId ? integrationById(integrationId) : undefined
-  const connected: ConnectedIntegration[] = []
+  const discordEntry = integrationById('discord')
+  const connected: ConnectedIntegration[] =
+    discordConnected && discordEntry && discordConfig
+      ? [
+          {
+            integration: discordEntry,
+            facts: discordConnectedFacts(discordConfig),
+          },
+        ]
+      : []
   const firstAvailable = canManage
     ? INTEGRATIONS.find((integration) => statusOf(integration) === 'available')
     : undefined
@@ -51,6 +89,7 @@ export function IntegrationsSection({ me }: { me: MeResponse }) {
           status={statusOf(selected)}
           organisationName={organisation.name}
           canManage={canManage}
+          discordConfig={discordConfig}
         />
       ) : (
         <IntegrationsDirectory

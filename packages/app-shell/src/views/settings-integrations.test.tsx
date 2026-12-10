@@ -1,5 +1,5 @@
 import '@obiter/test-dom'
-import { afterEach, expect, it } from 'bun:test'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import {
   cleanup,
   fireEvent,
@@ -64,7 +64,27 @@ function renderIntegrations(
   )
 }
 
+const originalFetch = globalThis.fetch
+
+beforeEach(() => {
+  globalThis.fetch = Object.assign(
+    async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'not_found',
+            message: 'Not found',
+            requestId: 'req_1',
+          },
+        }),
+        { status: 404 },
+      ),
+    { preconnect: () => {} },
+  )
+})
+
 afterEach(() => {
+  globalThis.fetch = originalFetch
   cleanup()
 })
 
@@ -120,7 +140,10 @@ it('filters the directory by status', async () => {
   expect(screen.getByText('No integrations are connected yet.')).toBeTruthy()
 
   fireEvent.click(filterRow().getByRole('button', { name: 'Available' }))
-  expect(screen.getByText('No integrations match this filter.')).toBeTruthy()
+  expect(
+    screen.getByRole('heading', { name: 'Discord', level: 4 }),
+  ).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Slack', level: 4 })).toBeNull()
 
   fireEvent.click(filterRow().getByRole('button', { name: 'Planned' }))
   expect(screen.getByRole('heading', { name: 'Slack', level: 4 })).toBeTruthy()
@@ -217,4 +240,90 @@ it('shows a planned integration with read-only access copy for members', async (
   expect(
     screen.getByText('Only an owner or admin can change this.'),
   ).toBeTruthy()
+})
+
+it('opens Discord as available and saves bot configuration for owners', async () => {
+  const savedBodies: Array<Record<string, unknown>> = []
+  globalThis.fetch = Object.assign(
+    async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        savedBodies.push(
+          JSON.parse(String(init.body)) as Record<string, unknown>,
+        )
+        return new Response(
+          JSON.stringify({
+            integration: {
+              enabled: true,
+              botName: 'Goff',
+              primaryCommand: 'goff',
+              applicationId: '123456789012345678',
+              hasBotToken: true,
+              teamGuildIds: ['987654321098765432'],
+              studentGuildIds: [],
+              allowDirectMessages: false,
+              autoCreateThread: true,
+              activityEnabled: true,
+              activityFallbackUrl: 'https://app.useobiter.com/maps',
+              botUsername: 'Goff',
+              updatedAt: '2026-12-11T00:00:00.000Z',
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 'not_found',
+            message: 'Not found',
+            requestId: 'req_1',
+          },
+        }),
+        { status: 404 },
+      )
+    },
+    { preconnect: () => {} },
+  )
+
+  renderIntegrations()
+  fireEvent.click(await screen.findByRole('link', { name: 'Connect Discord' }))
+
+  expect(
+    await screen.findByRole('heading', { name: 'Bot setup', level: 3 }),
+  ).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Bot display name'), {
+    target: { value: 'Goff' },
+  })
+  fireEvent.change(screen.getByLabelText('Primary slash command'), {
+    target: { value: 'goff' },
+  })
+  fireEvent.change(screen.getByLabelText('Discord Application ID'), {
+    target: { value: '123456789012345678' },
+  })
+  fireEvent.change(screen.getByLabelText('Discord Bot Token'), {
+    target: { value: 'discord-bot-secret-token' },
+  })
+  fireEvent.change(screen.getByLabelText('Team server IDs'), {
+    target: { value: '987654321098765432' },
+  })
+  fireEvent.change(
+    screen.getByLabelText('Browser fallback URL for ontology maps'),
+    { target: { value: 'https://app.useobiter.com/maps' } },
+  )
+  fireEvent.click(screen.getByRole('switch', { name: 'Enable Discord bot' }))
+  fireEvent.click(
+    screen.getByRole('switch', {
+      name: 'Launch ontology maps as a Discord Activity',
+    }),
+  )
+
+  expect(
+    screen.getByRole('link', { name: 'Invite bot to server' }),
+  ).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+  expect(await screen.findByText('Discord settings saved.')).toBeTruthy()
+  expect(savedBodies[0]?.botName).toBe('Goff')
+  expect(savedBodies[0]?.activityEnabled).toBe(true)
 })

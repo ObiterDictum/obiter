@@ -88,7 +88,7 @@ export const INTEGRATIONS: readonly Integration[] = [
     id: 'discord',
     name: 'Discord',
     group: 'team-chat',
-    status: 'planned',
+    status: 'available',
     summary: 'Answer and post in the servers it is invited to.',
     description:
       'Give the agent a place in a Discord server so a busy channel gets answers and updates without anyone leaving the conversation.',
