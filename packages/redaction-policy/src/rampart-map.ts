@@ -107,6 +107,8 @@ const SOLE_WORD_RE = /^(\p{L}[\p{L}\p{M}]*)[.,]?$/u
 const JUDICIAL_SUFFIX = /[ \t]+(?:LJJ?|HHJ|DD?J|JJ|JSC)[.,]?$/u
 const UPPERCASE_HEADING =
   /^(?=[^\r\n]*\p{Lu})[\p{Lu}\p{M}\p{N}\p{P}\p{Zs}\t]+$/u
+const PURE_UPPERCASE_FULL_NAME =
+  /^\p{Lu}[\p{Lu}\p{M}'’-]+(?:[ \t]+\p{Lu}[\p{Lu}\p{M}'’.-]*)+$/u
 const JUDICIAL_PREFIX =
   /^(?:the[ \t]+)?(?:(?:his|her)[ \t]+honour|(?:deputy[ \t]+)?(?:district|circuit|high[ \t]+court)[ \t]+judge|chief[ \t]+justice)(?=$|[ \t.,])[ \t.,]*/iu
 
@@ -160,7 +162,11 @@ export function normalizePersonDetections<T extends RampartSpanInput>(
         lineStart,
         nextBreak === -1 ? text.length : nextBreak,
       )
-      if (UPPERCASE_HEADING.test(line)) continue
+      const looksLikeSignatureName =
+        (span.score ?? 0) >= 0.8 &&
+        PURE_UPPERCASE_FULL_NAME.test(trimmed) &&
+        PURE_UPPERCASE_FULL_NAME.test(line.trim())
+      if (!looksLikeSignatureName && UPPERCASE_HEADING.test(line)) continue
     }
     kept.push({ ...span, start, end, text: trimmed })
   }

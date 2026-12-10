@@ -128,6 +128,16 @@ describe('redaction policy', () => {
     ).toMatchObject([{ start: name, text: 'JANE WHITFIELD' }])
   })
 
+  it('retains a standalone all-caps full name at the bottom of a page at realistic model confidence', () => {
+    const text = 'Signed:\n\nJANE WHITFIELD'
+    const name = text.indexOf('JANE')
+    expect(
+      mapNormalized(text, [
+        { start: name, end: text.length, label: 'SURNAME', score: 0.86 },
+      ]).map((span) => span.text),
+    ).toEqual(['JANE WHITFIELD'])
+  })
+
   it('keeps a structured court reference when a model assigns an identifier label', () => {
     const text = 'Claim No: REF/2024/0123'
     const model = mapRampartSpans({
