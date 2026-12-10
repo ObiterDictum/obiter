@@ -46,7 +46,7 @@ const patterns: Pattern[] = [
   {
     category: 'organisation_name',
     regex:
-      /\b(?:[A-Z0-9][A-Za-z0-9'’-]*)(?:[ \t]+(?:(?:&|and|of|for|the)[ \t]+)?[A-Z0-9][A-Za-z0-9'’-]*){0,5}[ \t]+(?:Limited|LIMITED|Ltd|LTD|plc|PLC|LLP|LP|CIC|Inc|LLC|Corp|GmbH|Solicitors|Chambers)\b/g,
+      /\b(?:[A-Z0-9][A-Za-z0-9'’-]*)(?:[ \t]+(?:(?:&|and|of|for|the)[ \t]+)?[A-Z0-9][A-Za-z0-9'’-]*){0,5}[ \t]+(?:Limited|LIMITED|Ltd|LTD|plc|PLC|LLP|LP|CIC|Inc|LLC|Corp|GmbH|Solicitors|SOLICITORS|Chambers|CHAMBERS)\b/g,
     confidence: 'low',
   },
 
