@@ -1,4 +1,10 @@
 import type { PiiLabel, Span } from '../types'
+import {
+  type NerDevice,
+  type RampartDtype,
+  type RedactionModelId,
+  resolveOnDeviceNerConfig,
+} from '../models'
 import { completePersonSpans, EXTEND_SCORE, repairSpans } from './span-repair'
 
 interface RawEntity {
@@ -45,14 +51,10 @@ const GROUP_TO_LABEL: Readonly<Record<string, PiiLabel>> = {
   ZIP_CODE: 'ZIP_CODE',
 }
 
-export const RAMPART_MODEL_ID = 'qarlus/rampart'
-export const RAMPART_MODEL_REVISION = 'c3221c5cd838eb69a249ab40f8b442483865f233'
-
-export type RampartDtype = 'q4' | 'q8' | 'fp16' | 'fp32'
-
 export interface NerOptions {
+  readonly modelId?: RedactionModelId
   readonly model?: string
-  readonly device?: 'wasm' | 'webgpu' | 'cpu'
+  readonly device?: NerDevice | 'auto'
   readonly dtype?: RampartDtype
   readonly minScore?: number
   readonly revision?: string
@@ -184,20 +186,28 @@ export async function loadNerClassifier(
   options: NerOptions = {},
 ): Promise<TokenClassifier> {
   const { pipeline, env } = await import('@huggingface/transformers')
-  const merged = { ...DEFAULT_OPTIONS, ...options }
-  const model = merged.model ?? RAMPART_MODEL_ID
+  const resolved = await resolveOnDeviceNerConfig({
+    modelId: options.modelId,
+    device: options.device,
+    dtype: options.dtype,
+    minScore: options.minScore,
+  })
+  const model = options.model ?? resolved.model
+  const revision = options.revision ?? (options.model ? undefined : resolved.revision)
+  const dtype = options.dtype ?? (options.model ? 'q8' : resolved.dtype)
+  const device = resolved.device
   if (options.cacheDir) env.cacheDir = options.cacheDir
   const classifier = await pipeline('token-classification', model, {
-    dtype: merged.dtype ?? 'q4',
-    device: merged.device,
-    revision: options.revision ?? RAMPART_MODEL_REVISION,
+    dtype,
+    device,
+    ...(revision ? { revision } : {}),
     session_options: {
       graphOptimizationLevel: 'all',
       enableCpuMemArena: true,
       enableMemPattern: true,
-      interOpNumThreads: merged.interOpNumThreads ?? 1,
-      ...(merged.intraOpNumThreads !== undefined
-        ? { intraOpNumThreads: merged.intraOpNumThreads }
+      interOpNumThreads: options.interOpNumThreads ?? 1,
+      ...(options.intraOpNumThreads !== undefined
+        ? { intraOpNumThreads: options.intraOpNumThreads }
         : {}),
     },
   })
@@ -585,6 +595,29 @@ function foldForModel(raw: string): FoldedProjection {
   return { text: parts.join(''), rawStart, rawEnd }
 }
 
+function normalizeTokenPiece(token: string): {
+  readonly piece: string
+  readonly isWordPieceContinuation: boolean
+  readonly hasWordBoundaryPrefix: boolean
+} {
+  if (token.startsWith('##')) {
+    return {
+      piece: foldForModel(token.slice(2)).text,
+      isWordPieceContinuation: true,
+      hasWordBoundaryPrefix: false,
+    }
+  }
+  const hasWordBoundaryPrefix =
+    token.startsWith('\u0120') || token.startsWith('\u2581')
+  const stripped = hasWordBoundaryPrefix ? token.slice(1) : token
+  const decoded = stripped.replaceAll('\u010a', '\n').replaceAll('\u0109', '\t')
+  return {
+    piece: foldForModel(decoded).text,
+    isWordPieceContinuation: false,
+    hasWordBoundaryPrefix,
+  }
+}
+
 function buildTokenIndexOffsets(
   folded: FoldedProjection,
   contentTokens: readonly string[],
@@ -592,8 +625,8 @@ function buildTokenIndexOffsets(
   const offsets: [number, number][] = [[0, 0]]
   let cursor = 0
   for (const token of contentTokens) {
-    const piece = token.startsWith('##') ? token.slice(2) : token
-    const at = token.startsWith('##')
+    const { piece, isWordPieceContinuation } = normalizeTokenPiece(token)
+    const at = isWordPieceContinuation
       ? cursor
       : folded.text.indexOf(piece, cursor)
     if (
@@ -661,13 +694,14 @@ function mergeBioTokens(
     if (rawLabel === undefined) continue
     const { prefix, base } = stripBio(rawLabel)
 
+    const normalized = normalizeTokenPiece(entity.word ?? '')
     const indexed = offsetFromTokenIndex(indexOffsets, entity.index)
     let start: number
     let end: number
     if (indexed !== null) {
       ;[start, end] = indexed
     } else {
-      const word = (entity.word ?? '').replace(/^##/, '').toLowerCase()
+      const word = normalized.piece
       if (!word) continue
       const at = folded.text.indexOf(word, cursor)
       if (at < 0) continue
@@ -676,7 +710,11 @@ function mergeBioTokens(
       cursor = at + word.length
     }
 
-    const isSubword = (entity.word ?? '').startsWith('##')
+    const isSubword =
+      normalized.isWordPieceContinuation ||
+      (current !== null &&
+        current.end === start &&
+        !normalized.hasWordBoundaryPrefix)
     const continues =
       current !== null &&
       current.group === base &&

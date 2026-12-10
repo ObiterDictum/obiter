@@ -1,5 +1,5 @@
 export * from './types'
-export * from './rampart-map'
+export * from './litura-map'
 export * from './supplement'
 export * from './merge'
 export * from './same-text'

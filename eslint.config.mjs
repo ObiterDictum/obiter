@@ -58,7 +58,7 @@ export default [
       '**/out/**',
       '**/.output/**',
       '**/routeTree.gen.ts',
-      'packages/rampart-inference/**',
+      'packages/litura-inference/**',
     ],
   },
   {

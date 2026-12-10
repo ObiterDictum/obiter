@@ -8,7 +8,7 @@ import {
   reconcileRampartSpans,
   supplementSpans,
 } from './index'
-import type { RampartSpanInput } from './rampart-map'
+import type { RampartSpanInput } from './litura-map'
 import type { RedactionSpan } from './types'
 
 function mapNormalized(text: string, spans: RampartSpanInput[]) {
@@ -126,6 +126,16 @@ describe('redaction policy', () => {
         { start: name, end: text.length, label: 'SURNAME', score: 0.99 },
       ]),
     ).toMatchObject([{ start: name, text: 'JANE WHITFIELD' }])
+  })
+
+  it('retains a standalone all-caps full name at the bottom of a page at realistic model confidence', () => {
+    const text = 'Signed:\n\nJANE WHITFIELD'
+    const name = text.indexOf('JANE')
+    expect(
+      mapNormalized(text, [
+        { start: name, end: text.length, label: 'SURNAME', score: 0.86 },
+      ]).map((span) => span.text),
+    ).toEqual(['JANE WHITFIELD'])
   })
 
   it('keeps a structured court reference when a model assigns an identifier label', () => {

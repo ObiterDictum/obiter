@@ -35,6 +35,12 @@ import {
 } from './hooks'
 import { detectionFailureMessage } from './detection-failure'
 import {
+  readStoredRedactionModel,
+  RedactionModelPicker,
+  storeRedactionModel,
+} from './model-picker'
+import type { RedactionModelId } from '@obiter/litura-inference/models'
+import {
   DETECTION_COVERAGE_CAVEAT,
   categoryLabel,
   formatDate,
@@ -220,17 +226,28 @@ export function RedactionRunsView({
   const [filename, setFilename] = useState('')
   const [text, setText] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [modelId, setModelId] = useState<RedactionModelId>(
+    readStoredRedactionModel,
+  )
   const busy = create.isPending || upload.isPending
+
+  const selectModel = (next: RedactionModelId) => {
+    setModelId(next)
+    storeRedactionModel(next)
+  }
 
   const submitUpload = (file: File) => {
     if (busy) return
-    upload.mutate(file, { onSuccess: ({ run }) => onOpenRun(run.id) })
+    upload.mutate(
+      { file, modelId },
+      { onSuccess: ({ run }) => onOpenRun(run.id) },
+    )
   }
 
   const submitPaste = () => {
     if (busy || !filename.trim() || !text) return
     create.mutate(
-      { filename, text },
+      { filename, text, modelId },
       {
         onSuccess: ({ run }) => {
           setFilename('')
@@ -258,6 +275,11 @@ export function RedactionRunsView({
             </div>
           </div>
           <div className="flex flex-col gap-4 p-6">
+            <RedactionModelPicker
+              value={modelId}
+              onChange={selectModel}
+              disabled={busy}
+            />
             <div
               className={`flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center ${
                 dragging ? 'border-brand bg-raised' : 'border-line-strong'

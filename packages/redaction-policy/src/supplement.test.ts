@@ -270,6 +270,21 @@ describe('UK supplement — realistic mixed-PII paragraph', () => {
     expect(allText).not.toContain('[2024]')
   })
 
+  it('detects UK and international company names including Limited, hyphenated, and connector forms', () => {
+    const text =
+      'Contracts were signed with Acme Holdings Limited, Rolls-Royce Holdings plc, Bank of Scotland PLC, Northgate Services Ltd., and Apex Ventures Inc.'
+    const orgs = supplementSpans(text)
+      .filter((s) => s.category === 'organisation_name')
+      .map((s) => s.text)
+    expect(orgs).toEqual([
+      'Acme Holdings Limited',
+      'Rolls-Royce Holdings plc',
+      'Bank of Scotland PLC',
+      'Northgate Services Ltd',
+      'Apex Ventures Inc',
+    ])
+  })
+
   it('does not flag the postcode/email as overlapping (distinct, non-overlapping spans)', () => {
     const spans = supplementSpans(paragraph)
     for (let i = 0; i < spans.length; i += 1) {

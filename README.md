@@ -56,7 +56,7 @@ Production has been live since November 2026. Access is by request: law students
 - `packages/ui`: shared UI primitives and design tokens.
 - `packages/redact-ui`: redaction review and finalize UI.
 - `packages/redaction-policy`, `packages/ooxml`: shared domain packages for redaction and DOCX.
-- `packages/rampart-inference`: the vendored detection model, consumed by the backend API.
+- `packages/litura-inference`: on-device Litura PII detection engine (`Obiter/litura-17m` & `Obiter/litura-32m`, WebGPU FP16 + WASM/CPU Q8).
 - `services/redaction-renderer`: sandboxed DOCX-to-PDF rendering worker.
 - `docs`: product, architecture, compliance, roadmap, and implementation notes.
 - `infra`: deployment and operations placeholders.

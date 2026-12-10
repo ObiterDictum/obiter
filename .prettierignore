@@ -30,7 +30,7 @@ data/
 # @nationaldesignstudio/rampart (see its README); excluded from Prettier,
 # oxlint, and ESLint so the vendored source stays byte-faithful. The
 # .git-blame-ignore-revs entry covers the whole-repo format commit.
-packages/rampart-inference/
+packages/litura-inference/
 tools/oxlint/anti-slop/
 
 # Machine-local tooling scratch (also in .gitignore).
