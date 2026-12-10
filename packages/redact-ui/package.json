@@ -17,6 +17,7 @@
   "dependencies": {
     "@obiter/app-shell": "workspace:*",
     "@obiter/contracts": "workspace:*",
+    "@obiter/litura-inference": "workspace:*",
     "@obiter/redaction-policy": "workspace:*",
     "@obiter/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.1",

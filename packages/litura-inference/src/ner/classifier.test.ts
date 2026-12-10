@@ -557,4 +557,49 @@ describe('detectNer', () => {
       }),
     ])
   })
+
+  it('decodes BPE subwords with Ġ word-start prefixes to exact raw character offsets', async () => {
+    const text = 'Claimant Jonathan Ashworth attended.'
+    const tokens = ['Claim', 'ant', '\u0120Jonathan', '\u0120Ash', 'worth', '\u0120attended', '.']
+    const classifier: TokenClassifier = async () => [
+      { entity: 'B-GIVEN_NAME', score: 0.96, index: 3, word: '\u0120Jonathan', start: 0, end: 0 },
+      { entity: 'B-SURNAME', score: 0.94, index: 4, word: '\u0120Ash', start: 0, end: 0 },
+      { entity: 'B-SURNAME', score: 0.92, index: 5, word: 'worth', start: 0, end: 0 },
+    ]
+    classifier.tokenize = () => tokens
+
+    const spans = await detectNer(text, classifier)
+
+    expect(spans).toEqual([
+      expect.objectContaining({
+        label: 'GIVEN_NAME',
+        text: 'Jonathan Ashworth',
+        start: text.indexOf('Jonathan'),
+        end: text.indexOf('Ashworth') + 'Ashworth'.length,
+      }),
+    ])
+  })
+
+  it('decodes SentencePiece subwords with ▁ prefixes to exact raw character offsets', async () => {
+    const text = 'Contact Claire O\u2019Connor today.'
+    const tokens = ['\u2581Contact', '\u2581Claire', '\u2581O', '\u2019', 'Connor', '\u2581today', '.']
+    const classifier: TokenClassifier = async () => [
+      { entity: 'B-GIVEN_NAME', score: 0.95, index: 2, word: '\u2581Claire', start: 0, end: 0 },
+      { entity: 'B-SURNAME', score: 0.93, index: 3, word: '\u2581O', start: 0, end: 0 },
+      { entity: 'I-SURNAME', score: 0.91, index: 4, word: '\u2019', start: 0, end: 0 },
+      { entity: 'I-SURNAME', score: 0.92, index: 5, word: 'Connor', start: 0, end: 0 },
+    ]
+    classifier.tokenize = () => tokens
+
+    const spans = await detectNer(text, classifier)
+
+    expect(spans).toEqual([
+      expect.objectContaining({
+        label: 'GIVEN_NAME',
+        text: 'Claire O\u2019Connor',
+        start: text.indexOf('Claire'),
+        end: text.indexOf('O\u2019Connor') + 'O\u2019Connor'.length,
+      }),
+    ])
+  })
 })

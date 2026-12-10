@@ -28,8 +28,13 @@ These behavioural patches **must be re-applied on every re-vendor**:
   components. A confident given name can extend over a following surname-shaped
   word or particle sequence. An isolated name line can be suggested when the
   surname is corroborated by two different model-anchored names in the input.
+- `src/ner/classifier.ts`, `buildTokenIndexOffsets` / `mergeBioTokens`: supports
+  WordPiece (`##`), byte-level BPE (`Ġ` / `Ċ` / `ĉ`), and SentencePiece (`▁`)
+  subword tokens with case-folded offset projection and zero-gap continuation
+  merging, enabling ModernBERT / Ettin ONNX checkpoints alongside MiniLM/BERT.
 - Re-vendor check the classifier tests for overlap contributors, full name
-  offsets and false positives at titles and organisation suffixes.
+  offsets, BPE/SentencePiece subword offsets and false positives at titles and
+  organisation suffixes.
 
 ## Formatting / linting
 

@@ -28,7 +28,7 @@ export default defineConfig({
     '**/*.gen.ts',
     '**/*.gen.tsx',
     'bun.lock',
-    'packages/rampart-inference/',
+    'packages/litura-inference/',
     '.agent/**',
     '.agents/**',
     '.claude/**',
