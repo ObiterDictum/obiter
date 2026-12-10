@@ -3,6 +3,7 @@ import type { RedactionSpan, SpanCategory, SpanSuggestion } from './types'
 
 const redactByDefault = new Set<SpanCategory>([
   'person_name',
+  'organisation_name',
   'email',
   'phone',
   'address',

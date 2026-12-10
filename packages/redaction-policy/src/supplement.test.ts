@@ -270,19 +270,21 @@ describe('UK supplement — realistic mixed-PII paragraph', () => {
     expect(allText).not.toContain('[2024]')
   })
 
-  it('detects UK and international company names including Limited, hyphenated, and connector forms', () => {
+  it('detects UK and international company names including Limited, uppercase CHAMBERS/SOLICITORS, hyphenated, and connector forms with redact suggestion', () => {
     const text =
-      'Contracts were signed with Acme Holdings Limited, Rolls-Royce Holdings plc, Bank of Scotland PLC, Northgate Services Ltd., and Apex Ventures Inc.'
-    const orgs = supplementSpans(text)
-      .filter((s) => s.category === 'organisation_name')
-      .map((s) => s.text)
-    expect(orgs).toEqual([
+      'Contracts were signed with Acme Holdings Limited, Rolls-Royce Holdings plc, Bank of Scotland PLC, Northgate Services Ltd., LPC CHAMBERS, and Apex Ventures Inc.'
+    const orgs = supplementSpans(text).filter(
+      (s) => s.category === 'organisation_name',
+    )
+    expect(orgs.map((s) => s.text)).toEqual([
       'Acme Holdings Limited',
       'Rolls-Royce Holdings plc',
       'Bank of Scotland PLC',
       'Northgate Services Ltd',
+      'LPC CHAMBERS',
       'Apex Ventures Inc',
     ])
+    expect(orgs.every((s) => s.suggestion === 'redact')).toBe(true)
   })
 
   it('does not flag the postcode/email as overlapping (distinct, non-overlapping spans)', () => {
