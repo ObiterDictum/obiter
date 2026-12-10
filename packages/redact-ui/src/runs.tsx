@@ -39,7 +39,7 @@ import {
   RedactionModelPicker,
   storeRedactionModel,
 } from './model-picker'
-import type { RedactionModelId } from '@obiter/litura-inference'
+import type { RedactionModelId } from '@obiter/litura-inference/models'
 import {
   DETECTION_COVERAGE_CAVEAT,
   categoryLabel,

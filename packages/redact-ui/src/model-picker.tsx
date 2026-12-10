@@ -4,7 +4,7 @@ import {
   isWebGpuAvailable,
   REDACTION_MODEL_LIST,
   type RedactionModelId,
-} from '@obiter/litura-inference'
+} from '@obiter/litura-inference/models'
 
 const STORAGE_KEY = 'obiter:redaction-model'
 
