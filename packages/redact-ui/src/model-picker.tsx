@@ -12,7 +12,7 @@ export function readStoredRedactionModel(): RedactionModelId {
   if (typeof window === 'undefined') return DEFAULT_REDACTION_MODEL_ID
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw === 'litura-17m' || raw === 'litura-32m' || raw === 'rampart') {
+    if (raw === 'litura-17m' || raw === 'litura-32m') {
       return raw
     }
   } catch {
@@ -76,7 +76,7 @@ export function RedactionModelPicker({
       <div
         role="radiogroup"
         aria-labelledby="redaction-model-picker-label"
-        className="grid gap-2 @pane-wide:grid-cols-3"
+        className="grid gap-2 @pane-wide:grid-cols-2"
       >
         {REDACTION_MODEL_LIST.map((model) => {
           const selected = model.id === value

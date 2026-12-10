@@ -4,7 +4,6 @@ import {
   isWebGpuAvailable,
   LITURA_17M_MODEL_ID,
   LITURA_32M_MODEL_ID,
-  RAMPART_MODEL_ID,
   REDACTION_MODEL_LIST,
   REDACTION_MODELS,
   resolveOnDeviceNerConfig,
@@ -16,7 +15,6 @@ describe('on-device redaction model catalog', () => {
     expect(REDACTION_MODEL_LIST.map((m) => m.id)).toEqual([
       'litura-17m',
       'litura-32m',
-      'rampart',
     ])
 
     const webgpu = await resolveOnDeviceNerConfig({ webGpuAvailable: true })
@@ -30,7 +28,7 @@ describe('on-device redaction model catalog', () => {
     expect(wasm.dtype).toBe('q8')
   })
 
-  it('resolves Litura 32M and legacy Rampart with model-appropriate dtypes', async () => {
+  it('resolves Litura 32M with model-appropriate dtypes', async () => {
     const litura32Gpu = await resolveOnDeviceNerConfig({
       modelId: 'litura-32m',
       device: 'webgpu',
@@ -44,13 +42,6 @@ describe('on-device redaction model catalog', () => {
       device: 'cpu',
     })
     expect(litura32Cpu.dtype).toBe('q8')
-
-    const rampart = await resolveOnDeviceNerConfig({
-      modelId: 'rampart',
-      device: 'wasm',
-    })
-    expect(rampart.model).toBe(RAMPART_MODEL_ID)
-    expect(rampart.dtype).toBe('q4')
   })
 
   it('detects WebGPU availability safely across adapter states', async () => {

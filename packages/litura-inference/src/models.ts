@@ -2,7 +2,7 @@ export type RampartDtype = 'q4' | 'q8' | 'fp16' | 'fp32'
 
 export type NerDevice = 'wasm' | 'webgpu' | 'cpu'
 
-export type RedactionModelId = 'litura-17m' | 'litura-32m' | 'rampart'
+export type RedactionModelId = 'litura-17m' | 'litura-32m'
 
 export interface RedactionModelSpec {
   readonly id: RedactionModelId
@@ -24,9 +24,6 @@ export const LITURA_17M_MODEL_REVISION =
 export const LITURA_32M_MODEL_ID = 'Obiter/litura-32m'
 export const LITURA_32M_MODEL_REVISION =
   'f031980f052428fd55443d5206a6879fca8c5a6c'
-
-export const RAMPART_MODEL_ID = 'qarlus/rampart'
-export const RAMPART_MODEL_REVISION = 'c3221c5cd838eb69a249ab40f8b442483865f233'
 
 export const DEFAULT_REDACTION_MODEL_ID: RedactionModelId = 'litura-17m'
 
@@ -59,24 +56,11 @@ export const REDACTION_MODELS: Readonly<
     fp16SizeMb: 61.5,
     defaultMinScore: 0.4,
   },
-  rampart: {
-    id: 'rampart',
-    label: 'Rampart (Legacy)',
-    description: '14.0 MB quantized legacy fallback model.',
-    repoId: RAMPART_MODEL_ID,
-    revision: RAMPART_MODEL_REVISION,
-    webgpuDtype: 'q4',
-    cpuDtype: 'q4',
-    q8SizeMb: 14.0,
-    fp16SizeMb: 14.0,
-    defaultMinScore: 0.4,
-  },
 }
 
 export const REDACTION_MODEL_LIST: readonly RedactionModelSpec[] = [
   REDACTION_MODELS['litura-17m'],
   REDACTION_MODELS['litura-32m'],
-  REDACTION_MODELS.rampart,
 ]
 
 interface NavigatorWithGpu {
