@@ -8,7 +8,7 @@ import {
   reconcileRampartSpans,
   supplementSpans,
 } from './index'
-import type { RampartSpanInput } from './rampart-map'
+import type { RampartSpanInput } from './litura-map'
 import type { RedactionSpan } from './types'
 
 function mapNormalized(text: string, spans: RampartSpanInput[]) {
