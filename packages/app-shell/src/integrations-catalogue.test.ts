@@ -79,9 +79,11 @@ describe('integrations catalogue', () => {
     }
   })
 
-  it('keeps every public catalogue integration planned', () => {
+  it('marks Discord available and keeps every other catalogue integration planned', () => {
     for (const integration of INTEGRATIONS) {
-      expect(integration.status).toBe('planned')
+      expect(integration.status).toBe(
+        integration.id === 'discord' ? 'available' : 'planned',
+      )
     }
   })
 
@@ -103,7 +105,7 @@ describe('integrations catalogue', () => {
           statusOf,
         }),
       ),
-    ).toEqual([])
+    ).toEqual(['discord'])
     expect(
       filterIntegrations(INTEGRATIONS, {
         filter: 'all',
@@ -114,7 +116,7 @@ describe('integrations catalogue', () => {
     expect(
       ids(
         filterIntegrations(INTEGRATIONS, {
-          filter: 'planned',
+          filter: 'available',
           query: 'discord',
           statusOf,
         }),
@@ -126,8 +128,8 @@ describe('integrations catalogue', () => {
     expect(integrationCounts(INTEGRATIONS, statusOf)).toEqual({
       all: 24,
       connected: 1,
-      available: 0,
-      planned: 23,
+      available: 1,
+      planned: 22,
       checking: 0,
     })
     expect(INTEGRATION_FILTERS.map((filter) => filter.id)).toEqual([

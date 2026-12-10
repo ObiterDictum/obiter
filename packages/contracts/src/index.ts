@@ -523,3 +523,4 @@ export {
 export * from './error-reports'
 
 export * from './agent-connections'
+export * from './discord-integration'
