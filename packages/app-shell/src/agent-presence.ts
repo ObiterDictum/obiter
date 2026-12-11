@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   agentPresence,
+  agentRunDraftTextDeltaSchema,
+  agentRunProgressMessageSchema,
   agentSessionRunSchema,
   agentSessionTraceEventSchema,
   type AgentSessionRun,
@@ -20,12 +22,53 @@ const presenceStreamMessageSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('run'), run: agentSessionRunSchema }).strict(),
+  agentRunDraftTextDeltaSchema,
+  agentRunProgressMessageSchema,
 ])
+
+export interface RunLiveProgress {
+  readonly stage: string
+  readonly detail?: string
+}
+
+export function formatRunProgressLabel(
+  progress: RunLiveProgress | null,
+  status: AgentSessionRun['status'],
+): string {
+  if (status === 'queued') return 'Waiting to start…'
+  if (!progress) return 'Researching your question…'
+  if (progress.stage === 'tool_batch') {
+    const detail = progress.detail ?? ''
+    if (detail.includes('lookup_doctrine') || detail.includes('query_law_map'))
+      return 'Checking legal ontology and doctrines…'
+    if (
+      detail.includes('search_corpus') ||
+      detail.includes('search_legislation')
+    )
+      return 'Searching UK legal authorities…'
+    if (
+      detail.includes('get_paragraph') ||
+      detail.includes('read_authority') ||
+      detail.includes('read_legislation')
+    )
+      return 'Reading judgment passages…'
+    return 'Gathering legal authorities…'
+  }
+  if (progress.stage === 'submission') return 'Verifying citations and claims…'
+  if (progress.stage === 'model_call') return 'Drafting legal analysis…'
+  return 'Researching your question…'
+}
+
+interface StreamCallbacks {
+  readonly onEvent: (event: AgentSessionTraceEvent) => void
+  readonly onDraftDelta: (text: string) => void
+  readonly onProgress: (progress: RunLiveProgress) => void
+}
 
 async function readLatestEvents(
   runId: string,
   signal: AbortSignal,
-  onEvent: (event: AgentSessionTraceEvent) => void,
+  callbacks: StreamCallbacks,
 ) {
   const response = await apiFetchEventStream(
     `/api/agent-runs/${encodeURIComponent(runId)}/events`,
@@ -43,25 +86,61 @@ async function readLatestEvents(
       const parsed = presenceStreamMessageSchema.safeParse(JSON.parse(data))
       if (!parsed.success)
         throw new Error('The agent run stream sent an unrecognised message.')
-      if (parsed.data.type === 'event') onEvent(parsed.data.event)
+      if (parsed.data.type === 'event') callbacks.onEvent(parsed.data.event)
+      else if (parsed.data.type === 'draft_text_delta')
+        callbacks.onDraftDelta(parsed.data.text)
+      else if (parsed.data.type === 'progress')
+        callbacks.onProgress({
+          stage: parsed.data.stage,
+          ...(parsed.data.detail !== undefined
+            ? { detail: parsed.data.detail }
+            : {}),
+        })
     }
   }
 }
 
-export function useRunPresence(run: AgentSessionRun | undefined, live = true) {
-  const [latest, setLatest] = useState<{
-    runId: string
-    event: AgentSessionTraceEvent
-  } | null>(null)
+interface LiveStreamState {
+  readonly runId: string
+  readonly event: AgentSessionTraceEvent | null
+  readonly draftText: string
+  readonly progress: RunLiveProgress | null
+}
+
+export function useRunLiveStream(
+  run: AgentSessionRun | undefined,
+  live = true,
+) {
+  const [state, setState] = useState<LiveStreamState | null>(null)
   const runId = run?.id
   const streaming =
     live && (run?.status === 'queued' || run?.status === 'running')
   useEffect(() => {
     if (!runId || !streaming) return
     const controller = new AbortController()
-    readLatestEvents(runId, controller.signal, (event) =>
-      setLatest({ runId, event }),
-    ).catch((error: unknown) => {
+    readLatestEvents(runId, controller.signal, {
+      onEvent: (event) =>
+        setState((prev) => ({
+          runId,
+          event,
+          draftText: prev?.runId === runId ? prev.draftText : '',
+          progress: prev?.runId === runId ? prev.progress : null,
+        })),
+      onDraftDelta: (text) =>
+        setState((prev) => ({
+          runId,
+          event: prev?.runId === runId ? prev.event : null,
+          draftText: (prev?.runId === runId ? prev.draftText : '') + text,
+          progress: prev?.runId === runId ? prev.progress : null,
+        })),
+      onProgress: (progress) =>
+        setState((prev) => ({
+          runId,
+          event: prev?.runId === runId ? prev.event : null,
+          draftText: prev?.runId === runId ? prev.draftText : '',
+          progress,
+        })),
+    }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       console.warn('agent_run_stream_closed', {
         runId,
@@ -70,10 +149,17 @@ export function useRunPresence(run: AgentSessionRun | undefined, live = true) {
     })
     return () => controller.abort()
   }, [runId, streaming])
-  return agentPresence(
-    run,
-    latest && latest.runId === runId ? latest.event : null,
-  )
+
+  const active = state && state.runId === runId ? state : null
+  return {
+    presence: agentPresence(run, active?.event ?? null),
+    draftText: streaming ? (active?.draftText ?? '') : '',
+    progress: streaming ? (active?.progress ?? null) : null,
+  }
+}
+
+export function useRunPresence(run: AgentSessionRun | undefined, live = true) {
+  return useRunLiveStream(run, live).presence
 }
 
 export function useSessionPresence(sessionId: string | undefined) {

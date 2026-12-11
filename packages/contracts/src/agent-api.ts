@@ -50,9 +50,34 @@ export const agentRunListResponseSchema = z
   .strict()
 export type AgentRunListResponse = z.infer<typeof agentRunListResponseSchema>
 
+export const agentRunDraftTextDeltaSchema = z
+  .object({
+    type: z.literal('draft_text_delta'),
+    unverified: z.literal(true),
+    text: z.string(),
+  })
+  .strict()
+export type AgentRunDraftTextDelta = z.infer<
+  typeof agentRunDraftTextDeltaSchema
+>
+
+export const agentRunProgressMessageSchema = z
+  .object({
+    type: z.literal('progress'),
+    unverified: z.literal(true),
+    stage: z.string().min(1),
+    detail: z.string().optional(),
+  })
+  .strict()
+export type AgentRunProgressMessage = z.infer<
+  typeof agentRunProgressMessageSchema
+>
+
 export const agentRunStreamMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('event'), event: agentTraceEventSchema }).strict(),
   z.object({ type: z.literal('run'), run: agentRunSchema }).strict(),
+  agentRunDraftTextDeltaSchema,
+  agentRunProgressMessageSchema,
 ])
 export type AgentRunStreamMessage = z.infer<typeof agentRunStreamMessageSchema>
 
