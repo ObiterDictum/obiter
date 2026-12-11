@@ -285,6 +285,31 @@ describe('select all and platform modifiers', () => {
     expect(selectedText('p3')).toBe('Charlie')
   })
 
+  it('paints offscreen pages in the middle of a whole document selection', () => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    try {
+      const paragraphs = Array.from({ length: 8 }, (_, i) => ({
+        ...paragraph(`p${i}`, `Page ${i}`),
+        preservedXmlFragments: i ? ['<w:pageBreakBefore/>'] : [],
+      }))
+      mount(multiParagraphModel(paragraphs))
+      expect(document.querySelector('[data-paragraph-id="p5"]')).toBeNull()
+      clickParagraph('p0')
+      fireEvent.keyDown(bodyField(), { key: 'a', ctrlKey: true })
+      expect(selectedText('p5')).toBe('Page 5')
+      expect(selectedText('p7')).toBe('Page 7')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('treats Meta+A as select all as well', () => {
     mount()
     clickParagraph('p1')
