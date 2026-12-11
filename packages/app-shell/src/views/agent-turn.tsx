@@ -136,6 +136,7 @@ export function AgentTurn({
               </p>
               {draftText.length > 0 ? (
                 <div className="whitespace-pre-wrap rounded-lg border border-line bg-fill/40 px-3 py-2 text-body text-muted">
+                  <p className="text-caption font-medium">Unverified draft</p>
                   {draftText}
                 </div>
               ) : null}

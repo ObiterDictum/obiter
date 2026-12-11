@@ -181,9 +181,21 @@ beforeEach(() => {
           })
         }
         if (url.includes('/events')) {
-          return new Response(new ReadableStream({ start() {} }), {
-            headers: { 'Content-Type': 'text/event-stream' },
-          })
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                if (activeSession)
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      'data: {"type":"draft_text_delta","unverified":true,"text":"Preview only"}\n\n',
+                    ),
+                  )
+              },
+            }),
+            {
+              headers: { 'Content-Type': 'text/event-stream' },
+            },
+          )
         }
         const run = runs.find((item) =>
           url.endsWith(`/api/agent-runs/${item.id}`),
@@ -351,7 +363,8 @@ it('shares a single live connection between the matter header and conversation',
   activeSession = true
   runs = []
   renderTab()
-  await screen.findByText('Researching your question…')
+  await screen.findByText('Unverified draft')
+  expect(screen.getByText('Preview only')).toBeTruthy()
   expect(
     requests.filter((request) => request.url.includes('/events')),
   ).toHaveLength(1)
