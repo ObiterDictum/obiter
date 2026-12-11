@@ -124,8 +124,8 @@ export function AgentTurn({
           ) : run.status === 'waiting_for_approval' ? (
             <PendingApprovalNotice approval={run.pendingApproval} />
           ) : (
-            <div aria-live="polite" className="flex flex-col gap-2">
-              <p className="text-meta text-muted">
+            <div className="flex flex-col gap-2">
+              <p aria-live="polite" className="text-meta text-muted">
                 <span
                   aria-hidden
                   className="mr-2 inline-block motion-safe:animate-pulse"
