@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import {
+  useQuery,
+  experimental_streamedQuery as streamedQuery,
+} from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   agentPresence,
@@ -12,7 +14,7 @@ import {
 } from '@obiter/contracts'
 import { apiFetchEventStream } from './api'
 import { parseEventStreamData } from './agent-runs'
-import { sessionQueryOptions } from './agent-sessions'
+import { sessionQueryOptions, sessionKeys } from './agent-sessions'
 
 const presenceStreamMessageSchema = z.discriminatedUnion('type', [
   z
@@ -59,17 +61,7 @@ export function formatRunProgressLabel(
   return 'Researching your question…'
 }
 
-interface StreamCallbacks {
-  readonly onEvent: (event: AgentSessionTraceEvent) => void
-  readonly onDraftDelta: (text: string) => void
-  readonly onProgress: (progress: RunLiveProgress) => void
-}
-
-async function readLatestEvents(
-  runId: string,
-  signal: AbortSignal,
-  callbacks: StreamCallbacks,
-) {
+async function* readLatestEvents(runId: string, signal: AbortSignal) {
   const response = await apiFetchEventStream(
     `/api/agent-runs/${encodeURIComponent(runId)}/events`,
     { signal },
@@ -86,22 +78,12 @@ async function readLatestEvents(
       const parsed = presenceStreamMessageSchema.safeParse(JSON.parse(data))
       if (!parsed.success)
         throw new Error('The agent run stream sent an unrecognised message.')
-      if (parsed.data.type === 'event') callbacks.onEvent(parsed.data.event)
-      else if (parsed.data.type === 'draft_text_delta')
-        callbacks.onDraftDelta(parsed.data.text)
-      else if (parsed.data.type === 'progress')
-        callbacks.onProgress({
-          stage: parsed.data.stage,
-          ...(parsed.data.detail !== undefined
-            ? { detail: parsed.data.detail }
-            : {}),
-        })
+      yield parsed.data
     }
   }
 }
 
 interface LiveStreamState {
-  readonly runId: string
   readonly event: AgentSessionTraceEvent | null
   readonly draftText: string
   readonly progress: RunLiveProgress | null
@@ -111,46 +93,52 @@ export function useRunLiveStream(
   run: AgentSessionRun | undefined,
   live = true,
 ) {
-  const [state, setState] = useState<LiveStreamState | null>(null)
-  const runId = run?.id
   const streaming =
     live && (run?.status === 'queued' || run?.status === 'running')
-  useEffect(() => {
-    if (!runId || !streaming) return
-    const controller = new AbortController()
-    readLatestEvents(runId, controller.signal, {
-      onEvent: (event) =>
-        setState((prev) => ({
-          runId,
-          event,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onDraftDelta: (text) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: (prev?.runId === runId ? prev.draftText : '') + text,
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onProgress: (progress) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress,
-        })),
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
-      console.warn('agent_run_stream_closed', {
-        runId,
-        reason: error instanceof Error ? error.message : 'unknown',
-      })
-    })
-    return () => controller.abort()
-  }, [runId, streaming])
-
-  const active = state && state.runId === runId ? state : null
+  const { data: active } = useQuery({
+    queryKey: sessionKeys.stream(streaming ? run.id : ''),
+    enabled: streaming,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    queryFn: streamedQuery<
+      z.infer<typeof presenceStreamMessageSchema>,
+      LiveStreamState
+    >({
+      initialValue: { event: null, draftText: '', progress: null },
+      streamFn: async function* ({ client, signal }) {
+        if (!run) return
+        try {
+          yield* readLatestEvents(run.id, signal)
+        } finally {
+          if (!signal.aborted)
+            void client.invalidateQueries({
+              queryKey: sessionKeys.detail(run.sessionId),
+            })
+        }
+      },
+      reducer: (prev, message) => {
+        switch (message.type) {
+          case 'event':
+            return { ...prev, event: message.event }
+          case 'draft_text_delta':
+            return { ...prev, draftText: prev.draftText + message.text }
+          case 'progress':
+            return {
+              ...prev,
+              progress: {
+                stage: message.stage,
+                ...(message.detail === undefined
+                  ? {}
+                  : { detail: message.detail }),
+              },
+            }
+          case 'run':
+            return prev
+        }
+      },
+    }),
+  })
   return {
     presence: agentPresence(run, active?.event ?? null),
     draftText: streaming ? (active?.draftText ?? '') : '',

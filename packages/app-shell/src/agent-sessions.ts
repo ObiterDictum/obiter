@@ -9,6 +9,7 @@ import type {
 import { apiFetch } from './api'
 
 export const sessionKeys = {
+  stream: (id: string) => ['agent-session-stream', id] as const,
   lists: ['agent-sessions', 'list'],
   detail: (id: string) => ['agent-sessions', 'detail', id],
 }
@@ -30,8 +31,7 @@ export function sessionQueryOptions(id: string) {
       apiFetch<AgentSessionDetailResponse>(
         `/api/agent-sessions/${encodeURIComponent(id)}`,
       ),
-    refetchInterval: (query) =>
-      query.state.data?.session.activeRunId ? 2000 : false,
+
     retry: false,
   })
 }
