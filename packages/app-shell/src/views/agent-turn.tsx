@@ -1,6 +1,6 @@
 import { AgentPresence } from '@obiter/ui/agent-presence'
 import type { AgentSessionRun } from '@obiter/contracts'
-import { useRunPresence } from '../agent-presence'
+import { formatRunProgressLabel, useRunLiveStream } from '../agent-presence'
 import { AnswerActions } from './agent-answer-actions'
 import { ClaimList, claimNumbers, runClaims } from './agent-claims'
 import { AgentDiagram } from './agent-diagram'
@@ -94,7 +94,8 @@ export function AgentTurn({
   run: AgentSessionRun
   live?: boolean
 }) {
-  const presence = useRunPresence(run, live)
+  const { presence, draftText, progress } = useRunLiveStream(run, live)
+  const progressLabel = formatRunProgressLabel(progress, run.status)
   return (
     <article className="flex flex-col gap-5 py-4">
       <p className="ml-auto max-w-[80%] whitespace-pre-wrap break-words rounded-xl bg-fill px-4 py-3 text-body text-ink">
@@ -123,17 +124,22 @@ export function AgentTurn({
           ) : run.status === 'waiting_for_approval' ? (
             <PendingApprovalNotice approval={run.pendingApproval} />
           ) : (
-            <p aria-live="polite" className="text-meta text-muted">
-              <span
-                aria-hidden
-                className="mr-2 inline-block motion-safe:animate-pulse"
-              >
-                •••
-              </span>
-              {run.status === 'queued'
-                ? 'Waiting to start…'
-                : 'Researching your question…'}
-            </p>
+            <div aria-live="polite" className="flex flex-col gap-2">
+              <p className="text-meta text-muted">
+                <span
+                  aria-hidden
+                  className="mr-2 inline-block motion-safe:animate-pulse"
+                >
+                  •••
+                </span>
+                {progressLabel}
+              </p>
+              {draftText.length > 0 ? (
+                <div className="whitespace-pre-wrap rounded-lg border border-line bg-fill/40 px-3 py-2 text-body text-muted">
+                  {draftText}
+                </div>
+              ) : null}
+            </div>
           )}
         </div>
       </div>

@@ -82,6 +82,9 @@ export function applyAgentStreamMessage(
   message: AgentRunStreamMessage,
 ): AgentRunDetailResponse {
   if (message.type === 'run') return { ...previous, run: message.run }
+  if (message.type === 'draft_text_delta' || message.type === 'progress') {
+    return previous
+  }
   const lastSeq = previous.events.at(-1)?.seq ?? 0
   if (message.event.seq <= lastSeq) return previous
   return { ...previous, events: [...previous.events, message.event] }
