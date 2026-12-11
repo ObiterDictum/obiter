@@ -242,88 +242,38 @@ it('shows a planned integration with read-only access copy for members', async (
   ).toBeTruthy()
 })
 
-it('opens Discord as available and saves bot configuration for owners', async () => {
-  const savedBodies: Array<Record<string, unknown>> = []
+it('opens Discord with the shared Add to Discord link once enabled by staff', async () => {
   globalThis.fetch = Object.assign(
-    async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      if (init?.method === 'PUT') {
-        savedBodies.push(
-          JSON.parse(String(init.body)) as Record<string, unknown>,
-        )
-        return new Response(
-          JSON.stringify({
-            integration: {
-              enabled: true,
-              botName: 'Goff',
-              primaryCommand: 'goff',
-              applicationId: '123456789012345678',
-              hasBotToken: true,
-              teamGuildIds: ['987654321098765432'],
-              studentGuildIds: [],
-              allowDirectMessages: false,
-              autoCreateThread: true,
-              activityEnabled: true,
-              activityFallbackUrl: 'https://app.useobiter.com/maps',
-              botUsername: 'Goff',
-              updatedAt: '2026-12-11T00:00:00.000Z',
-            },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        )
-      }
-      return new Response(
+    async () =>
+      new Response(
         JSON.stringify({
-          error: {
-            code: 'not_found',
-            message: 'Not found',
-            requestId: 'req_1',
+          discord: {
+            available: true,
+            botName: 'Goff',
+            primaryCommand: 'goff',
+            inviteUrl:
+              'https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=326417591296&scope=bot+applications.commands',
+            activityEnabled: true,
+            enrolledServerCount: 2,
           },
         }),
-        { status: 404 },
-      )
-    },
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
     { preconnect: () => {} },
   )
 
   renderIntegrations()
-  fireEvent.click(await screen.findByRole('link', { name: 'Connect Discord' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Open Discord' }))
 
   expect(
-    await screen.findByRole('heading', { name: 'Bot setup', level: 3 }),
-  ).toBeTruthy()
-
-  fireEvent.change(screen.getByLabelText('Bot display name'), {
-    target: { value: 'Goff' },
-  })
-  fireEvent.change(screen.getByLabelText('Primary slash command'), {
-    target: { value: 'goff' },
-  })
-  fireEvent.change(screen.getByLabelText('Discord Application ID'), {
-    target: { value: '123456789012345678' },
-  })
-  fireEvent.change(screen.getByLabelText('Discord Bot Token'), {
-    target: { value: 'discord-bot-secret-token' },
-  })
-  fireEvent.change(screen.getByLabelText('Team server IDs'), {
-    target: { value: '987654321098765432' },
-  })
-  fireEvent.change(
-    screen.getByLabelText('Browser fallback URL for ontology maps'),
-    { target: { value: 'https://app.useobiter.com/maps' } },
-  )
-  fireEvent.click(screen.getByRole('switch', { name: 'Enable Discord bot' }))
-  fireEvent.click(
-    screen.getByRole('switch', {
-      name: 'Launch ontology maps as a Discord Activity',
+    await screen.findByRole('heading', {
+      name: 'Add Goff to Discord',
+      level: 3,
     }),
-  )
-
-  expect(
-    screen.getByRole('link', { name: 'Invite bot to server' }),
   ).toBeTruthy()
-
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-  expect(await screen.findByText('Discord settings saved.')).toBeTruthy()
-  expect(savedBodies[0]?.botName).toBe('Goff')
-  expect(savedBodies[0]?.activityEnabled).toBe(true)
+  expect(screen.getByRole('link', { name: 'Add to Discord' })).toBeTruthy()
+  expect(screen.getByText('/goff, /research, /map')).toBeTruthy()
+  expect(
+    screen.getByText('Interactive Discord Activity + browser link'),
+  ).toBeTruthy()
 })

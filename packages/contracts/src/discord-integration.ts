@@ -90,6 +90,27 @@ export type DiscordIntegrationCheckResponse = z.infer<
   typeof discordIntegrationCheckResponseSchema
 >
 
+export const discordBotPublicStatusSchema = z
+  .object({
+    available: z.boolean(),
+    botName: z.string().trim().min(1).max(32),
+    primaryCommand: discordCommandNameSchema,
+    inviteUrl: secureHttpsUrlSchema.nullable(),
+    activityEnabled: z.boolean(),
+    enrolledServerCount: z.number().int().nonnegative(),
+  })
+  .strict()
+export type DiscordBotPublicStatus = z.infer<
+  typeof discordBotPublicStatusSchema
+>
+
+export const discordBotPublicStatusResponseSchema = z
+  .object({ discord: discordBotPublicStatusSchema })
+  .strict()
+export type DiscordBotPublicStatusResponse = z.infer<
+  typeof discordBotPublicStatusResponseSchema
+>
+
 const DISCORD_BOT_PERMISSIONS = '326417591296'
 
 export function buildDiscordInviteUrl(applicationId: string): string {

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Skeleton } from '@obiter/ui'
 import { ArrowLeft } from '@obiter/ui/icons'
-import type { DiscordIntegration } from '@obiter/contracts'
+import type { DiscordBotPublicStatus } from '@obiter/contracts'
 import type { Integration, IntegrationStatus } from '../integrations-catalogue'
 import { DiscordIntegrationSetup } from './discord-integration-setup'
 import { IntegrationAccess } from './integration-access'
@@ -13,13 +13,13 @@ export function IntegrationDetail({
   status,
   organisationName,
   canManage,
-  discordConfig = null,
+  discordStatus = null,
 }: {
   integration: Integration
   status: IntegrationStatus
   organisationName: string
   canManage: boolean
-  discordConfig?: DiscordIntegration | null
+  discordStatus?: DiscordBotPublicStatus | null
 }) {
   const live = status === 'connected' || status === 'available'
   const planned = status === 'planned'
@@ -49,10 +49,7 @@ export function IntegrationDetail({
             {integration.description}
           </p>
           {integration.id === 'discord' ? (
-            <DiscordIntegrationSetup
-              config={discordConfig}
-              canManage={canManage}
-            />
+            <DiscordIntegrationSetup status={discordStatus} />
           ) : null}
           <IntegrationCapabilities
             integration={integration}
