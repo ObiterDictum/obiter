@@ -177,7 +177,7 @@ export function storyBlocks(story: DocumentStoryWire): StoryBlock[] {
       ? bindMarginTable(table, story.paragraphs, story.kind)
       : table,
   )
-  const used = new Set<string>()
+  const available = new Set(story.paragraphs.map((paragraph) => paragraph.id))
   const placed = new Set<DisplayTable>()
   const blocks: StoryBlock[] = []
 
@@ -185,38 +185,32 @@ export function storyBlocks(story: DocumentStoryWire): StoryBlock[] {
     for (const table of tables) {
       blocks.push({ type: 'table', table })
       placed.add(table)
-      for (const id of table.paragraphIds) used.add(id)
+      for (const id of table.paragraphIds) available.delete(id)
       if (story.kind === 'footer') {
         for (const paragraph of story.paragraphs) {
-          if (used.has(paragraph.id)) continue
+          if (!available.has(paragraph.id)) continue
           if (paragraphPlainText(paragraph).trim()) continue
           const fill = paragraph.runs
             .flatMap((run) => run.preservedXmlFragments)
             .some((xml) => drawingShapeFill(xml))
-          if (fill) used.add(paragraph.id)
+          if (fill) available.delete(paragraph.id)
         }
       }
     }
   }
 
   for (const paragraph of story.paragraphs) {
-    if (used.has(paragraph.id)) continue
-    const table = tables.find((item) => {
-      if (placed.has(item)) return false
-      return bindTableParagraphs(
-        item,
-        story.paragraphs,
-        used,
-      ).paragraphIds.includes(paragraph.id)
-    })
-    if (table) {
-      const bound = bindTableParagraphs(table, story.paragraphs, used)
+    if (!available.has(paragraph.id)) continue
+    for (const table of tables) {
+      if (placed.has(table)) continue
+      const bound = bindTableParagraphs(table, story.paragraphs, available)
+      if (!bound.paragraphIds.includes(paragraph.id)) continue
       blocks.push({ type: 'table', table: bound })
       placed.add(table)
-      for (const id of bound.paragraphIds) used.add(id)
-      continue
+      for (const id of bound.paragraphIds) available.delete(id)
+      break
     }
-    used.add(paragraph.id)
+    if (!available.delete(paragraph.id)) continue
     blocks.push({ type: 'paragraph', paragraph })
   }
 
@@ -268,22 +262,11 @@ export function storyTableCellIds(
 function bindTableParagraphs(
   table: DisplayTable,
   paragraphs: DocumentParagraphWire[],
-  used: Set<string>,
+  available: ReadonlySet<string>,
 ): DisplayTable {
-  const available = new Set(
-    paragraphs
-      .filter((paragraph) => !used.has(paragraph.id))
-      .map((paragraph) => paragraph.id),
-  )
-  if (
-    table.paragraphIds.length > 0 &&
-    table.paragraphIds.every((id) => available.has(id))
-  ) {
-    return table
-  }
   if (table.paragraphIds.some((id) => available.has(id))) return table
 
-  const unused = paragraphs.filter((paragraph) => !used.has(paragraph.id))
+  const unused = paragraphs.filter((paragraph) => available.has(paragraph.id))
   let index = textMatchedStart(table, unused)
   const rows = table.rows.map((row) => ({
     ...row,
