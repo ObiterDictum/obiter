@@ -66,6 +66,18 @@ export function createDirectBatchClassifier(
       const seqLen = logits.dims[1] ?? 0
       const numLabels = logits.dims[2] ?? 0
       if (
+        logits.dims.length !== 3 ||
+        !Number.isSafeInteger(seqLen) ||
+        seqLen < 1 ||
+        !Number.isSafeInteger(numLabels) ||
+        Object.keys(id2label).length !== numLabels ||
+        [inputs.input_ids, inputs.attention_mask].some(
+          (t) =>
+            t.dims.length !== 2 ||
+            t.dims[0] !== batchSize ||
+            t.dims[1] !== seqLen ||
+            t.data.length !== batchSize * seqLen,
+        ) ||
         batchSize !== texts.length ||
         seqLen !== inputs.input_ids.dims[1] ||
         numLabels < 1 ||
@@ -78,11 +90,16 @@ export function createDirectBatchClassifier(
       const out: RawEntity[][] = []
       for (let b = 0; b < batchSize; b += 1) {
         const entities: RawEntity[] = []
+        let seen = false
         for (let s = 0; s < seqLen; s += 1) {
           const flatIdx = b * seqLen + s
           if (Number(attn[flatIdx]) === 0) continue
+          if (Number(attn[flatIdx]) !== 1)
+            throw new Error('Invalid attention mask')
           const tokenId = Number(inputIds[flatIdx])
           if (specialIds.has(tokenId)) continue
+          if (!vocab[tokenId]) throw new Error('Invalid token id')
+          seen = true
           const base = flatIdx * numLabels
           let maxVal = -Infinity
           let maxIdx = 0
@@ -111,6 +128,8 @@ export function createDirectBatchClassifier(
             end: 0,
           })
         }
+        if (!seen && texts[b].trim())
+          throw new Error('Missing classification tokens')
         out.push(entities)
       }
       return out

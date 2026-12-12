@@ -1,12 +1,12 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { createDirectBatchClassifier } from './batch'
 
-function fixture(data: number[], dims = [1, 1, 2]) {
+function fixture(data: number[], dims = [1, 1, 2], attention = [1]) {
   const dispose = mock(() => {})
   const tokenizer = Object.assign(
     () => ({
       input_ids: { dims: [1, 1], data: [0], dispose },
-      attention_mask: { dims: [1, 1], data: [1], dispose },
+      attention_mask: { dims: [1, 1], data: attention, dispose },
     }),
     { model: { vocab: ['Example'] } },
   )
@@ -38,5 +38,12 @@ describe('direct token classification', () => {
   it('rejects a non-finite score even when the other label predicts no entity', async () => {
     const { classify } = fixture([1, NaN])
     await expect(classify(['Example'])).rejects.toThrow('Invalid')
+  })
+  it('rejects missing or invalid attention rather than accepting an all-padding negative', async () => {
+    for (const attention of [[], [0], [2]]) {
+      const { classify, dispose } = fixture([1, 0], undefined, attention)
+      await expect(classify(['Example'])).rejects.toThrow()
+      expect(dispose).toHaveBeenCalledTimes(3)
+    }
   })
 })

@@ -160,3 +160,41 @@ export function supplementSpans(text: string): RedactionSpan[] {
     (left, right) => left.start - right.start || left.end - right.end,
   )
 }
+
+const standalonePostcode = new RegExp(`^${postcode}$`, 'u')
+export function isUkPostcode(value: string) {
+  return standalonePostcode.test(value)
+}
+
+const labelledIdentifiers = [
+  {
+    category: 'government_id',
+    regex:
+      /(?<=\b(?:NHS|CHI|UTR)(?:[ \t]+(?:no\.?|number))?[ \t:]{1,6})\d(?:[ \t-]?\d){9}(?!\d)/giu,
+  },
+  {
+    category: 'passport',
+    regex:
+      /(?<=\bpassport(?:[ \t]+(?:no\.?|number))?[ \t:]{1,6})\d{9}(?!\d)/giu,
+  },
+  {
+    category: 'drivers_license',
+    regex:
+      /(?<=\bdriving[ \t]+licen[cs]e(?:[ \t]+(?:no\.?|number))?[ \t:]{1,6})[A-Z9]{5}\d{6}[A-Z9]{2}[A-Z0-9]{3}\b/giu,
+  },
+] as const
+
+export function labelledUkIdentifiers(text: string): RedactionSpan[] {
+  return labelledIdentifiers.flatMap(({ category, regex }) =>
+    Array.from(text.matchAll(regex), ({ index: start, 0: value }) => ({
+      id: `span_uk_${category}_${start}`,
+      start,
+      end: start + value.length,
+      text: value,
+      category,
+      source: 'uk_supplement' as const,
+      confidence: 'medium' as const,
+      suggestion: suggestedAction(category),
+    })),
+  )
+}

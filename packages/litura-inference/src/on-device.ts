@@ -1,4 +1,8 @@
-import { detectHeuristics } from './heuristics'
+import {
+  detectText,
+  type DetectionOptions,
+  type DetectionResult,
+} from './engine'
 import {
   type NerDevice,
   type RampartDtype,
@@ -6,16 +10,12 @@ import {
   type ResolvedOnDeviceNerConfig,
   resolveOnDeviceNerConfig,
 } from './models'
-import {
-  detectNer,
-  loadNerClassifier,
-  type TokenClassifier,
-} from './ner/classifier'
-import { mergeSpans } from './policy'
-import { premask, projectMaskedSpan } from './premask'
+import { loadNerClassifier, type TokenClassifier } from './ner/classifier'
 import type { Span } from './types'
 
-export interface OnDeviceDetectOptions {
+export interface OnDeviceDetectOptions extends Partial<
+  Omit<DetectionOptions, 'runtime'>
+> {
   readonly modelId?: RedactionModelId
   readonly device?: NerDevice | 'auto'
   readonly dtype?: RampartDtype
@@ -26,6 +26,8 @@ export interface OnDeviceDetectResult {
   readonly spans: readonly Span[]
   readonly runtime: ResolvedOnDeviceNerConfig
 }
+
+type CompleteResult = Extract<DetectionResult, { status: 'complete' }>
 
 const classifierCache = new Map<string, Promise<TokenClassifier>>()
 
@@ -55,21 +57,15 @@ async function getCachedClassifier(
 export async function detectPiiOnDevice(
   text: string,
   options: OnDeviceDetectOptions = {},
-): Promise<OnDeviceDetectResult> {
+): Promise<CompleteResult> {
   const runtime = await resolveOnDeviceNerConfig(options)
-  const classifier = await getCachedClassifier(runtime)
-  const heuristicSpans = detectHeuristics(text)
-  const masked = premask(text, heuristicSpans)
-  const maskedNerSpans = await detectNer(
-    masked.masked,
-    classifier,
-    runtime.minScore,
-  )
-  const projectedNerSpans: Span[] = []
-  for (const span of maskedNerSpans) {
-    const projected = projectMaskedSpan(span, text, masked)
-    if (projected) projectedNerSpans.push(projected)
-  }
-  const spans = mergeSpans([...heuristicSpans, ...projectedNerSpans])
-  return { spans, runtime }
+  const result = await detectText(text, {
+    runtime,
+    load: options.load ?? getCachedClassifier,
+    signal: options.signal,
+    progress: options.progress,
+  })
+  if (result.status !== 'complete')
+    throw new Error(`Detection ${result.status}: ${result.failure}`)
+  return result
 }
