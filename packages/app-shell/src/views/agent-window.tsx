@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ApiError } from '../api'
-import { sessionQueryOptions, sessionKeys } from '../agent-sessions'
+import { sessionQueryOptions } from '../agent-sessions'
+import { isRunStreamConnected } from '../agent-presence'
 import { usePersonalStore } from '../personal-store/device-store'
 import {
   deviceSessionQueryOptions,
@@ -74,8 +75,7 @@ export function AgentConversation({
     refetchInterval: (query) => {
       const active = query.state.data?.session.activeRunId
       if (!active) return false
-      const stream = client.getQueryState(sessionKeys.stream(active))
-      return stream?.fetchStatus === 'fetching' ? 15000 : 2000
+      return isRunStreamConnected(active) ? 15000 : 2000
     },
   })
   const store = usePersonalStore().data ?? null

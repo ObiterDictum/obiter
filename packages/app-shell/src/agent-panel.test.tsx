@@ -23,6 +23,7 @@ import type {
   AgentRunDetailResponse,
 } from '@obiter/contracts'
 import { AgentTab } from './agent-panel'
+import { isRunStreamConnected } from './agent-presence'
 const baseRun = {
   id: 'arun_1',
   organisationId: 'org_1',
@@ -365,7 +366,10 @@ it('shares a single live connection between the matter header and conversation',
   renderTab()
   await screen.findByText('Unverified draft')
   expect(screen.getByText('Preview only')).toBeTruthy()
+  expect(isRunStreamConnected(running.id)).toBe(true)
   expect(
     requests.filter((request) => request.url.includes('/events')),
   ).toHaveLength(1)
+  cleanup()
+  expect(isRunStreamConnected(running.id)).toBe(false)
 })

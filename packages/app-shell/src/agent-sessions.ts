@@ -9,7 +9,6 @@ import type {
 import { apiFetch } from './api'
 
 export const sessionKeys = {
-  stream: (id: string) => ['agent-session-stream', id] as const,
   lists: ['agent-sessions', 'list'],
   detail: (id: string) => ['agent-sessions', 'detail', id],
 }
