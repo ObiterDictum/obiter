@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ApiError } from '../api'
 import { sessionQueryOptions } from '../agent-sessions'
+import { isRunStreamConnected } from '../agent-presence'
 import { usePersonalStore } from '../personal-store/device-store'
 import {
   deviceSessionQueryOptions,
@@ -67,11 +68,16 @@ export function AgentConversation({
   matterId: string | null
   onSent: (id: string) => void
 }) {
+  const client = useQueryClient()
   const detail = useQuery({
     ...sessionQueryOptions(sessionId ?? ''),
     enabled: Boolean(sessionId),
+    refetchInterval: (query) => {
+      const active = query.state.data?.session.activeRunId
+      if (!active) return false
+      return isRunStreamConnected(active) ? 15000 : 2000
+    },
   })
-  const client = useQueryClient()
   const store = usePersonalStore().data ?? null
   const device = useQuery(deviceSessionQueryOptions(store, sessionId ?? ''))
   const bottom = useRef<HTMLDivElement>(null)

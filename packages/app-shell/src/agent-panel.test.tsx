@@ -23,6 +23,7 @@ import type {
   AgentRunDetailResponse,
 } from '@obiter/contracts'
 import { AgentTab } from './agent-panel'
+import { isRunStreamConnected } from './agent-presence'
 const baseRun = {
   id: 'arun_1',
   organisationId: 'org_1',
@@ -104,6 +105,7 @@ const running: AgentRun = {
   status: 'running',
   stopReason: null,
 }
+let activeSession = false
 let runs: AgentRun[] = []
 let models: AgentModelsResponse['models'] = []
 const requests: Array<{ url: string; method: string }> = []
@@ -155,6 +157,19 @@ beforeEach(() => {
             defaultThinking: 'off',
             ...(models.length === 0 ? { reason: 'not_configured' } : {}),
           })
+        if (activeSession && url.includes('/api/agent-sessions')) {
+          const session = {
+            id: 'session1',
+            activeRunId: running.id,
+            matterId: 'mtr_1',
+            updatedAt: running.createdAt,
+          }
+          return json(
+            url.endsWith('/session1')
+              ? { session, runs: [{ ...running, sessionId: session.id }] }
+              : { sessions: [session] },
+          )
+        }
         if (url.includes('/api/agent-sessions')) return json({ sessions: [] })
         if (url.endsWith('/api/matters/mtr_1/agent-runs')) return json({ runs })
         if (url.endsWith('/cancel')) {
@@ -167,9 +182,21 @@ beforeEach(() => {
           })
         }
         if (url.includes('/events')) {
-          return new Response(new ReadableStream({ start() {} }), {
-            headers: { 'Content-Type': 'text/event-stream' },
-          })
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                if (activeSession)
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      'data: {"type":"draft_text_delta","unverified":true,"text":"Preview only"}\n\n',
+                    ),
+                  )
+              },
+            }),
+            {
+              headers: { 'Content-Type': 'text/event-stream' },
+            },
+          )
         }
         const run = runs.find((item) =>
           url.endsWith(`/api/agent-runs/${item.id}`),
@@ -207,6 +234,7 @@ afterEach(() => {
   cleanup()
   mock.restore()
   models = []
+  activeSession = false
 })
 
 function renderTab(path = '/matters/mtr_1') {
@@ -330,4 +358,18 @@ it('offers a Heilbron question without law starter prompts in an empty panel', a
   expect(screen.queryByText('What are the elements of negligence?')).toBeNull()
   expect(screen.queryByText(/No runs on this matter yet/)).toBeNull()
   expect(screen.getAllByRole('img', { name: 'Heilbron, idle' })).toHaveLength(2)
+})
+
+it('shares a single live connection between the matter header and conversation', async () => {
+  activeSession = true
+  runs = []
+  renderTab()
+  await screen.findByText('Unverified draft')
+  expect(screen.getByText('Preview only')).toBeTruthy()
+  expect(isRunStreamConnected(running.id)).toBe(true)
+  expect(
+    requests.filter((request) => request.url.includes('/events')),
+  ).toHaveLength(1)
+  cleanup()
+  expect(isRunStreamConnected(running.id)).toBe(false)
 })
