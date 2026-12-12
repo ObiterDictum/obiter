@@ -63,6 +63,7 @@ export async function detectPiiOnDevice(
     runtime,
     load: options.load ?? getCachedClassifier,
     signal: options.signal,
+    chunkTokens: options.chunkTokens,
     progress: options.progress,
   })
   if (result.status !== 'complete')

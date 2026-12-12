@@ -240,3 +240,32 @@ describe('UK review engine', () => {
     ])
   })
 })
+
+it('carries title references across Unicode-safe document windows at source offsets', async () => {
+  const text =
+    'x'.repeat(199999) +
+    '📄 AB123456. ' +
+    'y'.repeat(5000) +
+    ' title number ab123456'
+  const result = await detectPiiOnDevice(text, {
+    device: 'cpu',
+    load: async () =>
+      Object.assign(
+        async (value: string) => {
+          if (/\p{Cs}/u.test(value)) throw Error()
+          return []
+        },
+        { countTokens: () => 1 },
+      ),
+  })
+  expect(
+    result.reviewSpans.map(({ category, start, text }) => [
+      category,
+      start,
+      text,
+    ]),
+  ).toEqual([
+    ['government_id', text.indexOf('AB123456'), 'AB123456'],
+    ['government_id', text.indexOf('ab123456'), 'ab123456'],
+  ])
+})
