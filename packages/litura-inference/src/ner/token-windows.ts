@@ -7,10 +7,16 @@ interface CharWindow {
 
 export function planTokenWindows(
   raw: string,
-  countTokens: TokenCounter,
+  counter: TokenCounter,
   budget: number,
   overlap: number,
 ): CharWindow[] {
+  function countTokens(value: string) {
+    const n = counter(value)
+    if (!Number.isSafeInteger(n) || n < 0)
+      throw new Error('Invalid token count')
+    return n
+  }
   if (raw.length === 0) return []
   if (raw.length <= budget * 6 && countTokens(raw) <= budget) {
     return [{ start: 0, end: raw.length }]
@@ -89,11 +95,12 @@ function toSegments(
     }
     let from = start
     while (from < end) {
-      const probe = Math.min(end, from + budget * 6)
+      const probe = boundary(raw, Math.min(end, from + budget * 6))
       const cut =
         countTokens(raw.slice(from, probe)) <= budget
           ? probe
           : fitCharsToBudget(raw, from, probe, budget, countTokens)
+      if (cut <= from) throw new Error('Cannot fit code point')
       const size = countTokens(raw.slice(from, cut))
       if (size > budget)
         throw new Error('Cannot fit input within the token budget')
@@ -122,21 +129,22 @@ function overlapStart(
   countTokens: TokenCounter,
 ): number {
   if (countTokens(raw.slice(from, cut)) < overlap) {
-    return Math.min(cut, from + 1)
+    return nextPoint(raw, from)
   }
   let lo = from
   let hi = cut
   let best = from
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
-    if (countTokens(raw.slice(mid, cut)) >= overlap) {
-      best = mid
+    const at = boundary(raw, mid)
+    if (countTokens(raw.slice(at, cut)) >= overlap) {
+      best = at
       lo = mid + 1
     } else {
       hi = mid - 1
     }
   }
-  return best === from ? Math.min(cut, from + 1) : best
+  return best === from ? nextPoint(raw, from) : best
 }
 
 function* wordSpans(raw: string): Generator<[number, number]> {
@@ -160,15 +168,26 @@ function fitCharsToBudget(
 ): number {
   let lo = from + 1
   let hi = end
-  let best = from + 1
+  let best = from
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
-    if (countTokens(raw.slice(from, mid)) <= budget) {
-      best = mid
+    const at = boundary(raw, mid)
+    if (countTokens(raw.slice(from, at)) <= budget) {
+      best = at
       lo = mid + 1
     } else {
       hi = mid - 1
     }
   }
   return best
+}
+
+function boundary(raw: string, index: number) {
+  return /[\uDC00-\uDFFF]/u.test(raw[index] ?? '') &&
+    /[\uD800-\uDBFF]/u.test(raw[index - 1] ?? '')
+    ? index - 1
+    : index
+}
+function nextPoint(raw: string, from: number) {
+  return from + ((raw.codePointAt(from) ?? 0) > 0xffff ? 2 : 1)
 }

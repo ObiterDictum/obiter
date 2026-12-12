@@ -32,3 +32,10 @@ export {
   type TokenClassifier,
 } from './ner/classifier'
 export type { Span } from './types'
+export {
+  detectText,
+  DETECTION_POLICY,
+  type DetectionEvidence,
+  type DetectionOptions,
+  type DetectionResult,
+} from './engine'
