@@ -3,6 +3,7 @@ import {
   buildTokenIndexOffsets,
   mergeBioTokens,
 } from './projection'
+import { byteOffsets } from './byte-offsets'
 import { planTokenWindows } from './token-windows'
 import {
   createDirectBatchClassifier,
@@ -11,6 +12,7 @@ import {
 } from './batch'
 import type { PiiLabel, Span } from '../types'
 import {
+  REDACTION_MODEL_LIST,
   type NerDevice,
   type RampartDtype,
   type RedactionModelId,
@@ -30,6 +32,7 @@ export interface TokenClassifier {
     opts?: Record<string, unknown>,
   ) => Promise<RawEntity[][]>
   countTokens?: TokenCounter
+  byteLevelNfc?: boolean
   tokenize?: (text: string) => readonly string[]
 }
 
@@ -116,6 +119,9 @@ export async function loadNerClassifier(
   const typedPipeline =
     classifier as unknown as DirectTokenClassificationPipeline
   const adapter: TokenClassifier = (text, opts) => typedPipeline(text, opts)
+  adapter.byteLevelNfc = REDACTION_MODEL_LIST.some(
+    (spec) => spec.repoId === model && spec.revision === revision,
+  )
   const directBatch = createDirectBatchClassifier(typedPipeline)
   adapter.classifyBatch = directBatch
     ? (texts) => directBatch(texts)
@@ -316,7 +322,9 @@ function finishNerWindow(
   const indexOffsets =
     classifier.tokenize === undefined
       ? undefined
-      : buildTokenIndexOffsets(folded, classifier.tokenize(inferText))
+      : classifier.byteLevelNfc
+        ? byteOffsets(inferText, classifier.tokenize(inferText))
+        : buildTokenIndexOffsets(folded, classifier.tokenize(inferText))
   const candidates: Span[] = []
   for (const entity of mergeBioTokens(entities, folded, indexOffsets, strict)) {
     const label = GROUP_TO_LABEL[entity.group.toUpperCase()]
