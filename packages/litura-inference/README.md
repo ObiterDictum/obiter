@@ -42,7 +42,7 @@ This package is **excluded from the repo-wide Prettier, oxlint, and ESLint passe
 
 ## Independent text review
 
-`detectText(text, { runtime, load, signal, progress })` runs policy `uk-review-v1`.
+`detectText(text, { runtime, load, signal, progress })` runs policy `uk-review-v2`.
 Resolve a pinned configuration with `resolveOnDeviceNerConfig` and inject a loader
 returning a `TokenClassifier` with `countTokens`. Supply a local session to avoid
 network access. An adapter must honour the stated model, revision and precision,
@@ -68,4 +68,17 @@ must be retried or reviewed manually. Completion does not certify safe disclosur
 `detectPiiOnDevice` caches its default loader and rejects incomplete runs. Its
 `spans` remain classifier-compatible candidates (including standalone postcodes),
 not a lossless policy representation. Consume `reviewSpans` for UK suggestions.
-No hosted workflow or historic run is switched by this helper.
+Existing reviews retain their recorded detector version.
+
+Both adapters use `detectDocument`. It awaits document-window progress, calls
+the injected inference function on premasked text and merges overlapping
+200,000-unit windows at source offsets. Coverage then completes token edges,
+propagates exact case-insensitive matches across windows, resolves title
+references and reapplies court exclusions. Coverage additions inherit the
+seed's review disposition. Candidate evidence precedes these additions.
+
+An inference or projection failure calls `onDegraded`. Returning from this
+callback retains deterministic suggestions for that window and marks the
+whole result degraded. Throwing stops the run. Cancellation, progress errors
+and policy errors propagate. Callers must check the degraded flag even when
+the review list is empty.

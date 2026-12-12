@@ -35,7 +35,15 @@ export type { Span } from './types'
 export {
   detectText,
   DETECTION_POLICY,
-  type DetectionEvidence,
   type DetectionOptions,
   type DetectionResult,
 } from './engine'
+export {
+  detectDocument,
+  type DocumentOptions,
+  type DetectionEvidence,
+} from './document'
+export {
+  planDetectionWindows,
+  DETECTION_WINDOW_CHARS,
+} from './redaction-detection-windows'

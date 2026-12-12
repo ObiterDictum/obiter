@@ -1,33 +1,22 @@
-import {
-  mergeSpans as mergeReview,
-  normalizePersonDetections,
-  reconcileRampartSpans,
-  supplementSpans,
-  labelledUkIdentifiers,
-  suppressCourtContextSpans,
-  type RedactionSpan,
-  isUkPostcode,
-} from '@obiter/redaction-policy'
-import { detectHeuristics } from './heuristics'
-import { repeatedNames } from './mentions'
+import type { RedactionSpan } from '@obiter/redaction-policy'
+import { detectDocument, type DetectionEvidence } from './document'
 import { REDACTION_MODELS, type ResolvedOnDeviceNerConfig } from './models'
 import {
   detectNer,
   type TokenClassifier,
   type InferenceControl,
 } from './ner/classifier'
-import { mergeSpans } from './policy'
-import { premask, projectMaskedSpan } from './premask'
 import type { Span } from './types'
 
 export interface DetectionOptions extends InferenceControl {
+  readonly chunkTokens?: number
   readonly runtime: ResolvedOnDeviceNerConfig
   readonly load: (
     runtime: ResolvedOnDeviceNerConfig,
   ) => Promise<TokenClassifier>
 }
 
-export const DETECTION_POLICY = 'uk-review-v1'
+export const DETECTION_POLICY = 'uk-review-v2'
 
 interface Audit {
   readonly policy: typeof DETECTION_POLICY
@@ -57,57 +46,6 @@ export type DetectionResult = Audit &
         failure: 'inference' | 'projection' | 'policy' | 'cancelled'
       }
   )
-export interface DetectionEvidence {
-  start: number
-  end: number
-  origin: 'heuristic' | 'ner' | 'uk_supplement' | 'repeat'
-  score: number | null
-}
-
-function review(
-  text: string,
-  contributors: Span[],
-  supplement: RedactionSpan[],
-) {
-  const mapped = reconcileRampartSpans(text, contributors)
-  const result = suppressCourtContextSpans(
-    text,
-    mergeReview(mapped, supplement),
-  )
-  for (const span of result) {
-    if (
-      span.text !== text.slice(span.start, span.end) ||
-      !span.text ||
-      /\p{Cs}/u.test(span.text)
-    )
-      throw new Error('Invalid review span')
-  }
-  return result
-}
-
-function compatibilitySpans(
-  text: string,
-  contributors: Span[],
-  supplement: RedactionSpan[],
-) {
-  const additions: Span[] = []
-  for (const { start, end, category, text: value } of supplement) {
-    if (category === 'address' && isUkPostcode(value))
-      additions.push({
-        start,
-        end,
-        text: value,
-        label: 'ZIP_CODE',
-        score: 1,
-        source: 'heuristic',
-      })
-  }
-  return mergeSpans([...contributors, ...additions]).map((span) => ({
-    ...span,
-    text: text.slice(span.start, span.end),
-  }))
-}
-
 export async function detectText(
   text: string,
   options: DetectionOptions,
@@ -131,89 +69,71 @@ export async function detectText(
     return { ...audit, status: 'unsupported', failure: 'runtime' }
   if (/\p{Cs}/u.test(text))
     return { ...audit, status: 'unsupported', failure: 'input' }
-  let stage: 'policy' | 'inference' | 'projection' = 'policy'
+
+  let failure: 'inference' | 'projection' | 'policy' = 'policy'
   try {
     signal?.throwIfAborted()
-    const deterministic = detectHeuristics(text)
-    const supplement = [
-      ...supplementSpans(text),
-      ...labelledUkIdentifiers(text),
-    ]
-    const masked = premask(text, deterministic)
-    let classifier: TokenClassifier
-    try {
-      classifier = await options.load(runtime)
-    } catch {
-      signal?.throwIfAborted()
+    const classifier = await Promise.resolve()
+      .then(() => options.load(runtime))
+      .catch(() => undefined)
+    signal?.throwIfAborted()
+    if (
+      classifier !== undefined &&
+      (typeof classifier !== 'function' ||
+        typeof classifier.countTokens !== 'function')
+    )
+      return { ...audit, status: 'unsupported', failure: 'token_counter' }
+    const result = await detectDocument(text, {
+      signal,
+      async infer(masked) {
+        if (!classifier) throw new Error('Model unavailable')
+        const prior = coverage.completed
+        const ner = await detectNer(
+          masked,
+          classifier,
+          runtime.minScore,
+          options.chunkTokens,
+          {
+            signal,
+            progress(completed, planned) {
+              coverage.completed = prior + completed
+              coverage.planned = prior + planned
+              options.progress?.(coverage.completed, coverage.planned)
+            },
+          },
+        )
+        if (
+          coverage.completed !== coverage.planned ||
+          coverage.completed === prior
+        )
+          throw new Error('Incomplete detection')
+        return ner
+      },
+      onDegraded(stage) {
+        if (!classifier) return
+        failure = stage
+        throw new Error('Detection failed')
+      },
+    })
+    if (!classifier)
       return {
         ...audit,
         status: 'degraded',
         failure: 'model_unavailable',
-        partialReview: review(text, deterministic, supplement),
+        partialReview: result.reviewSpans,
       }
-    }
-    signal?.throwIfAborted()
-    if (
-      typeof classifier !== 'function' ||
-      typeof classifier.countTokens !== 'function'
-    )
-      return { ...audit, status: 'unsupported', failure: 'token_counter' }
-    stage = 'inference'
-    const ner = await detectNer(
-      masked.masked,
-      classifier,
-      runtime.minScore,
-      undefined,
-      {
-        signal,
-        progress(completed, planned) {
-          coverage.planned = planned
-          coverage.completed = completed
-          options.progress?.(completed, planned)
-        },
-      },
-    )
-    if (
-      coverage.completed !== coverage.planned ||
-      (text.length && !coverage.planned)
-    )
-      throw new Error('Incomplete detection')
-    stage = 'projection'
-    const projected = ner.map((span) => {
-      const raw = projectMaskedSpan(span, text, masked)
-      if (!raw || /\p{Cs}/u.test(raw.text))
-        throw new Error('Invalid projection')
-      return raw
-    })
-    stage = 'policy'
-    const normalized = normalizePersonDetections(text, projected)
-    const repeated = repeatedNames(text, normalized)
-    const contributors = [...deterministic, ...normalized, ...repeated]
-    const reviewSpans = review(text, contributors, supplement)
-    const evidence: DetectionEvidence[] = [...deterministic, ...normalized].map(
-      ({ start, end, source, score }) => ({
-        start,
-        end,
-        origin: source,
-        score,
-      }),
-    )
-    for (const { start, end, score } of repeated)
-      evidence.push({ start, end, origin: 'repeat', score })
-    for (const { start, end } of supplement)
-      evidence.push({ start, end, origin: 'uk_supplement', score: null })
     return {
       ...audit,
       status: 'complete',
-      reviewSpans,
-      evidence,
-      spans: compatibilitySpans(text, contributors, supplement),
+      reviewSpans: result.reviewSpans,
+      evidence: result.evidence,
+      spans: result.spans,
     }
   } catch {
     return {
       ...audit,
       status: 'failed',
-      failure: signal?.aborted ? 'cancelled' : stage,
+      failure: signal?.aborted ? 'cancelled' : failure,
     }
   }
 }
