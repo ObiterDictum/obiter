@@ -89,11 +89,7 @@ export function buildTokenIndexOffsets(
     const at = isWordPieceContinuation
       ? cursor
       : folded.text.indexOf(piece, cursor)
-    if (
-      piece.length === 0 ||
-      at < 0 ||
-      at + piece.length > folded.text.length
-    ) {
+    if (piece.length === 0 || at < 0 || !folded.text.startsWith(piece, at)) {
       offsets.push([0, 0])
       continue
     }
@@ -136,6 +132,7 @@ export function mergeBioTokens(
     }
   }
 
+  let previousIndex = 0
   for (const entity of entities) {
     if (
       entity.entity_group !== undefined &&
@@ -162,7 +159,16 @@ export function mergeBioTokens(
     const indexed = offsetFromTokenIndex(indexOffsets, entity.index)
     let start: number
     let end: number
-    if (strict && indexed === null) throw new Error('Missing token offset')
+    if (strict) {
+      if (
+        !indexed ||
+        entity.index === undefined ||
+        entity.index <= previousIndex ||
+        !Number.isSafeInteger(entity.index)
+      )
+        throw new Error('Invalid token order or offset')
+      previousIndex = entity.index
+    }
     if (indexed !== null) {
       ;[start, end] = indexed
     } else {

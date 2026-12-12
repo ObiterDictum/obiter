@@ -153,15 +153,18 @@ export async function detectNer(
   if (!Number.isFinite(minScore) || minScore < 0 || minScore > 1)
     throw new RangeError('Invalid score threshold')
   const prepared = prepareForNer(raw)
+  const counter = classifier.countTokens
+  function checkedCount(value: string) {
+    if (!counter) throw new Error('Missing token counter')
+    const count = counter(value)
+    if (control && count === 0 && value.trim())
+      throw new Error('Missing input tokens')
+    return count
+  }
   const windows =
     classifier.countTokens === undefined
       ? [{ start: 0, end: raw.length }]
-      : planTokenWindows(
-          prepared,
-          classifier.countTokens,
-          chunkTokens,
-          NER_TOKEN_OVERLAP,
-        )
+      : planTokenWindows(prepared, checkedCount, chunkTokens, NER_TOKEN_OVERLAP)
 
   let completed = 0
   function advance(count: number) {

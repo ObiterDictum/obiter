@@ -11,6 +11,8 @@ import {
   resolveOnDeviceNerConfig,
 } from './models'
 import { loadNerClassifier, type TokenClassifier } from './ner/classifier'
+import type { Span } from './types'
+
 export interface OnDeviceDetectOptions extends Partial<
   Omit<DetectionOptions, 'runtime'>
 > {
@@ -20,10 +22,12 @@ export interface OnDeviceDetectOptions extends Partial<
   readonly minScore?: number
 }
 
-export type OnDeviceDetectResult = Extract<
-  DetectionResult,
-  { status: 'complete' }
->
+export interface OnDeviceDetectResult {
+  readonly spans: readonly Span[]
+  readonly runtime: ResolvedOnDeviceNerConfig
+}
+
+type CompleteResult = Extract<DetectionResult, { status: 'complete' }>
 
 const classifierCache = new Map<string, Promise<TokenClassifier>>()
 
@@ -53,7 +57,7 @@ async function getCachedClassifier(
 export async function detectPiiOnDevice(
   text: string,
   options: OnDeviceDetectOptions = {},
-): Promise<OnDeviceDetectResult> {
+): Promise<CompleteResult> {
   const runtime = await resolveOnDeviceNerConfig(options)
   const result = await detectText(text, {
     runtime,

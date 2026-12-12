@@ -193,4 +193,50 @@ describe('UK review engine', () => {
       coverage: { planned: 0, completed: 0 },
     })
   })
+  it('completes a later clipped mention at the same start without replacing prior evidence', async () => {
+    const text = `${name} | ${name}`
+    const r = await detectPiiOnDevice(text, {
+      load: async () =>
+        counted(async () => [
+          entity(name),
+          { ...entity('Zoë', name.length + 3), score: 0.65 },
+        ]),
+    })
+    expect(r.reviewSpans.map((s) => s.text)).toEqual([name, name])
+    expect(r.evidence.filter((s) => s.origin === 'repeat')).toHaveLength(1)
+  })
+  it('fails closed on zero token counts and misaligned subwords', async () => {
+    const c = counted(async () => [
+      {
+        word: '##x',
+        entity: 'B-SURNAME',
+        index: 2,
+        start: 0,
+        end: 0,
+        score: 0.95,
+      },
+    ])
+    c.tokenize = () => ['a', '##x']
+    const load = async () => c
+    expect((await detectText('abc', { runtime, load })).status).toBe('failed')
+    c.countTokens = () => 0
+    expect((await detectText('abc', { runtime, load })).status).toBe('failed')
+  })
+  it('keeps indexed combining marks in the original slice after a supplementary character', async () => {
+    const c = counted(async () => [
+      {
+        word: 'zoe',
+        entity: 'B-GIVEN_NAME',
+        index: 1,
+        start: 0,
+        end: 0,
+        score: 0.95,
+      },
+    ])
+    c.tokenize = () => ['zoe']
+    const r = await detectPiiOnDevice('📄 Zoe\u0301', { load: async () => c })
+    expect(r.reviewSpans).toMatchObject([
+      { start: 3, end: 7, text: 'Zoe\u0301' },
+    ])
+  })
 })

@@ -40,7 +40,6 @@ These behavioural patches **must be re-applied on every re-vendor**:
 
 This package is **excluded from the repo-wide Prettier, oxlint, and ESLint passes** (see the root `.prettierignore`, `.oxlintrc.json`, and `eslint.config.mjs`). The vendored source is kept byte-faithful to upstream (except the recorded divergences above) so that future re-vendors produce clean, reviewable diffs against the original tarball — reformatting or repo-policy lint fixes would erase that correspondence for no behavioural gain. The package still typechecks and runs its own tests via its workspace scripts.
 
-
 ## Independent text review
 
 `detectText(text, { runtime, load, signal, progress })` runs policy `uk-review-v1`.

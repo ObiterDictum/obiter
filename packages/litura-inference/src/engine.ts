@@ -118,6 +118,7 @@ export async function detectText(
   const audit: Audit = { policy: DETECTION_POLICY, runtime, coverage }
   const spec = REDACTION_MODELS[runtime.modelId]
   if (
+    !Object.hasOwn(REDACTION_MODELS, runtime.modelId) ||
     !spec ||
     spec.repoId !== runtime.model ||
     spec.revision !== runtime.revision ||
@@ -152,7 +153,10 @@ export async function detectText(
       }
     }
     signal?.throwIfAborted()
-    if (typeof classifier.countTokens !== 'function')
+    if (
+      typeof classifier !== 'function' ||
+      typeof classifier.countTokens !== 'function'
+    )
       return { ...audit, status: 'unsupported', failure: 'token_counter' }
     stage = 'inference'
     const ner = await detectNer(
