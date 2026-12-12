@@ -89,6 +89,10 @@ describe('RedactionRunsView', () => {
   it('leads with the upload and keeps pasted text as an alternative', () => {
     render(<RedactionRunsView onOpenRun={vi.fn()} />)
 
+    expect(
+      screen.getByText(/Hosted detection sends your file or pasted text/u),
+    ).toBeTruthy()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
     const upload = screen.getByLabelText('Upload a document to redact')
     expect(upload).toHaveProperty('accept', expect.stringContaining('.docx'))
     expect(upload).toHaveProperty('accept', expect.stringContaining('.txt'))

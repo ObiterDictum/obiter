@@ -94,7 +94,7 @@ Obiter has no seed script. To get an organisation, user, matters, and documents 
 
 ### Redaction model
 
-Redaction detection runs a local ONNX model that is downloaded from Hugging Face on first use and cached in `~/.cache/obiter/rampart-models` (`%LOCALAPPDATA%\Obiter\rampart-models` on Windows). The API fetches it at startup and logs whether it is ready; `bun run prefetch:rampart` in a `backend` checkout does the same without booting the API, which is worth running after a clone or an install on a slow connection.
+The web and desktop redaction workflows send files and pasted text to the API. The server runs a configured ONNX model (Litura 17M by default) that is downloaded from Hugging Face on first use and cached in `~/.cache/obiter/rampart-models` (`%LOCALAPPDATA%\Obiter\rampart-models` on Windows). The API fetches it at startup and logs whether it is ready; `bun run prefetch:rampart` in a `backend` checkout does the same without booting the API, which is worth running after a clone or an install on a slow connection.
 
 Without the model, redaction still runs but only with the deterministic heuristics, and the review UI marks those runs as limited detection. If you see that, check the API startup log for the load failure.
 

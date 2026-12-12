@@ -70,6 +70,7 @@ describe('RedactionRunsRegion', () => {
 
     render(<RedactionRunsRegion documentId="doc_1" onOpenRun={vi.fn()} />)
 
+    expect(screen.getByText(/Detection runs on Obiter’s server/u)).toBeTruthy()
     expect(screen.getByText('Ready for review')).toBeTruthy()
     expect(screen.getByText('Finalised')).toBeTruthy()
     expect(screen.getAllByText('1 of 4 decided')).toHaveLength(2)

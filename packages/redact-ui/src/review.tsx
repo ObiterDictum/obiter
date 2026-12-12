@@ -17,6 +17,7 @@ import {
 import { useRedactionSource } from './source-preview-hooks'
 import { ReviewDocumentPane } from './review-document-pane'
 import type { WordCoverage } from './word-review-marks'
+import { hostedDetectorLabel } from './hosted-detector'
 import { DetectionRetryWarning } from './detection-retry-warning'
 import { DetectionFailure, zeroSpanBody } from './detection-failure'
 import { FinalizeDialog } from './finalize-dialog'
@@ -319,6 +320,8 @@ export function RedactionReviewView({
               <span>{run.matterName ?? 'Not filed in a matter'}</span>
               <span aria-hidden="true">·</span>
               <span>Redaction review</span>
+              <span aria-hidden="true">·</span>
+              <span>{hostedDetectorLabel(run)}</span>
               {run.replacementRunId ? (
                 <>
                   <span aria-hidden="true">·</span>

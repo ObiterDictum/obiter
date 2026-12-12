@@ -35,12 +35,6 @@ import {
 } from './hooks'
 import { detectionFailureMessage } from './detection-failure'
 import {
-  readStoredRedactionModel,
-  RedactionModelPicker,
-  storeRedactionModel,
-} from './model-picker'
-import type { RedactionModelId } from '@obiter/litura-inference/models'
-import {
   DETECTION_COVERAGE_CAVEAT,
   categoryLabel,
   formatDate,
@@ -226,28 +220,17 @@ export function RedactionRunsView({
   const [filename, setFilename] = useState('')
   const [text, setText] = useState('')
   const [dragging, setDragging] = useState(false)
-  const [modelId, setModelId] = useState<RedactionModelId>(
-    readStoredRedactionModel,
-  )
   const busy = create.isPending || upload.isPending
-
-  const selectModel = (next: RedactionModelId) => {
-    setModelId(next)
-    storeRedactionModel(next)
-  }
 
   const submitUpload = (file: File) => {
     if (busy) return
-    upload.mutate(
-      { file, modelId },
-      { onSuccess: ({ run }) => onOpenRun(run.id) },
-    )
+    upload.mutate(file, { onSuccess: ({ run }) => onOpenRun(run.id) })
   }
 
   const submitPaste = () => {
     if (busy || !filename.trim() || !text) return
     create.mutate(
-      { filename, text, modelId },
+      { filename, text },
       {
         onSuccess: ({ run }) => {
           setFilename('')
@@ -270,16 +253,12 @@ export function RedactionRunsView({
             <div>
               <h2 className="text-section text-ink">New redaction run</h2>
               <p className="mt-0.5 text-meta text-muted">
-                Detection starts as soon as the document is uploaded.
+                Hosted detection sends your file or pasted text to Obiter’s
+                server for processing.
               </p>
             </div>
           </div>
           <div className="flex flex-col gap-4 p-6">
-            <RedactionModelPicker
-              value={modelId}
-              onChange={selectModel}
-              disabled={busy}
-            />
             <div
               className={`flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center ${
                 dragging ? 'border-brand bg-raised' : 'border-line-strong'
@@ -404,9 +383,8 @@ export function RedactionRunsView({
                 ))}
               </div>
               <p className="mt-3 text-caption text-subtle">
-                {DETECTION_COVERAGE_CAVEAT} Scanned PDFs without a text layer
-                cannot be redacted reliably, and Obiter tells you before a run
-                starts.
+                {DETECTION_COVERAGE_CAVEAT} Detection reads text only. Check
+                every page for scans and images before sharing.
               </p>
             </div>
           </div>

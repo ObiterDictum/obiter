@@ -32,7 +32,7 @@ export const REDACTION_MODELS: Readonly<
 > = {
   'litura-17m': {
     id: 'litura-17m',
-    label: 'Litura 17M (Fast, On-Device)',
+    label: 'Litura 17M',
     description:
       '18.5 MB quantized. Fastest on-device model for browser WASM, WebGPU, and desktop CPU.',
     repoId: LITURA_17M_MODEL_ID,
@@ -45,7 +45,7 @@ export const REDACTION_MODELS: Readonly<
   },
   'litura-32m': {
     id: 'litura-32m',
-    label: 'Litura 32M (High Capacity)',
+    label: 'Litura 32M',
     description:
       '37.8 MB quantized / 61.5 MB WebGPU FP16. Highest recall on complex court judgments.',
     repoId: LITURA_32M_MODEL_ID,

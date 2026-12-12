@@ -95,6 +95,9 @@ export function RedactionRunsRegion({
               ? 'No runs yet for this document.'
               : `${String(runs.length)} ${runs.length === 1 ? 'run' : 'runs'} for this document.`}
           </p>
+          <p className="text-meta text-muted">
+            Detection runs on Obiter’s server.
+          </p>
         </div>
         <Button
           size="sm"

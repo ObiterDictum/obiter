@@ -33,6 +33,24 @@ describe('redaction review', () => {
     )
   })
 
+  it('identifies the model recorded on the hosted run', () => {
+    renderRun({
+      detectorVersion:
+        'litura-inference@1.0.0;model=Obiter/litura-32m@abc;mode=model+supplement',
+    })
+    expect(screen.getByText('Hosted detection · Litura 32M')).toBeTruthy()
+  })
+
+  it('does not present a configured model as having run after fallback', () => {
+    renderRun({
+      detectionMode: 'heuristics+supplement',
+      detectorVersion:
+        'litura-inference@1.0.0;model=Obiter/litura-17m@abc;mode=heuristics+supplement',
+    })
+    expect(screen.getByText('Hosted detection · Limited coverage')).toBeTruthy()
+    expect(screen.queryByText(/Litura/u)).toBeNull()
+  })
+
   it('retries the stored source from the failed screen', () => {
     const retry = vi.fn()
     hooks.useRetryDetection.mockReturnValue({

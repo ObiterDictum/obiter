@@ -61,7 +61,7 @@ export function DetectionFailure({
     <>
       <EmptyState
         title="Detection failed"
-        body={`${detectionFailureMessage(run)} This run found nothing, so nothing can be finalised from it.`}
+        body={`${detectionFailureMessage(run)} Nothing can be finalised from this run. Retries and new uploads are processed on Obiter’s server.`}
         icon={<Warning size={28} aria-hidden="true" />}
         action={
           onTryAnotherFile || onBack || onRetry ? (

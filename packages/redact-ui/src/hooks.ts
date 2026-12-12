@@ -49,7 +49,7 @@ export function useRedactionRuns(options?: { enabled?: boolean }) {
 export function useCreateRedactionRun() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { filename: string; text: string; modelId?: string }) =>
+    mutationFn: (input: { filename: string; text: string }) =>
       apiFetch<{ run: RedactionRun }>('/api/redaction-runs', {
         method: 'POST',
         body: JSON.stringify(input),
@@ -73,13 +73,10 @@ export function useDeleteRedactionRun() {
 export function useCreateUploadedRedactionRun() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: File | { file: File; modelId?: string }) => {
-      const file = input instanceof File ? input : input.file
-      const modelId = input instanceof File ? undefined : input.modelId
+    mutationFn: (file: File) => {
       const form = new FormData()
       form.set('file', file)
       form.set('fileType', declaredFileType(file))
-      if (modelId) form.set('modelId', modelId)
       return apiFetch<{ run: RedactionRun }>('/api/redaction-runs', {
         method: 'POST',
         body: form,
