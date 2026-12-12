@@ -111,6 +111,7 @@
       "name": "@obiter/litura-inference",
       "version": "1.0.0",
       "dependencies": {
+        "@obiter/redaction-policy": "workspace:*",
         "@huggingface/transformers": "^3.8.1",
       },
     },
