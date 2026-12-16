@@ -1,7 +1,7 @@
 import { RENDERER_LIMITS } from './limits'
 
 export const REDACTION_RENDERER_WORST_CASE_MS =
-  RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs * 2
+  RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs
 
 export const REDACTION_RENDERER_ERROR_CODES = [
   'invalid_request',
