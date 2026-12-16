@@ -99,10 +99,13 @@ describe('desktop router parity with web shared views', () => {
   })
 
   it('renders the shared document detail view, with verification inside it', () => {
-    const source = readFileSync(
-      resolve(dirname(fileURLToPath(import.meta.url)), './router.tsx'),
-      'utf8',
-    )
+    const dir = dirname(fileURLToPath(import.meta.url))
+    const source = [
+      readFileSync(resolve(dir, './router.tsx'), 'utf8'),
+      ...collectSources(resolve(dir, './routes')).map((file) =>
+        readFileSync(file, 'utf8'),
+      ),
+    ].join('\n')
     expect(source).toContain('<DocumentDetailLayoutView')
     expect(source).not.toMatch(
       /VerificationRunPanel|VerificationDock|VerificationEvidencePanel|verification-findings/,

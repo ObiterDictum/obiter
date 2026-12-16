@@ -8,7 +8,7 @@ export interface DesktopUpdater {
   allowPrerelease: boolean
   allowDowngrade: boolean
   disableWebInstaller: boolean
-  verifyUpdateCodeSignature: (
+  verifyUpdateCodeSignature?: (
     publisherNames: string[],
     path: string,
   ) => Promise<string | null>
@@ -19,6 +19,29 @@ export interface DesktopUpdater {
     listener: (info: { version: string }) => void,
   ): void
   on(event: 'error', listener: (error: Error) => void): void
+}
+
+export interface PlatformUpdaterConstructors {
+  NsisUpdater: new () => DesktopUpdater
+  MacUpdater: new () => DesktopUpdater
+  AppImageUpdater: new () => DesktopUpdater
+}
+
+export function createPlatformUpdater(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  constructors: PlatformUpdaterConstructors,
+): DesktopUpdater | null {
+  switch (platform) {
+    case 'win32':
+      return new constructors.NsisUpdater()
+    case 'darwin':
+      return new constructors.MacUpdater()
+    case 'linux':
+      return env.APPIMAGE?.trim() ? new constructors.AppImageUpdater() : null
+    default:
+      return null
+  }
 }
 
 interface UpdateTimers<TimerId> {
@@ -44,7 +67,9 @@ export function startDesktopUpdates<TimerId>({
   updater.allowPrerelease = false
   updater.allowDowngrade = false
   updater.disableWebInstaller = true
-  updater.verifyUpdateCodeSignature = async () => null
+  if ('verifyUpdateCodeSignature' in updater) {
+    updater.verifyUpdateCodeSignature = async () => null
+  }
 
   const check = () => {
     updater

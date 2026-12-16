@@ -20,7 +20,7 @@ import {
   isSafeExternalUrl,
   parseAllowedOrigin,
 } from './navigation-guard'
-import { startDesktopUpdates } from './updates'
+import { createPlatformUpdater, startDesktopUpdates } from './updates'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -160,11 +160,17 @@ app.whenReady().then(() => {
   registerRendererProtocol()
   createWindow()
 
-  if (app.isPackaged && process.platform === 'win32') {
+  if (app.isPackaged) {
     void import('electron-updater')
       .then(({ default: electronUpdater }) => {
+        const updater = createPlatformUpdater(
+          process.platform,
+          process.env,
+          electronUpdater,
+        )
+        if (!updater) return
         updates = startDesktopUpdates({
-          updater: new electronUpdater.NsisUpdater(),
+          updater,
           timers: { setInterval, clearInterval },
           onReady: (version) => {
             for (const window of BrowserWindow.getAllWindows())
