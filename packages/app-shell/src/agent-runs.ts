@@ -20,7 +20,7 @@ import {
   type UserAgentModelSettingsUpdate,
   userAgentModelSettingsSchema,
 } from '@obiter/contracts'
-import { apiFetch, apiFetchEventStream } from './api'
+import { apiFetch, apiFetchEventStream, apiFetchValidated } from './api'
 
 export const agentRunKeys = {
   all: ['agent-runs'] as const,
@@ -118,17 +118,91 @@ export function parseEventStreamData(buffer: string) {
   return { data, rest }
 }
 
+export function parseEventJson<T>(
+  data: string,
+  schema: {
+    safeParse(value: unknown): { success: true; data: T } | { success: false }
+  },
+): T {
+  let raw: unknown
+  try {
+    raw = JSON.parse(data)
+  } catch {
+    throw new Error('The agent run stream sent malformed JSON.')
+  }
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    throw new Error('The agent run stream sent an unrecognised message.')
+  }
+  return parsed.data
+}
+
 export function parseEventStreamChunk(buffer: string) {
   const chunk = parseEventStreamData(buffer)
   const messages: AgentRunStreamMessage[] = []
   for (const data of chunk.data) {
-    const parsed = agentRunStreamMessageSchema.safeParse(JSON.parse(data))
-    if (!parsed.success) {
-      throw new Error('The agent run stream sent an unrecognised message.')
-    }
-    messages.push(parsed.data)
+    messages.push(parseEventJson(data, agentRunStreamMessageSchema))
   }
   return { messages, rest: chunk.rest }
+}
+
+export const SSE_INITIAL_BACKOFF_MS = 500
+export const SSE_MAX_BACKOFF_MS = 10_000
+
+function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+export interface ReconnectStreamOptions {
+  readonly signal: AbortSignal
+  readonly connect: (
+    signal: AbortSignal,
+    onActivity: () => void,
+  ) => Promise<void>
+  readonly onAttemptEnd?: (error: Error | null) => void
+  readonly shouldReconnect?: () => boolean
+  readonly initialDelayMs?: number
+  readonly maxDelayMs?: number
+  readonly wait?: (ms: number, signal: AbortSignal) => Promise<void>
+}
+
+export async function runReconnectingStream(
+  options: ReconnectStreamOptions,
+): Promise<void> {
+  const initialDelayMs = options.initialDelayMs ?? SSE_INITIAL_BACKOFF_MS
+  const maxDelayMs = options.maxDelayMs ?? SSE_MAX_BACKOFF_MS
+  const wait = options.wait ?? waitWithAbort
+  let delayMs = initialDelayMs
+
+  while (!options.signal.aborted) {
+    let attemptError: Error | null = null
+    const onActivity = () => {
+      delayMs = initialDelayMs
+    }
+    try {
+      await options.connect(options.signal, onActivity)
+    } catch (error: unknown) {
+      if (options.signal.aborted) return
+      attemptError =
+        error instanceof Error ? error : new Error('Agent run stream closed.')
+    }
+    if (options.signal.aborted) return
+    options.onAttemptEnd?.(attemptError)
+    if (options.shouldReconnect && !options.shouldReconnect()) return
+    await wait(delayMs, options.signal)
+    delayMs = Math.min(delayMs * 2, maxDelayMs)
+  }
 }
 
 async function readRunStream(
@@ -161,31 +235,40 @@ export function useAgentRunStream(run: AgentRun | undefined) {
   useEffect(() => {
     if (!runId || !live) return
     const controller = new AbortController()
-    const after =
-      queryClient
-        .getQueryData<AgentRunDetailResponse>(agentRunKeys.detail(runId))
-        ?.events.at(-1)?.seq ?? 0
-    readRunStream(runId, after, controller.signal, (message) => {
-      queryClient.setQueryData<AgentRunDetailResponse>(
-        agentRunKeys.detail(runId),
-        (previous) =>
-          previous ? applyAgentStreamMessage(previous, message) : previous,
-      )
-      if (message.type === 'run') storeRun(queryClient, message.run)
-    })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        console.warn('agent_run_stream_closed', {
-          runId,
-          reason: error instanceof Error ? error.message : 'unknown',
+    let terminal = false
+    void runReconnectingStream({
+      signal: controller.signal,
+      connect: (signal, onActivity) => {
+        const after =
+          queryClient
+            .getQueryData<AgentRunDetailResponse>(agentRunKeys.detail(runId))
+            ?.events.at(-1)?.seq ?? 0
+        return readRunStream(runId, after, signal, (message) => {
+          onActivity()
+          queryClient.setQueryData<AgentRunDetailResponse>(
+            agentRunKeys.detail(runId),
+            (previous) =>
+              previous ? applyAgentStreamMessage(previous, message) : previous,
+          )
+          if (message.type === 'run') {
+            storeRun(queryClient, message.run)
+            if (!isAgentRunLive(message.run)) terminal = true
+          }
         })
-      })
-      .finally(() => {
-        if (controller.signal.aborted) return
+      },
+      onAttemptEnd: (error) => {
+        if (error !== null) {
+          console.warn('agent_run_stream_closed', {
+            runId,
+            reason: error instanceof Error ? error.message : 'unknown',
+          })
+        }
         void queryClient.invalidateQueries({
           queryKey: agentRunKeys.detail(runId),
         })
-      })
+      },
+      shouldReconnect: () => !terminal,
+    })
     return () => controller.abort()
   }, [runId, live, queryClient])
 }
@@ -227,10 +310,8 @@ const USER_SETTINGS_PATH = '/api/me/agent-model-settings'
 export function userAgentModelSettingsQueryOptions() {
   return queryOptions({
     queryKey: agentRunKeys.userSettings,
-    queryFn: async () =>
-      userAgentModelSettingsSchema.parse(
-        await apiFetch<unknown>(USER_SETTINGS_PATH),
-      ),
+    queryFn: () =>
+      apiFetchValidated(USER_SETTINGS_PATH, userAgentModelSettingsSchema),
   })
 }
 
@@ -241,13 +322,11 @@ export function useUserAgentModelSettings() {
 export function useUpdateUserAgentModelSettings() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: UserAgentModelSettingsUpdate) =>
-      userAgentModelSettingsSchema.parse(
-        await apiFetch<unknown>(USER_SETTINGS_PATH, {
-          method: 'PUT',
-          body: JSON.stringify(input),
-        }),
-      ),
+    mutationFn: (input: UserAgentModelSettingsUpdate) =>
+      apiFetchValidated(USER_SETTINGS_PATH, userAgentModelSettingsSchema, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
     onSuccess: (settings) => {
       queryClient.setQueryData<UserAgentModelSettings>(
         agentRunKeys.userSettings,

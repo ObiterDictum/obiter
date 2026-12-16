@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { z } from 'zod'
 import { vi } from '../../../scripts/test/vitest-compat'
-import { ApiError, apiFetch, apiFetchBlobResult } from './api'
+import {
+  ApiError,
+  apiFetch,
+  apiFetchBlobResult,
+  apiFetchValidated,
+} from './api'
 
 function mockResponse(body: unknown, status = 200): Response {
   return {
@@ -125,5 +131,29 @@ describe('apiFetch', () => {
 
     expect(result.blob).toBeInstanceOf(Blob)
     expect(result.headers.get('x-obiter-comments-skipped')).toBe('1')
+  })
+
+  it('apiFetchValidated returns parsed data when the response matches the schema', async () => {
+    const schema = z.object({ id: z.string(), count: z.number() })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockResponse({ id: 'item_1', count: 3 }),
+    )
+
+    const result = await apiFetchValidated('/api/items/item_1', schema)
+
+    expect(result).toEqual({ id: 'item_1', count: 3 })
+  })
+
+  it('apiFetchValidated fails loudly when the response violates the schema', async () => {
+    const schema = z.object({ id: z.string(), count: z.number() })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockResponse({ id: 'item_1', count: 'not-a-number' }),
+    )
+
+    await expect(
+      apiFetchValidated('/api/items/item_1', schema),
+    ).rejects.toThrow(
+      'API response for /api/items/item_1 failed schema validation:',
+    )
   })
 })

@@ -1,13 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
+import { createObiterQueryClient } from '@obiter/app-shell'
 
 export function getContext() {
   return {
-    queryClient: new QueryClient({
-      defaultOptions: {
-        queries: {
-          staleTime: 30_000,
-        },
-      },
-    }),
+    queryClient: createObiterQueryClient(),
   }
 }
