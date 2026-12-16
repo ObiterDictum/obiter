@@ -167,7 +167,7 @@ function rescueCapitalizedParticles(
 
 const NAME_WORD = String.raw`\p{Lu}(?=[\p{L}\p{M}]*\p{Ll})[\p{L}\p{M}]+(?:['’\-]\p{Lu}?[\p{Ll}\p{M}]+)*|\p{Lu}['’]\p{Lu}[\p{Ll}\p{M}]+`
 const SURNAME = String.raw`(?:(?:[Vv]an|[Vv]on|[Dd]e|[Dd]el|[Dd]er|[Dd]en|[Dd]a|[Dd]i|[Dd]u|[Ll]a|[Ll]e|[Tt]er)[ \t]+){0,3}(?:${NAME_WORD})`
-const NAME_CONTINUATION = /[\p{L}\p{M}'’\-]/u
+const NAME_CONTINUATION = /[\p{L}\p{M}'’-]/u
 const SINGLE_NAME_WORD = new RegExp(
   String.raw`^(?:${NAME_WORD})(?![\p{L}\p{M}'’\-])`,
   'u',

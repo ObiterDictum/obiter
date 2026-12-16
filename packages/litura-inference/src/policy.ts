@@ -1,4 +1,4 @@
-import { KEEP_LABELS, shouldRedact, type PiiLabel, type Span } from "./types";
+import { type Span } from "./types";
 
 export function mergeSpans(spans: readonly Span[]): Span[] {
   const sorted = [...spans].sort((a, b) => a.start - b.start || b.end - a.end);
@@ -29,10 +29,4 @@ function preferred(a: Span, b: Span): Span {
   const bLen = b.end - b.start;
   if (aLen !== bLen) return aLen > bLen ? a : b;
   return a.source === "heuristic" ? a : b;
-}
-
-function applyPolicy(spans: readonly Span[], keepLabels: ReadonlySet<PiiLabel> = KEEP_LABELS): Span[] {
-  return mergeSpans(spans)
-    .filter((s) => shouldRedact(s.label, keepLabels))
-    .sort((a, b) => b.start - a.start);
 }
