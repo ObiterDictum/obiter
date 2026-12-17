@@ -1,133 +1,40 @@
 import {
-  AccessSetupRouteView,
-  AppShellLayout,
-  ForgotPasswordRouteView,
   HomeRouteView,
-  ResetPasswordRouteView,
-  SignInRouteView,
-  SignUpRedirectView,
-  AcceptInviteRouteView,
-  ShellError,
-  ShellNotFound,
   caseLawDocumentQueryOptions,
-  prefetchLegislationPage,
   createCanonicalCasePath,
-  guardAuth,
-  matterDocumentsQueryOptions,
-  matterQueryOptions,
-  mattersListQueryOptions,
   currentUserQueryOptions,
-  prefetchDocumentRouteData,
+  guardAuth,
   prefetchHomeData,
-  prefetchInviteAcceptData,
-  prefetchVerifyData,
+  prefetchLegislationPage,
   resolveCaseDocumentIdFromSlug,
-  useMatterTabsOptional,
-  validateSettingsSearch,
   validateLegalSearchSearch,
+  validateSettingsSearch,
 } from '@obiter/app-shell'
 import type { QueryClient } from '@tanstack/react-query'
 import {
-  Outlet,
   createHashHistory,
-  createRootRouteWithContext,
   createRoute,
   createRouter,
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { Suspense, lazy, use, useEffect } from 'react'
-import { preloadable } from './route-preload'
-
-const documentDetailModule = preloadable(
-  () => import('@obiter/app-shell/views/document-detail'),
-)
-const redactionRunsRegionModule = preloadable(
-  () => import('@obiter/redact-ui/runs-region'),
-)
-
-let routeWarmupScheduled = false
-
-function warmRouteChunks() {
-  if (routeWarmupScheduled) return
-  routeWarmupScheduled = true
-  const imports = [
-    documentDetailModule,
-    redactionRunsRegionModule,
-    () => import('@obiter/app-shell/views/matter-detail'),
-    () => import('@obiter/app-shell/views/matters'),
-    () => import('../../pages/search'),
-    () => import('../../pages/verify'),
-    () => import('@obiter/app-shell/views/case-law-document'),
-    () => import('@obiter/app-shell/views/legislation-route'),
-    () => import('@obiter/redact-ui/runs'),
-    () => import('@obiter/redact-ui/review'),
-    () => import('@obiter/app-shell/views/settings'),
-  ]
-  const scheduleNext = () => {
-    const next = imports.shift()
-    if (!next) return
-    window.requestIdleCallback(
-      () => {
-        void next().then(scheduleNext, (error: unknown) => {
-          console.error('Unable to warm desktop route', error)
-          scheduleNext()
-        })
-      },
-      { timeout: 1000 },
-    )
-  }
-  scheduleNext()
-}
-
-const CaseLawDocumentView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/case-law-document'))
-    .CaseLawDocumentView,
-}))
-const LegislationRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/legislation-route'))
-    .LegislationRouteView,
-}))
-const MatterRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/matter-detail'))
-    .MatterRouteView,
-}))
-const MattersRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/matters')).MattersRouteView,
-}))
-const SettingsRouteView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/settings')).SettingsRouteView,
-}))
-const RedactionRunsView = lazy(async () => ({
-  default: (await import('@obiter/redact-ui/runs')).RedactionRunsView,
-}))
-const RedactionReviewView = lazy(async () => ({
-  default: (await import('@obiter/redact-ui/review')).RedactionReviewView,
-}))
-const DesktopSearchPage = lazy(async () => ({
-  default: (await import('../../pages/search')).DesktopSearchPage,
-}))
-const AuthorityMapExplorerView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/authority-map-explorer'))
-    .AuthorityMapExplorerView,
-}))
-const DesktopVerifyPage = lazy(async () => ({
-  default: (await import('../../pages/verify')).DesktopVerifyRoute,
-}))
-const MatterVerifyView = lazy(async () => ({
-  default: (await import('@obiter/app-shell/views/verify')).VerifyRouteView,
-}))
-
-function RouteLoading() {
-  return (
-    <p
-      className="px-12 py-14 text-meta text-muted max-compact:px-8"
-      role="status"
-    >
-      Loading…
-    </p>
-  )
-}
+import { Suspense, useEffect } from 'react'
+import { authRoutes } from './routes/auth-routes'
+import {
+  AgentWindowView,
+  AuthorityMapExplorerView,
+  CaseLawDocumentView,
+  DesktopSearchPage,
+  DesktopVerifyPage,
+  LegislationRouteView,
+  RedactionReviewView,
+  RedactionRunsView,
+  RouteLoading,
+  SettingsRouteView,
+  warmRouteChunks,
+} from './routes/lazy-views'
+import { matterRoutes } from './routes/matter-routes'
+import { rootRoute } from './routes/root-route'
 
 export const DESKTOP_SHARED_VIEW_PATHS = [
   '/',
@@ -143,6 +50,8 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/map',
   '/request-access/setup',
   '/settings',
+  '/agent',
+  '/agent/$sessionId',
   '/verify',
   '/cases/$caseId',
   '/case/$caseSlug',
@@ -155,24 +64,6 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/forgot-password',
   '/reset-password',
 ] as const
-
-interface RouterContext {
-  queryClient: QueryClient
-}
-
-const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: RootLayout,
-  notFoundComponent: ShellNotFound,
-  errorComponent: ShellError,
-})
-
-function RootLayout() {
-  return (
-    <AppShellLayout platform="desktop">
-      <Outlet />
-    </AppShellLayout>
-  )
-}
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -196,63 +87,24 @@ const workspaceRoute = createRoute({
   },
 })
 
-const mattersRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'matters',
-  loader: async ({ context, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(mattersListQueryOptions()),
-    )
-  },
-  component: DesktopMattersRoute,
-})
-
-function DesktopMattersRoute() {
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <MattersRouteView platform="desktop" />
-    </Suspense>
-  )
-}
-
-const matterDetailRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'matters/$matterId',
-  loader: async ({ context, params, location }) => {
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(currentUserQueryOptions()),
-    )
-    await guardAuth(location, () =>
-      context.queryClient.ensureQueryData(matterQueryOptions(params.matterId)),
-    )
-    await context.queryClient.prefetchQuery(
-      matterDocumentsQueryOptions(params.matterId),
-    )
-  },
-  component: DesktopMatterDetailRoute,
-})
-
-const documentDetailRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'matters/$matterId/documents/$documentId',
-  loader: ({ context, params, location }) =>
-    prefetchDocumentRouteData(
-      context.queryClient,
-      location,
-      params.matterId,
-      params.documentId,
-    ),
-  component: DesktopDocumentDetailRoute,
-})
-
 const redactRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'redact',
   component: DesktopRedactionRunsRoute,
 })
+
+function DesktopRedactionRunsRoute() {
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <RedactionRunsView
+        onOpenRun={(runId) =>
+          navigate({ to: '/redact/$runId', params: { runId } })
+        }
+      />
+    </Suspense>
+  )
+}
 
 const redactReviewRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -260,32 +112,8 @@ const redactReviewRoute = createRoute({
   component: DesktopRedactionReviewRoute,
 })
 
-const matterVerifyRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'matters/$matterId/verify',
-  loader: async ({ context, location }) => {
-    await prefetchVerifyData(context.queryClient, location)
-  },
-  component: DesktopMatterVerifyRoute,
-})
-
-function DesktopMatterVerifyRoute() {
-  const { matterId } = matterVerifyRoute.useParams()
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <MatterVerifyView matterId={matterId} />
-    </Suspense>
-  )
-}
-
-const matterRedactReviewRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'matters/$matterId/redact/$runId',
-  component: DesktopMatterRedactionReviewRoute,
-})
-
-function DesktopMatterRedactionReviewRoute() {
-  const { matterId, runId } = matterRedactReviewRoute.useParams()
+function DesktopRedactionReviewRoute() {
+  const { runId } = redactReviewRoute.useParams()
   const navigate = useNavigate()
   return (
     <Suspense fallback={<RouteLoading />}>
@@ -293,14 +121,12 @@ function DesktopMatterRedactionReviewRoute() {
         runId={runId}
         onOpenRun={(replacementRunId) =>
           navigate({
-            to: '/matters/$matterId/redact/$runId',
-            params: { matterId, runId: replacementRunId },
+            to: '/redact/$runId',
+            params: { runId: replacementRunId },
           })
         }
-        onBack={() =>
-          navigate({ to: '/matters/$matterId', params: { matterId } })
-        }
-        onOpenDocument={({ documentId }) => {
+        onBack={() => void navigate({ to: '/redact' })}
+        onOpenDocument={({ matterId, documentId }) => {
           void navigate({
             to: '/matters/$matterId/documents/$documentId',
             params: { matterId, documentId },
@@ -318,15 +144,10 @@ const searchRoute = createRoute({
   component: DesktopSearchRoute,
 })
 
-function DesktopMapRoute() {
-  const search = mapRoute.useSearch()
+function DesktopSearchRoute() {
   return (
     <Suspense fallback={<RouteLoading />}>
-      <AuthorityMapExplorerView
-        initialQuery={search.q ?? ''}
-        initialFocusId={search.focusId ?? null}
-        initialFocusKind={search.focusKind ?? null}
-      />
+      <DesktopSearchPage />
     </Suspense>
   )
 }
@@ -360,26 +181,41 @@ const mapRoute = createRoute({
   component: DesktopMapRoute,
 })
 
+function DesktopMapRoute() {
+  const search = mapRoute.useSearch()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AuthorityMapExplorerView
+        initialQuery={search.q ?? ''}
+        initialFocusId={search.focusId ?? null}
+        initialFocusKind={search.focusKind ?? null}
+      />
+    </Suspense>
+  )
+}
+
 const verifyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'verify',
   component: DesktopVerifyRoute,
 })
 
-const accessSetupRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'request-access/setup',
-  validateSearch: (search: Record<string, unknown>) => ({
-    token: typeof search.token === 'string' ? search.token : '',
-  }),
-  component: AccessSetupRouteView,
-})
+function DesktopVerifyRoute() {
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <DesktopVerifyPage />
+    </Suspense>
+  )
+}
 
-const AgentWindowView = lazy(() =>
-  import('@obiter/app-shell/views/agent-window').then((m) => ({
-    default: m.AgentWindowView,
-  })),
-)
+function DesktopAgentRoute() {
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AgentWindowView />
+    </Suspense>
+  )
+}
+
 const agentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'agent',
@@ -388,12 +224,9 @@ const agentRoute = createRoute({
       context.queryClient.ensureQueryData(currentUserQueryOptions()),
     )
   },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <AgentWindowView />
-    </Suspense>
-  ),
+  component: DesktopAgentRoute,
 })
+
 const agentSessionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'agent/$sessionId',
@@ -402,11 +235,7 @@ const agentSessionRoute = createRoute({
       context.queryClient.ensureQueryData(currentUserQueryOptions()),
     )
   },
-  component: () => (
-    <Suspense fallback={<RouteLoading />}>
-      <AgentWindowView />
-    </Suspense>
-  ),
+  component: DesktopAgentRoute,
 })
 
 const settingsRoute = createRoute({
@@ -500,217 +329,22 @@ function DesktopLegislationRoute() {
   )
 }
 
-function DesktopMatterDetailRoute() {
-  const { matterId } = matterDetailRoute.useParams()
-
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <MatterRouteView matterId={matterId} platform="desktop" />
-    </Suspense>
-  )
-}
-
-function DesktopDocumentDetailRoute() {
-  const { matterId, documentId } = documentDetailRoute.useParams()
-
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <DesktopDocumentDetail matterId={matterId} documentId={documentId} />
-    </Suspense>
-  )
-}
-
-function DesktopDocumentDetail({
-  matterId,
-  documentId,
-}: {
-  matterId: string
-  documentId: string
-}) {
-  const navigate = useNavigate()
-  const tabs = useMatterTabsOptional()
-  const { DocumentDetailLayoutView } = use(documentDetailModule())
-  const { RedactionRunsRegion } = use(redactionRunsRegionModule())
-
-  return (
-    <DocumentDetailLayoutView
-      matterId={matterId}
-      documentId={documentId}
-      onDocumentEdited={tabs?.promoteActive}
-      redactionRunsRegion={
-        <RedactionRunsRegion
-          documentId={documentId}
-          onOpenRun={(runId) =>
-            navigate({ to: '/redact/$runId', params: { runId } })
-          }
-        />
-      }
-    />
-  )
-}
-
-function DesktopRedactionRunsRoute() {
-  const navigate = useNavigate()
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <RedactionRunsView
-        onOpenRun={(runId) =>
-          navigate({ to: '/redact/$runId', params: { runId } })
-        }
-      />
-    </Suspense>
-  )
-}
-
-function DesktopRedactionReviewRoute() {
-  const { runId } = redactReviewRoute.useParams()
-  const navigate = useNavigate()
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <RedactionReviewView
-        runId={runId}
-        onOpenRun={(replacementRunId) =>
-          navigate({
-            to: '/redact/$runId',
-            params: { runId: replacementRunId },
-          })
-        }
-        onBack={() => void navigate({ to: '/redact' })}
-        onOpenDocument={({ matterId, documentId }) => {
-          void navigate({
-            to: '/matters/$matterId/documents/$documentId',
-            params: { matterId, documentId },
-          })
-        }}
-      />
-    </Suspense>
-  )
-}
-
-function DesktopSearchRoute() {
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <DesktopSearchPage />
-    </Suspense>
-  )
-}
-
-function DesktopVerifyRoute() {
-  return (
-    <Suspense fallback={<RouteLoading />}>
-      <DesktopVerifyPage />
-    </Suspense>
-  )
-}
-
-const signInRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'sign-in',
-  component: DesktopSignInRoute,
-})
-
-function DesktopSignInRoute() {
-  useEffect(warmRouteChunks, [])
-  return <SignInRouteView platform="desktop" />
-}
-
-const signUpRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'sign-up',
-  component: DesktopSignUpRoute,
-})
-
-function DesktopSignUpRoute() {
-  return <SignUpRedirectView platform="desktop" />
-}
-
-const requestAccessRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'request-access',
-  beforeLoad: () => {
-    throw redirect({ to: '/sign-in', replace: true })
-  },
-})
-
-const requestAccessConfirmRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'request-access/confirm',
-  beforeLoad: () => {
-    throw redirect({ to: '/sign-in', replace: true })
-  },
-})
-
-interface AcceptInviteSearch {
-  token: string
-}
-
-const acceptInviteRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'invites/accept',
-  validateSearch: (search: Record<string, unknown>): AcceptInviteSearch => ({
-    token: typeof search.token === 'string' ? search.token : '',
-  }),
-  loader: async ({ context, location }) => {
-    const token =
-      new URLSearchParams(location.searchStr.replace(/^\?/u, '')).get(
-        'token',
-      ) ?? ''
-    await prefetchInviteAcceptData(context.queryClient, token)
-  },
-  component: DesktopAcceptInviteRoute,
-})
-
-function DesktopAcceptInviteRoute() {
-  return <AcceptInviteRouteView platform="desktop" />
-}
-
-const forgotPasswordRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'forgot-password',
-  component: DesktopForgotPasswordRoute,
-})
-
-function DesktopForgotPasswordRoute() {
-  return <ForgotPasswordRouteView />
-}
-
-const resetPasswordRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'reset-password',
-  component: DesktopResetPasswordRoute,
-})
-
-function DesktopResetPasswordRoute() {
-  return <ResetPasswordRouteView />
-}
-
 const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
-  mattersRoute,
-  matterDetailRoute,
-  documentDetailRoute,
-  matterVerifyRoute,
-  matterRedactReviewRoute,
+  ...matterRoutes,
   redactRoute,
   redactReviewRoute,
   searchRoute,
   mapRoute,
   verifyRoute,
-  accessSetupRoute,
   settingsRoute,
   agentRoute,
   agentSessionRoute,
   casesRoute,
   caseSlugRoute,
   legislationRoute,
-  signInRoute,
-  signUpRoute,
-  requestAccessRoute,
-  requestAccessConfirmRoute,
-  acceptInviteRoute,
-  forgotPasswordRoute,
-  resetPasswordRoute,
+  ...authRoutes,
 ])
 
 export function createAppRouter(queryClient: QueryClient) {

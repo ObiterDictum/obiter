@@ -2,8 +2,10 @@ import { describe, expect, it, mock } from 'bun:test'
 import type { UpdateCheckResult } from 'electron-updater'
 import {
   UPDATE_CHECK_INTERVAL_MS,
+  createPlatformUpdater,
   startDesktopUpdates,
   type DesktopUpdater,
+  type PlatformUpdaterConstructors,
 } from './updates'
 
 type Listener = (payload: never) => void
@@ -145,5 +147,111 @@ describe('desktop updates', () => {
       '[obiter] update check failed:',
       '[obiter] updater error:',
     ])
+  })
+
+  it('does not attach verifyUpdateCodeSignature to updaters that do not expose it', () => {
+    const updater: DesktopUpdater = {
+      autoDownload: false,
+      autoInstallOnAppQuit: false,
+      allowPrerelease: true,
+      allowDowngrade: true,
+      disableWebInstaller: false,
+      checkForUpdates: mock(async () => null),
+      quitAndInstall: mock(() => {}),
+      on: () => {},
+    }
+    startDesktopUpdates({
+      updater,
+      onReady: () => {},
+      timers: fakeTimers(),
+      log: quietLog,
+    })
+    expect('verifyUpdateCodeSignature' in updater).toBe(false)
+  })
+})
+
+describe('createPlatformUpdater', () => {
+  function fakeConstructors() {
+    const created: string[] = []
+    class StubUpdater implements DesktopUpdater {
+      autoDownload = false
+      autoInstallOnAppQuit = false
+      allowPrerelease = false
+      allowDowngrade = false
+      disableWebInstaller = false
+      checkForUpdates = async () => null
+      quitAndInstall = () => {}
+      on = () => {}
+    }
+    class FakeNsisUpdater extends StubUpdater {
+      constructor() {
+        super()
+        created.push('nsis')
+      }
+    }
+    class FakeMacUpdater extends StubUpdater {
+      constructor() {
+        super()
+        created.push('mac')
+      }
+    }
+    class FakeAppImageUpdater extends StubUpdater {
+      constructor() {
+        super()
+        created.push('appimage')
+      }
+    }
+    const constructors: PlatformUpdaterConstructors = {
+      NsisUpdater: FakeNsisUpdater,
+      MacUpdater: FakeMacUpdater,
+      AppImageUpdater: FakeAppImageUpdater,
+    }
+    return {
+      created,
+      constructors,
+      FakeNsisUpdater,
+      FakeMacUpdater,
+      FakeAppImageUpdater,
+    }
+  }
+
+  it('selects NsisUpdater on win32', () => {
+    const { constructors, FakeNsisUpdater, created } = fakeConstructors()
+    const updater = createPlatformUpdater('win32', {}, constructors)
+    expect(updater).toBeInstanceOf(FakeNsisUpdater)
+    expect(created).toEqual(['nsis'])
+  })
+
+  it('selects MacUpdater on darwin', () => {
+    const { constructors, FakeMacUpdater, created } = fakeConstructors()
+    const updater = createPlatformUpdater('darwin', {}, constructors)
+    expect(updater).toBeInstanceOf(FakeMacUpdater)
+    expect(created).toEqual(['mac'])
+  })
+
+  it('selects AppImageUpdater on linux when APPIMAGE is set', () => {
+    const { constructors, FakeAppImageUpdater, created } = fakeConstructors()
+    const updater = createPlatformUpdater(
+      'linux',
+      { APPIMAGE: '/opt/Obiter.AppImage' },
+      constructors,
+    )
+    expect(updater).toBeInstanceOf(FakeAppImageUpdater)
+    expect(created).toEqual(['appimage'])
+  })
+
+  it('returns null on linux when APPIMAGE is missing or blank', () => {
+    const { constructors, created } = fakeConstructors()
+    expect(createPlatformUpdater('linux', {}, constructors)).toBeNull()
+    expect(
+      createPlatformUpdater('linux', { APPIMAGE: '   ' }, constructors),
+    ).toBeNull()
+    expect(created).toEqual([])
+  })
+
+  it('returns null on unsupported platforms', () => {
+    const { constructors, created } = fakeConstructors()
+    expect(createPlatformUpdater('freebsd', {}, constructors)).toBeNull()
+    expect(created).toEqual([])
   })
 })
