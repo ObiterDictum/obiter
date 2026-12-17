@@ -1,5 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import type { MeResponse } from '@obiter/contracts'
 import { currentUserQueryOptions } from './current-user'
 import { documentIdFromPath, matterIdFromPath } from './navigation'
 import { SETTINGS_SECTIONS, type SettingsSectionId } from './settings-sections'
@@ -179,8 +180,10 @@ function matterPickGroups(
   return [{ id: 'go-to', label: 'Choose a matter', rows }]
 }
 
-function useActionRows(currentMatterId: string | null): PaletteRow[] {
-  const { data: me } = useQuery(currentUserQueryOptions())
+function useActionRows(
+  currentMatterId: string | null,
+  me: MeResponse | undefined,
+): PaletteRow[] {
   const theme = useAppTheme()
 
   function settingRow(id: SettingsSectionId, label: string): PaletteRow {
@@ -188,6 +191,7 @@ function useActionRows(currentMatterId: string | null): PaletteRow[] {
       account: 'settings-account',
       security: 'settings-security',
       organisation: 'settings-organisation',
+      modules: 'settings-modules',
       preferences: 'settings-preferences',
       members: 'settings-members',
       integrations: 'settings-integrations',
@@ -274,6 +278,7 @@ export function CommandPaletteDialog({
   const [activeIndex, setActiveIndex] = useState(0)
   const [pickFor, setPickFor] = useState<PaletteCreateId | null>(null)
 
+  const { data: me } = useQuery(currentUserQueryOptions())
   const matters = useMattersList().data ?? []
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -282,7 +287,7 @@ export function CommandPaletteDialog({
   const currentDocumentId = documentIdFromPath(pathname)
   const currentMatterName =
     matters.find((matter) => matter.id === currentMatterId)?.name ?? null
-  const actions = useActionRows(currentMatterId)
+  const actions = useActionRows(currentMatterId, me)
   const documents = useCitationTargets().data ?? []
   const verificationRuns = useOrganisationVerificationRuns(true).runs
   const redactionRuns = useRedactionRunsList().data?.runs ?? []
@@ -298,6 +303,7 @@ export function CommandPaletteDialog({
         redactionRuns,
         recentlyOpenedDocumentId: recentDocument?.documentId ?? null,
         currentMatterName,
+        me,
         actions: [
           ...actions,
           ...(currentDocumentId && currentMatterId

@@ -84,7 +84,7 @@ export function PreferencesSection({ active }: { active: boolean }) {
         <div className="min-w-0 max-w-[21rem]">
           <p className="text-meta text-ink">Welcome guide</p>
           <p className="mt-1 text-caption text-subtle">
-            A short tour of matters, Search, Redact, Verify, Heilbron and how
+            A short tour of matters, Search, Redact, Verify, the agent and how
             your data is handled.
           </p>
         </div>

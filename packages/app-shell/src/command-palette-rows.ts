@@ -1,3 +1,5 @@
+import type { MeResponse } from '@obiter/contracts'
+import { isModuleEnabled, isSearchAccessible } from './entitlements'
 import { formatDateTime } from './format'
 import type { ShellCommand } from './shell-shortcuts'
 
@@ -11,6 +13,7 @@ export type PaletteActionId =
   | 'settings-account'
   | 'settings-security'
   | 'settings-organisation'
+  | 'settings-modules'
   | 'settings-preferences'
   | 'settings-members'
   | 'settings-integrations'
@@ -84,6 +87,7 @@ export interface PaletteInput {
   recentlyOpenedDocumentId: string | null
   currentMatterName: string | null
   actions: PaletteRow[]
+  me?: MeResponse | null
 }
 
 const RECENT_MATTER_LIMIT = 4
@@ -157,6 +161,7 @@ function documentRow(document: PaletteDocument): PaletteRow {
 
 function recentRows(input: PaletteInput): PaletteRow[] {
   if (input.query.trim()) return []
+  if (!isModuleEnabled(input.me, 'matters')) return []
   const opened = input.documents.find(
     (document) => document.documentId === input.recentlyOpenedDocumentId,
   )
@@ -168,96 +173,159 @@ function recentRows(input: PaletteInput): PaletteRow[] {
 
 function goToRows(input: PaletteInput): PaletteRow[] {
   const query = input.query
+  const mattersEnabled = isModuleEnabled(input.me, 'matters')
+  const verifyEnabled = isModuleEnabled(input.me, 'verify')
+  const redactEnabled = isModuleEnabled(input.me, 'redact')
   const fileNames = new Map(
     input.documents.map((document) => [document.documentId, document.filename]),
   )
   const matterNames = new Map(
     input.matters.map((matter) => [matter.id, matter.name]),
   )
-  const verifyRows = rank(
-    input.verificationRuns,
-    query,
-    (run) => ({
-      label:
-        fileNames.get(run.documentId) ??
-        matterNames.get(run.matterId) ??
-        'Verify run',
-      hint: `Verify · ${run.status}`,
-    }),
-    3,
-  ).map<PaletteRow>((run) => ({
-    id: `verify-${run.id}`,
-    label:
-      fileNames.get(run.documentId) ??
-      matterNames.get(run.matterId) ??
-      'Verify run',
-    hint: `Verify · ${run.status}`,
-    target: { kind: 'verify' },
-  }))
-  const redactionRows = rank(
-    input.redactionRuns,
-    query,
-    (run) => ({ label: run.sourceFilename, hint: run.matterName ?? 'Redact' }),
-    3,
-  ).map<PaletteRow>((run) => ({
-    id: `redaction-${run.id}`,
-    label: run.sourceFilename,
-    hint: `${run.matterName ?? 'Redaction run'} · ${formatDateTime(run.updatedAt)}`,
-    target: { kind: 'redaction', runId: run.id },
-  }))
+  const verifyRows = verifyEnabled
+    ? rank(
+        input.verificationRuns,
+        query,
+        (run) => ({
+          label:
+            fileNames.get(run.documentId) ??
+            matterNames.get(run.matterId) ??
+            'Verify run',
+          hint: `Verify · ${run.status}`,
+        }),
+        3,
+      ).map<PaletteRow>((run) => ({
+        id: `verify-${run.id}`,
+        label:
+          fileNames.get(run.documentId) ??
+          matterNames.get(run.matterId) ??
+          'Verify run',
+        hint: `Verify · ${run.status}`,
+        target: { kind: 'verify' },
+      }))
+    : []
+  const redactionRows = redactEnabled
+    ? rank(
+        input.redactionRuns,
+        query,
+        (run) => ({
+          label: run.sourceFilename,
+          hint: run.matterName ?? 'Redact',
+        }),
+        3,
+      ).map<PaletteRow>((run) => ({
+        id: `redaction-${run.id}`,
+        label: run.sourceFilename,
+        hint: `${run.matterName ?? 'Redaction run'} · ${formatDateTime(run.updatedAt)}`,
+        target: { kind: 'redaction', runId: run.id },
+      }))
+    : []
 
   return [
-    ...rank(input.matters, query, (matter) => ({
-      label: matter.name,
-      hint: matter.clientReference ?? undefined,
-    })).map(matterRow),
-    ...rank(input.documents, query, (document) => ({
-      label: document.filename,
-      hint: document.matterName,
-    })).map(documentRow),
+    ...(mattersEnabled
+      ? rank(input.matters, query, (matter) => ({
+          label: matter.name,
+          hint: matter.clientReference ?? undefined,
+        })).map(matterRow)
+      : []),
+    ...(mattersEnabled
+      ? rank(input.documents, query, (document) => ({
+          label: document.filename,
+          hint: document.matterName,
+        })).map(documentRow)
+      : []),
     ...verifyRows,
     ...redactionRows,
   ]
 }
 
 function createRows(input: PaletteInput): PaletteRow[] {
+  const mattersEnabled = isModuleEnabled(input.me, 'matters')
+  const redactEnabled = isModuleEnabled(input.me, 'redact')
   const matterHint = input.currentMatterName
     ? `Into ${input.currentMatterName}`
     : 'Choose a matter'
-  return rank(
-    [
-      {
-        id: 'new-matter',
-        label: 'New matter',
-        hint: 'Create a matter in this workspace',
-        target: { kind: 'create', id: 'new-matter' },
-      },
-      {
-        id: 'upload-document',
-        label: 'Upload document',
-        hint: matterHint,
-        target: { kind: 'create', id: 'upload-document' },
-      },
-      {
-        id: 'blank-document',
-        label: 'New blank document',
-        hint: matterHint,
-        target: { kind: 'create', id: 'blank-document' },
-      },
-      {
-        id: 'start-redaction',
-        label: 'Start redaction',
-        hint: 'Open Redact',
-        target: { kind: 'create', id: 'start-redaction' },
-      },
-    ] satisfies PaletteRow[],
-    input.query,
-    (row) => ({ label: row.label, hint: row.hint }),
-  )
+  const candidates: PaletteRow[] = [
+    ...(mattersEnabled
+      ? ([
+          {
+            id: 'new-matter',
+            label: 'New matter',
+            hint: 'Create a matter in this workspace',
+            target: { kind: 'create', id: 'new-matter' },
+          },
+          {
+            id: 'upload-document',
+            label: 'Upload document',
+            hint: matterHint,
+            target: { kind: 'create', id: 'upload-document' },
+          },
+          {
+            id: 'blank-document',
+            label: 'New blank document',
+            hint: matterHint,
+            target: { kind: 'create', id: 'blank-document' },
+          },
+        ] satisfies PaletteRow[])
+      : []),
+    ...(redactEnabled
+      ? ([
+          {
+            id: 'start-redaction',
+            label: 'Start redaction',
+            hint: 'Open Redact',
+            target: { kind: 'create', id: 'start-redaction' },
+          },
+        ] satisfies PaletteRow[])
+      : []),
+  ]
+  return rank(candidates, input.query, (row) => ({
+    label: row.label,
+    hint: row.hint,
+  }))
+}
+
+function isActionRowEnabled(
+  row: PaletteRow,
+  me: MeResponse | null | undefined,
+): boolean {
+  const target = row.target
+  switch (target.kind) {
+    case 'matter':
+      return isModuleEnabled(me, 'matters')
+    case 'document':
+      return (
+        isModuleEnabled(me, 'matters') &&
+        (target.verify !== 'run' || isModuleEnabled(me, 'verify'))
+      )
+    case 'verify':
+      return isModuleEnabled(me, 'verify')
+    case 'redaction':
+      return isModuleEnabled(me, 'redact')
+    case 'law':
+      return isSearchAccessible(me)
+    case 'create':
+      return target.id === 'start-redaction'
+        ? isModuleEnabled(me, 'redact')
+        : isModuleEnabled(me, 'matters')
+    case 'action':
+      if (target.id === 'toggle-right-slot' || target.id === 'settings-agent') {
+        return isModuleEnabled(me, 'agent')
+      }
+      return true
+    default: {
+      const unhandled: never = target
+      throw new Error(`Unknown palette target: ${String(unhandled)}`)
+    }
+  }
 }
 
 export function buildPalette(input: PaletteInput): PaletteGroup[] {
   const query = input.query.trim()
+  const enabledActions = input.actions.filter((row) =>
+    isActionRowEnabled(row, input.me),
+  )
+  const searchEnabled = isSearchAccessible(input.me)
   const groups: PaletteGroup[] = [
     { id: 'recent', label: 'Recent', rows: recentRows(input) },
     {
@@ -269,7 +337,7 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
     {
       id: 'actions',
       label: 'Actions',
-      rows: rank(input.actions, query, (row) => ({
+      rows: rank(enabledActions, query, (row) => ({
         label: row.label,
         hint: row.hint,
       })),
@@ -277,16 +345,17 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
     {
       id: 'law',
       label: 'Search',
-      rows: query
-        ? [
-            {
-              id: 'law-search',
-              label: `Case law and legislation for “${query}”`,
-              hint: 'Search the law',
-              target: { kind: 'law', query },
-            },
-          ]
-        : [],
+      rows:
+        query && searchEnabled
+          ? [
+              {
+                id: 'law-search',
+                label: `Case law and legislation for “${query}”`,
+                hint: 'Search the law',
+                target: { kind: 'law', query },
+              },
+            ]
+          : [],
     },
   ]
   return groups.filter((group) => group.rows.length > 0)

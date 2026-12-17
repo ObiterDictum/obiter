@@ -18,6 +18,7 @@ import {
   type DocumentPanelTab,
 } from './right-slot-portal'
 import { currentUserQueryOptions } from './current-user'
+import { isModuleEnabled, isNavModuleEnabled } from './entitlements'
 import { ShellBootLoading, ShellOfflineBanner } from './shell-states'
 import type { ShellSection } from './navigation'
 import { Sidebar } from './sidebar'
@@ -192,6 +193,7 @@ export function ShellFrame({
   }
 
   function toggleRightSlot() {
+    if (!isModuleEnabled(me, 'agent')) return
     if (!matterId) {
       void navigate({ to: '/agent' })
       return
@@ -218,12 +220,24 @@ export function ShellFrame({
     'toggle-right-slot': toggleRightSlot,
     'focus-mode': () => setFocusMode(!focusMode),
     'go-home': () => void navigate({ to: '/' }),
-    'go-matters': () => void navigate({ to: '/matters' }),
-    'go-verify': () => void navigate({ to: '/verify' }),
-    'go-redact': () => void navigate({ to: '/redact' }),
-    'go-agent': () => void navigate({ to: '/agent' }),
-    'go-search': () => void navigate({ to: '/search' }),
-    'go-map': () => void navigate({ to: '/map' }),
+    'go-matters': () => {
+      if (isNavModuleEnabled(me, 'matters')) void navigate({ to: '/matters' })
+    },
+    'go-verify': () => {
+      if (isNavModuleEnabled(me, 'verify')) void navigate({ to: '/verify' })
+    },
+    'go-redact': () => {
+      if (isNavModuleEnabled(me, 'redact')) void navigate({ to: '/redact' })
+    },
+    'go-agent': () => {
+      if (isNavModuleEnabled(me, 'agent')) void navigate({ to: '/agent' })
+    },
+    'go-search': () => {
+      if (isNavModuleEnabled(me, 'search')) void navigate({ to: '/search' })
+    },
+    'go-map': () => {
+      if (isNavModuleEnabled(me, 'map')) void navigate({ to: '/map' })
+    },
   })
 
   useEffect(() => {
@@ -261,11 +275,16 @@ export function ShellFrame({
         <RightSlotPortalProvider onShow={showRightSlotTab}>
           <div className="flex h-dvh bg-canvas text-ink max-md:flex-col-reverse">
             {focusMode || chrome !== 'sidebar' ? null : rail ? (
-              <SidebarRail platform={platform} onExpand={toggleSidebar} />
+              <SidebarRail
+                platform={platform}
+                me={me}
+                onExpand={toggleSidebar}
+              />
             ) : (
               <Sidebar
                 orgName={me?.organisation?.name}
                 platform={platform}
+                me={me}
                 onCollapse={toggleSidebar}
               />
             )}

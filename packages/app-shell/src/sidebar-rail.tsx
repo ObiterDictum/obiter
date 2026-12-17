@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import type { AppPlatform } from '@obiter/contracts'
+import type { AppPlatform, MeResponse } from '@obiter/contracts'
 import {
   ObiterMark,
   Tooltip,
@@ -10,8 +11,9 @@ import {
 import { GearSix } from '@obiter/ui/icons'
 import type { ReactNode } from 'react'
 import { AccountMenu } from './account-menu'
+import { currentUserQueryOptions } from './current-user'
 import { useIsMacPlatform } from './keyboard-platform'
-import { MODULES, resolveSection } from './navigation'
+import { resolveSection, visibleModules } from './navigation'
 import { moduleTone, useSidebarData } from './sidebar-counts'
 import { RailItem, SidebarCollapseToggle } from './sidebar-rows'
 import { moduleShortcut } from './shell-shortcuts'
@@ -19,11 +21,18 @@ import { ThemeToggle } from './theme-toggle'
 
 export function SidebarRail({
   platform,
+  me,
   onExpand,
 }: {
   platform: AppPlatform
+  me?: MeResponse | null
   onExpand: () => void
 }) {
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
+  const modules = visibleModules(me ?? cachedMe)
   const currentPath = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -48,7 +57,7 @@ export function SidebarRail({
       >
         <ObiterMark className="size-6" title="" />
       </Link>
-      {MODULES.map((module) => (
+      {modules.map((module) => (
         <RailItem
           key={module.id}
           label={module.label}

@@ -6,6 +6,7 @@ import { SETTINGS_SECTIONS, useSettingsSection } from '../settings-sections'
 import { AccountSection } from './settings-account'
 import { AgentSection } from './settings-agent'
 import { MembersSection } from './settings-members'
+import { ModulesSection } from './settings-modules'
 import { OrganisationSection } from './settings-organisation'
 import { PreferencesSection } from './settings-preferences'
 import { SecuritySection } from './settings-security'
@@ -30,6 +31,7 @@ export function SettingsRouteView() {
       <PreferencesSection active={section === 'preferences'} />
       <OrganisationSection me={me} active={section === 'organisation'} />
       <MembersSection me={me} active={section === 'members'} />
+      <ModulesSection me={me} active={section === 'modules'} />
       {section === 'integrations' ? (
         <Suspense fallback={<Skeleton className="h-40" />}>
           <IntegrationsSection me={me} />

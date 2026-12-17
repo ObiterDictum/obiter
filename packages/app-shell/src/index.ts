@@ -90,6 +90,16 @@ export {
 } from './matter-split-scale'
 export { PageScaffold, type PageScaffoldProps } from './page-scaffold'
 export {
+  describeModuleDenial,
+  getModuleAccess,
+  isModuleEnabled,
+  isNavModuleEnabled,
+  isSearchAccessible,
+  moduleForNavId,
+  type NavModuleId,
+} from './entitlements'
+export { visibleModules } from './navigation'
+export {
   classifyShellFailure,
   ShellError,
   ShellNotFound,

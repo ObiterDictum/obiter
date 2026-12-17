@@ -3,6 +3,15 @@ import type { MeResponse } from '@obiter/contracts'
 
 const always = () => true
 const inOrganisation = (me: MeResponse) => me.organisation !== null
+const isOrganisationAdmin = (me: MeResponse) =>
+  me.organisation !== null &&
+  (me.user.role === 'owner' || me.user.role === 'admin')
+const hasAgentEntitlement = (me: MeResponse) =>
+  me.organisation !== null &&
+  (me.entitlements === undefined ||
+    me.entitlements.some(
+      (entry) => entry.moduleId === 'agent' && entry.enabled,
+    ))
 
 export const SETTINGS_SECTIONS = [
   {
@@ -39,18 +48,25 @@ export const SETTINGS_SECTIONS = [
     available: inOrganisation,
   },
   {
+    id: 'modules',
+    label: 'Modules',
+    description:
+      'Which modules are enabled for your organisation and who can access them by default.',
+    available: isOrganisationAdmin,
+  },
+  {
     id: 'integrations',
     label: 'Integrations',
     description:
       'Connect the tools your team already uses so the agent can work where you do.',
-    available: inOrganisation,
+    available: hasAgentEntitlement,
   },
   {
     id: 'agent',
     label: 'Agent',
     description:
       "The model provider your organisation's agent uses and what it may send.",
-    available: inOrganisation,
+    available: hasAgentEntitlement,
   },
 ] as const
 

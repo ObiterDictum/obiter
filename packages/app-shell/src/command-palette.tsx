@@ -163,6 +163,9 @@ export function CommandPaletteProvider({
       case 'settings-organisation':
         openSettings('organisation')
         return
+      case 'settings-modules':
+        openSettings('modules')
+        return
       case 'settings-preferences':
         openSettings('preferences')
         return

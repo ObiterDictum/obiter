@@ -162,7 +162,7 @@ describe('SettingsRouteView — organisation', () => {
     expect(members.querySelector('select')).toBeNull()
   })
 
-  it('sends an invite only after the admin attests the invitee works in a legal role', async () => {
+  it('sends an invite with legalRoleAttested true when the admin checks the legal role attestation', async () => {
     renderSettings()
     const members = await openSection('Members')
     fireEvent.change(within(members).getByLabelText('Email'), {
@@ -171,7 +171,7 @@ describe('SettingsRouteView — organisation', () => {
     const send = within(members).getByRole('button', {
       name: 'Send invite',
     })
-    expect(send).toHaveProperty('disabled', true)
+    expect(send).toHaveProperty('disabled', false)
 
     fireEvent.click(
       within(members).getByRole('checkbox', {

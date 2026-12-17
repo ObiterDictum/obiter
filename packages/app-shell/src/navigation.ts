@@ -7,7 +7,9 @@ import {
   ShieldCheck,
   Feather,
 } from '@obiter/ui/icons/shell'
+import type { MeResponse } from '@obiter/contracts'
 import type { ReactNode } from 'react'
+import { isNavModuleEnabled } from './entitlements'
 
 export type ModuleId =
   'home' | 'search' | 'map' | 'matters' | 'verify' | 'redact' | 'agent'
@@ -51,6 +53,12 @@ export const MODULES: ModuleItem[] = [
   { id: 'redact', label: 'Redact', to: '/redact', icon: PencilSimple },
   { id: 'agent', label: 'Agent', to: '/agent', icon: Feather },
 ]
+
+export function visibleModules(
+  me: MeResponse | null | undefined,
+): ModuleItem[] {
+  return MODULES.filter((module) => isNavModuleEnabled(me, module.id))
+}
 
 export function resolveSection(path: string): ShellSection {
   if (path === '/' || path === '/workspace') return 'home'
