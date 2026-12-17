@@ -18,6 +18,7 @@ import {
 import type { ReactNode } from 'react'
 import favicon from '@obiter/ui/brand/favicon.svg?url'
 import touchIcon from '@obiter/ui/brand/logo/mark-256-ink-on-sand.png?url'
+import { WEB_CONTENT_SECURITY_POLICY } from '../../http-policy.mjs'
 import appCss from '../styles.css?url'
 
 interface RouterContext {
@@ -29,8 +30,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       {
         httpEquiv: 'Content-Security-Policy',
-        content:
-          "img-src 'self' data: blob: https://assets.caselaw.nationalarchives.gov.uk",
+        content: WEB_CONTENT_SECURITY_POLICY,
       },
       {
         charSet: 'utf-8',

@@ -20,18 +20,12 @@ on:
 # API runtime integration, the web end-to-end suite and the API images. See
 # docs/backend-repo-split.md.
 jobs:
-  checks:
-    name: Typecheck, format, lint, test
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
-    env:
-      FONTCONFIG_FILE: ${{ github.workspace }}/.github/fontconfig-liberation.conf
     steps:
       - uses: actions/checkout@v4
 
-      # Bun is the toolchain: setup-bun provides the pinned runtime from
-      # .bun-version, and every gate below runs with `bun --bun run` so the
-      # scripts themselves execute on Bun. Node stays installed because
-      # third-party package lifecycle scripts run it (esbuild's postinstall).
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -40,8 +34,6 @@ jobs:
         with:
           node-version: 24
 
-      # bun has no cache flag in setup-bun; cache its download store keyed on
-      # the lockfile so a warm run skips re-downloading the workspace graph.
       - name: Cache bun install store
         uses: actions/cache@v4
         with:
@@ -75,12 +67,36 @@ jobs:
       - name: Reject private backend paths and imports
         run: bun scripts/lint/check-private-paths.mjs
 
+  builds:
+    name: Build and size budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cache bun install store
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       # The web production build is a gate of its own: TanStack Start's
       # import-protection plugin only rejects a server-only import reaching
       # client code while building, so the failure typechecks, formats, lints
       # and tests clean (#121 did exactly that on 29 August and every PR since
-      # merged green). Keep it in this job so it stays part of the required
-      # check rather than a separate workflow someone has to remember.
+      # merged green). Keep it under the required `checks` gate.
       - name: Build web
         run: bun --bun run --filter @obiter/web build
 
@@ -113,6 +129,33 @@ jobs:
       - name: Desktop budget
         run: bun --bun run perf:desktop-budget
 
+  tests:
+    name: Test suite
+    runs-on: ubuntu-latest
+    env:
+      FONTCONFIG_FILE: ${{ github.workspace }}/.github/fontconfig-liberation.conf
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cache bun install store
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       # fontconfig + Liberation match scripts/ci-local.sh: pdf.js maps base-14
       # fonts to them, and the renderer's PDF tests measure cover against
       # rendered ink. Without them the runner substitutes a different face and
@@ -143,17 +186,44 @@ jobs:
             exit 1
           fi
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
       # The redaction-renderer suite launches the Playwright Chromium it ships
       # against. Playwright fetches browsers on demand, not during install, so
       # without this step the worker's real-render tests have no browser.
-      - name: Install Playwright browsers
+      - name: Install Playwright browsers and OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bun --bun playwright install --with-deps chromium webkit
+
+      - name: Install Playwright OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bun --bun playwright install-deps chromium webkit
 
       - name: Test judgment licence notices and anchored sign-in
         run: bun --bun playwright test --config apps/web/playwright.judgment-notices.config.ts
 
       - name: Test
-        run: bun run test
+        run: bun --bun run test
+
+  checks:
+    name: Typecheck, format, lint, test
+    needs: [static, builds, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required CI jobs succeeded
+        run: |
+          if [ "${{ needs.static.result }}" != "success" ] || [ "${{ needs.builds.result }}" != "success" ] || [ "${{ needs.tests.result }}" != "success" ]; then
+            echo "CI gate failed: static=${{ needs.static.result }} builds=${{ needs.builds.result }} tests=${{ needs.tests.result }}" >&2
+            exit 1
+          fi
 
   docker-web:
     name: Build web image

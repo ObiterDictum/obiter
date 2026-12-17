@@ -58,15 +58,15 @@ Constants in `src/limits.ts`, enforced fail-closed:
 | -------------- | ------ | --------------------------------- |
 | Input bytes    | 25 MB  | Before parse; HTTP body cap       |
 | Page count     | 500    | After layout, before PDF          |
-| Wall clock     | 60 s   | Layout and PDF, each              |
+| Wall clock     | 60 s   | End-to-end render (layout + PDF)  |
 | Queue wait     | 60 s   | Before a queued render starts     |
-| Queued renders | 8      | Single Chromium page, FIFO        |
+| Queued renders | 8      | Bounded FIFO queue (2 warm pages) |
 | Chromium heap  | 512 MB | `--js-flags=--max-old-space-size` |
 
 A render beyond a bound returns a typed error and never a partial or degraded
 artifact. A queued render that cannot start within the queue wait fails
 `at_capacity` instead of holding the request. The worst case for one request is
-therefore queue wait + layout + PDF (180 s), exported as
+therefore queue wait + render timeout (120 s), exported as
 `REDACTION_RENDERER_WORST_CASE_MS` from `src/contract.ts`; a client of the
 renderer must allow at least that long before giving up. The `.docx` package
 parser carries its own deflate/pack limits (`@obiter/ooxml`), so a zip bomb is

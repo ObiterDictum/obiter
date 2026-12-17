@@ -2,6 +2,20 @@ export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 export const REVALIDATE_CACHE_CONTROL = 'public, max-age=0, must-revalidate'
 export const CASE_LAW_ROBOTS = 'noindex, nofollow, noarchive'
 
+export const WEB_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://assets.caselaw.nationalarchives.gov.uk",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' blob: data: https://challenges.cloudflare.com",
+  "frame-src 'self' https://challenges.cloudflare.com",
+].join('; ')
+
 export function caseLawRobotsHead() {
   return { meta: [{ name: 'robots', content: CASE_LAW_ROBOTS }] }
 }

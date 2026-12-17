@@ -4,11 +4,13 @@ import { createRendererServer, type RendererLogEvent } from './server'
 
 const host = process.env.REDACTION_RENDERER_HOST ?? '127.0.0.1'
 const port = Number(process.env.REDACTION_RENDERER_PORT ?? '8790')
+const authToken = process.env.OBITER_RENDERER_AUTH_TOKEN?.trim() || undefined
 
 let renderer: DocxRenderer | null = null
 
 const server = createRendererServer({
   getRenderer: () => renderer,
+  authToken,
   log: (event: RendererLogEvent) => {
     const code = event.code ? ` ${event.code}` : ''
     console.log(`renderer ${event.method} ${event.path} ${event.status}${code}`)
