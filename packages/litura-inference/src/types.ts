@@ -31,10 +31,6 @@ export interface Span {
   readonly text: string;
 }
 
-function resolveKeepLabels(keepLabels?: readonly PiiLabel[]): ReadonlySet<PiiLabel> {
-  return keepLabels === undefined ? KEEP_LABELS : new Set(keepLabels);
-}
-
 export function shouldRedact(label: PiiLabel, keepLabels: ReadonlySet<PiiLabel> = KEEP_LABELS): boolean {
   return !keepLabels.has(label);
 }

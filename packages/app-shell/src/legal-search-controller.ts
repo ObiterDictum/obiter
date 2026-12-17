@@ -6,17 +6,10 @@ import {
   useState,
   type FormEvent,
 } from 'react'
-import { apiUrl } from './lib/api-url'
-import { getDesktopAuthToken } from './lib/auth-token'
-import { readDesktopBridge } from './lib/desktop-bridge'
-import { caseResultLocation } from './case-navigation'
 import { rememberFirstRunSearched } from './first-run-checklist'
-import { provisionResultLocation } from './legislation-navigation'
 import {
   getCourtLabel,
   getLegislationScheduleResubmitQuery,
-  isInteractiveTarget,
-  type LegalSearchFetchResponse,
   type LegalSearchRequestFilters,
   type LegalSearchState,
 } from './components/search'
@@ -26,26 +19,24 @@ import {
   type SearchResultType,
 } from './components/search/searchResultRows'
 import {
+  applyLegalSearchResult,
+  fetchLegalSearchPage,
+  useLegalSearchKeyboard,
+  writeLegalSearchUrl,
+} from './legal-search-helpers'
+import {
   clearRecentLegalSearches,
   getRecentLegalSearches,
   writeRecentLegalSearch,
 } from './legal-search-recents'
 import {
-  isTextEntryTarget,
-  readSearchErrorMessage,
-} from './legal-search-runtime'
-import {
   LEGAL_SEARCH_DEBOUNCE_MS,
-  LEGAL_SEARCH_HYDRATION_MAX_POLLS,
   LEGAL_SEARCH_HYDRATION_POLL_MS,
-  createLegalSearchFetchRequest,
   getLegalSearchStateAfterInputChange,
   shouldRunLegalSearch,
   shouldRunLegalSearchRequest,
 } from './legal-search-state'
-import { mergeLegalSearchPage } from './legal-search-pagination'
 import {
-  legalSearchUrl,
   legalSearchUrlFilters,
   legalSearchUrlKey,
   legalSearchUrlType,
@@ -78,6 +69,7 @@ export function useLegalSearch() {
     typeFilterRef.current = nextType
     setTypeFilter(nextType)
   }
+
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [selectedResultIndex, setSelectedResultIndex] = useState(-1)
@@ -127,91 +119,31 @@ export function useLegalSearch() {
       : []
   const selectedRow = rows[selectedResultIndex]
 
-  useEffect(() => {
-    function handleSearchKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return
-
-      if (event.key === 'Escape' && shortcutsOpen) {
-        event.preventDefault()
-        setShortcutsOpen(false)
-        return
-      }
-
-      if (event.key === '?' && !isTextEntryTarget(event.target)) {
-        event.preventDefault()
-        setShortcutsOpen(true)
-        return
-      }
-
-      if (shortcutsOpen || state.status !== 'results') return
-
-      if (rows.length === 0) return
-
-      const interactiveTarget = isInteractiveTarget(event.target)
-
-      if (
-        !interactiveTarget &&
-        (event.key === 'ArrowDown' || event.key.toLowerCase() === 'j')
-      ) {
-        event.preventDefault()
-        setSelectedResultIndex((currentIndex) =>
-          Math.min(currentIndex + 1, rows.length - 1),
-        )
-        return
-      }
-
-      if (
-        !interactiveTarget &&
-        (event.key === 'ArrowUp' || event.key.toLowerCase() === 'k')
-      ) {
-        event.preventDefault()
-        setSelectedResultIndex((currentIndex) =>
-          currentIndex <= 0 ? 0 : currentIndex - 1,
-        )
-        return
-      }
-
-      if (
-        !interactiveTarget &&
-        event.key === 'Enter' &&
-        selectedResultIndex >= 0
-      ) {
-        const selected = rows[selectedResultIndex]
-        if (!selected) return
-
-        event.preventDefault()
-        if (selected.kind === 'judgment') {
-          void navigate(caseResultLocation(selected.hit))
-          return
-        }
-        if (!selected.hit.labelPath) return
-        void navigate(provisionResultLocation(selected.hit))
-      }
-    }
-
-    window.addEventListener('keydown', handleSearchKeyDown)
-
-    return () => {
-      window.removeEventListener('keydown', handleSearchKeyDown)
-    }
-  }, [navigate, rows, selectedResultIndex, shortcutsOpen, state.status])
+  useLegalSearchKeyboard({
+    rows,
+    selectedResultIndex,
+    shortcutsOpen,
+    stateStatus: state.status,
+    setShortcutsOpen,
+    setSelectedResultIndex,
+    navigate,
+  })
 
   const applyUrlParams = useEffectEvent((key: string) => {
     if (appliedUrlKey.current === key) return
     appliedUrlKey.current = key
     committedUrlKey.current = key
     committedUrlParams.current = urlParams
-    const params = urlParams
-    const nextFilters = legalSearchUrlFilters(params)
-    setQuery(params.q ?? '')
+    const nextFilters = legalSearchUrlFilters(urlParams)
+    setQuery(urlParams.q ?? '')
     setCourt(nextFilters.court)
     setDateFrom(nextFilters.dateFrom)
     setDateTo(nextFilters.dateTo)
-    updateTypeFilter(legalSearchUrlType(params))
+    updateTypeFilter(legalSearchUrlType(urlParams))
     setSelectedResultIndex(-1)
     setPreviewOpen(false)
-    if (shouldRunLegalSearchRequest(params.q ?? '', nextFilters)) {
-      void runSearch(params.q ?? '', nextFilters)
+    if (shouldRunLegalSearchRequest(urlParams.q ?? '', nextFilters)) {
+      void runSearch(urlParams.q ?? '', nextFilters)
       return
     }
     resetSearchToIdle()
@@ -231,6 +163,7 @@ export function useLegalSearch() {
       committedUrlParams.current = null
     }
   }, [])
+
   async function runSearch(
     searchQuery = query,
     searchFilters: LegalSearchRequestFilters = filters,
@@ -277,110 +210,27 @@ export function useLegalSearch() {
       setPreviewOpen(false)
     }
 
-    try {
-      const token = readDesktopBridge() ? await getDesktopAuthToken() : null
-      if (requestAbortController.signal.aborted) return
-      const response = await fetch(apiUrl('/api/search/fetch'), {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal: requestAbortController.signal,
-        body: JSON.stringify({
-          ...createLegalSearchFetchRequest(trimmedQuery, searchFilters),
-          ...(options.page === undefined ? {} : { page: options.page }),
-        }),
-      })
+    const result = await fetchLegalSearchPage(
+      trimmedQuery,
+      searchFilters,
+      requestAbortController.signal,
+      options.page,
+    )
+    if (searchRequestId.current !== requestId) return
+    if (result.status === 'aborted') return
+    if (abortController.current === requestAbortController) {
+      abortController.current = null
+    }
 
-      if (searchRequestId.current !== requestId) return
-
-      if (!response.ok) {
-        if (abortController.current === requestAbortController)
-          abortController.current = null
-        const message = await readSearchErrorMessage(response)
-        if (options.append) {
-          setState((current) =>
-            current.status === 'results'
-              ? { ...current, loadingMore: false, loadMoreError: message }
-              : current,
-          )
-        } else {
-          setState({
-            status: 'error',
-            query: trimmedQuery,
-            message,
-          })
-        }
-        keepSearchInputFocused()
-        return
-      }
-
-      // SAFETY: non-ok responses return early above; /api/search/fetch returns LegalSearchFetchResponse per the search API contract.
-      const body = (await response.json()) as LegalSearchFetchResponse
-      if (searchRequestId.current !== requestId) return
-      if (abortController.current === requestAbortController)
-        abortController.current = null
-      if (options.append) {
-        setState((current) =>
-          current.status === 'results'
-            ? {
-                ...current,
-                response: mergeLegalSearchPage(current.response, body),
-                browse,
-                loadingMore: false,
-                loadMoreError: undefined,
-              }
-            : current,
-        )
-        keepSearchInputFocused()
-        return
-      }
-      const groupHitCount = (body.groups ?? []).reduce(
-        (sum, group) => sum + group.hits.length,
-        0,
-      )
-      if (body.hits.length > 0 || groupHitCount > 0) {
-        setState({
-          status: 'results',
-          query: trimmedQuery,
-          response: body,
-          browse,
-        })
-        setSelectedResultIndex(0)
-        keepSearchInputFocused()
-        return
-      }
-      const legislationNote = body.diagnostics?.legislationNote
-      const legislationNotHeld = body.diagnostics?.legislationNotHeld === true
-      const legislationTitleUnresolved =
-        body.diagnostics?.legislationTitleUnresolved === true
-      const legislationAmbiguous =
-        body.diagnostics?.legislationAmbiguous === true
-      const legislationScheduleGuidance =
-        body.diagnostics?.legislationScheduleGuidance
-      const outcome =
-        body.outcome ?? (body.hydrationQueued ? 'hydration_queued' : 'no_match')
-      const hydrationAttempt = options.hydrationAttempt ?? 0
-      if (
-        outcome === 'hydration_queued' &&
-        hydrationAttempt < LEGAL_SEARCH_HYDRATION_MAX_POLLS
-      ) {
-        const nextAttempt = hydrationAttempt + 1
-        setState({
-          status: 'empty',
-          query: trimmedQuery,
-          outcome,
-          hydrationQueued: body.hydrationQueued,
-          browse,
-          legislationNote,
-          legislationNotHeld,
-          legislationTitleUnresolved,
-          legislationAmbiguous,
-          legislationScheduleGuidance,
-          hydrationAttempt: nextAttempt,
-        })
-        setSelectedResultIndex(-1)
+    applyLegalSearchResult({
+      result,
+      trimmedQuery,
+      browse,
+      append: Boolean(options.append),
+      hydrationAttempt: options.hydrationAttempt ?? 0,
+      setState,
+      setSelectedResultIndex,
+      scheduleHydrationPoll: (nextAttempt) => {
         clearAutoSearchTimer()
         autoSearchTimer.current = setTimeout(() => {
           autoSearchTimer.current = null
@@ -389,50 +239,9 @@ export function useLegalSearch() {
             hydrationAttempt: nextAttempt,
           })
         }, LEGAL_SEARCH_HYDRATION_POLL_MS)
-        keepSearchInputFocused()
-        return
-      }
-      setState({
-        status: 'empty',
-        query: trimmedQuery,
-        outcome,
-        hydrationQueued: body.hydrationQueued,
-        browse,
-        legislationNote,
-        legislationNotHeld,
-        legislationTitleUnresolved,
-        legislationAmbiguous,
-        legislationScheduleGuidance,
-        hydrationAttempt:
-          outcome === 'hydration_queued' ? hydrationAttempt + 1 : undefined,
-        hydrationExpired: outcome === 'hydration_queued' ? true : undefined,
-      })
-      setSelectedResultIndex(-1)
-      keepSearchInputFocused()
-    } catch {
-      if (searchRequestId.current !== requestId) return
-      if (requestAbortController.signal.aborted) return
-      if (abortController.current === requestAbortController)
-        abortController.current = null
-      if (options.append) {
-        setState((current) =>
-          current.status === 'results'
-            ? {
-                ...current,
-                loadingMore: false,
-                loadMoreError: 'More results could not be loaded.',
-              }
-            : current,
-        )
-      } else {
-        setState({
-          status: 'error',
-          query: trimmedQuery,
-          message: 'Search could not reach the API.',
-        })
-      }
-      keepSearchInputFocused()
-    }
+      },
+      onDone: keepSearchInputFocused,
+    })
   }
 
   function loadMoreResults() {
@@ -443,6 +252,22 @@ export function useLegalSearch() {
       clearDebounce: false,
       append: true,
       page: pagination.page + 1,
+    })
+  }
+
+  function writeSearchUrl(
+    nextQuery: string,
+    nextFilters: LegalSearchRequestFilters,
+    nextType: SearchResultType,
+    history: 'push' | 'replace' = 'replace',
+  ) {
+    writeLegalSearchUrl({
+      nextQuery,
+      nextFilters,
+      nextType,
+      history,
+      refs: { appliedUrlKey, committedUrlKey, committedUrlParams },
+      navigate,
     })
   }
 
@@ -462,42 +287,6 @@ export function useLegalSearch() {
       writeSearchUrl(searchQuery, searchFilters, typeFilterRef.current, 'push')
       void runSearch(searchQuery, searchFilters, { clearDebounce: false })
     }, LEGAL_SEARCH_DEBOUNCE_MS)
-  }
-
-  function writeSearchUrl(
-    nextQuery: string,
-    nextFilters: LegalSearchRequestFilters,
-    nextType: SearchResultType,
-    history: 'push' | 'replace' = 'replace',
-  ) {
-    const params = legalSearchUrl(nextQuery, nextFilters, nextType)
-    const key = legalSearchUrlKey(params)
-    if (history === 'push') {
-      if (committedUrlKey.current === key) return
-      const previousKey = committedUrlKey.current
-      const previousParams = committedUrlParams.current
-      const restoreCommittedEntry =
-        previousKey !== null &&
-        previousParams !== null &&
-        appliedUrlKey.current !== previousKey
-      committedUrlKey.current = key
-      committedUrlParams.current = params
-      if (restoreCommittedEntry) {
-        appliedUrlKey.current = previousKey
-        void Promise.resolve(
-          navigate({ to: '/search', search: previousParams, replace: true }),
-        ).then(() => {
-          appliedUrlKey.current = key
-          return navigate({ to: '/search', search: params, replace: false })
-        })
-        return
-      }
-      appliedUrlKey.current = key
-      void navigate({ to: '/search', search: params, replace: false })
-      return
-    }
-    appliedUrlKey.current = key
-    void navigate({ to: '/search', search: params, replace: true })
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
