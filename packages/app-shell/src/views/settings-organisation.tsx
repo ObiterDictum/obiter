@@ -20,6 +20,7 @@ import {
 import { useCanonicalNameField } from './use-canonical-name-field'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 import { LeaveOrganisationDialog } from './leave-organisation-dialog'
+import { OrganisationLifecycleAndBreakGlass } from './settings-org-lifecycle'
 
 export function OrganisationSection({
   me,
@@ -128,6 +129,13 @@ export function OrganisationSection({
               </div>
             )}
           </div>
+
+          {me.user.role === 'owner' ? (
+            <OrganisationLifecycleAndBreakGlass
+              organisationId={organisation.id}
+              active={active}
+            />
+          ) : null}
         </>
       ) : (
         <div className="flex flex-col gap-6">

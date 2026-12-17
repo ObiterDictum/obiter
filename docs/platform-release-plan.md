@@ -167,29 +167,29 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Model calls in Redact, Verify, and Agent are not unified into a single inspectable ledger, making it difficult to prove to a client or compliance officer what AI touched a matter and whether privileged text left the EU.
 - **Rule:** Every external or local AI/ML call touching matter data must appear in product state and audit logs with explicit data-egress classification (`RULES.md` Data & Security).
 - **Application:**
-  - [ ] **Create `model_call_traces` persistence & middleware:** Emit structured trace records from **Agent**, **Redact** (Rampart ONNX vs hosted + heuristic fallback flag), **Verify** (extraction & proposition checks), and future **Playbooks / Inbox / Tabular Review**.
-  - [ ] **Record provenance without raw text:** Store `moduleId`, `provider`, `modelId`, `region`, `routeOwner`, `dataClasses`, `pseudonymised` flag, input document version SHA-256s, legal authority IDs, tokens, cost, latency, and outcome.
-  - [ ] **Build Trace Inspector UI & "AI Provenance & Verification Certificate":** Let users and admins inspect traces per matter/document and export a one-click certificate summarising every model that touched a deliverable, what was redacted before egress, which citations were verified, and which human lawyer approved it.
+  - [x] **Create `model_call_traces` persistence & middleware:** Emit structured trace records from **Agent**, **Redact** (Rampart ONNX vs hosted + heuristic fallback flag), **Verify** (extraction & proposition checks), and future **Playbooks / Inbox / Tabular Review**.
+  - [x] **Record provenance without raw text:** Store `moduleId`, `provider`, `modelId`, `region`, `routeOwner`, `dataClasses`, `pseudonymised` flag, input document version SHA-256s, legal authority IDs, tokens, cost, latency, and outcome.
+  - [x] **Build Trace Inspector UI & "AI Provenance & Verification Certificate":** Let users and admins inspect traces per matter/document and export a one-click certificate summarising every model that touched a deliverable, what was redacted before egress, which citations were verified, and which human lawyer approved it.
 - **Conclusion:** Obiter provides full-stack AI provenance that generic chat tools cannot produce.
 
 **Wave 4 Gate:** Every document mutation and every Agent/Redact/Verify model call produces a verified audit/trace record exportable as a signed manifest.
 
 ---
 
-## Wave 5 — Per-Module Billing, Offboarding & External Tester Launch Gate
+## Wave 5 — Per-Module Billing (Autumn), Offboarding & External Tester Launch Gate
 
-**Chronological position:** Fifth. Turns modular entitlements into a commercial per-module plan and closes enterprise org-lifecycle gaps before broad tester rollout.
+**Chronological position:** Fifth. Closes enterprise org-lifecycle gaps before external tester rollout, and wires provider-neutral per-module billing via **Autumn** (UK GBP / Stripe under the hood, shared with the marketing site) when moving from closed `private_beta` to paid plans. Open-source standalone modules live in their own repositories (e.g. `ObiterDictum/redact`, `ObiterDictum/tabula`, `ObiterDictum/ui`), and private `staff` is planned for extraction out of `backend` into its own repository.
 
-### 5.1 Per-Module Payment Plans, Subscriptions & Usage Metering
+### 5.1 Per-Module Payment Plans, Subscriptions & Usage Metering (Autumn — Deferred Until Paid Rollout)
 
-- **Issue:** Organisations cannot purchase individual modules without buying the whole platform, and seat limits/module quotas are not enforced transactionally.
+- **Issue:** Organisations cannot yet purchase individual modules self-serve, and seat limits/module quotas need to share one pricing/entitlement definition across the product and marketing site.
 - **Rule:** Billing state must reconcile asynchronously via idempotent webhooks into `organisation_modules`; live API requests must never block on synchronous payment-provider calls. Both solo practitioners (1-member personal orgs) and multi-seat firms must share one clean model.
 - **Application:**
-  - [ ] **Add billing migration (`0095_billing_subscriptions.sql`):** Create `billing_customers`, `billing_subscriptions`, `billing_subscription_items` (keyed by `module_id` + `quantity`), and `billing_webhook_events` idempotency ledger.
-  - [ ] **Implement Stripe Checkout, Customer Portal & Webhook projection:** Atomically update `organisation_modules` (`status`, `seat_limit`, `grace_ends_at`) on subscription and invoice webhooks.
+  - [ ] **Connect Autumn (`useautumn.com`) on UK Stripe rails:** Define modular products, seat limits, and metered usage in Autumn so the marketing site and Obiter API share a single source of truth without hand-rolling raw Stripe tables.
+  - [ ] **Reconcile Autumn webhooks into `organisation_modules`:** Atomically update `organisation_modules` (`status`, `seat_limit`, `grace_ends_at`) on subscription and invoice changes, preserving `private_beta` beta grants for closed testers.
   - [ ] **Enforce seat limits, monthly caps & host-side metering:** Acquire row locks on `organisation_modules` when assigning user module seats (`409 seat_limit_reached`); wire org-monthly agent spend caps (`org_monthly_cap`) and metered usage reconciliation beyond per-run caps; meter agent spend (separating BYOK vs Managed EU) and per-module tool units in the host broker.
-  - [ ] **Build `Settings → Plan & Billing` UI:** Display active modules, seat allocation, usage meters, and Stripe Checkout / Portal handoff (with graceful read-only / beta-grant mode for initial closed testers).
-  - [ ] **Scale & lifecycle follow-ups (during testing):** Move agent worker queue beyond single-process 32-run in-memory limit to Postgres leases/fencing for multi-replica scaling; add automated 30-day annual legal-license renewal reminders and bulk domain revocation cascades.
+  - [ ] **Build `Settings → Plan & Billing` UI:** Display active modules, seat allocation, usage meters, and Autumn Checkout / Customer Portal handoff (with graceful read-only / beta-grant mode for closed testers).
+  - [ ] **Scale & lifecycle follow-ups (during testing):** Move agent worker queue beyond single-process 32-run in-memory limit to Postgres leases/fencing for multi-replica scaling; add automated 30-day annual legal-license renewal reminders and bulk domain revocation cascades; extract `apps/staff-web` out of `backend` into its own private repository.
 - **Conclusion:** Solo practitioners and firms can subscribe to and pay for only the modules and seats they need.
 
 ### 5.2 Organisation Offboarding, 30-Day Private Archive & Audited Break-Glass Access

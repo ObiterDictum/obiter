@@ -54,6 +54,10 @@ mock.module('../organisation-membership', () => ({
   }),
 }))
 
+mock.module('./settings-departed-members', () => ({
+  DepartedMembersSection: () => null,
+}))
+
 const { MembersSection } = await import('./settings-members')
 
 const OWNER_ME: MeResponse = {
