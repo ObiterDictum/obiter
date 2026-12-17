@@ -5,6 +5,7 @@ export interface RendererLimits {
   queueWaitTimeoutMs: number
   requestBodyTimeoutMs: number
   maxQueuedRenders: number
+  maxConcurrentRenders: number
   browserHeapMb: number
 }
 
@@ -15,5 +16,6 @@ export const RENDERER_LIMITS: RendererLimits = {
   queueWaitTimeoutMs: 60_000,
   requestBodyTimeoutMs: 30_000,
   maxQueuedRenders: 8,
+  maxConcurrentRenders: 2,
   browserHeapMb: 512,
 }
