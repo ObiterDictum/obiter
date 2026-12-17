@@ -169,6 +169,9 @@ export function CommandPaletteProvider({
       case 'settings-audit-log':
         openSettings('audit-log')
         return
+      case 'settings-model-traces':
+        openSettings('model-traces')
+        return
       case 'settings-activity':
         openSettings('activity')
         return

@@ -458,6 +458,7 @@ const settingsIcons = {
   members: Users,
   modules: GridNine,
   'audit-log': ShieldCheck,
+  'model-traces': Clock,
   integrations: ShareNetwork,
   agent: Feather,
 } satisfies Record<SettingsSectionId, typeof User>

@@ -7,6 +7,7 @@ import { AccountSection } from './settings-account'
 import { AgentSection } from './settings-agent'
 import { AuditLogSection } from './settings-audit-log'
 import { MembersSection } from './settings-members'
+import { ModelTracesSection } from './settings-model-traces'
 import { ModulesSection } from './settings-modules'
 import { MyActivitySection } from './settings-my-activity'
 import { OrganisationSection } from './settings-organisation'
@@ -36,6 +37,7 @@ export function SettingsRouteView() {
       <MembersSection me={me} active={section === 'members'} />
       <ModulesSection me={me} active={section === 'modules'} />
       <AuditLogSection me={me} active={section === 'audit-log'} />
+      <ModelTracesSection me={me} active={section === 'model-traces'} />
       {section === 'integrations' ? (
         <Suspense fallback={<Skeleton className="h-40" />}>
           <IntegrationsSection me={me} />

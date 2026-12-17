@@ -157,9 +157,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Coarse CRUD logs do not give law firms, regulators, or courts a provable, version-by-version history of who edited, accepted, redacted, or approved every artefact.
 - **Rule:** Legal work uses immutable versions and auditable access; multi-record writes for versions and audit logs must be transactional, and logs must never contain raw document contents (`RULES.md` Data & Security).
 - **Application:**
-  - [ ] **Hash every document version on write (SHA-256)** and record immutable edit audit events for every save, tracked-change accept/reject, comment mutation, redaction decision/finalisation, matter metadata edit, and permission change (`actorId`, `source`, `beforeHash`, `afterHash`, structured diff summary).
-  - [ ] **Build Matter Timeline & Org Audit Log UI:** Add chronological Matter Provenance Timeline, filterable/CSV-exportable `Settings → Organisation → Audit log`, and `Settings → My Activity` (redacting titles of inaccessible private items).
-  - [ ] **Implement Tamper-Evident Matter Exports** _(inspired by MIT-licensed MikeOSS)_: Export canonical JSON manifests listing every document version SHA-256 (explicitly including soft-deleted versions with `deleted_at`) plus accept/reject trails, optionally signed with **Ed25519** (`GET /manifest-signing-key`).
+  - [x] **Hash every document version on write (SHA-256)** and record immutable edit audit events for every save, tracked-change accept/reject, comment mutation, redaction decision/finalisation, matter metadata edit, and permission change (`actorId`, `source`, `beforeHash`, `afterHash`, structured diff summary).
+  - [x] **Build Matter Timeline & Org Audit Log UI:** Add chronological Matter Provenance Timeline, filterable/CSV-exportable `Settings → Organisation → Audit log`, and `Settings → My Activity` (redacting titles of inaccessible private items).
+  - [x] **Implement Tamper-Evident Matter Exports** _(inspired by MIT-licensed MikeOSS)_: Export canonical JSON manifests listing every document version SHA-256 (explicitly including soft-deleted versions with `deleted_at`) plus accept/reject trails, optionally signed with **Ed25519** (`GET /manifest-signing-key`).
 - **Conclusion:** Every edit in Obiter is cryptographically attributable and independently verifiable outside the platform.
 
 ### 4.2 Unified Cross-Module Model Call Trace Ledger

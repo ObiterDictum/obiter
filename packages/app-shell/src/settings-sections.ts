@@ -69,6 +69,13 @@ export const SETTINGS_SECTIONS = [
     available: isOrganisationAdmin,
   },
   {
+    id: 'model-traces',
+    label: 'Model traces',
+    description:
+      'Content-free ledger of every AI model call across Agent, Redact and Verify.',
+    available: isOrganisationAdmin,
+  },
+  {
     id: 'integrations',
     label: 'Integrations',
     description:

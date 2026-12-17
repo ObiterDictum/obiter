@@ -122,6 +122,7 @@ describe('SettingsRouteView — information architecture', () => {
       'Members',
       'Modules',
       'Audit log',
+      'Model traces',
       'Integrations',
       'Agent',
     ])
@@ -201,6 +202,7 @@ describe('SettingsRouteView — addressable sections', () => {
       '/settings?section=members',
       '/settings?section=modules',
       '/settings?section=audit-log',
+      '/settings?section=model-traces',
       '/settings?section=integrations',
       '/settings?section=agent',
     ])
