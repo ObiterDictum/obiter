@@ -28,7 +28,6 @@ export default defineConfig({
     '**/*.gen.ts',
     '**/*.gen.tsx',
     'bun.lock',
-    'packages/litura-inference/',
     '.agent/**',
     '.agents/**',
     '.claude/**',

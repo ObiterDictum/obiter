@@ -27,9 +27,7 @@ export const LITURA_32M_MODEL_REVISION =
 
 export const DEFAULT_REDACTION_MODEL_ID: RedactionModelId = 'litura-17m'
 
-export const REDACTION_MODELS: Readonly<
-  Record<RedactionModelId, RedactionModelSpec>
-> = {
+export const REDACTION_MODELS = {
   'litura-17m': {
     id: 'litura-17m',
     label: 'Litura 17M (Fast, On-Device)',
@@ -56,22 +54,31 @@ export const REDACTION_MODELS: Readonly<
     fp16SizeMb: 61.5,
     defaultMinScore: 0.4,
   },
-}
+} as const satisfies Readonly<Record<RedactionModelId, RedactionModelSpec>>
 
 export const REDACTION_MODEL_LIST: readonly RedactionModelSpec[] = [
   REDACTION_MODELS['litura-17m'],
   REDACTION_MODELS['litura-32m'],
 ]
 
+interface GpuAdapterLike {
+  readonly features?: ReadonlySet<string>
+}
+
 interface NavigatorWithGpu {
   readonly gpu?: {
-    requestAdapter?: () => Promise<unknown>
+    requestAdapter?: () => Promise<GpuAdapterLike | null | undefined>
   }
 }
 
+function hasGpuNavigator(value: Navigator): value is Navigator & NavigatorWithGpu {
+  return 'gpu' in value
+}
+
 export async function isWebGpuAvailable(
-  nav: NavigatorWithGpu | undefined = typeof navigator !== 'undefined'
-    ? (navigator as unknown as NavigatorWithGpu)
+  nav: NavigatorWithGpu | undefined = typeof navigator !== 'undefined' &&
+  hasGpuNavigator(navigator)
+    ? navigator
     : undefined,
 ): Promise<boolean> {
   const requestAdapter = nav?.gpu?.requestAdapter

@@ -234,6 +234,31 @@ describe('redaction renderer', () => {
     expect(images?.keys().length ?? 0).toBeGreaterThan(0)
   })
 
+  it('renders multiple image documents concurrently across warm page slots', async () => {
+    const [imgOne, demo, blackBar, imgTwo] = await Promise.all([
+      imageDocx(),
+      demoFixtureBytes(),
+      blackBarDocx(),
+      imageDocx(),
+    ])
+    const pdfs = await Promise.all([
+      renderer.render(imgOne),
+      renderer.render(demo),
+      renderer.render(blackBar),
+      renderer.render(imgTwo),
+    ])
+    for (const pdf of pdfs) {
+      expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
+    }
+    for (const pdf of [pdfs[0]!, pdfs[3]!]) {
+      const document = await PDFDocument.load(pdf)
+      const resources = document.getPage(0).node.Resources()
+      const images = resources?.lookup(PDFName.of('XObject'), PDFDict)
+      expect(images?.keys().length ?? 0).toBeGreaterThan(0)
+    }
+    expect(await renderDirCount(baseDir)).toBe(0)
+  })
+
   it('refuses malformed input with a typed error and no output', async () => {
     const code = await failureCode(() =>
       renderer.render(new Uint8Array([1, 2, 3, 4])),
@@ -350,5 +375,33 @@ describe('redaction renderer limits', () => {
       )
       expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
     })
+  }, 60_000)
+
+  it('rejects overflow renders with at_capacity when concurrent slots and queue are full', async () => {
+    await withRenderer(
+      {
+        maxConcurrentRenders: 2,
+        maxQueuedRenders: 1,
+        queueWaitTimeoutMs: 10_000,
+      },
+      async (renderer) => {
+        const docx = await manyParagraphDocx(120)
+        const settled = await Promise.allSettled([
+          renderer.render(docx),
+          renderer.render(docx),
+          renderer.render(docx),
+          renderer.render(docx),
+        ])
+        const fulfilled = settled.filter((item) => item.status === 'fulfilled')
+        const rejected = settled.filter((item) => item.status === 'rejected')
+        expect(fulfilled.length).toBe(3)
+        expect(rejected.length).toBe(1)
+        const reason = rejected[0]?.reason
+        expect(reason).toBeInstanceOf(RendererFailure)
+        if (reason instanceof RendererFailure) {
+          expect(reason.code).toBe('at_capacity')
+        }
+      },
+    )
   }, 60_000)
 })

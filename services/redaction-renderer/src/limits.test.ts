@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'bun:test'
 import { Readable } from 'node:stream'
-import { REDACTION_RENDERER_ERROR_CODES } from './contract'
-import { createRenderQueue, RendererFailure } from './renderer'
+import {
+  REDACTION_RENDERER_ERROR_CODES,
+  REDACTION_RENDERER_WORST_CASE_MS,
+} from './contract'
+import { RENDERER_LIMITS } from './limits'
+import {
+  createRenderQueue,
+  raceRender,
+  remainingBudgetMs,
+  RendererFailure,
+} from './renderer'
 import {
   messageForErrorCode,
   readStreamBody,
@@ -73,5 +82,86 @@ describe('render queue', () => {
     expect(code).toBe('at_capacity')
     queue.release()
     await first
+  })
+
+  it('runs up to maxConcurrentRenders in parallel before queuing waiters', async () => {
+    const queue = createRenderQueue(1, 1_000, 2)
+    await queue.acquire()
+    await queue.acquire()
+    let thirdGranted = false
+    const third = queue.acquire().then(() => {
+      thirdGranted = true
+    })
+    await Promise.resolve()
+    expect(thirdGranted).toBe(false)
+    let overflowCode: string | undefined
+    try {
+      await queue.acquire()
+    } catch (error) {
+      if (error instanceof RendererFailure) overflowCode = error.code
+    }
+    expect(overflowCode).toBe('at_capacity')
+    queue.release()
+    await third
+    expect(thirdGranted).toBe(true)
+    queue.release()
+    queue.release()
+    await queue.acquire()
+    await queue.acquire()
+    queue.release()
+    queue.release()
+  })
+})
+
+describe('render deadline', () => {
+  it('enforces one end-to-end deadline across stages instead of doubling the timeout', async () => {
+    const budgetMs = 60
+    const deadline = Date.now() + budgetMs
+    let bounded = false
+    await raceRender(
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 35)
+      }),
+      remainingBudgetMs(deadline),
+      undefined,
+      () => {
+        bounded = true
+      },
+    )
+    expect(bounded).toBe(false)
+    let code: string | undefined
+    try {
+      const stageTwoBudgetMs = remainingBudgetMs(deadline)
+      await raceRender(
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 50)
+        }),
+        stageTwoBudgetMs,
+        undefined,
+        () => {
+          bounded = true
+        },
+      )
+    } catch (error) {
+      if (error instanceof RendererFailure) code = error.code
+    }
+    expect(code).toBe('render_timeout')
+    expect(bounded).toBe(true)
+  })
+
+  it('rejects immediately when the deadline has already elapsed', () => {
+    let code: string | undefined
+    try {
+      remainingBudgetMs(100, () => 100)
+    } catch (error) {
+      if (error instanceof RendererFailure) code = error.code
+    }
+    expect(code).toBe('render_timeout')
+  })
+
+  it('aligns REDACTION_RENDERER_WORST_CASE_MS with queue wait plus one render timeout', () => {
+    expect(REDACTION_RENDERER_WORST_CASE_MS).toBe(
+      RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs,
+    )
   })
 })

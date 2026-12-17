@@ -7,6 +7,7 @@ import {
   net,
   protocol,
   safeStorage,
+  session,
   shell,
 } from 'electron'
 import { dirname, join } from 'node:path'
@@ -15,11 +16,13 @@ import { pathToFileURL } from 'node:url'
 import { resolveRendererPath } from './renderer-path'
 import { DesktopAuthTokenStore } from './auth-token-store'
 import { DesktopContentKeyStore } from './content-key-store'
+import { isAllowedNavigation, parseAllowedOrigin } from './navigation-guard'
 import {
-  isAllowedNavigation,
-  isSafeExternalUrl,
-  parseAllowedOrigin,
-} from './navigation-guard'
+  attachWebContentsSecurityGuards,
+  buildDesktopContentSecurityPolicy,
+  isAllowedPermission,
+  withCspResponseHeader,
+} from './security-policy'
 import { createPlatformUpdater, startDesktopUpdates } from './updates'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -60,6 +63,10 @@ function resolvePackagedApiOrigin(): string {
 }
 
 const packagedApiOrigin = app.isPackaged ? resolvePackagedApiOrigin() : null
+const desktopCsp = buildDesktopContentSecurityPolicy(packagedApiOrigin)
+const allowedOrigin = parseAllowedOrigin(
+  process.env.ELECTRON_RENDERER_URL ?? 'obiter://desktop-auth',
+)
 
 ipcMain.on('obiter:get-api-origin', (event) => {
   event.returnValue = packagedApiOrigin
@@ -105,10 +112,39 @@ function registerRendererProtocol() {
     }
 
     try {
-      return await net.fetch(pathToFileURL(resolved).toString())
+      const upstream = await net.fetch(pathToFileURL(resolved).toString())
+      const headers = new Headers(upstream.headers)
+      headers.set('Content-Security-Policy', desktopCsp)
+      return new Response(upstream.body, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers,
+      })
     } catch {
       return new Response('Not Found', { status: 404 })
     }
+  })
+}
+
+function registerSessionSecurityHandlers() {
+  session.defaultSession.setPermissionRequestHandler(
+    (webContents, permission, callback, details) => {
+      const requestingUrl = details.requestingUrl || webContents.getURL()
+      callback(isAllowedPermission(permission, allowedOrigin, requestingUrl))
+    },
+  )
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (!isAllowedNavigation(allowedOrigin, details.url)) {
+      callback({ responseHeaders: details.responseHeaders })
+      return
+    }
+    callback({
+      responseHeaders: withCspResponseHeader(
+        details.responseHeaders,
+        desktopCsp,
+      ),
+    })
   })
 }
 
@@ -129,20 +165,11 @@ function createWindow() {
     },
   })
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isSafeExternalUrl(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
-  const allowedOrigin = parseAllowedOrigin(
-    process.env.ELECTRON_RENDERER_URL ?? 'obiter://desktop-auth',
+  attachWebContentsSecurityGuards(
+    mainWindow.webContents,
+    allowedOrigin,
+    (url) => shell.openExternal(url),
   )
-
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isAllowedNavigation(allowedOrigin, url)) {
-      event.preventDefault()
-    }
-  })
 
   if (process.env.ELECTRON_RENDERER_URL) {
     void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -158,6 +185,7 @@ ipcMain.handle('obiter:restart-to-update', () => updates?.restart() ?? false)
 
 app.whenReady().then(() => {
   registerRendererProtocol()
+  registerSessionSecurityHandlers()
   createWindow()
 
   if (app.isPackaged) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { request as httpRequest, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
 import {
   createRedactionRendererClient,
   REDACTION_RENDER_DOCX_CONTENT_TYPE,
@@ -27,8 +27,9 @@ async function startServer(
   getRenderer: () => DocxRenderer | null,
   limits: RendererLimits = RENDERER_LIMITS,
   log?: (event: RendererLogEvent) => void,
+  authToken?: string,
 ) {
-  const server = createRendererServer({ getRenderer, limits, log })
+  const server = createRendererServer({ getRenderer, limits, log, authToken })
   servers.push(server)
   await new Promise<void>((resolve) =>
     server.listen(0, '127.0.0.1', () => resolve()),
@@ -213,6 +214,97 @@ describe('redaction renderer HTTP surface', () => {
     expect(response.status).toBe(404)
     const body = (await response.json()) as { error: { code: string } }
     expect(body.error.code).toBe('invalid_request')
+  })
+
+  it('requires a matching Bearer token on POST /render when authToken is configured', async () => {
+    const token = 'test-renderer-secret-token'
+    const baseUrl = await startServer(
+      () => stubRenderer(),
+      RENDERER_LIMITS,
+      undefined,
+      token,
+    )
+
+    const valid = await fetch(`${baseUrl}/render`, {
+      method: 'POST',
+      headers: {
+        'content-type': REDACTION_RENDER_DOCX_CONTENT_TYPE,
+        authorization: `Bearer ${token}`,
+      },
+      body: new Uint8Array([1, 2, 3]),
+    })
+    expect(valid.status).toBe(200)
+    expect(new Uint8Array(await valid.arrayBuffer())).toEqual(PDF_BYTES)
+
+    const client = createRedactionRendererClient({ baseUrl, authToken: token })
+    expect(await client.renderSanitizedDocx(new Uint8Array([1]))).toEqual(
+      PDF_BYTES,
+    )
+
+    for (const authHeader of [
+      undefined,
+      '',
+      `Basic ${token}`,
+      'Bearer wrong-token',
+      `Bearer ${token}x`,
+    ]) {
+      const headers: Record<string, string> = {
+        'content-type': REDACTION_RENDER_DOCX_CONTENT_TYPE,
+      }
+      if (authHeader !== undefined) headers.authorization = authHeader
+      const rejected = await fetch(`${baseUrl}/render`, {
+        method: 'POST',
+        headers,
+        body: new Uint8Array([1, 2, 3]),
+      })
+      expect(rejected.status).toBe(401)
+      const body = (await rejected.json()) as { error: { code: string } }
+      expect(body.error.code).toBe('unauthorized')
+    }
+
+    const health = await fetch(`${baseUrl}/health`)
+    expect(health.status).toBe(200)
+    const ready = await fetch(`${baseUrl}/ready`)
+    expect(ready.status).toBe(200)
+  })
+
+  it('times out a stalled request body with 408 request_timeout', async () => {
+    const baseUrl = await startServer(() => stubRenderer(), {
+      ...RENDERER_LIMITS,
+      requestBodyTimeoutMs: 50,
+    })
+    const url = new URL('/render', baseUrl)
+    const result = await new Promise<{ status: number; body: string }>(
+      (resolve, reject) => {
+        const req = httpRequest(
+          {
+            hostname: url.hostname,
+            port: Number(url.port),
+            path: url.pathname,
+            method: 'POST',
+            headers: {
+              'content-type': REDACTION_RENDER_DOCX_CONTENT_TYPE,
+              'content-length': '1024',
+            },
+          },
+          (res) => {
+            const chunks: Buffer[] = []
+            res.on('data', (chunk: Buffer) => chunks.push(chunk))
+            res.on('end', () => {
+              resolve({
+                status: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString('utf8'),
+              })
+            })
+          },
+        )
+        req.on('error', reject)
+        req.write(new Uint8Array([1, 2]))
+      },
+    )
+    expect(result.status).toBe(408)
+    const parsed = JSON.parse(result.body) as { error: { code: string } }
+    expect(parsed.error.code).toBe('request_timeout')
   })
 })
 

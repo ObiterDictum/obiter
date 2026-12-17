@@ -1,10 +1,12 @@
 import { RENDERER_LIMITS } from './limits'
 
 export const REDACTION_RENDERER_WORST_CASE_MS =
-  RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs * 2
+  RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs
 
 export const REDACTION_RENDERER_ERROR_CODES = [
   'invalid_request',
+  'unauthorized',
+  'request_timeout',
   'unsupported_media_type',
   'input_too_large',
   'invalid_docx',
@@ -41,6 +43,7 @@ export class RedactionRendererError extends Error {
 
 export interface RedactionRendererClientConfig {
   baseUrl: string
+  authToken?: string
   fetchImpl?: typeof fetch
   timeoutMs?: number
 }
@@ -57,6 +60,7 @@ export function createRedactionRendererClient(
 ): RedactionRendererClient {
   const fetchImpl = config.fetchImpl ?? fetch
   const timeoutMs = config.timeoutMs ?? REDACTION_RENDERER_WORST_CASE_MS
+  const authToken = config.authToken?.trim() || undefined
   const renderUrl = new URL('/render', config.baseUrl).toString()
   return {
     async renderSanitizedDocx(docx, signal) {
@@ -69,9 +73,15 @@ export function createRedactionRendererClient(
       }
       const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs))
       try {
+        const headers = new Headers({
+          'content-type': REDACTION_RENDER_DOCX_CONTENT_TYPE,
+        })
+        if (authToken) {
+          headers.set('authorization', `Bearer ${authToken}`)
+        }
         const response = await fetchImpl(renderUrl, {
           method: 'POST',
-          headers: { 'content-type': REDACTION_RENDER_DOCX_CONTENT_TYPE },
+          headers,
           body: new Uint8Array(docx),
           signal: controller.signal,
         })
