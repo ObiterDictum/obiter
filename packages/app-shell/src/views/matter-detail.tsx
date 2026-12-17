@@ -31,6 +31,7 @@ import { PageScaffold } from '../page-scaffold'
 import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
 import { MatterDocumentsTable } from './matter-documents-table'
+import { MatterModelTracesSection } from './matter-model-traces'
 import { MatterProvenanceSection } from './matter-provenance'
 import { MatterSavedSources } from './matter-saved-sources'
 import { MatterOverview } from './matter-overview'
@@ -185,6 +186,7 @@ export function MatterRouteView({
               />
             </section>
             <MatterProvenanceSection matterId={m.id} />
+            <MatterModelTracesSection matterId={m.id} />
           </div>
 
           <aside aria-label="Matter details" className="flex flex-col gap-6">

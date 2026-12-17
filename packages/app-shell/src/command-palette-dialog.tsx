@@ -194,6 +194,7 @@ function useActionRows(
       organisation: 'settings-organisation',
       modules: 'settings-modules',
       'audit-log': 'settings-audit-log',
+      'model-traces': 'settings-model-traces',
       preferences: 'settings-preferences',
       members: 'settings-members',
       integrations: 'settings-integrations',

@@ -15,6 +15,7 @@ export type PaletteActionId =
   | 'settings-organisation'
   | 'settings-modules'
   | 'settings-audit-log'
+  | 'settings-model-traces'
   | 'settings-activity'
   | 'settings-preferences'
   | 'settings-members'
