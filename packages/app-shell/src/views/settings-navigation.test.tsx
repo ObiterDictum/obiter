@@ -117,9 +117,11 @@ describe('SettingsRouteView — information architecture', () => {
       'Account',
       'Security',
       'Preferences',
+      'My activity',
       'Organisation',
       'Members',
       'Modules',
+      'Audit log',
       'Integrations',
       'Agent',
     ])
@@ -194,9 +196,11 @@ describe('SettingsRouteView — addressable sections', () => {
       '/settings?section=account',
       '/settings?section=security',
       '/settings?section=preferences',
+      '/settings?section=activity',
       '/settings?section=organisation',
       '/settings?section=members',
       '/settings?section=modules',
+      '/settings?section=audit-log',
       '/settings?section=integrations',
       '/settings?section=agent',
     ])
@@ -216,6 +220,7 @@ describe('SettingsRouteView — addressable sections', () => {
       'Account',
       'Security',
       'Preferences',
+      'My activity',
       'Organisation',
       'Members',
       'Integrations',
@@ -233,7 +238,13 @@ describe('SettingsRouteView — addressable sections', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Account', 'Security', 'Preferences', 'Organisation'])
+    ).toEqual([
+      'Account',
+      'Security',
+      'Preferences',
+      'My activity',
+      'Organisation',
+    ])
   })
 
   it('opens Account for a section the address does not know', async () => {

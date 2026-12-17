@@ -190,8 +190,10 @@ function useActionRows(
     const targets = {
       account: 'settings-account',
       security: 'settings-security',
+      activity: 'settings-activity',
       organisation: 'settings-organisation',
       modules: 'settings-modules',
+      'audit-log': 'settings-audit-log',
       preferences: 'settings-preferences',
       members: 'settings-members',
       integrations: 'settings-integrations',

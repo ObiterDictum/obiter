@@ -31,6 +31,7 @@ import { PageScaffold } from '../page-scaffold'
 import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
 import { MatterDocumentsTable } from './matter-documents-table'
+import { MatterProvenanceSection } from './matter-provenance'
 import { MatterSavedSources } from './matter-saved-sources'
 import { MatterOverview } from './matter-overview'
 import { MatterShareControls } from './matter-share-dialog'
@@ -153,35 +154,38 @@ export function MatterRouteView({
     >
       <MatterDropZone matterId={m.id}>
         <div className="grid items-start gap-6 @pane-wide:grid-cols-[minmax(0,1fr)_320px]">
-          <section aria-labelledby="matter-documents" className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
-              <h2 id="matter-documents" className="text-section text-ink">
-                Documents
-              </h2>
-              <span className="text-meta text-subtle">
-                {documents.data
-                  ? [
-                      `${documents.data.length} ${documents.data.length === 1 ? 'file' : 'files'}`,
-                      attentionTotal
-                        ? `${attentionTotal} ${attentionTotal === 1 ? 'needs' : 'need'} attention`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : null}
-              </span>
-            </div>
-            <MatterDocumentsTable
-              matterId={m.id}
-              documents={documents.data}
-              loading={documents.isPending}
-              error={
-                documents.isError
-                  ? 'The documents could not be loaded. Check your connection and try again.'
-                  : null
-              }
-            />
-          </section>
+          <div className="flex min-w-0 flex-col gap-8">
+            <section aria-labelledby="matter-documents" className="min-w-0">
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
+                <h2 id="matter-documents" className="text-section text-ink">
+                  Documents
+                </h2>
+                <span className="text-meta text-subtle">
+                  {documents.data
+                    ? [
+                        `${documents.data.length} ${documents.data.length === 1 ? 'file' : 'files'}`,
+                        attentionTotal
+                          ? `${attentionTotal} ${attentionTotal === 1 ? 'needs' : 'need'} attention`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : null}
+                </span>
+              </div>
+              <MatterDocumentsTable
+                matterId={m.id}
+                documents={documents.data}
+                loading={documents.isPending}
+                error={
+                  documents.isError
+                    ? 'The documents could not be loaded. Check your connection and try again.'
+                    : null
+                }
+              />
+            </section>
+            <MatterProvenanceSection matterId={m.id} />
+          </div>
 
           <aside aria-label="Matter details" className="flex flex-col gap-6">
             <MatterOverview

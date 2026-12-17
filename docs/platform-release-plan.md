@@ -36,9 +36,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Internal channel turns (such as Discord bot runs) can fall back to an arbitrary customer organisation owner when staff configuration is missing, and channel sessions can synthesise organisation IDs purely from external platform IDs. Tool handlers can also invoke graph tools before validating the acting user and organisation.
 - **Rule:** Client matter data and API keys must never cross organisation boundaries (`RULES.md` Data & Security). Unconfigured or unverified actors must fail closed with no silent fallback.
 - **Application:**
-  - [ ] **Fail closed on internal channel actor resolution:** Remove any fallback query that selects an arbitrary customer organisation owner when the configured staff organisation actor is absent; return `503`.
-  - [ ] **Require verified org binding on external channels:** Reject channel sessions that cannot resolve to a verified Obiter organisation and user identity.
-  - [ ] **Fix agent tool actor-resolution order:** Resolve and validate the acting user, organisation, and entitlements _before_ dispatching any legislation, graph, or document-drafting tool.
+  - [x] **Fail closed on internal channel actor resolution:** Remove any fallback query that selects an arbitrary customer organisation owner when the configured staff organisation actor is absent; return `503`.
+  - [x] **Require verified org binding on external channels:** Reject channel sessions that cannot resolve to a verified Obiter organisation and user identity.
+  - [x] **Fix agent tool actor-resolution order:** Resolve and validate the acting user, organisation, and entitlements _before_ dispatching any legislation, graph, or document-drafting tool.
 - **Conclusion:** No channel turn or tool invocation can execute without a verified, tenant-scoped actor, proven by negative integration tests.
 
 ### 1.2 Server-Side Rate Limiting & Metadata Lockdown
@@ -46,9 +46,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Several high-cost endpoints (legal search, authority map, Rampart ML redaction job creation, legacy agent runs), unauthenticated invite-probing endpoints, and authentication routes lack durable database-backed rate limits. Public search readiness exposes internal index names and document counts without authentication.
 - **Rule:** All expensive compute, corpus-query, and unauthenticated endpoints must be protected by durable, shared rate limits; internal operational metadata must not be exposed publicly.
 - **Application:**
-  - [ ] **Wire DB-backed rate limits** onto legal search (`POST /api/search/fetch`), authority map, legislation, redaction run creation, legacy agent runs, invite creation, and unauthenticated invite preview/existence checks.
-  - [ ] **Move auth rate limits to durable storage:** Replace in-memory defaults on sign-in, password reset, magic-link, and sign-up routes with database-backed rate limits that survive restarts and scale across instances.
-  - [ ] **Lock down `/api/search/readiness`:** Require authentication or move index/count diagnostics behind staff-only health endpoints.
+  - [x] **Wire DB-backed rate limits** onto legal search (`POST /api/search/fetch`), authority map, legislation, redaction run creation, legacy agent runs, invite creation, and unauthenticated invite preview/existence checks.
+  - [x] **Move auth rate limits to durable storage:** Replace in-memory defaults on sign-in, password reset, magic-link, and sign-up routes with database-backed rate limits that survive restarts and scale across instances.
+  - [x] **Lock down `/api/search/readiness`:** Require authentication or move index/count diagnostics behind staff-only health endpoints.
 - **Conclusion:** Automated abuse cannot exhaust ML/search capacity, enumerate invites, or inspect internal index topology.
 
 ### 1.3 Production Configuration, Error Semantics & Maintenance Guardrails
@@ -56,11 +56,11 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Unhandled 500 errors currently report `code: 'storage_unavailable'`, the update-policy route returns a non-contract `'not_found'` code, maintenance-mode write blocks omit org/invite/profile/feedback/access-request paths, and production deployment config leaves renderer auth token and feedback alert recipients unconfigured.
 - **Rule:** Legal-critical and operational failures must fail loudly with truthful, contract-defined error codes (`RULES.md` Code); production startup must reject insecure defaults.
 - **Application:**
-  - [ ] **Add `internal_error` contract code** and use it for unhandled 500 responses instead of `storage_unavailable`.
-  - [ ] **Fix non-contract error codes:** Replace `'not_found'` in update-policy handlers with `'organisation_not_found'`.
-  - [ ] **Complete maintenance-mode write blocks:** Include `/api/organisations`, `/api/invites`, `/api/feedback`, `/api/me`, and `/api/access-requests`.
-  - [ ] **Harden production env validation:** Wire `OBITER_REDACTION_RENDERER_TOKEN` into production secrets, configure `OBITER_FEEDBACK_TO` / staff alerting, reject `onboarding@resend.dev` in production, and explicitly decide Turnstile widget vs closed staff-invite onboarding.
-  - [ ] **Close security audit log gaps:** Record failed sign-ins, failed 2FA attempts, rate-limit lockouts, license denials, and agent connection mutations.
+  - [x] **Add `internal_error` contract code** and use it for unhandled 500 responses instead of `storage_unavailable`.
+  - [x] **Fix non-contract error codes:** Replace `'not_found'` in update-policy handlers with `'organisation_not_found'`.
+  - [x] **Complete maintenance-mode write blocks:** Include `/api/organisations`, `/api/invites`, `/api/feedback`, `/api/me`, and `/api/access-requests`.
+  - [ ] **Harden production env validation:** Wire `OBITER_REDACTION_RENDERER_TOKEN` into production secrets (code wired; Kamal secret still to populate before deploy), configure `OBITER_FEEDBACK_TO` / staff alerting, reject `onboarding@resend.dev` in production (done), and explicitly decide Turnstile widget vs closed staff-invite onboarding.
+  - [x] **Close security audit log gaps:** Record failed sign-ins, failed 2FA attempts, rate-limit lockouts, license denials, and agent connection mutations.
 - **Conclusion:** Production boots only with valid secrets, reports accurate error codes, and safely blocks all mutations during maintenance windows.
 
 ### 1.4 Agent Runtime Security, Correctness & Transport Reliability
@@ -69,9 +69,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Rule:** Legal-critical authority signals (dissent, counsel submission, adverse treatment) must never be hidden from reasoning (`RULES.md` Product & Code). Untrusted worker execution must be strictly bounded in network, memory, time, and budget.
 - **Application:**
   - [ ] **Complete host-side worker obligations:** Enforce airgapped worker + TLS-terminating egress edge, host-run model & injection-span checks, matter pseudonymisation before external provider egress, and product-wide case-law judgment read counters.
-  - [ ] **Fix Code Mode evidence metadata & timeouts:** Preserve `authority.passageType`, `treatment.status`, `currency.note`, and `dataClass` in Code Mode summaries; fix legislation-only `mergedDataClass`; clamp tool `timeoutMs` against remaining turn deadline.
-  - [ ] **Harden HTTP RPC transport:** Add request/socket timeouts to keep-alive RPC clients, enforce max `POST` body size and stream error handlers on listeners, and pass per-call `AbortSignal` to host tool invocations.
-  - [ ] **Improve runtime reliability & diagnostics:** Add backoff retries for idempotent broker RPCs; classify BYOK 401/402/403/429 errors as `provider_auth_failed` / `provider_quota_exhausted`; settle/retain budget reservations on abort/throw; emit structured content-free `OperationalTraceEvent`s; fix the `approval_required` resume transition before enabling write tools.
+  - [x] **Fix Code Mode evidence metadata & timeouts:** Preserve `authority.passageType`, `treatment.status`, `currency.note`, and `dataClass` in Code Mode summaries; fix legislation-only `mergedDataClass`; clamp tool `timeoutMs` against remaining turn deadline.
+  - [x] **Harden HTTP RPC transport:** Add request/socket timeouts to keep-alive RPC clients, enforce max `POST` body size and stream error handlers on listeners, and pass per-call `AbortSignal` to host tool invocations.
+  - [x] **Improve runtime reliability & diagnostics:** Add backoff retries for idempotent broker RPCs; classify BYOK 401/402/403/429 errors as `provider_auth_failed` / `provider_quota_exhausted`; settle/retain budget reservations on abort/throw; emit structured content-free `OperationalTraceEvent`s; fix the `approval_required` resume transition before enabling write tools.
 - **Conclusion:** Agent turns preserve full legal authority fidelity, cannot stall workers or leak budget, and fail with actionable, content-free diagnostics.
 
 **Wave 1 Gate:** All P0 security, rate-limit, config, and agent runtime correctness tests pass in CI.
@@ -114,10 +114,10 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Every authenticated user currently accesses all modules unconditionally, and Find Case Law eligibility from access requests is only checked at sign-up, never at runtime.
 - **Rule:** Server-side access checks are mandatory; UI hiding is never authorization (`RULES.md` Data & Security). Find Case Law is license-bound to verified legal professionals/academics/students, and an org admin can never override a missing license.
 - **Application:**
-  - [ ] **Add entitlement migrations:** Create `organisation_modules`, `user_license_entitlements`, and `user_module_permissions`, add `legal_role_attested` and `initial_modules_json` to `organisation_invites`, and backfill existing beta orgs/users safely so no active tester breaks.
-  - [ ] **Build centralised PDP/PEP (`entitlements.ts`):** Evaluate strictly in 4-layer AND order: `1. Org module active` → `2. Non-overridable Find Case Law license verified & unexpired` → `3. Per-user allow/deny override (or org default)` → `4. Role / Matter ACL`.
-  - [ ] **Gate all API route groups & split dual-corpus search:** Apply `requireModule()` across Matters, Redact, Verify, Authority Map, Legislation, Case Law, and Agent. Split `POST /api/search/fetch` so OGL Legislation works even when Find Case Law is unlicensed or disabled.
-  - [ ] **Expose org admin & staff management APIs:** Add `GET/PATCH /api/organisations/:id/modules*`, per-member module permission override endpoints, and staff administration controls for granting/revoking modules and verifying/expiring licenses.
+  - [x] **Add entitlement migrations:** Create `organisation_modules`, `user_license_entitlements` (`user_licenses`), and `user_module_permissions`, add `legal_role_attested` and `module_permissions_json` to `organisation_invites`, and backfill existing beta orgs/users safely so no active tester breaks.
+  - [x] **Build centralised PDP/PEP (`entitlements.ts`):** Evaluate strictly in 4-layer AND order: `1. Org module active` → `2. Non-overridable Find Case Law license verified & unexpired` → `3. Per-user allow/deny override (or org default)` → `4. Role / Matter ACL`.
+  - [x] **Gate all API route groups & split dual-corpus search:** Apply `requireModule()` across Matters, Redact, Verify, Authority Map, Legislation, Case Law, and Agent. Split `POST /api/search/fetch` so OGL Legislation works even when Find Case Law is unlicensed or disabled.
+  - [x] **Expose org admin & staff management APIs:** Add `GET/PUT /api/organisations/modules*`, per-member module permission override endpoints, and staff administration controls for verifying/expiring/revoking licenses.
 - **Conclusion:** Every API route and corpus query enforces org installation, non-overridable legal licensing, and per-user overrides with audit-logged denials.
 
 ### 3.2 Agent Runtime Modular Tool, Prompt & Corpus Gating
@@ -125,10 +125,10 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** The agent runtime currently has no entitlement snapshot in `TurnContext`, hardcodes England & Wales case-law tools in its system prompt, and does not filter prior turns or compaction blobs if a user's license is revoked or a session is shared.
 - **Rule:** The host is the sole policy decision and enforcement point; the runtime must mirror host-resolved entitlements for tool rendering, prompt shaping, and defense-in-depth fail-closed checks so unlicensed users can never retrieve licensed case law even indirectly.
 - **Application:**
-  - [ ] **Pass `ResolvedEntitlements` in `TurnContext`** (hashed into the turn manifest for replay determinism) and tag each `ToolDescriptor` with `moduleId`.
-  - [ ] **Modularise system prompt & deliverable blocks:** Replace hardcoded optional tool prompts with a base core prompt + deterministic module fragments + an explicit _unavailable-capability notice_ (preventing false negative claims when case-law search is absent); filter `SUBMIT_TOOL` deliverable blocks by active modules.
-  - [ ] **Close all indirect case-law paths:** Split or scope dual-corpus tools (`search_legislation` vs `search_case_law`), gate `lookup_doctrine`/`authority_map` whenever verbatim judgment text is returned, filter `priorTurns` and `readBlobSlice` on `dataClass: 'licensed_case_law'`, fix compaction summary blobs hardcoding `'external_untrusted'` instead of preserving `'licensed_case_law'`, verify `target` is in `deferred` inside `runToolboxCall`, and assert fail-closed (`case_law_entitlement_mismatch`) in `runTurnWithContext` if `!caseLawLicensed` yet a licensed tool is passed.
-  - [ ] **Enforce mid-turn revocation & clean denials:** Compare `policyRev` on every `commitStep`/`renewLease`, re-check entitlements on every `invokeHostTool`, and return structured refusal/denial codes instead of crashing turns.
+  - [x] **Pass `ResolvedEntitlements` in `TurnContext`** (hashed into the turn manifest for replay determinism) and tag each `ToolDescriptor` with `moduleId`.
+  - [x] **Modularise system prompt & deliverable blocks:** Replace hardcoded optional tool prompts with a base core prompt + deterministic module fragments + an explicit _unavailable-capability notice_ (preventing false negative claims when case-law search is absent); filter `SUBMIT_TOOL` deliverable blocks by active modules.
+  - [x] **Close all indirect case-law paths:** Split or scope dual-corpus tools (`search_legislation` vs `search_case_law`), gate `lookup_doctrine`/`authority_map` whenever verbatim judgment text is returned, filter `priorTurns` and `readBlobSlice` on `dataClass: 'licensed_case_law'`, fix compaction summary blobs hardcoding `'external_untrusted'` instead of preserving `'licensed_case_law'`, verify `target` is in `deferred` inside `runToolboxCall`, and assert fail-closed (`case_law_entitlement_mismatch`) in `runTurnWithContext` if `!caseLawLicensed` yet a licensed tool is passed.
+  - [x] **Enforce mid-turn revocation & clean denials:** Compare `policyRev` on every `commitStep`/`renewLease`, re-check entitlements on every `invokeHostTool`, and return structured refusal/denial codes instead of crashing turns.
 - **Conclusion:** An agent run can only see, invoke, or cite modules and corpora the user is actively entitled to at that exact moment.
 
 ### 3.3 Frontend Navigation, Route Guards, Error States & Settings UI (`packages/app-shell`)
@@ -136,11 +136,11 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** All 4 navigation chrome surfaces, keyboard shortcuts, command palette rows, and settings sections hardcode all modules. `classifyShellFailure` in `shell-states.tsx` only maps `forbidden` and `no_organisation` (and `ShellPermissionDenied` / `ShellNotFound` hardcode links to `/matters` even if `matters` is uninstalled). The `/request-access` UI does not yet render a Turnstile widget, and `settings-agent.tsx` does not surface `accessMode`, `strictLockdown`, `managedMatterOptOut`, or `monthlyUsage`.
 - **Rule:** Shared UI is built once in `packages/app-shell` for web and desktop; legal/entitlement states must be explicit and explain _why_ something is unavailable (`RULES.md` UI).
 - **Application:**
-  - [ ] **Filter all 4 navigation surfaces from `me.entitlements`:** Update `sidebar.tsx`, `sidebar-rail.tsx`, `module-tabs.tsx`, and `shell-menu-popup.tsx`.
-  - [ ] **Gate shortcuts, command palette & Matter actions:** Gate `go-*` shortcuts and `toggleRightSlot` in `frame.tsx`, filter `command-palette-rows.ts`, and gate cross-module Matter actions (Agent panel, Verify, Redact).
-  - [ ] **Upgrade error classification & route-level entitlement guards:** Extend `classifyShellFailure` and `ShellPermissionDenied` / `ShellNotFound` in `shell-states.tsx` to classify `module_not_enabled`, `module_access_denied`, `license_verification_required`, `license_expired`, and `quota_exceeded` cleanly, never linking to an uninstalled module; guard direct navigation to `/search`, `/case/*`, `/cases/*`, `/redact/*`, `/verify`, `/agent/*`, and `/map`.
-  - [ ] **Build `Settings → Modules`:** Org owners/admins can install/toggle modules, set `defaultMemberAccess` (`allow`/`deny`), and inspect licence requirements and seat usage.
-  - [ ] **Upgrade `Settings → Members` & Invites:** Add per-user module allow/deny matrix and capability toggles, show member licence verification status, and make invite legal-role attestation optional with initial module presets.
+  - [x] **Filter all 4 navigation surfaces from `me.entitlements`:** Update `sidebar.tsx`, `sidebar-rail.tsx`, `module-tabs.tsx`, and `shell-menu-popup.tsx`.
+  - [x] **Gate shortcuts, command palette & Matter actions:** Gate `go-*` shortcuts and `toggleRightSlot` in `frame.tsx`, filter `command-palette-rows.ts`, and gate cross-module Matter actions (Agent panel, Verify, Redact).
+  - [x] **Upgrade error classification & route-level entitlement guards:** Extend `classifyShellFailure` and `ShellPermissionDenied` / `ShellNotFound` in `shell-states.tsx` to classify `module_not_enabled`, `module_access_denied`, `license_verification_required`, `license_expired`, and `quota_exceeded` cleanly, never linking to an uninstalled module; guard direct navigation to `/search`, `/case/*`, `/cases/*`, `/redact/*`, `/verify`, `/agent/*`, and `/map`.
+  - [x] **Build `Settings → Modules`:** Org owners/admins can install/toggle modules, set `defaultMemberAccess` (`allow`/`deny`), and inspect licence requirements and seat usage.
+  - [x] **Upgrade `Settings → Members` & Invites:** Add per-user module allow/deny matrix and capability toggles, show member licence verification status, and make invite legal-role attestation optional with initial module presets.
   - [ ] **Align `Settings → Agent`, onboarding & copy:** Surface `accessMode` (`managed_eu` | `byok` | `disabled`), `strictLockdown`, `managedMatterOptOut`, and `monthlyUsage`; gate `agent`/`integrations` settings sections on module entitlement; add Turnstile widget + token resend on `/request-access` if public self-serve opens; verify solo/personal-workspace parity (1-member personal orgs) and desktop offline banner behaviour; clean up `"Heilbron"` copy in `settings-preferences.tsx` and review presentation of `planned` integrations.
 - **Conclusion:** Users only see and access modules they are entitled to, admins can control access per user in seconds, and locked routes explain the exact cause clearly.
 

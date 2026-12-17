@@ -14,6 +14,8 @@ export type PaletteActionId =
   | 'settings-security'
   | 'settings-organisation'
   | 'settings-modules'
+  | 'settings-audit-log'
+  | 'settings-activity'
   | 'settings-preferences'
   | 'settings-members'
   | 'settings-integrations'
