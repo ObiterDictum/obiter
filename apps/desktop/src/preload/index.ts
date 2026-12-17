@@ -35,4 +35,14 @@ contextBridge.exposeInMainWorld('obiterDesktop', {
     return () => ipcRenderer.removeListener('obiter:update-ready', announce)
   },
   restartToUpdate: () => ipcRenderer.invoke('obiter:restart-to-update'),
+  openInWord: (input: unknown) => ipcRenderer.invoke('obiter:word-open', input),
+  closeWordSession: (sessionId: string) =>
+    ipcRenderer.invoke('obiter:word-close', sessionId),
+  onWordDocumentSaved: (listener: (event: unknown) => void) => {
+    const receive = (_ipcEvent: unknown, payload: unknown) => listener(payload)
+    ipcRenderer.on('obiter:word-saved', receive)
+    return () => {
+      ipcRenderer.removeListener('obiter:word-saved', receive)
+    }
+  },
 })

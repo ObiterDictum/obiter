@@ -1,5 +1,32 @@
 import type { AppPlatform } from '@obiter/contracts'
 
+export interface WordRoundtripOpenInput {
+  documentId: string
+  versionId: string
+  filename: string
+  baseSha256: string
+  bytesBase64: string
+}
+
+export interface WordRoundtripSession {
+  sessionId: string
+  documentId: string
+  baseVersionId: string
+  baseSha256: string
+  filename: string
+}
+
+export interface WordRoundtripSaveEvent {
+  sessionId: string
+  documentId: string
+  baseVersionId: string
+  baseSha256: string
+  newSha256: string
+  filename: string
+  bytesBase64: string
+  savedAt: string
+}
+
 export interface DesktopBridge {
   onMainError?(
     listener: (error: { kind: string; message: string; stack: string }) => void,
@@ -14,6 +41,11 @@ export interface DesktopBridge {
   getPersonalStoreKey(): Promise<string | null>
   onUpdateReady(listener: () => void): () => void
   restartToUpdate(): Promise<void>
+  openInWord?(input: WordRoundtripOpenInput): Promise<WordRoundtripSession>
+  closeWordSession?(sessionId: string): Promise<void>
+  onWordDocumentSaved?(
+    listener: (event: WordRoundtripSaveEvent) => void,
+  ): () => void
 }
 
 export function readDesktopBridge(): DesktopBridge | undefined {

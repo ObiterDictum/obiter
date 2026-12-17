@@ -17,6 +17,7 @@ import {
   type VerifyPanelRequest,
 } from '../components/document-workspace/workspace'
 import { DocumentTitle } from '../components/document-workspace/document-title'
+import { WordRoundtripBanner } from '../components/document-workspace/word-roundtrip-banner'
 import { DocumentVersionView } from '../components/document-workspace/document-version-view'
 import { documentRedactionRunsId } from '../components/document-workspace/document-actions'
 import { DocumentHistoryPortal } from '../components/document-workspace/document-history-tab'
@@ -209,6 +210,17 @@ function DocumentDetailBody({
       {rightSlotPanels}
       <div className="flex h-[calc(100dvh-5.5rem)] min-h-[34rem] shrink-0 flex-col">
         <DocumentTitle document={loaded.document} />
+        {!viewingHistorical &&
+        current &&
+        current.documentStatus === 'ready' &&
+        workspaceKind(current.fileType) === 'docx' ? (
+          <WordRoundtripBanner
+            matterId={matterId}
+            documentId={documentId}
+            currentVersion={current}
+            onVersionIngested={onDocumentEdited}
+          />
+        ) : null}
         {viewingHistorical && selectedVersion ? (
           <ContentFrame className="flex min-h-0 flex-1 flex-col py-8">
             <DocumentVersionView
