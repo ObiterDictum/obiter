@@ -24,6 +24,10 @@ import {
   withCspResponseHeader,
 } from './security-policy'
 import { createPlatformUpdater, startDesktopUpdates } from './updates'
+import {
+  DesktopWordRoundtripManager,
+  type WordRoundtripOpenInput,
+} from './word-roundtrip'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -92,6 +96,49 @@ const contentKeyStore = new DesktopContentKeyStore(
 )
 
 ipcMain.handle('obiter:get-personal-store-key', () => contentKeyStore.get())
+
+const wordRoundtrip = new DesktopWordRoundtripManager({
+  rootDir: join(app.getPath('userData'), 'word-roundtrip'),
+  openPath: (filePath) => shell.openPath(filePath),
+  onSaved: (event) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        window.webContents.send('obiter:word-saved', event)
+      }
+    }
+  },
+})
+
+function parseWordRoundtripOpenInput(raw: unknown): WordRoundtripOpenInput {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Invalid Word round-trip payload.')
+  }
+  const fields = Object.fromEntries(Object.entries(raw))
+  const documentId = fields.documentId
+  const versionId = fields.versionId
+  const filename = fields.filename
+  const baseSha256 = fields.baseSha256
+  const bytesBase64 = fields.bytesBase64
+  if (
+    typeof documentId !== 'string' ||
+    typeof versionId !== 'string' ||
+    typeof filename !== 'string' ||
+    typeof baseSha256 !== 'string' ||
+    typeof bytesBase64 !== 'string'
+  ) {
+    throw new Error('Incomplete Word round-trip payload.')
+  }
+  return { documentId, versionId, filename, baseSha256, bytesBase64 }
+}
+
+ipcMain.handle('obiter:word-open', (_event, raw: unknown) =>
+  wordRoundtrip.openDocument(parseWordRoundtripOpenInput(raw)),
+)
+
+ipcMain.handle('obiter:word-close', (_event, sessionId: unknown) => {
+  if (typeof sessionId !== 'string' || sessionId.trim().length === 0) return
+  wordRoundtrip.closeSession(sessionId)
+})
 
 const windowBackground = nativeTheme.shouldUseDarkColors ? '#1a1612' : '#f4efe4'
 
@@ -216,6 +263,10 @@ app.whenReady().then(() => {
       createWindow()
     }
   })
+})
+
+app.on('before-quit', () => {
+  wordRoundtrip.closeAll()
 })
 
 app.on('window-all-closed', () => {

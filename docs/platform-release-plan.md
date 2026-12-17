@@ -216,7 +216,7 @@ All platform workstreams share one canonical module taxonomy:
 - **Rule:** Give users and organisations an explicit choice between Obiter's custom editor and Microsoft Word without ever sacrificing immutable versioning (`RULES.md` Product).
 - **Application:**
   - [x] **Add `Preferred editor` setting (`Obiter Editor` | `Microsoft Word`)** in `Settings → Preferences` and device storage.
-  - [ ] **Desktop "Open in Word" immutable round-trip:** Open matter `.docx` files in local Microsoft Word from Obiter Desktop, watch for saves, and ingest changes back as a **new immutable document version** with SHA-256 conflict detection.
+  - [x] **Desktop "Open in Word" immutable round-trip:** Open matter `.docx` files in local Microsoft Word from Obiter Desktop, watch for saves, and ingest changes back as a **new immutable document version** with SHA-256 conflict detection.
   - [ ] **Build Microsoft Word Task-Pane Add-in (`apps/word-addin`, Office.js `WordApi 1.6`)** _(adapting MIT-licensed MikeOSS patterns)_: Bring Obiter's Agent, Verify, Redact, and Matter artefacts into Word's sidebar with native tracked-change apply/accept/reject, same-session cookie auth, Personal/Org workspace switching, and a **mocked Office.js Playwright E2E harness** for CI.
 - **Conclusion:** Lawyers can seamlessly use Obiter's custom editor or Microsoft Word with identical provenance, versioning, and AI verification.
 
