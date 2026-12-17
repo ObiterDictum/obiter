@@ -20,7 +20,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 ## Code
 
 - Explicit, typed, traceable TypeScript (Python only where justified, e.g. redaction workers). No `any`, unsafe casts, or non-null assertions without a documented reason next to the code.
-- Share contracts via `packages/contracts`; never duplicate shapes. Small composable modules over framework-heavy abstractions.
+- Share contracts via `packages/contracts`; never duplicate shapes. Any UI or client calling a new or changed API endpoint imports its request and response types from `packages/contracts` rather than hand-writing local response interfaces. Small composable modules over framework-heavy abstractions.
 - Side effects live at boundaries (API handlers, workers, bridges, storage adapters). Pure domain logic stays testable without booting the app. Validate untrusted input at the boundary with shared schemas.
 - Discriminated unions for state machines and statuses; exhaustively handle branches. Unknown legal-critical states fail loudly — no silent fallbacks, no swallowed errors, no broad `try/catch` that continues in an uncertain state.
 - Names describe real behavior. No hidden magic, implicit globals, metaprogramming, or production mocks/fake data outside clearly named demo or test modules.
@@ -45,14 +45,14 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 
 ## UI
 
-- Build shared UI once, reuse across web and desktop. Clarity and evidence visibility over flash.
+- Build shared UI once, reuse across web and desktop. Clarity and evidence visibility over flash. Use British English in product copy (`organisation`, `finalise`, `licence` noun / `license` verb, `pseudonymise`, `anonymise`).
 - Loading states explain what is happening. Large result sets render incrementally. Keyboard flow, focus behavior, and contrast are required. Never hide legal state behind hover-only or animation-only interaction.
 
 ## Data and security
 
 - Client matter data is sensitive by default. EU hosting, encrypted transport, server-side access checks (UI hiding is not authorization). Never leak across organisations.
 - No raw document contents, secrets, tokens, or private keys in logs. Object keys contain no client/matter names, filenames, or legal text.
-- Soft delete by default. Multi-record writes for immutable versions, sync conflicts, and audit logs are transactional. Auth, matter, document, and output access are auditable.
+- Soft delete by default. Multi-record writes for immutable versions, sync conflicts, and audit logs are transactional. Auth, matter, document, and output access are auditable. Append-only ledger tables (`BEFORE UPDATE OR DELETE` triggers) store immutable text identifiers without cascading `ON DELETE SET NULL` foreign keys; new database tables and functions revoke privileges from `public` and staff roles unless explicitly staff-owned.
 - Hosted vs local-desktop redaction stays visibly distinct. External AI/model calls touching matter data appear in product state and audit logs. No real client documents in fixtures, demos, or tests without explicit approval.
 
 ## Docs
@@ -66,7 +66,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 - This repository is public. PR titles and descriptions, commit messages, review comments and issues never mention private repositories: not their names, PRs, branches, file paths, stages or plans. Describe server-side work as "the API" or "a later change", and add no new references to private repositories in docs. The single exception is the private evidence repository: links produced by `scripts/pr-evidence.sh` point into it by design, as described in [PR.md](PR.md).
 - PR evidence never goes in this public repository or its branches. Use the private evidence workflow in [PR.md](PR.md); public PR text may link evidence in the private `ObiterDictum/pr-evidence` repository, never a public evidence media URL.
 - Work only in your own worktree or clone. Never check out, reset, stash or commit in a checkout you did not create.
-- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Do not claim done without the appropriate verification. Details in [TESTING.md](TESTING.md).
+- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Before committing or opening a PR, run `bun run check` (`typecheck`, `lint`, `deadcode`, `format:check`) and targeted tests, and report exact observed pass/fail counts rather than unverified claims. Details in [TESTING.md](TESTING.md).
 
 ## Quality bar
 
