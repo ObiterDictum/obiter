@@ -69,7 +69,6 @@ async function throwApiError(response: Response): Promise<never> {
 
 async function serverCookieHeader(): Promise<Record<string, string>> {
   if (typeof window !== 'undefined') return {}
-  // @ts-ignore, double cast) in tests. See
   try {
     const req = getServerRequest()
     if (!req) return {}
@@ -138,6 +137,27 @@ export async function apiFetch<T>(
 
   // SAFETY: non-ok responses throw above; each call site instantiates T with that endpoint's contract response type.
   return (await response.json()) as T
+}
+
+interface ResponseSchema<T> {
+  safeParse(
+    value: unknown,
+  ): { success: true; data: T } | { success: false; error: { message: string } }
+}
+
+export async function apiFetchValidated<T>(
+  input: string,
+  schema: ResponseSchema<T>,
+  init?: RequestInit,
+): Promise<T> {
+  const raw = await apiFetch<unknown>(input, init)
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    throw new Error(
+      `API response for ${input} failed schema validation: ${parsed.error.message}`,
+    )
+  }
+  return parsed.data
 }
 
 export function apiFetchEventStream(

@@ -20,6 +20,14 @@ export {
   type OnDeviceDetectOptions,
   type OnDeviceDetectResult,
 } from './on-device'
+export {
+  createOnDeviceInferenceWorker,
+  type OnDeviceDetectCallOptions,
+  type OnDeviceInferenceWorkerClient,
+  type OnDeviceWorkerRequest,
+  type OnDeviceWorkerResponse,
+  type OnDeviceWorkerTransport,
+} from './on-device-worker'
 export { mergeSpans } from './policy'
 export { premask, projectMaskedSpan } from './premask'
 export {

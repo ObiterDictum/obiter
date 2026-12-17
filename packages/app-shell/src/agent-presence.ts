@@ -11,7 +11,11 @@ import {
   type AgentSessionTraceEvent,
 } from '@obiter/contracts'
 import { apiFetchEventStream } from './api'
-import { parseEventStreamData } from './agent-runs'
+import {
+  parseEventJson,
+  parseEventStreamData,
+  runReconnectingStream,
+} from './agent-runs'
 import { sessionQueryOptions } from './agent-sessions'
 
 const presenceStreamMessageSchema = z.discriminatedUnion('type', [
@@ -59,10 +63,69 @@ export function formatRunProgressLabel(
   return 'Researching your question…'
 }
 
+export interface DraftDeltaBatcher {
+  push(text: string): void
+  flush(): void
+  cancel(): void
+}
+
+export function createDraftDeltaBatcher(
+  onFlush: (text: string) => void,
+  schedule?: (cb: () => void) => () => void,
+): DraftDeltaBatcher {
+  let pending = ''
+  let cancelScheduled: (() => void) | null = null
+
+  const defaultSchedule = (cb: () => void): (() => void) => {
+    if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(cb)
+      return () => cancelAnimationFrame(id)
+    }
+    const id = setTimeout(cb, 16)
+    return () => clearTimeout(id)
+  }
+
+  const scheduleFn = schedule ?? defaultSchedule
+
+  const flush = () => {
+    if (cancelScheduled) {
+      cancelScheduled()
+      cancelScheduled = null
+    }
+    if (pending === '') return
+    const chunk = pending
+    pending = ''
+    onFlush(chunk)
+  }
+
+  const push = (text: string) => {
+    if (text === '') return
+    pending += text
+    if (!cancelScheduled) {
+      cancelScheduled = scheduleFn(() => {
+        cancelScheduled = null
+        flush()
+      })
+    }
+  }
+
+  const cancel = () => {
+    if (cancelScheduled) {
+      cancelScheduled()
+      cancelScheduled = null
+    }
+    pending = ''
+  }
+
+  return { push, flush, cancel }
+}
+
 interface StreamCallbacks {
+  readonly onActivity: () => void
   readonly onEvent: (event: AgentSessionTraceEvent) => void
   readonly onDraftDelta: (text: string) => void
   readonly onProgress: (progress: RunLiveProgress) => void
+  readonly onRun?: (run: AgentSessionRun) => void
 }
 
 async function readLatestEvents(
@@ -83,19 +146,17 @@ async function readLatestEvents(
     const chunk = parseEventStreamData(buffer + value)
     buffer = chunk.rest
     for (const data of chunk.data) {
-      const parsed = presenceStreamMessageSchema.safeParse(JSON.parse(data))
-      if (!parsed.success)
-        throw new Error('The agent run stream sent an unrecognised message.')
-      if (parsed.data.type === 'event') callbacks.onEvent(parsed.data.event)
-      else if (parsed.data.type === 'draft_text_delta')
-        callbacks.onDraftDelta(parsed.data.text)
-      else if (parsed.data.type === 'progress')
+      const message = parseEventJson(data, presenceStreamMessageSchema)
+      callbacks.onActivity()
+      if (message.type === 'event') callbacks.onEvent(message.event)
+      else if (message.type === 'draft_text_delta')
+        callbacks.onDraftDelta(message.text)
+      else if (message.type === 'progress')
         callbacks.onProgress({
-          stage: parsed.data.stage,
-          ...(parsed.data.detail !== undefined
-            ? { detail: parsed.data.detail }
-            : {}),
+          stage: message.stage,
+          ...(message.detail !== undefined ? { detail: message.detail } : {}),
         })
+      else callbacks.onRun?.(message.run)
     }
   }
 }
@@ -118,36 +179,60 @@ export function useRunLiveStream(
   useEffect(() => {
     if (!runId || !streaming) return
     const controller = new AbortController()
-    readLatestEvents(runId, controller.signal, {
-      onEvent: (event) =>
-        setState((prev) => ({
-          runId,
-          event,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onDraftDelta: (text) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: (prev?.runId === runId ? prev.draftText : '') + text,
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onProgress: (progress) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress,
-        })),
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
-      console.warn('agent_run_stream_closed', {
+    let terminal = false
+    const batcher = createDraftDeltaBatcher((text) => {
+      setState((prev) => ({
         runId,
-        reason: error instanceof Error ? error.message : 'unknown',
-      })
+        event: prev?.runId === runId ? prev.event : null,
+        draftText: (prev?.runId === runId ? prev.draftText : '') + text,
+        progress: prev?.runId === runId ? prev.progress : null,
+      }))
     })
-    return () => controller.abort()
+    void runReconnectingStream({
+      signal: controller.signal,
+      connect: (signal, onActivity) =>
+        readLatestEvents(runId, signal, {
+          onActivity,
+          onEvent: (event) => {
+            batcher.flush()
+            setState((prev) => ({
+              runId,
+              event,
+              draftText: prev?.runId === runId ? prev.draftText : '',
+              progress: prev?.runId === runId ? prev.progress : null,
+            }))
+          },
+          onDraftDelta: (text) => batcher.push(text),
+          onProgress: (progress) => {
+            batcher.flush()
+            setState((prev) => ({
+              runId,
+              event: prev?.runId === runId ? prev.event : null,
+              draftText: prev?.runId === runId ? prev.draftText : '',
+              progress,
+            }))
+          },
+          onRun: (nextRun) => {
+            if (nextRun.status !== 'queued' && nextRun.status !== 'running') {
+              terminal = true
+            }
+          },
+        }),
+      onAttemptEnd: (error) => {
+        batcher.flush()
+        if (error !== null) {
+          console.warn('agent_run_stream_closed', {
+            runId,
+            reason: error instanceof Error ? error.message : 'unknown',
+          })
+        }
+      },
+      shouldReconnect: () => !terminal,
+    })
+    return () => {
+      controller.abort()
+      batcher.flush()
+    }
   }, [runId, streaming])
 
   const active = state && state.runId === runId ? state : null

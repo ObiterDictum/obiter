@@ -1,4 +1,5 @@
 export { apiFetch, apiFetchBlob, ApiError, isApiNotFound } from './api'
+export { createObiterQueryClient, shouldRetryQueryError } from './query-client'
 export {
   setServerRequestGetter,
   getServerRequest,
