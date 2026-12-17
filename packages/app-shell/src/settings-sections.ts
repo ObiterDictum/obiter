@@ -34,6 +34,13 @@ export const SETTINGS_SECTIONS = [
     available: always,
   },
   {
+    id: 'activity',
+    label: 'My activity',
+    description:
+      'Your chronological activity history across web, desktop, Word add-in and agent surfaces.',
+    available: always,
+  },
+  {
     id: 'organisation',
     label: 'Organisation',
     description:
@@ -52,6 +59,13 @@ export const SETTINGS_SECTIONS = [
     label: 'Modules',
     description:
       'Which modules are enabled for your organisation and who can access them by default.',
+    available: isOrganisationAdmin,
+  },
+  {
+    id: 'audit-log',
+    label: 'Audit log',
+    description:
+      'Chronological record of auditable actions across your organisation and CSV export.',
     available: isOrganisationAdmin,
   },
   {

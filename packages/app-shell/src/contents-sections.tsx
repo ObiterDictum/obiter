@@ -1,4 +1,5 @@
 import {
+  Clock,
   Folders,
   GearSix,
   GridNine,
@@ -452,9 +453,11 @@ const settingsIcons = {
   account: User,
   security: Lock,
   preferences: GearSix,
+  activity: Clock,
   organisation: Folders,
   members: Users,
   modules: GridNine,
+  'audit-log': ShieldCheck,
   integrations: ShareNetwork,
   agent: Feather,
 } satisfies Record<SettingsSectionId, typeof User>

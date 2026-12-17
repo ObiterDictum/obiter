@@ -166,6 +166,12 @@ export function CommandPaletteProvider({
       case 'settings-modules':
         openSettings('modules')
         return
+      case 'settings-audit-log':
+        openSettings('audit-log')
+        return
+      case 'settings-activity':
+        openSettings('activity')
+        return
       case 'settings-preferences':
         openSettings('preferences')
         return
