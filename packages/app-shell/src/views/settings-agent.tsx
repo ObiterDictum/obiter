@@ -1,4 +1,8 @@
 import { AgentConnections } from './settings-agent-connections'
+import {
+  OrganisationAgentAccessReadOnly,
+  OrganisationAgentAccessSection,
+} from './settings-agent-access'
 import { OrganisationModelBlock } from './settings-agent-anthropic'
 import { UserAgentModelSection } from './settings-agent-user-route'
 import {
@@ -83,6 +87,11 @@ export function OrganisationAgentSettingsSection({
           <ErrorNotice message={settings.error.message} />
         ) : canChange ? (
           <>
+            <OrganisationAgentAccessSection
+              settings={settings.data}
+              pending={update.isPending}
+              onUpdate={(patch) => update.mutate(patch)}
+            />
             <OrganisationModelBlock
               organisationId={organisationId}
               settings={settings.data}
@@ -161,6 +170,10 @@ export function OrganisationAgentSettingsSection({
           </>
         ) : (
           <dl className="flex flex-col gap-4">
+            <OrganisationAgentAccessReadOnly
+              settings={settings.data}
+              helper={ADMIN_ONLY}
+            />
             {settings.data.model ? (
               <>
                 <ReadOnlyField
