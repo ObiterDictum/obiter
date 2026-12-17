@@ -523,4 +523,7 @@ export {
 export * from './error-reports'
 
 export * from './agent-connections'
+export * from './audit'
 export * from './discord-integration'
+export * from './entitlements'
+export * from './traces'
