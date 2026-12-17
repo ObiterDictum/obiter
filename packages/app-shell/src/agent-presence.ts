@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useSyncExternalStore } from 'react'
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   agentPresence,
@@ -12,7 +16,7 @@ import {
 } from '@obiter/contracts'
 import { apiFetchEventStream } from './api'
 import { parseEventStreamData } from './agent-runs'
-import { sessionQueryOptions } from './agent-sessions'
+import { sessionQueryOptions, sessionKeys } from './agent-sessions'
 
 const presenceStreamMessageSchema = z.discriminatedUnion('type', [
   z
@@ -59,17 +63,7 @@ export function formatRunProgressLabel(
   return 'Researching your question…'
 }
 
-interface StreamCallbacks {
-  readonly onEvent: (event: AgentSessionTraceEvent) => void
-  readonly onDraftDelta: (text: string) => void
-  readonly onProgress: (progress: RunLiveProgress) => void
-}
-
-async function readLatestEvents(
-  runId: string,
-  signal: AbortSignal,
-  callbacks: StreamCallbacks,
-) {
+async function* readLatestEvents(runId: string, signal: AbortSignal) {
   const response = await apiFetchEventStream(
     `/api/agent-runs/${encodeURIComponent(runId)}/events`,
     { signal },
@@ -86,75 +80,157 @@ async function readLatestEvents(
       const parsed = presenceStreamMessageSchema.safeParse(JSON.parse(data))
       if (!parsed.success)
         throw new Error('The agent run stream sent an unrecognised message.')
-      if (parsed.data.type === 'event') callbacks.onEvent(parsed.data.event)
-      else if (parsed.data.type === 'draft_text_delta')
-        callbacks.onDraftDelta(parsed.data.text)
-      else if (parsed.data.type === 'progress')
-        callbacks.onProgress({
-          stage: parsed.data.stage,
-          ...(parsed.data.detail !== undefined
-            ? { detail: parsed.data.detail }
-            : {}),
-        })
+      yield parsed.data
     }
   }
 }
 
+type PresenceStreamMessage = z.infer<typeof presenceStreamMessageSchema>
+
 interface LiveStreamState {
-  readonly runId: string
   readonly event: AgentSessionTraceEvent | null
   readonly draftText: string
   readonly progress: RunLiveProgress | null
+  readonly connected: boolean
 }
+
+const EMPTY_STREAM_STATE: LiveStreamState = {
+  event: null,
+  draftText: '',
+  progress: null,
+  connected: false,
+}
+
+interface SharedRunStream {
+  state: LiveStreamState
+  readonly listeners: Set<() => void>
+  readonly controller: AbortController
+}
+
+const sharedStreams = new Map<string, SharedRunStream>()
+
+function applyStreamMessage(
+  prev: LiveStreamState,
+  message: PresenceStreamMessage,
+): LiveStreamState {
+  switch (message.type) {
+    case 'event':
+      return { ...prev, event: message.event }
+    case 'draft_text_delta':
+      return { ...prev, draftText: prev.draftText + message.text }
+    case 'progress':
+      return {
+        ...prev,
+        progress: {
+          stage: message.stage,
+          ...(message.detail === undefined ? {} : { detail: message.detail }),
+        },
+      }
+    case 'run':
+      return prev
+  }
+}
+
+function notifyStreamListeners(entry: SharedRunStream): void {
+  for (const listener of entry.listeners) listener()
+}
+
+async function consumeRunStream(
+  runId: string,
+  sessionId: string,
+  entry: SharedRunStream,
+  client: QueryClient,
+): Promise<void> {
+  try {
+    for await (const message of readLatestEvents(
+      runId,
+      entry.controller.signal,
+    )) {
+      if (entry.controller.signal.aborted) return
+      const next = applyStreamMessage(entry.state, message)
+      if (next !== entry.state) {
+        entry.state = next
+        notifyStreamListeners(entry)
+      }
+    }
+  } catch (error: unknown) {
+    if (!entry.controller.signal.aborted) {
+      console.warn('agent_run_stream_closed', {
+        runId,
+        reason: error instanceof Error ? error.message : 'unknown',
+      })
+    }
+  } finally {
+    if (entry.state.connected) {
+      entry.state = { ...entry.state, connected: false }
+      notifyStreamListeners(entry)
+    }
+    if (!entry.controller.signal.aborted) {
+      void client.invalidateQueries({
+        queryKey: sessionKeys.detail(sessionId),
+      })
+    }
+  }
+}
+
+function subscribeRunStream(
+  runId: string,
+  sessionId: string,
+  client: QueryClient,
+  listener: () => void,
+): () => void {
+  let entry = sharedStreams.get(runId)
+  if (!entry) {
+    entry = {
+      state: { ...EMPTY_STREAM_STATE, connected: true },
+      listeners: new Set(),
+      controller: new AbortController(),
+    }
+    sharedStreams.set(runId, entry)
+    void consumeRunStream(runId, sessionId, entry, client)
+  }
+  entry.listeners.add(listener)
+  return () => {
+    entry.listeners.delete(listener)
+    if (entry.listeners.size === 0) {
+      entry.controller.abort()
+      if (sharedStreams.get(runId) === entry) sharedStreams.delete(runId)
+    }
+  }
+}
+
+export function isRunStreamConnected(runId: string): boolean {
+  return sharedStreams.get(runId)?.state.connected === true
+}
+
+const serverSnapshot = () => EMPTY_STREAM_STATE
 
 export function useRunLiveStream(
   run: AgentSessionRun | undefined,
   live = true,
 ) {
-  const [state, setState] = useState<LiveStreamState | null>(null)
-  const runId = run?.id
+  const client = useQueryClient()
   const streaming =
     live && (run?.status === 'queued' || run?.status === 'running')
-  useEffect(() => {
-    if (!runId || !streaming) return
-    const controller = new AbortController()
-    readLatestEvents(runId, controller.signal, {
-      onEvent: (event) =>
-        setState((prev) => ({
-          runId,
-          event,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onDraftDelta: (text) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: (prev?.runId === runId ? prev.draftText : '') + text,
-          progress: prev?.runId === runId ? prev.progress : null,
-        })),
-      onProgress: (progress) =>
-        setState((prev) => ({
-          runId,
-          event: prev?.runId === runId ? prev.event : null,
-          draftText: prev?.runId === runId ? prev.draftText : '',
-          progress,
-        })),
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return
-      console.warn('agent_run_stream_closed', {
-        runId,
-        reason: error instanceof Error ? error.message : 'unknown',
-      })
-    })
-    return () => controller.abort()
-  }, [runId, streaming])
-
-  const active = state && state.runId === runId ? state : null
+  const runId = streaming ? run.id : null
+  const sessionId = run?.sessionId ?? ''
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      runId ? subscribeRunStream(runId, sessionId, client, listener) : () => {},
+    [runId, sessionId, client],
+  )
+  const getSnapshot = useCallback(
+    () =>
+      runId
+        ? (sharedStreams.get(runId)?.state ?? EMPTY_STREAM_STATE)
+        : EMPTY_STREAM_STATE,
+    [runId],
+  )
+  const active = useSyncExternalStore(subscribe, getSnapshot, serverSnapshot)
   return {
-    presence: agentPresence(run, active?.event ?? null),
-    draftText: streaming ? (active?.draftText ?? '') : '',
-    progress: streaming ? (active?.progress ?? null) : null,
+    presence: agentPresence(run, active.event),
+    draftText: streaming ? active.draftText : '',
+    progress: streaming ? active.progress : null,
   }
 }
 
