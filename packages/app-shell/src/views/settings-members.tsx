@@ -31,6 +31,7 @@ import {
 } from '../organisation-membership'
 import { initialsOf } from '../format'
 import { ErrorNotice, SectionHeading, roleLabel } from './settings-fields'
+import { DepartedMembersSection } from './settings-departed-members'
 import { InviteMemberForm, PendingInvites } from './settings-invites'
 import { MODULE_CATALOGUE, MODULE_ORDER } from './settings-modules'
 import { RemoveMemberDialog } from './remove-member-dialog'
@@ -413,6 +414,13 @@ function MembersPanel({
             />
             <PendingInvites organisationId={organisationId} active={active} />
           </div>
+
+          {role === 'owner' ? (
+            <DepartedMembersSection
+              organisationId={organisationId}
+              active={active}
+            />
+          ) : null}
         </>
       ) : null}
     </section>
