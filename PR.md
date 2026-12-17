@@ -151,7 +151,7 @@ screen.
 - Mention actual files, behaviors, and constraints.
 - Explain tradeoffs where they matter.
 - If something is incomplete, say so plainly.
-- Do not use "phase" in PR titles, branch names, or PR summaries. Prefer concrete product or implementation names such as "workspace foundation", "API contracts", or "app shell sidebar".
+- Do not use internal planning labels (`phase`, `wave`, `slice`, or sequence numbers) in PR titles, branch names, or PR summaries. State what the change implements in plain product or engineering terms, and reference related public PRs by `#number`.
 
 ## Do Not
 
