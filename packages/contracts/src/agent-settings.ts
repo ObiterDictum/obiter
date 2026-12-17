@@ -74,9 +74,26 @@ export const agentApiKeySchema = z
   .max(512)
   .regex(/^\S+$/, 'A key has no spaces.')
 
+export const agentAccessModeSchema = z.enum(['managed_eu', 'byok', 'disabled'])
+export type AgentAccessMode = z.infer<typeof agentAccessModeSchema>
+
+export const agentMonthlyUsageSchema = z
+  .object({
+    periodYm: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    reservedMicros: z.number().int().nonnegative(),
+    usedMicros: z.number().int().nonnegative(),
+    capMicros: z.number().int().nonnegative(),
+  })
+  .strict()
+export type AgentMonthlyUsage = z.infer<typeof agentMonthlyUsageSchema>
+
 export const organisationAgentSettingsSchema = z
   .object({
     thinking: agentThinkingLevelSchema.optional(),
+    accessMode: agentAccessModeSchema.optional(),
+    strictLockdown: z.boolean().optional(),
+    managedMatterOptOut: z.boolean().optional(),
+    monthlyUsage: agentMonthlyUsageSchema.nullable().optional(),
     matterTextToModel: z.boolean(),
     model: agentModelChoiceSchema.nullable(),
     keyLastFour: z.string().length(4).nullable(),
@@ -123,6 +140,9 @@ export type AgentKeyChange = z.infer<typeof agentKeyChangeSchema>
 export const organisationAgentSettingsUpdateSchema = z
   .object({
     thinking: agentThinkingLevelSchema.optional(),
+    accessMode: agentAccessModeSchema.optional(),
+    strictLockdown: z.boolean().optional(),
+    managedMatterOptOut: z.boolean().optional(),
     matterTextToModel: z.boolean().optional(),
     model: agentModelChoiceSchema.optional(),
     key: agentKeyChangeSchema.optional(),
@@ -133,6 +153,16 @@ export const organisationAgentSettingsUpdateSchema = z
   .refine((update) => Object.keys(update).length > 0, {
     message: 'Nothing to change.',
   })
+  .refine(
+    (update) =>
+      update.strictLockdown !== true ||
+      update.accessMode === undefined ||
+      update.accessMode === 'managed_eu',
+    {
+      message: 'Strict lockdown requires managed access.',
+      path: ['accessMode'],
+    },
+  )
   .refine(
     (update) =>
       update.allowUserRoutes !== false || update.userRoutesMatterText !== true,
@@ -158,8 +188,6 @@ export type OrganisationAgentSettingsUpdate = z.infer<
   typeof organisationAgentSettingsUpdateSchema
 >
 
-export const agentAccessModeSchema = z.enum(['managed_eu', 'byok', 'disabled'])
-export type AgentAccessMode = z.infer<typeof agentAccessModeSchema>
 export const agentSessionProviderSchema = z.enum([
   'obiter_eu',
   'anthropic',
@@ -241,16 +269,7 @@ const sessionSettingsFields = {
   keySetAt: z.string().datetime({ offset: true }).nullable(),
   baseUrl: secureHttpsUrlSchema.nullable().optional(),
   fastModel: agentSessionModelChoiceSchema.nullable().optional(),
-  monthlyUsage: z
-    .object({
-      periodYm: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-      reservedMicros: z.number().int().nonnegative(),
-      usedMicros: z.number().int().nonnegative(),
-      capMicros: z.number().int().nonnegative(),
-    })
-    .strict()
-    .nullable()
-    .optional(),
+  monthlyUsage: agentMonthlyUsageSchema.nullable().optional(),
   managedMatterOptOut: z.boolean().optional(),
   effectiveMatterTextAllowed: z.boolean().optional(),
 }

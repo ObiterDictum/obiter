@@ -2,6 +2,11 @@ import { Button } from '@obiter/ui'
 import { Moon, Sun } from '@obiter/ui/icons'
 import { SegmentedControl } from '../segmented-control'
 import {
+  setPreferredEditor,
+  usePreferredEditor,
+  type PreferredEditor,
+} from '../preferred-editor'
+import {
   setShellLayout,
   useShellLayout,
   type ShellLayout,
@@ -30,9 +35,15 @@ const LAYOUT_OPTIONS = [
   { value: 'clean' as const, label: 'Clean' },
 ]
 
+const EDITOR_OPTIONS = [
+  { value: 'obiter' as const, label: 'Obiter Editor' },
+  { value: 'word' as const, label: 'Microsoft Word' },
+]
+
 export function PreferencesSection({ active }: { active: boolean }) {
   const choice = useThemeChoice()
   const layout = useShellLayout()
+  const preferredEditor = usePreferredEditor()
   const { welcomeGuide: openWelcomeGuide } = usePaletteActions()
 
   return (
@@ -77,6 +88,23 @@ export function PreferencesSection({ active }: { active: boolean }) {
           value={layout}
           options={LAYOUT_OPTIONS}
           onChange={setShellLayout}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-8 border-t border-line pt-6">
+        <div className="min-w-0 max-w-[21rem]">
+          <p className="text-meta text-ink">Preferred editor</p>
+          <p className="mt-1 text-caption text-subtle">
+            Choose whether Word documents open in Obiter’s built-in editor or
+            Microsoft Word on this device. Changes saved from Word are ingested
+            as new immutable document versions.
+          </p>
+        </div>
+        <SegmentedControl<PreferredEditor>
+          label="Preferred editor"
+          value={preferredEditor}
+          options={EDITOR_OPTIONS}
+          onChange={setPreferredEditor}
         />
       </div>
 

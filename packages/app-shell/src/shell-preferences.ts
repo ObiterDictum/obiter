@@ -6,6 +6,7 @@ export const SHELL_STORAGE_KEY = {
   rightSlotOpen: 'obiter.rightSlot.open',
   rightSlotTab: 'obiter.rightSlot.tab',
   layout: 'obiter.layout',
+  preferredEditor: 'obiter.preferredEditor',
 } as const
 
 function readStored(key: string): string | null {

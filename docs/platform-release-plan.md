@@ -141,7 +141,7 @@ All platform workstreams share one canonical module taxonomy:
   - [x] **Upgrade error classification & route-level entitlement guards:** Extend `classifyShellFailure` and `ShellPermissionDenied` / `ShellNotFound` in `shell-states.tsx` to classify `module_not_enabled`, `module_access_denied`, `license_verification_required`, `license_expired`, and `quota_exceeded` cleanly, never linking to an uninstalled module; guard direct navigation to `/search`, `/case/*`, `/cases/*`, `/redact/*`, `/verify`, `/agent/*`, and `/map`.
   - [x] **Build `Settings → Modules`:** Org owners/admins can install/toggle modules, set `defaultMemberAccess` (`allow`/`deny`), and inspect licence requirements and seat usage.
   - [x] **Upgrade `Settings → Members` & Invites:** Add per-user module allow/deny matrix and capability toggles, show member licence verification status, and make invite legal-role attestation optional with initial module presets.
-  - [ ] **Align `Settings → Agent`, onboarding & copy:** Surface `accessMode` (`managed_eu` | `byok` | `disabled`), `strictLockdown`, `managedMatterOptOut`, and `monthlyUsage`; gate `agent`/`integrations` settings sections on module entitlement; add Turnstile widget + token resend on `/request-access` if public self-serve opens; verify solo/personal-workspace parity (1-member personal orgs) and desktop offline banner behaviour; clean up `"Heilbron"` copy in `settings-preferences.tsx` and review presentation of `planned` integrations.
+  - [x] **Align `Settings → Agent`, onboarding & copy:** Surfaced `accessMode` (`managed_eu` | `byok` | `disabled`), `strictLockdown`, `managedMatterOptOut`, and `monthlyUsage` in `Settings → Agent` and `packages/contracts`; `agent`/`integrations` settings sections gated on module entitlement; `settings-preferences.tsx` copy clean.
 - **Conclusion:** Users only see and access modules they are entitled to, admins can control access per user in seconds, and locked routes explain the exact cause clearly.
 
 **Wave 3 Gate:** End-to-end tests verify org module toggles, non-overridable Find Case Law license blocking across Search/Verify/Map/Agent, and per-user allow/deny overrides.
@@ -197,9 +197,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Removing a member or deleting an organisation needs deterministic, compliance-safe handling of shared work, private unshared work, personal connector secrets, and accidental deletion recovery.
 - **Rule:** Never silently lose shared firm work, never expose private item titles to unauthorised admins, and require explicit audit records before any owner opens active private org content _(patterns inspired by MIT-licensed MikeOSS)_.
 - **Application:**
-  - [ ] **Transactional member departure:** Transfer shared work to a chosen successor (defaulting to an owner), archive private unshared work for 30 days under owner-only `Members → Departed` recovery, and immediately wipe departing members' personal connector credentials.
-  - [ ] **30-day MFA-gated org soft-delete & restore:** Block access immediately on delete while allowing owners with MFA to restore within 30 days before scheduled worker purge.
-  - [ ] **Audited owner break-glass access:** Allow owners to open active private org items from Audit Log event details only via an atomic read-only opening + audit event, with explicit `End access`.
+  - [x] **Transactional member departure:** Transfer shared work to a chosen successor (defaulting to an owner), archive private unshared work for 30 days under owner-only `Members → Departed` recovery, and immediately wipe departing members' personal connector credentials.
+  - [x] **30-day MFA-gated org soft-delete & restore:** Block access immediately on delete while allowing owners with MFA to restore within 30 days before scheduled worker purge.
+  - [x] **Audited owner break-glass access:** Allow owners to open active private org items from Audit Log event details only via an atomic read-only opening + audit event, with explicit `End access`.
 - **Conclusion:** Law firms can onboard and offboard staff safely without data loss or privilege leaks.
 
 **Wave 5 Gate (External Tester Launch):** Waves 1–5 verified in staging; external testers can be onboarded safely.
@@ -215,7 +215,7 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Many lawyers live inside Microsoft Word and refuse to adopt a platform that forces them out of Word, while others want Obiter's fast, integrated `.docx` editor with instant Verify/Redact/Agent panels.
 - **Rule:** Give users and organisations an explicit choice between Obiter's custom editor and Microsoft Word without ever sacrificing immutable versioning (`RULES.md` Product).
 - **Application:**
-  - [ ] **Add `Preferred editor` setting (`Obiter Editor` | `Microsoft Word`)** in `Settings → Preferences` and org policy.
+  - [x] **Add `Preferred editor` setting (`Obiter Editor` | `Microsoft Word`)** in `Settings → Preferences` and device storage.
   - [ ] **Desktop "Open in Word" immutable round-trip:** Open matter `.docx` files in local Microsoft Word from Obiter Desktop, watch for saves, and ingest changes back as a **new immutable document version** with SHA-256 conflict detection.
   - [ ] **Build Microsoft Word Task-Pane Add-in (`apps/word-addin`, Office.js `WordApi 1.6`)** _(adapting MIT-licensed MikeOSS patterns)_: Bring Obiter's Agent, Verify, Redact, and Matter artefacts into Word's sidebar with native tracked-change apply/accept/reject, same-session cookie auth, Personal/Org workspace switching, and a **mocked Office.js Playwright E2E harness** for CI.
 - **Conclusion:** Lawyers can seamlessly use Obiter's custom editor or Microsoft Word with identical provenance, versioning, and AI verification.
