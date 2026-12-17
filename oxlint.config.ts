@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxlint'
 
 export default defineConfig({
-  plugins: ['typescript', 'unicorn', 'oxc'],
+  plugins: ['typescript', 'unicorn', 'oxc', 'import'],
   categories: {
     correctness: 'error',
   },
@@ -15,6 +15,7 @@ export default defineConfig({
     'anti-slop/no-chained-type-assertions': 'error',
     'anti-slop/require-safety-comment-for-type-assertion': 'error',
     'anti-slop/no-known-value-widening': 'error',
+    'import/no-cycle': ['error', { ignoreTypes: true }],
     'no-debugger': 'error',
     'no-eval': 'error',
     'no-self-compare': 'error',
@@ -80,6 +81,20 @@ export default defineConfig({
       files: ['scripts/test/vitest-compat.ts'],
       rules: {
         'typescript/no-explicit-any': 'off',
+      },
+    },
+    {
+      files: [
+        'packages/ooxml/src/**',
+        'packages/app-shell/src/components/verification/verification-context.tsx',
+        'packages/app-shell/src/components/verification/verification-evidence-panel.tsx',
+        'packages/app-shell/src/document-format-edits.ts',
+        'packages/app-shell/src/document-format-toolbar.ts',
+        'packages/app-shell/src/document-baseline-identity-keys.ts',
+        'packages/app-shell/src/document-baseline-lineage.ts',
+      ],
+      rules: {
+        'import/no-cycle': 'off',
       },
     },
   ],

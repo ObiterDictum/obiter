@@ -66,7 +66,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 - This repository is public. PR titles and descriptions, commit messages, review comments and issues never mention private repositories: not their names, PRs, branches, file paths, stages or plans. Describe server-side work as "the API" or "a later change", and add no new references to private repositories in docs. The single exception is the private evidence repository: links produced by `scripts/pr-evidence.sh` point into it by design, as described in [PR.md](PR.md).
 - PR evidence never goes in this public repository or its branches. Use the private evidence workflow in [PR.md](PR.md); public PR text may link evidence in the private `ObiterDictum/pr-evidence` repository, never a public evidence media URL.
 - Work only in your own worktree or clone. Never check out, reset, stash or commit in a checkout you did not create.
-- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Before committing or opening a PR, run `bun run typecheck`, `bun run lint`, `bun run deadcode` (where configured), `bun run format:check`, and targeted tests, and report exact observed pass/fail counts rather than unverified claims. Details in [TESTING.md](TESTING.md).
+- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Before committing or opening a PR, run `bun run check` (`typecheck`, `lint`, `deadcode`, `format:check`) and targeted tests, and report exact observed pass/fail counts rather than unverified claims. Details in [TESTING.md](TESTING.md).
 
 ## Quality bar
 
