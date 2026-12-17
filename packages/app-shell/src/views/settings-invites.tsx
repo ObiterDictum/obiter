@@ -12,7 +12,14 @@ import {
 } from '@obiter/ui'
 import { Plus } from '@obiter/ui/icons'
 import { useState, type FormEvent } from 'react'
-import { userRoleSchema, type UserRole } from '@obiter/contracts'
+import {
+  memberModuleEffectSchema,
+  userRoleSchema,
+  type MemberModuleEffect,
+  type MemberModuleOverride,
+  type ModuleId,
+  type UserRole,
+} from '@obiter/contracts'
 import { ApiError } from '../api'
 import {
   useCreateOrganisationInvite,
@@ -21,6 +28,13 @@ import {
 } from '../organisation-membership'
 import { formatDate } from '../format'
 import { ErrorNotice, roleLabel } from './settings-fields'
+import { MODULE_CATALOGUE, MODULE_ORDER } from './settings-modules'
+
+const INVITE_MODULE_EFFECT_OPTIONS = [
+  { value: 'inherit', label: 'Inherit' },
+  { value: 'allow', label: 'Allow' },
+  { value: 'deny', label: 'Deny' },
+]
 
 export function InviteMemberForm({
   organisationId,
@@ -33,7 +47,20 @@ export function InviteMemberForm({
   const [email, setEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<UserRole>('member')
   const [legalRoleAttested, setLegalRoleAttested] = useState(false)
+  const [moduleEffects, setModuleEffects] = useState<
+    Partial<Record<ModuleId, MemberModuleEffect>>
+  >({})
+  const [showModulePermissions, setShowModulePermissions] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  const modulePermissions: MemberModuleOverride[] = MODULE_ORDER.flatMap(
+    (moduleId) => {
+      const effect = moduleEffects[moduleId]
+      return effect === 'allow' || effect === 'deny'
+        ? [{ moduleId, effect }]
+        : []
+    },
+  )
 
   async function handleInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,9 +70,12 @@ export function InviteMemberForm({
         email: email.trim(),
         role: inviteRole,
         legalRoleAttested,
+        ...(modulePermissions.length > 0 ? { modulePermissions } : {}),
       })
       setEmail('')
       setLegalRoleAttested(false)
+      setModuleEffects({})
+      setShowModulePermissions(false)
     } catch (cause) {
       setActionError(
         cause instanceof ApiError
@@ -112,6 +142,68 @@ export function InviteMemberForm({
             </span>
           </span>
         </label>
+        <div className="flex flex-col gap-2">
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={showModulePermissions}
+              aria-controls="invite-module-permissions"
+              onClick={() => setShowModulePermissions((open) => !open)}
+            >
+              {modulePermissions.length > 0
+                ? `Module permissions (${modulePermissions.length} customised)`
+                : 'Module permissions (optional)'}
+            </Button>
+          </div>
+          {showModulePermissions ? (
+            <div
+              id="invite-module-permissions"
+              className="flex flex-col gap-2 rounded-md border border-line bg-fill/40 p-3"
+            >
+              <p className="text-caption text-muted">
+                Optionally pre-allow or pre-deny specific modules for this
+                invite. Untouched modules inherit your organisation's defaults.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {MODULE_ORDER.map((moduleId) => {
+                  const [label] = MODULE_CATALOGUE[moduleId]
+                  const currentEffect = moduleEffects[moduleId] ?? 'inherit'
+                  return (
+                    <div
+                      key={moduleId}
+                      className="flex items-center justify-between gap-3 rounded-sm border border-line bg-raised px-3 py-1.5"
+                    >
+                      <span className="text-meta text-ink">{label}</span>
+                      <Select
+                        ariaLabel={`Initial module access for ${label}`}
+                        size="compact"
+                        className="w-28"
+                        options={INVITE_MODULE_EFFECT_OPTIONS}
+                        value={currentEffect}
+                        onValueChange={(next) => {
+                          const parsed =
+                            memberModuleEffectSchema.safeParse(next)
+                          if (!parsed.success) return
+                          setActionError(null)
+                          setModuleEffects((previous) => {
+                            if (parsed.data === 'inherit') {
+                              const nextEffects = { ...previous }
+                              delete nextEffects[moduleId]
+                              return nextEffects
+                            }
+                            return { ...previous, [moduleId]: parsed.data }
+                          })
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
         <div>
           <Button
             type="submit"
