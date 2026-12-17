@@ -1,6 +1,7 @@
 import {
   Folders,
   GearSix,
+  GridNine,
   Lock,
   Feather,
   ShareNetwork,
@@ -453,6 +454,7 @@ const settingsIcons = {
   preferences: GearSix,
   organisation: Folders,
   members: Users,
+  modules: GridNine,
   integrations: ShareNetwork,
   agent: Feather,
 } satisfies Record<SettingsSectionId, typeof User>

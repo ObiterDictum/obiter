@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { PopoverPopup, PopoverPositioner, cn } from '@obiter/ui'
 import { GearSix } from '@obiter/ui/icons'
 import type { MeResponse } from '@obiter/contracts'
-import { MODULES, type ShellSection } from './navigation'
+import { isModuleEnabled } from './entitlements'
+import { visibleModules, type ShellSection } from './navigation'
 import { MatterRow, ModuleRow } from './sidebar-rows'
 import { moduleTone, type useSidebarData } from './sidebar-counts'
 import { ThemeToggle } from './theme-toggle'
@@ -22,6 +23,8 @@ export default function ShellMenuPopup({
   onClose: () => void
   onSignOut: () => void
 }) {
+  const modules = visibleModules(me)
+  const mattersEnabled = isModuleEnabled(me, 'matters')
   return (
     <PopoverPositioner side="bottom" align="start" sideOffset={6}>
       <PopoverPopup
@@ -29,7 +32,7 @@ export default function ShellMenuPopup({
         className="flex max-h-[calc(100dvh-var(--obiter-space-56))] w-64 flex-col gap-3 overflow-y-auto p-1.5"
       >
         <nav aria-label="Modules" className="flex flex-col gap-px">
-          {MODULES.map((module) => (
+          {modules.map((module) => (
             <ModuleRow
               key={module.id}
               label={module.label}
@@ -43,7 +46,7 @@ export default function ShellMenuPopup({
           ))}
         </nav>
 
-        {recent.length > 0 ? (
+        {mattersEnabled && recent.length > 0 ? (
           <div>
             <p className="px-2 pb-1 text-caption text-muted">Recent matters</p>
             <ul className="flex flex-col gap-px">

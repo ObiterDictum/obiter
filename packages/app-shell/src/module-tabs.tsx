@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
+import type { MeResponse } from '@obiter/contracts'
 import { cn } from '@obiter/ui'
 import { Suspense, lazy, type ReactNode } from 'react'
+import { currentUserQueryOptions } from './current-user'
 import { useMattersList } from './matters'
 import {
-  MODULES,
   matterIdFromPath,
   resolveSection,
+  visibleModules,
   type ModuleItem,
 } from './navigation'
 import { countNote, countToneClass } from './sidebar-rows'
@@ -73,7 +76,12 @@ function TabDetail({ children }: { children: ReactNode }) {
   )
 }
 
-export function ModuleTabs() {
+export function ModuleTabs({ me }: { me?: MeResponse | null } = {}) {
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
+  const modules = visibleModules(me ?? cachedMe)
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -90,7 +98,7 @@ export function ModuleTabs() {
       aria-label="Modules"
       className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
     >
-      {MODULES.map((module) => (
+      {modules.map((module) => (
         <span key={module.id} className="flex shrink-0 items-center gap-1">
           <ModuleTab
             label={module.label}

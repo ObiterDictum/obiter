@@ -1,24 +1,36 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import type { AppPlatform } from '@obiter/contracts'
+import type { AppPlatform, MeResponse } from '@obiter/contracts'
 import { ObiterMark, cn } from '@obiter/ui'
 import { GearSix } from '@obiter/ui/icons'
 import { AccountMenu } from './account-menu'
+import { currentUserQueryOptions } from './current-user'
+import { isModuleEnabled } from './entitlements'
 import { useIsMacPlatform } from './keyboard-platform'
 import { PaletteTrigger } from './palette-trigger'
 import { MatterRow, ModuleRow, SidebarCollapseToggle } from './sidebar-rows'
 import { moduleTone, useSidebarData } from './sidebar-counts'
-import { MODULES, matterIdFromPath, resolveSection } from './navigation'
+import { matterIdFromPath, resolveSection, visibleModules } from './navigation'
 import { ThemeToggle } from './theme-toggle'
 
 export function Sidebar({
   orgName,
   platform,
+  me,
   onCollapse,
 }: {
   orgName?: string | null
   platform: AppPlatform
+  me?: MeResponse | null
   onCollapse: () => void
 }) {
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
+  const currentMe = me ?? cachedMe
+  const modules = visibleModules(currentMe)
+  const mattersEnabled = isModuleEnabled(currentMe, 'matters')
   const currentPath = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -53,7 +65,7 @@ export function Sidebar({
         className="mt-1 flex min-h-0 flex-1 flex-col gap-px overflow-x-hidden overflow-y-auto"
       >
         <ul className="flex flex-col gap-px">
-          {MODULES.map((module) => (
+          {modules.map((module) => (
             <li key={module.id}>
               <ModuleRow
                 label={module.label}
@@ -67,7 +79,7 @@ export function Sidebar({
           ))}
         </ul>
 
-        {recent.length > 0 ? (
+        {mattersEnabled && recent.length > 0 ? (
           <div className="mt-4 flex flex-col gap-px">
             <p className="px-2 pt-2 pb-1 text-caption text-muted">
               Recent matters

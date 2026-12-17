@@ -43,7 +43,7 @@ export function TabsTitleBar({
         >
           <ObiterMark className="size-6" title="" />
         </Link>
-        <ModuleTabs />
+        <ModuleTabs me={me} />
       </div>
       <div className="app-no-drag flex shrink-0 items-center gap-1">
         <TitleBarActions

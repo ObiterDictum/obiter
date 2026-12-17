@@ -42,7 +42,7 @@ export function InviteMemberForm({
       await invite.mutateAsync({
         email: email.trim(),
         role: inviteRole,
-        legalRoleAttested: true,
+        legalRoleAttested,
       })
       setEmail('')
       setLegalRoleAttested(false)
@@ -102,19 +102,21 @@ export function InviteMemberForm({
             }}
           />
           <span>
-            I confirm this person works in a legal role here: a legal
-            professional, trainee, pupil, paralegal or other legal staff.
+            <span className="block">
+              Confirm this person works in a legal role here (optional): a legal
+              professional, trainee, pupil, paralegal or other legal staff.
+            </span>
+            <span className="mt-1 block text-caption text-muted">
+              Leave unchecked to invite non-legal staff. They can join your
+              organisation without Find Case Law access.
+            </span>
           </span>
         </label>
         <div>
           <Button
             type="submit"
             loading={invite.isPending}
-            disabled={
-              email.trim().length === 0 ||
-              !legalRoleAttested ||
-              invite.isPending
-            }
+            disabled={email.trim().length === 0 || invite.isPending}
             iconStart={<Plus size={16} aria-hidden />}
           >
             Send invite

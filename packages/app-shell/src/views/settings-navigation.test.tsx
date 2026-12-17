@@ -119,6 +119,7 @@ describe('SettingsRouteView — information architecture', () => {
       'Preferences',
       'Organisation',
       'Members',
+      'Modules',
       'Integrations',
       'Agent',
     ])
@@ -195,6 +196,7 @@ describe('SettingsRouteView — addressable sections', () => {
       '/settings?section=preferences',
       '/settings?section=organisation',
       '/settings?section=members',
+      '/settings?section=modules',
       '/settings?section=integrations',
       '/settings?section=agent',
     ])

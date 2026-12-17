@@ -1,5 +1,6 @@
-import { reportError } from './error-reporting'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import type { ApiErrorCode, MeResponse, ModuleId } from '@obiter/contracts'
 import { Button, EmptyState, ObiterMark, Skeleton, cn } from '@obiter/ui'
 import {
   ArrowClockwise,
@@ -11,6 +12,9 @@ import {
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { ApiError } from './api'
 import { ContentFrame } from './content-frame'
+import { currentUserQueryOptions } from './current-user'
+import { describeModuleDenial, isModuleEnabled } from './entitlements'
+import { reportError } from './error-reporting'
 
 function subscribeOffline(callback: () => void) {
   window.addEventListener('online', callback)
@@ -63,6 +67,17 @@ export function ShellBootLoading() {
   )
 }
 
+const FORBIDDEN_CODES = new Set<ApiErrorCode>([
+  'forbidden',
+  'no_organisation',
+  'module_not_enabled',
+  'module_access_denied',
+  'license_verification_required',
+  'license_expired',
+  'seat_limit_reached',
+  'quota_exceeded',
+])
+
 const NOT_FOUND_CODES = new Set([
   'matter_not_found',
   'matter_share_not_found',
@@ -79,11 +94,49 @@ export type ShellFailure = 'error' | 'not-found' | 'forbidden'
 
 export function classifyShellFailure(error: unknown): ShellFailure {
   if (!(error instanceof ApiError)) return 'error'
-  if (error.code === 'forbidden' || error.code === 'no_organisation')
-    return 'forbidden'
+  if (FORBIDDEN_CODES.has(error.code)) return 'forbidden'
   if (error.status === 404 || NOT_FOUND_CODES.has(error.code))
     return 'not-found'
   return 'error'
+}
+
+function entitlementCopyForCode(
+  code: ApiErrorCode | undefined,
+): { title: string; description: string } | null {
+  switch (code) {
+    case 'module_not_enabled':
+      return {
+        title: 'This module is not enabled',
+        description: describeModuleDenial('module_not_enabled'),
+      }
+    case 'module_access_denied':
+      return {
+        title: 'You do not have access to this module',
+        description: describeModuleDenial('admin_denied'),
+      }
+    case 'license_verification_required':
+      return {
+        title: 'Legal licence verification required',
+        description: describeModuleDenial('license_required'),
+      }
+    case 'license_expired':
+      return {
+        title: 'Your legal licence has expired',
+        description: describeModuleDenial('license_expired'),
+      }
+    case 'seat_limit_reached':
+      return {
+        title: 'Module seat limit reached',
+        description: describeModuleDenial('seat_limit_reached'),
+      }
+    case 'quota_exceeded':
+      return {
+        title: 'Usage quota reached',
+        description: describeModuleDenial('quota_exceeded'),
+      }
+    default:
+      return null
+  }
 }
 
 const linkClass = {
@@ -142,19 +195,47 @@ function StatePage({
 const NOT_FOUND_BODY =
   'It may have been removed, or you may not have access to it.'
 
-type NotFoundCopy = { noun: string; to: '/matters' | '/verify' | '/redact' }
+type NotFoundCopy = {
+  noun: string
+  to: '/matters' | '/verify' | '/redact'
+  moduleId: ModuleId
+}
 
 const NOT_FOUND_COPY = new Map<string, NotFoundCopy>([
-  ['matter_not_found', { noun: 'matter', to: '/matters' }],
-  ['matter_share_not_found', { noun: 'matter', to: '/matters' }],
-  ['document_not_found', { noun: 'document', to: '/matters' }],
-  ['redaction_run_not_found', { noun: 'redaction run', to: '/redact' }],
-  ['verification_run_not_found', { noun: 'verification run', to: '/verify' }],
+  ['matter_not_found', { noun: 'matter', to: '/matters', moduleId: 'matters' }],
+  [
+    'matter_share_not_found',
+    { noun: 'matter', to: '/matters', moduleId: 'matters' },
+  ],
+  [
+    'document_not_found',
+    { noun: 'document', to: '/matters', moduleId: 'matters' },
+  ],
+  [
+    'redaction_run_not_found',
+    { noun: 'redaction run', to: '/redact', moduleId: 'redact' },
+  ],
+  [
+    'verification_run_not_found',
+    { noun: 'verification run', to: '/verify', moduleId: 'verify' },
+  ],
 ])
 
-export function ShellNotFound({ data }: { data?: unknown }) {
+export function ShellNotFound({
+  data,
+  me,
+}: {
+  data?: unknown
+  me?: MeResponse | null
+} = {}) {
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
+  const currentMe = me ?? cachedMe
   const copy = typeof data === 'string' ? NOT_FOUND_COPY.get(data) : undefined
-  if (copy) return <ShellEntityNotFound copy={copy} />
+  if (copy) return <ShellEntityNotFound copy={copy} me={currentMe} />
+  const mattersEnabled = isModuleEnabled(currentMe, 'matters')
   return (
     <StatePage
       tone="neutral"
@@ -166,9 +247,11 @@ export function ShellNotFound({ data }: { data?: unknown }) {
           <Link to="/" className={linkClass.primary}>
             Go to Home
           </Link>
-          <Link to="/matters" className={linkClass.secondary}>
-            Open your matters
-          </Link>
+          {mattersEnabled ? (
+            <Link to="/matters" className={linkClass.secondary}>
+              Open your matters
+            </Link>
+          ) : null}
         </>
       }
       footer="Check the address, or use the sidebar to reach the page you need."
@@ -176,7 +259,14 @@ export function ShellNotFound({ data }: { data?: unknown }) {
   )
 }
 
-function ShellEntityNotFound({ copy }: { copy: NotFoundCopy }) {
+function ShellEntityNotFound({
+  copy,
+  me,
+}: {
+  copy: NotFoundCopy
+  me: MeResponse | null | undefined
+}) {
+  const targetEnabled = isModuleEnabled(me, copy.moduleId)
   const backLabel =
     copy.to === '/matters'
       ? 'Back to matters'
@@ -190,14 +280,20 @@ function ShellEntityNotFound({ copy }: { copy: NotFoundCopy }) {
       title={`This ${copy.noun} does not exist`}
       description={NOT_FOUND_BODY}
       actions={
-        <>
-          <Link to={copy.to} className={linkClass.primary}>
-            {backLabel}
-          </Link>
-          <Link to="/" className={linkClass.secondary}>
+        targetEnabled ? (
+          <>
+            <Link to={copy.to} className={linkClass.primary}>
+              {backLabel}
+            </Link>
+            <Link to="/" className={linkClass.secondary}>
+              Go to Home
+            </Link>
+          </>
+        ) : (
+          <Link to="/" className={linkClass.primary}>
             Go to Home
           </Link>
-        </>
+        )
       }
     />
   )
@@ -213,44 +309,73 @@ export function ShellQueryError({
   backAction?: ReactNode
 }) {
   const failure = classifyShellFailure(error)
+  const entitlementCopy =
+    error instanceof ApiError ? entitlementCopyForCode(error.code) : null
   const missing = failure === 'not-found' || failure === 'forbidden'
   return (
     <EmptyState
       title={
-        !missing
-          ? `This ${label} could not be loaded`
-          : failure === 'forbidden'
-            ? `You do not have access to this ${label}`
-            : `This ${label} does not exist`
+        entitlementCopy
+          ? entitlementCopy.title
+          : !missing
+            ? `This ${label} could not be loaded`
+            : failure === 'forbidden'
+              ? `You do not have access to this ${label}`
+              : `This ${label} does not exist`
       }
       body={
-        missing
-          ? NOT_FOUND_BODY
-          : error instanceof Error
-            ? error.message
-            : 'The request failed. Try again in a moment.'
+        entitlementCopy
+          ? entitlementCopy.description
+          : missing
+            ? NOT_FOUND_BODY
+            : error instanceof Error
+              ? error.message
+              : 'The request failed. Try again in a moment.'
       }
       action={backAction}
     />
   )
 }
 
-export function ShellPermissionDenied() {
+export function ShellPermissionDenied({
+  code,
+  me,
+}: {
+  code?: ApiErrorCode
+  me?: MeResponse | null
+} = {}) {
+  const { data: cachedMe } = useQuery({
+    ...currentUserQueryOptions(),
+    enabled: false,
+  })
+  const currentMe = me ?? cachedMe
+  const mattersEnabled = isModuleEnabled(currentMe, 'matters')
+  const copy = entitlementCopyForCode(code) ?? {
+    title: 'You do not have access to this page',
+    description:
+      'This page is restricted in your organisation. Ask the team that owns it to approve your access.',
+  }
   return (
     <StatePage
       tone="warning"
       icon={<Lock size={20} aria-hidden />}
-      title="You do not have access to this page"
-      description="This page is restricted in your organisation. Ask the team that owns it to approve your access."
+      title={copy.title}
+      description={copy.description}
       actions={
-        <>
-          <Link to="/matters" className={linkClass.primary}>
-            Back to matters
-          </Link>
-          <Link to="/" className={linkClass.secondary}>
+        mattersEnabled ? (
+          <>
+            <Link to="/matters" className={linkClass.primary}>
+              Back to matters
+            </Link>
+            <Link to="/" className={linkClass.secondary}>
+              Go to Home
+            </Link>
+          </>
+        ) : (
+          <Link to="/" className={linkClass.primary}>
             Go to Home
           </Link>
-        </>
+        )
       }
     />
   )
@@ -272,7 +397,13 @@ export function ShellError({
       />
     )
   }
-  if (failure === 'forbidden') return <ShellPermissionDenied />
+  if (failure === 'forbidden') {
+    return (
+      <ShellPermissionDenied
+        code={error instanceof ApiError ? error.code : undefined}
+      />
+    )
+  }
 
   return (
     <StatePage

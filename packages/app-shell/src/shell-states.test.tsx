@@ -9,7 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ApiErrorCode } from '@obiter/contracts'
+import type { ApiErrorCode, MeResponse } from '@obiter/contracts'
 import { ApiError } from './api'
 import {
   ShellError,
@@ -147,5 +147,73 @@ describe('shell state pages', () => {
       name: 'You do not have access to this page',
     })
     expect(screen.getByRole('link', { name: 'Back to matters' })).toBeTruthy()
+  })
+
+  it('explains licence denial and omits matters link when matters is disabled', async () => {
+    const meWithoutMatters: MeResponse = {
+      user: {
+        id: 'usr_1',
+        email: 'claire@harringtonvale.co.uk',
+        name: 'Claire Bennett',
+        role: 'member',
+      },
+      organisation: {
+        id: 'org_1',
+        name: 'Harrington Vale LLP',
+        plan: 'modular',
+      },
+      entitlements: [
+        {
+          moduleId: 'matters',
+          enabled: false,
+          reason: 'module_not_enabled',
+          capabilities: {},
+        },
+      ],
+    }
+
+    renderAt('/', () => (
+      <ShellPermissionDenied
+        code="license_verification_required"
+        me={meWithoutMatters}
+      />
+    ))
+    await screen.findByRole('heading', {
+      name: 'Legal licence verification required',
+    })
+    expect(
+      screen.getByText('This module requires a verified legal licence.'),
+    ).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Back to matters' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Go to Home' })).toBeTruthy()
+  })
+
+  it('omits the matters link from ShellNotFound when matters is disabled', async () => {
+    const meWithoutMatters: MeResponse = {
+      user: {
+        id: 'usr_1',
+        email: 'claire@harringtonvale.co.uk',
+        name: 'Claire Bennett',
+        role: 'member',
+      },
+      organisation: {
+        id: 'org_1',
+        name: 'Harrington Vale LLP',
+        plan: 'modular',
+      },
+      entitlements: [
+        {
+          moduleId: 'matters',
+          enabled: false,
+          reason: 'module_not_enabled',
+          capabilities: {},
+        },
+      ],
+    }
+
+    renderAt('/', () => <ShellNotFound me={meWithoutMatters} />)
+    await screen.findByRole('heading', { name: 'We cannot find that page' })
+    expect(screen.getByRole('link', { name: 'Go to Home' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Open your matters' })).toBeNull()
   })
 })
