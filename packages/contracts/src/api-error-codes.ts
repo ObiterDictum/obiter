@@ -60,6 +60,16 @@ export const API_ERROR_CODES = [
   'agent_key_rejected',
   'agent_model_unknown',
   'agent_provider_unreachable',
+  'internal_error',
+  'module_not_enabled',
+  'module_access_denied',
+  'license_verification_required',
+  'license_expired',
+  'seat_limit_reached',
+  'billing_unavailable',
+  'quota_exceeded',
+  'provider_auth_failed',
+  'provider_quota_exhausted',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

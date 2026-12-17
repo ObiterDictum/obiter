@@ -1,10 +1,20 @@
 import { z } from 'zod'
+import {
+  effectiveModuleAccessSchema,
+  memberModuleOverrideSchema,
+  userLicenseStatusSchema,
+} from './entitlements'
 import { welcomeGuideStateSchema } from './welcome-guide'
 
 export const userRoleSchema = z.enum(['owner', 'admin', 'member'])
 export type UserRole = z.infer<typeof userRoleSchema>
 
-export const organisationPlanSchema = z.enum(['private_beta'])
+export const organisationPlanSchema = z.enum([
+  'private_beta',
+  'modular',
+  'custom',
+  'suspended',
+])
 export type OrganisationPlan = z.infer<typeof organisationPlanSchema>
 
 export const currentUserSchema = z.object({
@@ -30,6 +40,8 @@ export const meResponseSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .optional(),
+  license: userLicenseStatusSchema.optional(),
+  entitlements: z.array(effectiveModuleAccessSchema).optional(),
   user: currentUserSchema,
   organisation: currentOrganisationSchema.nullable(),
 })
@@ -87,7 +99,8 @@ export function parseOrganisationName(
 export const createOrganisationInviteInputSchema = z.object({
   email: z.string().trim().email().max(320),
   role: userRoleSchema,
-  legalRoleAttested: z.literal(true),
+  legalRoleAttested: z.boolean().default(false),
+  modulePermissions: z.array(memberModuleOverrideSchema).optional(),
 })
 export type CreateOrganisationInviteInput = z.infer<
   typeof createOrganisationInviteInputSchema
@@ -143,6 +156,8 @@ export const organisationMemberSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   role: userRoleSchema,
+  licenseStatus: userLicenseStatusSchema.optional(),
+  moduleOverrides: z.array(memberModuleOverrideSchema).optional(),
 })
 export type OrganisationMember = z.infer<typeof organisationMemberSchema>
 
