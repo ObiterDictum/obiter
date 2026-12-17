@@ -48,18 +48,18 @@ afterEach(() => {
 describe('DepartedMembersSection', () => {
   it('renders departed members and restores a recoverable archived private item', async () => {
     mocks.apiFetchValidated.mockResolvedValue({
-      departures: [
+      departedMembers: [
         {
           id: 'dep_1',
           departedUserId: 'usr_former',
-          departedEmail: 'former@firm.uk',
-          departedName: 'Jordan Counsel',
+          emailSnapshot: 'former@firm.uk',
+          nameSnapshot: 'Jordan Counsel',
           successorUserId: 'usr_owner',
           departedAt: '2026-06-01T10:00:00Z',
           archiveExpiresAt: '2099-07-01T10:00:00Z',
           transferredSharedCount: 3,
           archivedPrivateCount: 1,
-          archives: [
+          archivedItems: [
             {
               id: 'arc_1',
               departureId: 'dep_1',
@@ -70,6 +70,7 @@ describe('DepartedMembersSection', () => {
               expiresAt: '2099-07-01T10:00:00Z',
               restoredAt: null,
               restoredToUserId: null,
+              status: 'archived',
             },
           ],
         },

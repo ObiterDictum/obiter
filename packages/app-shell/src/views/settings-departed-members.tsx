@@ -16,23 +16,24 @@ const archivedItemSchema = z.object({
   expiresAt: z.string().datetime({ offset: true }),
   restoredAt: z.string().datetime({ offset: true }).nullable(),
   restoredToUserId: z.string().min(1).nullable(),
+  status: z.enum(['archived', 'restored', 'expired']).optional(),
 })
 
 const departedMemberSchema = z.object({
   id: z.string().min(1),
   departedUserId: z.string().min(1),
-  departedEmail: z.string().min(1),
-  departedName: z.string().min(1),
+  emailSnapshot: z.string().min(1),
+  nameSnapshot: z.string().min(1),
   successorUserId: z.string().min(1).nullable(),
   departedAt: z.string().datetime({ offset: true }),
   archiveExpiresAt: z.string().datetime({ offset: true }),
   transferredSharedCount: z.number().int().nonnegative(),
   archivedPrivateCount: z.number().int().nonnegative(),
-  archives: z.array(archivedItemSchema),
+  archivedItems: z.array(archivedItemSchema),
 })
 
 export const departedMembersResponseSchema = z.object({
-  departures: z.array(departedMemberSchema),
+  departedMembers: z.array(departedMemberSchema),
 })
 
 export function DepartedMembersSection({
@@ -111,21 +112,19 @@ export function DepartedMembersSection({
           body="30-day private archive recovery is not enabled on this server yet."
         />
       ) : departuresQuery.isError ? (
-        <ErrorNotice
-          message={
-            departuresQuery.error instanceof ApiError
-              ? departuresQuery.error.message
-              : 'Could not load departed member archives.'
-          }
-        />
-      ) : departuresQuery.data.departures.length === 0 ? (
+        <p className="text-meta text-danger">
+          {departuresQuery.error instanceof ApiError
+            ? departuresQuery.error.message
+            : 'Could not load departed member archives.'}
+        </p>
+      ) : departuresQuery.data.departedMembers.length === 0 ? (
         <EmptyState
           title="No departed members"
           body="When a member departs your organisation, their shared work transfers to a successor and private unshared items appear here for 30 days."
         />
       ) : (
         <ul className="flex flex-col gap-4">
-          {departuresQuery.data.departures.map((departure) => (
+          {departuresQuery.data.departedMembers.map((departure) => (
             <li
               key={departure.id}
               className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
@@ -133,10 +132,10 @@ export function DepartedMembersSection({
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-body font-medium text-ink">
-                    {departure.departedName}
+                    {departure.nameSnapshot}
                   </span>
                   <span className="text-caption text-muted">
-                    {departure.departedEmail}
+                    {departure.emailSnapshot}
                   </span>
                 </div>
                 <span className="text-caption text-subtle">
@@ -153,13 +152,16 @@ export function DepartedMembersSection({
                 archived
               </p>
 
-              {departure.archives.length > 0 ? (
+              {departure.archivedItems.length > 0 ? (
                 <ul className="divide-y divide-hairline rounded-lg border border-line bg-raised">
-                  {departure.archives.map((archive) => {
-                    const isRestored = archive.restoredAt !== null
+                  {departure.archivedItems.map((archive) => {
+                    const isRestored =
+                      archive.status === 'restored' ||
+                      archive.restoredAt !== null
                     const isExpired =
-                      !isRestored &&
-                      new Date(archive.expiresAt).getTime() <= Date.now()
+                      archive.status === 'expired' ||
+                      (!isRestored &&
+                        new Date(archive.expiresAt).getTime() <= Date.now())
                     return (
                       <li
                         key={archive.id}
