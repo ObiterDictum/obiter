@@ -28,7 +28,7 @@ import {
 import { ApiError, apiFetch, apiFetchValidated, isApiNotFound } from '../api'
 import { ErrorNotice, SectionHeading } from './settings-fields'
 
-const MODULE_ORDER: readonly ModuleId[] = [
+export const MODULE_ORDER: readonly ModuleId[] = [
   'matters',
   'legislation',
   'case_law',
@@ -42,7 +42,7 @@ const MODULE_ORDER: readonly ModuleId[] = [
   'tabular_review',
 ]
 
-const MODULE_CATALOGUE = {
+export const MODULE_CATALOGUE = {
   matters: ['Matters', 'Workspaces, documents and matter collaboration.'],
   legislation: ['Legislation', 'UK statutory law search and reader.'],
   case_law: ['Case law', 'Find Case Law search and judgment reader.'],
