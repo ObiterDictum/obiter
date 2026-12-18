@@ -17,43 +17,53 @@ export function MatterModelTracesSection({ matterId }: { matterId: string }) {
   })
 
   return (
-    <section aria-labelledby="matter-model-traces" className="min-w-0">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
-        <h2 id="matter-model-traces" className="text-section text-ink">
-          AI model traces
-        </h2>
+    <details className="group min-w-0 rounded-lg border border-line/70 bg-surface-subtle/50 px-4 py-2.5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-meta text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span className="inline-flex items-center gap-2">
+          <span
+            aria-hidden
+            className="text-caption transition-transform group-open:rotate-90"
+          >
+            ▸
+          </span>
+          <span id="matter-model-traces" className="font-medium">
+            AI model traces
+          </span>
+        </span>
         {tracesQuery.data ? (
-          <span className="text-meta text-subtle">
+          <span className="text-caption text-subtle">
             {tracesQuery.data.traces.length}{' '}
             {tracesQuery.data.traces.length === 1 ? 'call' : 'calls'}
           </span>
         ) : null}
-      </div>
+      </summary>
 
-      {tracesQuery.isPending ? (
-        <Skeleton className="h-32" />
-      ) : tracesQuery.isError && isApiNotFound(tracesQuery.error) ? (
-        <EmptyState
-          title="Model trace ledger is not available yet"
-          body="AI model trace inspection is not enabled on this server yet."
-        />
-      ) : tracesQuery.isError ? (
-        <ErrorNotice
-          message={
-            tracesQuery.error instanceof ApiError
-              ? tracesQuery.error.message
-              : 'Model traces could not be loaded.'
-          }
-        />
-      ) : (
-        <ModelTraceInspector
-          traces={tracesQuery.data.traces}
-          matterId={matterId}
-          compact
-          emptyTitle="No AI model calls recorded on this matter yet"
-          emptyBody="Agent, Redact and Verify model calls touching this matter will appear here with SHA-256 prompt hashes and egress metadata."
-        />
-      )}
-    </section>
+      <div className="mt-4">
+        {tracesQuery.isPending ? (
+          <Skeleton className="h-32" />
+        ) : tracesQuery.isError && isApiNotFound(tracesQuery.error) ? (
+          <EmptyState
+            title="Model trace ledger is not available yet"
+            body="AI model trace inspection is not enabled on this server yet."
+          />
+        ) : tracesQuery.isError ? (
+          <ErrorNotice
+            message={
+              tracesQuery.error instanceof ApiError
+                ? tracesQuery.error.message
+                : 'Model traces could not be loaded.'
+            }
+          />
+        ) : (
+          <ModelTraceInspector
+            traces={tracesQuery.data.traces}
+            matterId={matterId}
+            compact
+            emptyTitle="No AI model calls recorded on this matter yet"
+            emptyBody="Agent, Redact and Verify model calls touching this matter will appear here with SHA-256 prompt hashes and egress metadata."
+          />
+        )}
+      </div>
+    </details>
   )
 }
