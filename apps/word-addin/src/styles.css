@@ -1,1 +1,6 @@
 @import '@obiter/ui/tailwind.css';
+
+@source '.';
+@source '../../../packages/ui/src';
+@source not '../../../packages/ui/src/**/*.test.{ts,tsx}';
+@source not './**/*.test.{ts,tsx}';
