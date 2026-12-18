@@ -235,18 +235,18 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Law firms cannot adopt a shared workspace or AI assistant without enforceable information barriers for conflicted lawyers and fast org-wide conflict screening.
 - **Rule:** Explicit ethical-wall denies must supersede role and org defaults across every read, search, inbox, and agent surface.
 - **Application:**
-  - [ ] **Matter-level Ethical Walls:** Add explicit user deny-lists per matter enforced at the database/API boundary across Matters, Documents, Search, Inbox, and Agent runs.
-  - [ ] **Org-wide Conflict Check:** Provide a fast, audited conflict search across matter names, client references, parties/entities, and filed emails (returning conflict matches without exposing walled-off document bodies).
+  - [x] **Matter-level Ethical Walls (`#658`):** Explicit user deny-lists per matter enforced at the database/API boundary across Matters, Documents, Search, Inbox, and Agent runs.
+  - [x] **Org-wide Conflict Check (`#658`):** Fast, audited conflict search across matter names, client references, parties/entities, and filed emails (returning conflict matches without exposing walled-off document bodies).
 - **Conclusion:** Multi-practice firms can enforce regulatory conflict barriers across both humans and AI agents.
 
-### 6.4 Living Chronology, Key Dates & Dramatis Personae + Passive Time Trail
+### 6.4 Living Chronology, Key Dates & Dramatis Personae + Opt-In Passive Time Trail & Export Pack
 
 - **Issue:** Lawyers spend hours manually building chronologies, party lists, and deadline trackers from emails and documents, and reconstructing billable time narratives at day's end.
 - **Rule:** Every extracted date, event, or entity must cite its exact source document version or email message; uncertainty must be surfaced visibly.
 - **Application:**
-  - [ ] **Living Matter Chronology & Entities table:** Extract dated events, deadlines, and people/organisations from filed emails and matter documents into a structured, editable table where every row links directly to its source paragraph or email.
-  - [ ] **Passive Activity → Billable Narrative Drafts:** Generate a per-matter daily activity summary from the user's own edit, research, redaction, verify, and inbox audit events for one-click time-entry drafting.
-  - [ ] **One-click "Client / Court Ready" Export Pack:** Bundle clean `.docx`/`.pdf` (metadata/internal comments stripped), Redaction Audit Schedule, Verify Citation Report, and Ed25519 Tamper-Evident Manifest.
+  - [x] **Living Matter Chronology & Entities table (`#660`):** Extract dated events, deadlines, and people/organisations from filed emails and matter documents into a structured, editable table where every row links directly to its source paragraph or email.
+  - [x] **Opt-in Passive Activity → Billable Narrative Drafts (`#661`):** Generate a per-matter daily activity summary from the user's own edit, research, redaction, verify, and inbox audit events for one-click time-entry drafting.
+  - [x] **Opt-in One-click "Client / Court Ready" Export Pack (`#661`):** Bundle clean `.docx`/`.pdf` (metadata/internal comments stripped), Redaction Audit Schedule, Verify Citation Report, and Ed25519 Tamper-Evident Manifest.
 - **Conclusion:** Obiter removes hours of weekly administrative drudgery that standalone chat tools cannot touch.
 
 ### 6.5 Advanced Legal Workflow & Harness Modules _(Inspired by MIT-Licensed MikeOSS)_
@@ -254,11 +254,12 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Complex transactional and litigation reviews require structured multi-document workflows, repeatable firm standards, and local-model options beyond single-chat Q&A.
 - **Rule:** Every compiled rule, matrix cell, or scripted lookup must preserve verifiable source citations and untrusted-content fencing.
 - **Application:**
-  - [ ] **Cross-document `HighlightBubble` navigation:** Floating prev/next/accept/reject bubble over highlighted passages and OOXML revisions to step through all citations and proposed edits in an agent answer across multiple documents.
-  - [ ] **Structured `playbooks` module:** Compile Word/PDF firm negotiation guides into structured review rules (standard/fallback/unacceptable positions, sample clauses, escalations) that fail import if any rule lacks a real source paragraph/table reference.
-  - [ ] **`tabular_review` (matrix review) module:** Extract structured columns across a bundle of matter documents into a review grid with cell-level citations back into the source document pane.
+  - [x] **Cross-document `HighlightBubble` navigation (`#665`):** Floating selection and revision toolbar over highlighted passages and OOXML revisions to step through citations, log chronology entries, check playbooks, and review proposed edits across multiple documents.
+  - [x] **Structured `playbooks` module (`#662`):** Compile Word/PDF firm negotiation guides into structured review rules (standard/fallback/unacceptable positions, sample clauses, escalations) that fail import if any rule lacks a real source paragraph/table reference.
+  - [x] **`tabular_review` (matrix review) module (`#663`):** Extract structured columns across a bundle of matter documents into a review grid with cell-level citations back into the source document pane.
+  - [x] **Local Ollama provider (`#664`):** Local Ollama provider contracts, API routing, and `Settings → Agent` configuration alongside Managed EU and BYOK.
   - [ ] **Sandboxed `run_script` (QuickJS-WASI) in the agent runtime:** Allow read-only scripted multi-document lookups (e.g. scanning 80 contracts in one model step) with strict call, memory, and time caps plus untrusted-content fencing.
-  - [ ] **Local Ollama provider & runtime optimisations:** Add local Ollama support alongside Managed EU and BYOK; wire `context.fastRoute` for compaction summaries; parameterise cloud BYOK regions/API versions; enable three-scope personal/team/org memory and MCP client (`requestEgressGrant`) once Milestone 1 is stable.
+  - [ ] **Power-user runtime optimisations:** Wire `context.fastRoute` for compaction summaries; parameterise cloud BYOK regions/API versions; enable three-scope personal/team/org memory and MCP client (`requestEgressGrant`) once Milestone 1 is stable.
 - **Conclusion:** Obiter delivers a complete, modular, source-grounded legal operating system that outperforms generic chat interfaces on speed, accuracy, governance, and daily workflow fit.
 
 ### 6.6 Provider-Neutral Background Compaction & Multi-Provider Prompt Caching
@@ -266,10 +267,10 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Synchronous in-turn compaction adds latency right when a lawyer asks a follow-up question, and default short-lived prompt caches expire while lawyers spend 10–30 minutes reading judgments or drafts between turns — wasting tokens and budget regardless of which model provider (OpenAI, Gemini, Anthropic, or local Ollama/vLLM) an organisation uses.
 - **Rule:** Caching and compaction must be architected around a **provider-neutral core** that preserves deterministic replay, `evidenceId` provenance, and `dataClass` isolation (`matter_private` / `licensed_case_law`); never rely on opaque provider-side compaction that can silently drop citations or confidentiality boundaries.
 - **Application:**
-  - [ ] **Host-scheduled between-turn Background Compaction:** Trigger asynchronous compaction on `context.fastRoute` immediately after `endTurn` (on whichever provider the org/user configured) once a session approaches the compaction threshold, committing a standard `compaction` step with preserved `evidenceId`s and `dataClass` tags so the next turn has zero compaction latency.
-  - [ ] **Provider-neutral cache-retention contract:** Add `cacheRetention: 'default' | 'extended'` and `cacheRoutingKey` (`organisationId` + `sessionId`) to the shared gateway `ModelRequest` while keeping the prompt prefix strictly append-only and byte-identical (`tools` → `system` → `entitlements` → `priorTurns` → `currentTurn`).
-  - [ ] **Per-adapter native mapping:** Translate `cacheRetention` and `cacheRoutingKey` cleanly in each gateway adapter — OpenAI / OpenAI-compatible (`prompt_cache_key` + `prompt_cache_retention: '24h'` where supported), Gemini (implicit prefix caching + optional explicit `cachedContents` TTL for large matter bundles), Anthropic (`cache_control: { type: 'ephemeral', ttl: '1h' }` + rolling breakpoints within its 4-checkpoint limit), and local Ollama/vLLM (prefix stability + session `keep_alive`).
-  - [ ] **Unified cache-hit observability:** Record `cachedTokens` and cache hit ratio across all providers in `model_call_traces` so organisations and Obiter ops can verify real token savings per provider and model.
+  - [x] **Provider-neutral rolling-window compaction & cache-retention contract:** Implemented rolling-window compaction preserving `evidenceId`s and `dataClass` tags alongside `cacheRetention: 'default' | 'extended'` and `cacheRoutingKey` (`organisationId` + `sessionId`) on the shared gateway `ModelRequest`, keeping the prompt prefix strictly append-only and byte-identical (`tools` → `system` → `entitlements` → `priorTurns` → `currentTurn`).
+  - [x] **Per-adapter native mapping:** Translate `cacheRetention` and `cacheRoutingKey` cleanly in each gateway adapter — OpenAI / OpenAI-compatible (`prompt_cache_key` + `prompt_cache_retention: '24h'` where supported), Gemini (implicit prefix caching + optional explicit `cachedContents` TTL for large matter bundles), Anthropic (`cache_control: { type: 'ephemeral', ttl: '1h' }` + rolling breakpoints within its 4-checkpoint limit), and local Ollama/vLLM (prefix stability + session `keep_alive`).
+  - [ ] **Host-scheduled between-turn Background Compaction (follow-up):** Trigger asynchronous compaction on `context.fastRoute` immediately after `endTurn` (on whichever provider the org/user configured) once a session approaches the compaction threshold so the next turn has zero compaction latency.
+  - [ ] **Unified cache-hit observability dashboard (follow-up):** Surface `cachedTokens` and cache hit ratio across all providers in `model_call_traces` and the org/ops UI so organisations can verify real token savings per provider and model.
 - **Conclusion:** Every user gets maximum token efficiency and zero-latency long sessions across whichever model provider their organisation chooses, without sacrificing deterministic replay or legal provenance.
 
 ---
