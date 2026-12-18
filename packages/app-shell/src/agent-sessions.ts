@@ -70,6 +70,7 @@ export function postTurn(
   text: string,
   idempotencyKey: string,
   choice?: { model: string; thinking: AgentThinkingLevel },
+  safeEgress?: boolean,
 ) {
   return apiFetch<AgentSessionTurnResponse>(
     `/api/agent-sessions/${encodeURIComponent(id)}/turns`,
@@ -80,6 +81,7 @@ export function postTurn(
         text,
         idempotencyKey,
         ...choice,
+        ...(safeEgress === undefined ? {} : { safeEgress }),
       }),
     },
   )

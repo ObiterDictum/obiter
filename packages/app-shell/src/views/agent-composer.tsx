@@ -6,7 +6,8 @@ import {
 } from '@obiter/contracts'
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CircleNotch } from '@obiter/ui/icons'
+import { cn } from '@obiter/ui'
+import { ArrowRight, CircleNotch, ShieldCheck } from '@obiter/ui/icons'
 import { agentModelsQueryOptions } from '../agent-models'
 import { AgentModelControls } from './agent-model-controls'
 import { ApiError } from '../api'
@@ -35,6 +36,7 @@ export function AgentComposer({
 }) {
   const id = useId()
   const [text, setText] = useState('')
+  const [safeEgress, setSafeEgress] = useState(true)
   const catalogue = useQuery(agentModelsQueryOptions())
   const [selection, setSelection] = useState<{
     model: string
@@ -59,6 +61,7 @@ export function AgentComposer({
   const submission = useRef<{
     text: string
     choice: typeof choice
+    safeEgress: boolean
     createKey: string
     turnKey: string
     sessionId?: string
@@ -71,6 +74,7 @@ export function AgentComposer({
         submission.current = {
           text: message,
           choice,
+          safeEgress,
           createKey: crypto.randomUUID(),
           turnKey: crypto.randomUUID(),
           sessionId,
@@ -91,6 +95,7 @@ export function AgentComposer({
         pending.text,
         pending.turnKey,
         pending.choice,
+        pending.safeEgress,
       )
       return { id: pending.sessionId, run }
     },
@@ -174,17 +179,45 @@ export function AgentComposer({
         />
         <div className="flex items-center justify-between gap-3">
           {model ? (
-            <AgentModelControls
-              models={models}
-              model={model}
-              thinking={thinking}
-              disabled={disabled}
-              compact={matterId !== null}
-              onChange={(model, thinking) => {
-                setSelection({ model, thinking })
-                submission.current = null
-              }}
-            />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <AgentModelControls
+                models={models}
+                model={model}
+                thinking={thinking}
+                disabled={disabled}
+                compact={matterId !== null}
+                onChange={(model, thinking) => {
+                  setSelection({ model, thinking })
+                  submission.current = null
+                }}
+              />
+              <button
+                type="button"
+                aria-pressed={safeEgress}
+                disabled={disabled}
+                title={
+                  safeEgress
+                    ? 'Safe egress on: pseudonymises names, organisations, addresses, contacts and IDs locally via Litura before sending to the model.'
+                    : 'Safe egress off: sends text directly to the selected model without local pseudonymisation.'
+                }
+                onClick={() => {
+                  setSafeEgress((current) => !current)
+                  submission.current = null
+                }}
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1 rounded-pill border transition-colors disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
+                  matterId !== null
+                    ? 'h-6 px-2 text-caption'
+                    : 'h-7 px-2.5 text-meta',
+                  safeEgress
+                    ? 'border-brand/30 bg-brand-soft text-brand hover:bg-brand-soft/80'
+                    : 'border-line text-muted hover:bg-hover hover:text-ink',
+                )}
+              >
+                <ShieldCheck size={12} aria-hidden className="shrink-0" />
+                <span>{safeEgress ? 'Safe egress' : 'Safe egress off'}</span>
+              </button>
+            </div>
           ) : (
             <p className="text-caption text-muted">
               {catalogue.isPending

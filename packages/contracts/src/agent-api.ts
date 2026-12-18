@@ -117,6 +117,7 @@ export const agentSessionTurnRequestSchema = z
     kind: z.enum(['follow_up', 'steer']),
     model: z.string().trim().min(1).max(128).optional(),
     thinking: agentThinkingLevelSchema.optional(),
+    safeEgress: z.boolean().optional(),
     text: z.string().trim().min(1).max(AGENT_GOAL_MAX_LENGTH),
     idempotencyKey: idempotencyKeySchema,
   })
