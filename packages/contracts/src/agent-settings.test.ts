@@ -40,6 +40,7 @@ describe('agent model choice', () => {
       'openai',
       'gemini',
       'openai_compatible',
+      'ollama',
     ])
   })
 

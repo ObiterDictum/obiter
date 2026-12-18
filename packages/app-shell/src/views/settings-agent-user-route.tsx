@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import {
   AGENT_SESSION_PROVIDERS,
+  OLLAMA_DEFAULT_BASE_URL,
+  OLLAMA_PRESET_MODELS,
   userAgentModelSettingsUpdateSchema,
   type AgentSessionProvider,
   type UserAgentModelSettings,
 } from '@obiter/contracts'
-import { Button, Input, Select } from '@obiter/ui'
+import { Badge, Button, Input, Select, cn } from '@obiter/ui'
 import {
   useUpdateUserAgentModelSettings,
   useUserAgentModelSettings,
@@ -37,12 +39,16 @@ function UserRouteForm({
   const [replacing, setReplacing] = useState(!settings.keyConfigured)
   const [errors, setErrors] = useState<FieldErrors>({})
 
+  const isOllama = provider === 'ollama'
+
   function submit(event: FormEvent) {
     event.preventDefault()
     const parsed = userAgentModelSettingsUpdateSchema.safeParse({
       provider,
       model: model.trim(),
-      baseUrl: baseUrl.trim() || null,
+      baseUrl: isOllama
+        ? baseUrl.trim() || OLLAMA_DEFAULT_BASE_URL
+        : baseUrl.trim() || null,
       ...(key ? { key: { action: 'replace', value: key } } : {}),
     })
     if (!parsed.success) {
@@ -66,10 +72,49 @@ function UserRouteForm({
         options={PROVIDER_OPTIONS}
         value={provider}
         onValueChange={(value) => {
-          if (isProvider(value)) setProvider(value)
+          if (isProvider(value)) {
+            setProvider(value)
+            if (value === 'ollama' && !baseUrl.trim())
+              setBaseUrl(OLLAMA_DEFAULT_BASE_URL)
+          }
         }}
         disabled={save.isPending}
       />
+      {isOllama ? (
+        <div className="flex flex-col gap-1.5 rounded-md border border-line bg-surface-subtle p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-meta font-medium text-ink">Local Ollama</span>
+            <Badge tone="success">Zero egress · Local</Badge>
+          </div>
+          <p className="text-caption text-muted">
+            Matter text never leaves your machine or private network when using
+            local Ollama. No API key is required.
+          </p>
+        </div>
+      ) : null}
+      {isOllama ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-caption text-muted">Quick presets</span>
+          <div className="flex flex-wrap gap-1.5">
+            {OLLAMA_PRESET_MODELS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={save.isPending}
+                onClick={() => setModel(preset)}
+                className={cn(
+                  'rounded-pill border px-2.5 py-1 text-caption transition-colors disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
+                  model.trim() === preset
+                    ? 'border-brand/40 bg-brand-soft text-ink'
+                    : 'border-line text-muted hover:bg-hover hover:text-ink',
+                )}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <Input
         label="Model"
         value={model}
@@ -85,32 +130,52 @@ function UserRouteForm({
         onChange={(event) => setModel(event.target.value)}
       />
       <Input
-        label="Base URL (optional)"
+        label={isOllama ? 'Base URL' : 'Base URL (optional)'}
         value={baseUrl}
         autoComplete="off"
         spellCheck={false}
-        placeholder="https://models.example/v1"
+        placeholder={
+          isOllama ? OLLAMA_DEFAULT_BASE_URL : 'https://models.example/v1'
+        }
         error={errors.baseUrl}
         helperText={
           errors.baseUrl
             ? undefined
-            : 'For an OpenAI-compatible provider that needs its own endpoint.'
+            : isOllama
+              ? `Local or private network Ollama endpoint (HTTP or HTTPS). Defaults to ${OLLAMA_DEFAULT_BASE_URL}.`
+              : 'For an OpenAI-compatible provider that needs its own endpoint.'
         }
         onChange={(event) => setBaseUrl(event.target.value)}
       />
       <p className="text-meta text-ink">
-        {settings.keyConfigured ? 'Key set' : 'Key not set'}
+        {settings.keyConfigured
+          ? 'Key set'
+          : isOllama
+            ? 'No API key required'
+            : 'Key not set'}
       </p>
       {replacing ? (
         <Input
-          label={settings.keyConfigured ? 'New API key' : 'API key'}
+          label={
+            isOllama
+              ? settings.keyConfigured
+                ? 'New bearer token (optional)'
+                : 'Bearer token (optional)'
+              : settings.keyConfigured
+                ? 'New API key'
+                : 'API key'
+          }
           type="password"
           autoComplete="off"
           spellCheck={false}
           value={key}
           error={errors.key}
           helperText={
-            errors.key ? undefined : 'Stored encrypted and never shown again.'
+            errors.key
+              ? undefined
+              : isOllama
+                ? 'Optional. Only set a bearer token if Ollama is behind a private reverse proxy.'
+                : 'Stored encrypted and never shown again.'
           }
           onChange={(event) => setKey(event.target.value)}
         />
@@ -164,7 +229,10 @@ function UserRouteForm({
 export function UserAgentModelSection({ active }: { active: boolean }) {
   const settings = useUserAgentModelSettings()
   const [editing, setEditing] = useState(false)
-  const configured = settings.data?.keyConfigured ?? false
+  const isOllama = settings.data?.provider === 'ollama'
+  const configured = Boolean(
+    settings.data && (settings.data.keyConfigured || isOllama),
+  )
 
   return (
     <section
@@ -183,7 +251,7 @@ export function UserAgentModelSection({ active }: { active: boolean }) {
       ) : settings.error ? (
         <ErrorNotice message={settings.error.message} />
       ) : settings.data ? (
-        editing || !settings.data.keyConfigured ? (
+        editing || !configured ? (
           <UserRouteForm
             settings={settings.data}
             onDone={configured ? () => setEditing(false) : undefined}
@@ -191,9 +259,16 @@ export function UserAgentModelSection({ active }: { active: boolean }) {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
-              <div className="text-item text-ink">{settings.data.model}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-item text-ink">
+                  {settings.data.model}
+                </span>
+                {isOllama ? (
+                  <Badge tone="success">Zero egress · Local</Badge>
+                ) : null}
+              </div>
               <div className="text-caption text-muted">
-                {`${AGENT_SESSION_PROVIDERS[settings.data.provider].label} · ${settings.data.keyConfigured ? 'Key set' : 'Key not set'}`}
+                {`${AGENT_SESSION_PROVIDERS[settings.data.provider].label} · ${settings.data.keyConfigured ? 'Key set' : isOllama ? 'No API key required' : 'Key not set'}`}
               </div>
             </div>
             <Button

@@ -30,7 +30,16 @@ const opus = {
   thinkingLevels: ['low', 'medium', 'high'],
   defaultThinking: 'medium',
 } as const
-let models: Array<typeof sonnet | typeof opus> = [sonnet]
+const localLlama = {
+  id: 'ollama:llama3.3:70b',
+  provider: 'ollama',
+  group: 'Local Ollama',
+  label: 'Llama 3.3 70B',
+  description: 'Zero-egress local model',
+  thinkingLevels: ['off'],
+  defaultThinking: 'off',
+} as const
+let models: Array<typeof sonnet | typeof opus | typeof localLlama> = [sonnet]
 function setup(matterId: string | null = null, live = false) {
   calls = []
   spyOn(globalThis, 'fetch').mockImplementation(
@@ -264,4 +273,20 @@ it('defaults Safe mode to on and lets the user toggle it off per turn', async ()
     safeEgress: false,
     text: 'Summarise the supplier dispute',
   })
+})
+
+it('shows a Local badge for Ollama models in the model picker', async () => {
+  models = [localLlama, sonnet]
+  setup()
+  const trigger = await screen.findByRole('button', {
+    name: /Sonnet 5\.5/,
+  })
+  fireEvent.click(trigger)
+  const option = await screen.findByRole('radio', { name: /Llama 3\.3 70B/ })
+  expect(within(option).getByText('Local')).toBeTruthy()
+  fireEvent.click(option)
+  const updated = await screen.findByRole('button', {
+    name: /Llama 3\.3 70B/,
+  })
+  expect(within(updated).getByText('Local')).toBeTruthy()
 })

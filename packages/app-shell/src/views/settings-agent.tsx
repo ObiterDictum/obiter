@@ -178,7 +178,11 @@ export function OrganisationAgentSettingsSection({
               <>
                 <ReadOnlyField
                   label="Provider"
-                  value={AGENT_PROVIDERS[settings.data.model.provider].label}
+                  value={
+                    settings.data.model.provider === 'ollama'
+                      ? `${AGENT_PROVIDERS.ollama.label} (Zero egress · Local)`
+                      : AGENT_PROVIDERS[settings.data.model.provider].label
+                  }
                 />
                 <ReadOnlyField
                   label="Model"

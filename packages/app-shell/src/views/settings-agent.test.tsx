@@ -339,3 +339,72 @@ describe('settings agent model, save error', () => {
     ).toBeTruthy()
   })
 })
+
+describe('settings agent model, local Ollama', () => {
+  it('lets an owner select Ollama, pick a preset, and save without an API key', async () => {
+    const section = await renderSection('owner')
+    fireEvent.click(
+      await within(section).findByRole('button', { name: 'Ollama' }),
+    )
+    expect(within(section).getByText('Zero egress · Local')).toBeTruthy()
+    expect(
+      (within(section).getByLabelText('Base URL') as HTMLInputElement).value,
+    ).toBe('http://127.0.0.1:11434')
+    expect(
+      within(section).getByLabelText('Bearer token (optional)'),
+    ).toBeTruthy()
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'llama3.3:70b' }),
+    )
+    fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toEqual({
+      thinking: 'off',
+      model: {
+        provider: 'ollama',
+        modelId: 'llama3.3:70b',
+        snapshot: null,
+        baseUrl: 'http://127.0.0.1:11434',
+      },
+    })
+  })
+
+  it('rejects an invalid Ollama base URL before calling the server', async () => {
+    const section = await renderSection('owner')
+    fireEvent.click(
+      await within(section).findByRole('button', { name: 'Ollama' }),
+    )
+    fireEvent.change(within(section).getByLabelText('Base URL'), {
+      target: { value: 'ftp://127.0.0.1:11434' },
+    })
+    fireEvent.change(within(section).getByLabelText('Ollama model id'), {
+      target: { value: 'qwen2.5:32b' },
+    })
+    fireEvent.click(within(section).getByRole('button', { name: 'Save model' }))
+    expect(
+      await within(section).findByText(
+        'URL must use HTTP or HTTPS without embedded credentials.',
+      ),
+    ).toBeTruthy()
+    expect(puts).toHaveLength(0)
+  })
+
+  it('renders a configured Ollama model summary with the Zero egress · Local badge without a key', async () => {
+    current = {
+      ...EMPTY,
+      matterTextToModel: true,
+      model: {
+        provider: 'ollama',
+        modelId: 'qwen2.5:32b',
+        snapshot: null,
+        baseUrl: 'http://127.0.0.1:11434',
+      },
+    }
+    const section = await renderSection('owner')
+    expect(await within(section).findByText('qwen2.5:32b')).toBeTruthy()
+    expect(within(section).getByText('Zero egress · Local')).toBeTruthy()
+    expect(
+      within(section).getByText('http://127.0.0.1:11434 · No API key required'),
+    ).toBeTruthy()
+  })
+})

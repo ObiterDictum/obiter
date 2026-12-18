@@ -2,13 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   AGENT_PROVIDERS,
+  OLLAMA_DEFAULT_BASE_URL,
+  OLLAMA_PRESET_MODELS,
   agentProviderSchema,
   organisationAgentSettingsUpdateSchema,
   type AgentProvider,
   type OrganisationAgentSettings,
   type AgentThinkingLevel,
 } from '@obiter/contracts'
-import { Button, Input, Select } from '@obiter/ui'
+import { Badge, Button, Input, Select, cn } from '@obiter/ui'
 import {
   agentModelsQueryOptions,
   offersThinking,
@@ -67,6 +69,8 @@ export function AgentModelForm({
   function chooseProvider(next: AgentProvider) {
     setProvider(next)
     if (next !== 'anthropic') setThinking('off')
+    if (next === 'ollama' && !baseUrl.trim())
+      setBaseUrl(OLLAMA_DEFAULT_BASE_URL)
   }
 
   function submit(event: FormEvent) {
@@ -78,7 +82,11 @@ export function AgentModelForm({
         modelId,
         snapshot: snapshot.trim() || null,
         baseUrl:
-          provider === 'openai_compatible' ? baseUrl.trim() || null : null,
+          provider === 'openai_compatible'
+            ? baseUrl.trim() || null
+            : provider === 'ollama'
+              ? baseUrl.trim() || OLLAMA_DEFAULT_BASE_URL
+              : null,
       },
       ...(key ? { key: { action: 'replace', value: key } } : {}),
     })
@@ -114,21 +122,71 @@ export function AgentModelForm({
           className="flex-wrap"
         />
       </div>
-      {provider === 'openai_compatible' ? (
+      {provider === 'ollama' ? (
+        <div
+          data-testid="ollama-zero-egress-notice"
+          className="flex flex-col gap-1.5 rounded-md border border-line bg-surface-subtle p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-meta font-medium text-ink">Local Ollama</span>
+            <Badge tone="success">Zero egress · Local</Badge>
+          </div>
+          <p className="text-caption text-muted">
+            Matter text never leaves your machine or private network when
+            running Ollama locally. No API key is required.
+          </p>
+        </div>
+      ) : null}
+      {provider === 'openai_compatible' || provider === 'ollama' ? (
         <Input
           label="Base URL"
           value={baseUrl}
           autoComplete="off"
           spellCheck={false}
-          placeholder="https://api.example.com/v1"
+          placeholder={
+            provider === 'ollama'
+              ? OLLAMA_DEFAULT_BASE_URL
+              : 'https://api.example.com/v1'
+          }
           error={errors.baseUrl}
           helperText={
             errors.baseUrl
               ? undefined
-              : 'The HTTPS endpoint for your OpenAI-compatible provider.'
+              : provider === 'ollama'
+                ? `Local or private network Ollama endpoint (HTTP or HTTPS). Defaults to ${OLLAMA_DEFAULT_BASE_URL}.`
+                : 'The HTTPS endpoint for your OpenAI-compatible provider.'
           }
           onChange={(event) => setBaseUrl(event.target.value)}
         />
+      ) : null}
+      {provider === 'ollama' ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-caption text-muted">Quick presets</span>
+          <div className="flex flex-wrap gap-1.5">
+            {OLLAMA_PRESET_MODELS.map((preset) => {
+              const active = modelId.trim() === preset
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setModelId(preset)
+                    setSnapshot('')
+                  }}
+                  className={cn(
+                    'rounded-pill border px-2.5 py-1 text-caption transition-colors disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
+                    active
+                      ? 'border-brand/40 bg-brand-soft text-ink'
+                      : 'border-line text-muted hover:bg-hover hover:text-ink',
+                  )}
+                >
+                  {preset}
+                </button>
+              )
+            })}
+          </div>
+        </div>
       ) : null}
       {provider === 'anthropic' && catalogue.data?.models?.length ? (
         <Select
@@ -229,9 +287,13 @@ export function AgentModelForm({
       ) : (
         <Input
           label={
-            stored
-              ? `New ${providerMeta.label} API key`
-              : `${providerMeta.label} API key`
+            provider === 'ollama'
+              ? stored
+                ? 'New bearer token (optional)'
+                : 'Bearer token (optional)'
+              : stored
+                ? `New ${providerMeta.label} API key`
+                : `${providerMeta.label} API key`
           }
           type="password"
           autoComplete="off"
@@ -241,12 +303,14 @@ export function AgentModelForm({
           helperText={
             errors.key
               ? undefined
-              : `Your organisation's ${providerMeta.label} key. Obiter stores it encrypted and never shows it again.`
+              : provider === 'ollama'
+                ? 'No API key is required for local Ollama. Only set a bearer token if Ollama is behind a private reverse proxy.'
+                : `Your organisation's ${providerMeta.label} key. Obiter stores it encrypted and never shows it again.`
           }
           onChange={(event) => setKey(event.target.value)}
         />
       )}
-      {!settings.model || !stored ? (
+      {provider !== 'ollama' && (!settings.model || !stored) ? (
         <p className="text-meta text-muted">
           Runs are refused until a model and key are set.
         </p>
