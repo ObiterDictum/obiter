@@ -8,7 +8,6 @@ import { documentModelQueryOptions } from './document-workspace-queries'
 import { documentQueryOptions } from './documents'
 import { matterQueryOptions, mattersListQueryOptions } from './matters'
 import { invitePreviewQueryOptions } from './organisation-membership'
-import { playbooksListQueryOptions } from './playbooks'
 import { isModuleEnabled } from './entitlements'
 import {
   organisationVerificationRunDocumentIds,
@@ -134,5 +133,6 @@ export async function prefetchPlaybooksData(
   )
   const me = queryClient.getQueryData<MeResponse>(['current-user'])
   if (!me?.organisation || !isModuleEnabled(me, 'playbooks')) return
+  const { playbooksListQueryOptions } = await import('./playbooks')
   await queryClient.prefetchQuery(playbooksListQueryOptions())
 }
