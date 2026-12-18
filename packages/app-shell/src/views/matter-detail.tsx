@@ -23,6 +23,7 @@ import { ApiError } from '../api'
 import { ContentFrame } from '../content-frame'
 import { useCurrentUser } from '../current-user'
 import { documentDisplayName, useMatterDocuments } from '../documents'
+import { isModuleEnabled } from '../entitlements'
 import { useDeleteMatter, useMatter } from '../matters'
 import type { MatterRecord } from '../matters'
 import { useRedactionRunsList } from '../redaction-runs'
@@ -32,6 +33,7 @@ import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
 import { MatterDocumentsTable } from './matter-documents-table'
 import { MatterChronologySection } from './matter-chronology'
+import { MatterTabularReviewSection } from './matter-tabular-review'
 import { MatterExportPackSection } from './matter-export-pack'
 import { MatterModelTracesSection } from './matter-model-traces'
 import { MatterProvenanceSection } from './matter-provenance'
@@ -202,6 +204,9 @@ export function MatterRouteView({
               matterId={m.id}
               documents={documents.data}
             />
+            {isModuleEnabled(me, 'tabular_review') ? (
+              <MatterTabularReviewSection matterId={m.id} />
+            ) : null}
             <MatterTimeTrailSection matterId={m.id} />
             <MatterExportPackSection matterId={m.id} matterName={m.name} />
             <MatterProvenanceSection matterId={m.id} />
