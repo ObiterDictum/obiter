@@ -1,7 +1,28 @@
 import { useState } from 'react'
 import { Button } from '@obiter/ui'
-import { askWordAddinAgent, type WordAddinAgentSuggestion } from '../api/client'
+import {
+  askWordAddinAgent,
+  type WordAddinChatTurn,
+  type WordAddinProposedEdit,
+} from '../api/client'
 import type { WordHostAdapter } from '../office/word-adapter'
+
+interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  edits: WordAddinProposedEdit[]
+}
+
+function collectEdits(result: {
+  proposedEdit?: WordAddinProposedEdit | null
+  proposedEdits?: WordAddinProposedEdit[]
+}): WordAddinProposedEdit[] {
+  if (result.proposedEdits && result.proposedEdits.length > 0) {
+    return result.proposedEdits
+  }
+  return result.proposedEdit ? [result.proposedEdit] : []
+}
 
 export function AgentTab({
   matterId,
@@ -14,28 +35,48 @@ export function AgentTab({
 }) {
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
-  const [applying, setApplying] = useState(false)
+  const [applyingKey, setApplyingKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [suggestion, setSuggestion] = useState<WordAddinAgentSuggestion | null>(
-    null,
-  )
-  const [appliedNotice, setAppliedNotice] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [appliedKeys, setAppliedKeys] = useState<Record<string, boolean>>({})
 
   async function handleAsk() {
-    if (!matterId || !prompt.trim()) return
+    const trimmed = prompt.trim()
+    if (!matterId || !trimmed) return
     setBusy(true)
     setError(null)
-    setAppliedNotice(null)
+    const history: WordAddinChatTurn[] = messages.map((item) => ({
+      role: item.role,
+      text: item.text,
+    }))
+    const userMessage: ChatMessage = {
+      id: `msg_u_${messages.length + 1}`,
+      role: 'user',
+      text: trimmed,
+      edits: [],
+    }
+    setMessages((prev) => [...prev, userMessage])
+    setPrompt('')
+
     try {
       const selection = word.isAvailable()
         ? (await word.readSelection()).text
         : ''
       const result = await askWordAddinAgent({
         matterId,
-        prompt: prompt.trim(),
+        prompt: trimmed,
         selectionText: selection,
+        history,
       })
-      setSuggestion(result)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg_a_${prev.length + 1}`,
+          role: 'assistant',
+          text: result.reply,
+          edits: collectEdits(result),
+        },
+      ])
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not reach Obiter Agent.',
@@ -45,17 +86,17 @@ export function AgentTab({
     }
   }
 
-  async function handleApplyTrackedChange() {
-    if (!suggestion?.proposedEdit) return
-    setApplying(true)
+  async function applySingleEdit(editKey: string, edit: WordAddinProposedEdit) {
+    setApplyingKey(editKey)
     setError(null)
     try {
       await word.applyTrackedChange({
-        searchText: suggestion.proposedEdit.searchText,
-        replacementText: suggestion.proposedEdit.replacementText,
-        comment: suggestion.proposedEdit.rationale,
+        searchText: edit.searchText,
+        replacementText: edit.replacementText,
+        replacementOoxml: edit.replacementOoxml,
+        comment: edit.rationale,
       })
-      setAppliedNotice('Applied as a native Word tracked change.')
+      setAppliedKeys((prev) => ({ ...prev, [editKey]: true }))
       onAppliedChange()
     } catch (err) {
       setError(
@@ -64,7 +105,38 @@ export function AgentTab({
           : 'Could not apply tracked change in Word.',
       )
     } finally {
-      setApplying(false)
+      setApplyingKey(null)
+    }
+  }
+
+  async function applyAllEdits(
+    messageId: string,
+    edits: WordAddinProposedEdit[],
+  ) {
+    setApplyingKey(`all:${messageId}`)
+    setError(null)
+    try {
+      for (let index = 0; index < edits.length; index += 1) {
+        const edit = edits[index]
+        const key = `${messageId}:${index}`
+        if (!edit || appliedKeys[key]) continue
+        await word.applyTrackedChange({
+          searchText: edit.searchText,
+          replacementText: edit.replacementText,
+          replacementOoxml: edit.replacementOoxml,
+          comment: edit.rationale,
+        })
+        setAppliedKeys((prev) => ({ ...prev, [key]: true }))
+      }
+      onAppliedChange()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not apply all tracked changes in Word.',
+      )
+    } finally {
+      setApplyingKey(null)
     }
   }
 
@@ -96,35 +168,83 @@ export function AgentTab({
         </p>
       ) : null}
 
-      {suggestion ? (
-        <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3">
-          <p className="text-meta text-ink">{suggestion.reply}</p>
-          {suggestion.proposedEdit ? (
-            <div className="flex flex-col gap-2 rounded-md border border-hairline bg-canvas p-2.5">
-              <p className="text-caption font-medium text-subtle">
-                Proposed redline
-              </p>
-              <p className="text-caption text-danger line-through">
-                {suggestion.proposedEdit.searchText}
-              </p>
-              <p className="text-caption text-ink">
-                {suggestion.proposedEdit.replacementText}
-              </p>
+      <div className="flex flex-col gap-2.5">
+        {messages.map((message) => (
+          <div
+            key={message.id}
+            className={
+              message.role === 'user'
+                ? 'rounded-lg border border-hairline bg-canvas p-2.5 text-meta text-subtle'
+                : 'flex flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3'
+            }
+          >
+            <p className="text-meta text-ink">{message.text}</p>
+
+            {message.edits.length > 1 ? (
               <Button
                 size="sm"
-                variant="secondary"
-                disabled={applying || !word.isAvailable()}
-                onClick={() => void handleApplyTrackedChange()}
+                variant="primary"
+                disabled={applyingKey !== null || !word.isAvailable()}
+                onClick={() => void applyAllEdits(message.id, message.edits)}
               >
-                {applying ? 'Applying…' : 'Apply as tracked change'}
+                {applyingKey === `all:${message.id}`
+                  ? 'Applying all…'
+                  : `Apply all (${message.edits.length}) as tracked changes`}
               </Button>
-            </div>
-          ) : null}
-          {appliedNotice ? (
-            <p className="text-caption text-success">{appliedNotice}</p>
-          ) : null}
-        </div>
-      ) : null}
+            ) : null}
+
+            {message.edits.map((edit, index) => {
+              const editKey = `${message.id}:${index}`
+              const applied = Boolean(appliedKeys[editKey])
+              return (
+                <div
+                  key={editKey}
+                  className="flex flex-col gap-2 rounded-md border border-hairline bg-canvas p-2.5"
+                >
+                  <p className="text-caption font-medium text-subtle">
+                    Proposed redline {message.edits.length > 1 ? index + 1 : ''}
+                  </p>
+                  <p className="text-caption text-danger line-through">
+                    {edit.searchText}
+                  </p>
+                  <p className="text-caption text-ink">
+                    {edit.replacementText}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={
+                        applied || applyingKey !== null || !word.isAvailable()
+                      }
+                      onClick={() => void applySingleEdit(editKey, edit)}
+                    >
+                      {applied
+                        ? 'Applied'
+                        : applyingKey === editKey
+                          ? 'Applying…'
+                          : 'Apply as tracked change'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={!word.isAvailable()}
+                      onClick={() => void word.selectText(edit.searchText)}
+                    >
+                      Jump to clause
+                    </Button>
+                  </div>
+                  {applied ? (
+                    <p className="text-caption text-success">
+                      Applied as a native Word tracked change.
+                    </p>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
     </section>
   )
 }

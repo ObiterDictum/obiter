@@ -36,6 +36,23 @@ export function buildMockOfficeInitScript(initialDocumentText: string): string {
                           {
                             text: searchText,
                             load() {},
+                            select() {},
+                            insertOoxml(ooxml) {
+                              changes.push({
+                                id: 'tc_' + (changes.length + 1),
+                                author: 'Obiter Agent',
+                                date: new Date().toISOString(),
+                                type: 'Added',
+                                text: ooxml,
+                                state: 'pending',
+                              });
+                              return {
+                                text: ooxml,
+                                load() {},
+                                insertText() { return this; },
+                                insertComment() {},
+                              };
+                            },
                             insertText(replacement) {
                               bodyText = bodyText.replace(searchText, replacement);
                               changes.push({

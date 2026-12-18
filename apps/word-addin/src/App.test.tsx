@@ -26,6 +26,7 @@ function createFakeAdapter(): {
       paragraphText: 'Liability shall be unlimited.',
     }),
     readDocumentText: async () => 'Liability shall be unlimited.',
+    selectText: async () => true,
     applyTrackedChange: async (input) => {
       applied.push({
         searchText: input.searchText,
@@ -49,6 +50,8 @@ function createFakeAdapter(): {
     rejectTrackedChange: async (id) => {
       tracked = tracked.filter((item) => item.id !== id)
     },
+    listComments: async () => [],
+    replyToComment: async () => {},
   }
   return { adapter, applied }
 }
