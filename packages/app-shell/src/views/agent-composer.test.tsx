@@ -104,6 +104,7 @@ it('creates a private session and posts its first turn before handing off to the
     {
       model: 'claude-sonnet-5-5',
       thinking: 'medium',
+      safeEgress: true,
       kind: 'follow_up',
       text: 'Explain negligence',
       idempotencyKey: expect.any(String),
@@ -244,4 +245,23 @@ it('invites questions about the matter inside a matter and about the law elsewhe
       .getByRole('textbox', { name: 'Message' })
       .getAttribute('placeholder'),
   ).toBe('Ask about case law or legislation…')
+})
+
+it('defaults Safe mode to on and lets the user toggle it off per turn', async () => {
+  const sent = setup('mtr_1')
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  expect(toggle.textContent).toBe('Safe off')
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls[1]?.body).toMatchObject({
+    kind: 'follow_up',
+    safeEgress: false,
+    text: 'Summarise the supplier dispute',
+  })
 })
