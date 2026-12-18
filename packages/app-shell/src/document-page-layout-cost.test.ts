@@ -2,6 +2,7 @@ import '@obiter/test-dom'
 import { beforeAll, expect, it } from 'bun:test'
 import { createSyntheticDocx, parseDocx } from '@obiter/ooxml'
 import { layoutDocument } from './document-page-engine'
+import { storyBlocks } from './document-page-tables'
 
 const DEV_BODY_KEYSTROKE_TEXT_READS = 1598
 const DEV_FOOTNOTE_KEYSTROKE_TEXT_READS = 1678
@@ -118,4 +119,32 @@ it('bounds 40-footnote text reads when a keystroke adds lines', async () => {
         `${text}${' added words'.repeat((index + 1) * 12)}`,
     }),
   ).toBeLessThanOrEqual(DEV_BODY_KEYSTROKE_TEXT_READS * 1.25)
+})
+
+it('places a late table without rescanning every paragraph for each candidate', () => {
+  let reads = 0
+  const paragraphs = Array.from({ length: 400 }, (_, index) => ({
+    get id() {
+      reads += 1
+      return index === 399 ? 'para-w14-AABBCCDD' : `body-${index}`
+    },
+    runs: [],
+    preservedXmlFragments: [],
+  }))
+  const blocks = storyBlocks({
+    kind: 'document',
+    partName: 'word/document.xml',
+    paragraphs,
+    preservedXmlFragments: [
+      '<w:tbl><w:tr><w:tc><w:p w14:paraId="AABBCCDD"/></w:tc></w:tr></w:tbl>',
+    ],
+    fields: [],
+    unanchoredFieldParagraphIds: [],
+  })
+  expect(blocks).toHaveLength(paragraphs.length)
+  expect(blocks.at(-1)).toMatchObject({
+    type: 'table',
+    table: { paragraphIds: ['para-w14-AABBCCDD'] },
+  })
+  expect(reads).toBeLessThan(10 * paragraphs.length)
 })
