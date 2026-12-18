@@ -39,10 +39,12 @@ describe('unified model call trace contracts', () => {
       evidenceIds: ['ev_1', 'ev_2'],
       verificationPassed: true,
       pseudonymised: true,
+      pseudonymMapId: 'pmap_m_1_v1',
       fallbackUsed: false,
       createdAt: '2026-06-01T12:00:00Z',
     })
     expect(trace.moduleId).toBe('verify')
+    expect(trace.pseudonymMapId).toBe('pmap_m_1_v1')
     expect(
       modelCallTraceListResponseSchema.parse({
         traces: [trace],

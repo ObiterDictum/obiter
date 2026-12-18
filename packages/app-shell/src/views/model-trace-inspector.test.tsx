@@ -57,6 +57,7 @@ const SAMPLE_TRACE: ModelCallTrace = {
   evidenceIds: ['case_1', 'case_2'],
   verificationPassed: true,
   pseudonymised: true,
+  pseudonymMapId: 'pmap_mat_1_v3',
   fallbackUsed: false,
   createdAt: '2026-06-01T12:10:00Z',
 }
@@ -100,6 +101,10 @@ describe('ModelTraceInspector', () => {
     expect(promptCode.textContent).toBe('aaaaaaaa')
     const outputCode = screen.getByTitle(`Output SHA-256: ${OUTPUT_HASH}`)
     expect(outputCode.textContent).toBe('bbbbbbbb')
+    const tokenMapCode = screen.getByTitle(
+      'Pseudonym token map ID: pmap_mat_1_v3',
+    )
+    expect(tokenMapCode.textContent).toBe('pmap_mat_1_v3')
   })
 
   it('exports an Ed25519-signed AI provenance certificate and reports key ID', async () => {

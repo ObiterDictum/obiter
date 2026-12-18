@@ -263,6 +263,20 @@ function ModelTraceRow({
             {trace.evidenceIds.length === 1 ? 'authority' : 'authorities'}
           </span>
         ) : null}
+        {trace.pseudonymMapId ? (
+          <>
+            <span aria-hidden className="text-subtle">
+              ·
+            </span>
+            <span className="text-subtle">Token map</span>
+            <code
+              title={`Pseudonym token map ID: ${trace.pseudonymMapId}`}
+              className="rounded bg-fill px-1.5 py-0.5 font-mono text-caption text-ink"
+            >
+              {trace.pseudonymMapId}
+            </code>
+          </>
+        ) : null}
       </div>
     </li>
   )

@@ -57,6 +57,7 @@ export const modelCallTraceSchema = z
     evidenceIds: z.array(z.string().min(1)),
     verificationPassed: z.boolean().nullable(),
     pseudonymised: z.boolean(),
+    pseudonymMapId: z.string().min(1).max(128).nullable().optional(),
     fallbackUsed: z.boolean(),
     createdAt: z.string().datetime({ offset: true }),
   })
