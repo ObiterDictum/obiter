@@ -25,6 +25,7 @@ export {
   prefetchDocumentRouteData,
   prefetchHomeData,
   prefetchInviteAcceptData,
+  prefetchPlaybooksData,
   prefetchVerifyData,
   type RouteLocation,
 } from './route-loaders'
@@ -118,6 +119,7 @@ export { HomeRouteView } from './views/home'
 export { MattersRouteView } from './views/matters'
 export { MatterRouteView } from './views/matter-detail'
 export { VerifyRouteView } from './views/verify'
+export { PlaybooksRouteView } from './views/playbooks'
 export { SettingsRouteView } from './views/settings'
 export { validateSettingsSearch } from './settings-sections'
 export { DocumentDetailLayoutView } from './views/document-detail'

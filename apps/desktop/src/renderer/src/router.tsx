@@ -6,6 +6,7 @@ import {
   guardAuth,
   prefetchHomeData,
   prefetchLegislationPage,
+  prefetchPlaybooksData,
   resolveCaseDocumentIdFromSlug,
   validateLegalSearchSearch,
   validateSettingsSearch,
@@ -27,6 +28,7 @@ import {
   DesktopSearchPage,
   DesktopVerifyPage,
   LegislationRouteView,
+  PlaybooksRouteView,
   RedactionReviewView,
   RedactionRunsView,
   RouteLoading,
@@ -53,6 +55,7 @@ export const DESKTOP_SHARED_VIEW_PATHS = [
   '/agent',
   '/agent/$sessionId',
   '/verify',
+  '/playbooks',
   '/cases/$caseId',
   '/case/$caseSlug',
   '/ln/$',
@@ -208,6 +211,23 @@ function DesktopVerifyRoute() {
   )
 }
 
+const playbooksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'playbooks',
+  loader: async ({ context, location }) => {
+    await prefetchPlaybooksData(context.queryClient, location)
+  },
+  component: DesktopPlaybooksRoute,
+})
+
+function DesktopPlaybooksRoute() {
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <PlaybooksRouteView />
+    </Suspense>
+  )
+}
+
 function DesktopAgentRoute() {
   return (
     <Suspense fallback={<RouteLoading />}>
@@ -338,6 +358,7 @@ const routeTree = rootRoute.addChildren([
   searchRoute,
   mapRoute,
   verifyRoute,
+  playbooksRoute,
   settingsRoute,
   agentRoute,
   agentSessionRoute,

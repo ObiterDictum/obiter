@@ -25,6 +25,7 @@ export function warmRouteChunks() {
     () => import('@obiter/redact-ui/runs'),
     () => import('@obiter/redact-ui/review'),
     () => import('@obiter/app-shell/views/settings'),
+    () => import('@obiter/app-shell/views/playbooks'),
     () => import('@obiter/app-shell/views/agent-window'),
     () => import('@obiter/app-shell/views/authority-map-explorer'),
   ]
@@ -61,6 +62,10 @@ export const MattersRouteView = lazy(async () => ({
 }))
 export const SettingsRouteView = lazy(async () => ({
   default: (await import('@obiter/app-shell/views/settings')).SettingsRouteView,
+}))
+export const PlaybooksRouteView = lazy(async () => ({
+  default: (await import('@obiter/app-shell/views/playbooks'))
+    .PlaybooksRouteView,
 }))
 export const RedactionRunsView = lazy(async () => ({
   default: (await import('@obiter/redact-ui/runs')).RedactionRunsView,

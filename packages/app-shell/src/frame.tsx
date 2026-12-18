@@ -229,6 +229,10 @@ export function ShellFrame({
     'go-redact': () => {
       if (isNavModuleEnabled(me, 'redact')) void navigate({ to: '/redact' })
     },
+    'go-playbooks': () => {
+      if (isNavModuleEnabled(me, 'playbooks'))
+        void navigate({ to: '/playbooks' })
+    },
     'go-agent': () => {
       if (isNavModuleEnabled(me, 'agent')) void navigate({ to: '/agent' })
     },

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Folders,
   House,
   MagnifyingGlass,
@@ -12,7 +13,14 @@ import type { ReactNode } from 'react'
 import { isNavModuleEnabled } from './entitlements'
 
 export type ModuleId =
-  'home' | 'search' | 'map' | 'matters' | 'verify' | 'redact' | 'agent'
+  | 'home'
+  | 'search'
+  | 'map'
+  | 'matters'
+  | 'verify'
+  | 'redact'
+  | 'playbooks'
+  | 'agent'
 export type ShellSection = ModuleId | 'settings' | 'other'
 
 export interface ModuleItem {
@@ -44,6 +52,23 @@ function MapIcon({
   })
 }
 
+function PlaybooksIcon({
+  size,
+  className,
+  'aria-hidden': ariaHidden,
+}: {
+  size?: number
+  weight?: 'regular' | 'fill'
+  className?: string
+  'aria-hidden'?: boolean
+}) {
+  return BookOpen({
+    size,
+    className,
+    'aria-hidden': ariaHidden,
+  })
+}
+
 export const MODULES: ModuleItem[] = [
   { id: 'home', label: 'Home', to: '/', icon: House },
   { id: 'matters', label: 'Matters', to: '/matters', icon: Folders },
@@ -51,6 +76,12 @@ export const MODULES: ModuleItem[] = [
   { id: 'map', label: 'Map', to: '/map', icon: MapIcon },
   { id: 'verify', label: 'Verify', to: '/verify', icon: ShieldCheck },
   { id: 'redact', label: 'Redact', to: '/redact', icon: PencilSimple },
+  {
+    id: 'playbooks',
+    label: 'Playbooks',
+    to: '/playbooks',
+    icon: PlaybooksIcon,
+  },
   { id: 'agent', label: 'Agent', to: '/agent', icon: Feather },
 ]
 
@@ -73,6 +104,8 @@ export function resolveSection(path: string): ShellSection {
   if (path === '/matters' || path.startsWith('/matters/')) return 'matters'
   if (path === '/verify' || path.startsWith('/verify/')) return 'verify'
   if (path === '/redact' || path.startsWith('/redact/')) return 'redact'
+  if (path === '/playbooks' || path.startsWith('/playbooks/'))
+    return 'playbooks'
   if (path === '/agent' || path.startsWith('/agent/')) return 'agent'
   if (path === '/settings' || path.startsWith('/settings/')) return 'settings'
   return 'other'
@@ -85,6 +118,7 @@ const SECTION_LABELS = {
   matters: 'Matters',
   verify: 'Verify',
   redact: 'Redact',
+  playbooks: 'Playbooks',
   agent: 'Agent',
   settings: 'Settings',
   other: 'Obiter',
