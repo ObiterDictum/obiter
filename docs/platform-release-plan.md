@@ -216,22 +216,12 @@ All platform workstreams share one canonical module taxonomy:
 - **Rule:** Give users and organisations an explicit choice between Obiter's custom editor and Microsoft Word without ever sacrificing immutable versioning (`RULES.md` Product).
 - **Application:**
   - [x] **Add `Preferred editor` setting (`Obiter Editor` | `Microsoft Word`)** in `Settings → Preferences` and device storage.
+  - [x] **Embedded in-app Word `.docx` editor (`@docx-editor.dev/react`):** Lazy-loaded paginated `.docx` editor behind the `Preferred editor` setting with `File → Save` creating new immutable document versions and `File → Export` download across macOS, Windows, Linux, and Web.
   - [x] **Desktop "Open in Word" immutable round-trip:** Open matter `.docx` files in local Microsoft Word from Obiter Desktop, watch for saves, and ingest changes back as a **new immutable document version** with SHA-256 conflict detection.
   - [x] **Build Microsoft Word Task-Pane Add-in (`apps/word-addin`, Office.js `WordApi 1.6`)** _(adapting MIT-licensed MikeOSS patterns)_: Bring Obiter's Agent, Verify, Redact, and Matter artefacts into Word's sidebar with native tracked-change apply/accept/reject, same-session cookie auth, Personal/Org workspace switching, and a **mocked Office.js Playwright E2E harness** for CI.
-- **Conclusion:** Lawyers can seamlessly use Obiter's custom editor or Microsoft Word with identical provenance, versioning, and AI verification.
+- **Conclusion:** Lawyers can seamlessly use Obiter's custom editor, the embedded `.docx` editor, or installed Microsoft Word with identical provenance, versioning, and AI verification.
 
-### 6.2 Unified Legal Inbox (`inbox` module)
-
-- **Issue:** Legal instructions, opposing counsel correspondence, and internal partner/associate discussions live in fragmented email and chat tools, causing constant copy-pasting into generic chatbots and broken evidential trails.
-- **Rule:** External correspondence and internal privileged discussions must be visually and structurally isolated to prevent accidental disclosure; credentials must live in the AES-256-GCM keyring.
-- **Application:**
-  - [ ] **IMAP / SMTP sync engine** (plus OAuth Gmail/Microsoft 365 later): Encrypted per-user or shared-matter IMAP/SMTP configuration synced via BullMQ, preserving full evidential headers (`Message-ID`, `In-Reply-To`, DKIM/SPF) and immutable attachment storage.
-  - [ ] **Internal org messaging (DMs + Matter Channels):** Real-time internal threads alongside external email with hard visual/data separation (_External Email_ vs _Internal Privileged Thread_).
-  - [ ] **One-click & rule-based "File to Matter":** Attach email threads and attachments directly into a Matter's bounded artefacts, timeline, and search.
-  - [ ] **Pre-send Redact & Verify guardrails + Matter-grounded reply drafting:** Run Redact on outbound attachments and Verify on draft citations before sending; allow org admins to gate outbound SMTP or restrict approved domains per user.
-- **Conclusion:** Every client email, attachment, and internal decision stays linked to its matter with zero copy-paste leakage.
-
-### 6.3 Zero-Trust "Safe Egress" Auto-Pseudonymise Pipeline (`redact` + `agent`)
+### 6.2 Zero-Trust "Safe Egress" Auto-Pseudonymise Pipeline (`redact` + `agent`)
 
 - **Issue:** Firms want frontier LLM quality (Claude/GPT/Gemini) but cannot legally or ethically upload raw client identities and privileged facts to external providers.
 - **Rule:** Never silently leak client matter data; external AI calls must respect org/user privacy policy (`RULES.md` Data & Security).
@@ -240,7 +230,7 @@ All platform workstreams share one canonical module taxonomy:
   - [ ] **Local re-hydration & trace linkage:** Re-hydrate tokens locally in the streamed response and link the token map ID in `model_call_traces` so the AI Provenance Certificate proves zero raw PII left the boundary.
 - **Conclusion:** Lawyers get frontier model intelligence with provable, zero-PII external egress.
 
-### 6.4 Ethical Walls (Information Barriers) & Instant Conflict Checks (Core Platform)
+### 6.3 Ethical Walls (Information Barriers) & Instant Conflict Checks (Core Platform)
 
 - **Issue:** Law firms cannot adopt a shared workspace or AI assistant without enforceable information barriers for conflicted lawyers and fast org-wide conflict screening.
 - **Rule:** Explicit ethical-wall denies must supersede role and org defaults across every read, search, inbox, and agent surface.
@@ -249,7 +239,7 @@ All platform workstreams share one canonical module taxonomy:
   - [ ] **Org-wide Conflict Check:** Provide a fast, audited conflict search across matter names, client references, parties/entities, and filed emails (returning conflict matches without exposing walled-off document bodies).
 - **Conclusion:** Multi-practice firms can enforce regulatory conflict barriers across both humans and AI agents.
 
-### 6.5 Living Chronology, Key Dates & Dramatis Personae + Passive Time Trail
+### 6.4 Living Chronology, Key Dates & Dramatis Personae + Passive Time Trail
 
 - **Issue:** Lawyers spend hours manually building chronologies, party lists, and deadline trackers from emails and documents, and reconstructing billable time narratives at day's end.
 - **Rule:** Every extracted date, event, or entity must cite its exact source document version or email message; uncertainty must be surfaced visibly.
@@ -259,7 +249,7 @@ All platform workstreams share one canonical module taxonomy:
   - [ ] **One-click "Client / Court Ready" Export Pack:** Bundle clean `.docx`/`.pdf` (metadata/internal comments stripped), Redaction Audit Schedule, Verify Citation Report, and Ed25519 Tamper-Evident Manifest.
 - **Conclusion:** Obiter removes hours of weekly administrative drudgery that standalone chat tools cannot touch.
 
-### 6.6 Advanced Legal Workflow & Harness Modules _(Inspired by MIT-Licensed MikeOSS)_
+### 6.5 Advanced Legal Workflow & Harness Modules _(Inspired by MIT-Licensed MikeOSS)_
 
 - **Issue:** Complex transactional and litigation reviews require structured multi-document workflows, repeatable firm standards, and local-model options beyond single-chat Q&A.
 - **Rule:** Every compiled rule, matrix cell, or scripted lookup must preserve verifiable source citations and untrusted-content fencing.
@@ -271,7 +261,7 @@ All platform workstreams share one canonical module taxonomy:
   - [ ] **Local Ollama provider & runtime optimisations:** Add local Ollama support alongside Managed EU and BYOK; wire `context.fastRoute` for compaction summaries; parameterise cloud BYOK regions/API versions; enable three-scope personal/team/org memory and MCP client (`requestEgressGrant`) once Milestone 1 is stable.
 - **Conclusion:** Obiter delivers a complete, modular, source-grounded legal operating system that outperforms generic chat interfaces on speed, accuracy, governance, and daily workflow fit.
 
-### 6.7 Provider-Neutral Background Compaction & Multi-Provider Prompt Caching
+### 6.6 Provider-Neutral Background Compaction & Multi-Provider Prompt Caching
 
 - **Issue:** Synchronous in-turn compaction adds latency right when a lawyer asks a follow-up question, and default short-lived prompt caches expire while lawyers spend 10–30 minutes reading judgments or drafts between turns — wasting tokens and budget regardless of which model provider (OpenAI, Gemini, Anthropic, or local Ollama/vLLM) an organisation uses.
 - **Rule:** Caching and compaction must be architected around a **provider-neutral core** that preserves deterministic replay, `evidenceId` provenance, and `dataClass` isolation (`matter_private` / `licensed_case_law`); never rely on opaque provider-side compaction that can silently drop citations or confidentiality boundaries.
@@ -281,3 +271,53 @@ All platform workstreams share one canonical module taxonomy:
   - [ ] **Per-adapter native mapping:** Translate `cacheRetention` and `cacheRoutingKey` cleanly in each gateway adapter — OpenAI / OpenAI-compatible (`prompt_cache_key` + `prompt_cache_retention: '24h'` where supported), Gemini (implicit prefix caching + optional explicit `cachedContents` TTL for large matter bundles), Anthropic (`cache_control: { type: 'ephemeral', ttl: '1h' }` + rolling breakpoints within its 4-checkpoint limit), and local Ollama/vLLM (prefix stability + session `keep_alive`).
   - [ ] **Unified cache-hit observability:** Record `cachedTokens` and cache hit ratio across all providers in `model_call_traces` so organisations and Obiter ops can verify real token savings per provider and model.
 - **Conclusion:** Every user gets maximum token efficiency and zero-latency long sessions across whichever model provider their organisation chooses, without sacrificing deterministic replay or legal provenance.
+
+---
+
+## Wave 7 — Communications & External Channels (Post-Wave 6)
+
+**Chronological position:** Seventh (intentionally deferred outside Wave 6 until the core legal trust, privacy, ethical-wall, and workflow differentiators are complete).
+
+### 7.1 Unified Legal Inbox (`inbox` module)
+
+- **Issue:** Legal instructions, opposing counsel correspondence, and internal partner/associate discussions live in fragmented email and chat tools, causing constant copy-pasting into generic chatbots and broken evidential trails.
+- **Rule:** External correspondence and internal privileged discussions must be visually and structurally isolated to prevent accidental disclosure; credentials must live in the AES-256-GCM keyring.
+- **Application:**
+  - [ ] **IMAP / SMTP sync engine** (plus OAuth Gmail/Microsoft 365 later): Encrypted per-user or shared-matter IMAP/SMTP configuration synced via BullMQ, preserving full evidential headers (`Message-ID`, `In-Reply-To`, DKIM/SPF) and immutable attachment storage.
+  - [ ] **Internal org messaging (DMs + Matter Channels):** Real-time internal threads alongside external email with hard visual/data separation (_External Email_ vs _Internal Privileged Thread_).
+  - [ ] **One-click & rule-based "File to Matter":** Attach email threads and attachments directly into a Matter's bounded artefacts, timeline, and search.
+  - [ ] **Pre-send Redact & Verify guardrails + Matter-grounded reply drafting:** Run Redact on outbound attachments and Verify on draft citations before sending; allow org admins to gate outbound SMTP or restrict approved domains per user.
+- **Conclusion:** Every client email, attachment, and internal decision stays linked to its matter with zero copy-paste leakage.
+
+### 7.2 Slack & Microsoft Teams Bidirectional Integration (`inbox` + `agent`) _(Inspired by MIT-Licensed MikeOSS)_
+
+- **Issue:** Lawyers are constantly `@`-mentioned across Microsoft Teams and Slack for quick legal questions, status checks, and document requests, forcing context-switching out of Obiter and leaving ad-hoc advice unlogged and unverified.
+- **Rule:** External channel identities must resolve to verified Obiter organisation and user bindings with full ethical-wall and module-entitlement enforcement (`RULES.md` Data & Security); never fall back to an arbitrary org actor.
+- **Application:**
+  - [ ] **`@mention` capture into Unified Legal Inbox:** Route Slack and Microsoft Teams `@`-mentions directly into the lawyer's Obiter Inbox so they can read, file to a matter, and reply without switching back to Teams or Slack, preserving clear channel provenance and visual separation from internal privileged threads.
+  - [ ] **Channel-to-Harness & Agent invocation:** Allow verified users to invoke the Obiter agent harness and custom firm agents directly from Microsoft Teams and Slack threads, with bounded matter context, Verify/Redact guardrails, and full audit logging.
+- **Conclusion:** Slack and Teams become governed extensions of Obiter's inbox and agent runtime rather than ungoverned side-channels.
+
+---
+
+## Wave 8 — Local Verification Models & Governed Legal Bots (Post-Wave 7 / Exploratory)
+
+**Chronological position:** Eighth (deliberately scheduled after Waves 6 and 7 once the core platform, redaction model training pipeline, and channel integrations are mature).
+
+### 8.1 CPU-Based Local Verification Decision Model (`verify`)
+
+- **Issue:** Citation and proposition verification currently depends on larger hosted LLM calls for nuanced support/contradiction decisions, adding latency, per-call cost, and external egress friction — mirroring the same problem local Rampart ONNX solves for Redact.
+- **Rule:** Verification decisions must remain independently auditable, cite exact source spans, and preserve zero-egress privacy options for sensitive matters (`RULES.md` Verification & Data).
+- **Application:**
+  - [ ] **Evaluate compact CPU-runnable decision models:** Benchmark recent compact small models (including NVIDIA's newly released small decision/reasoning models and distilled encoder/decoder candidates) on our legal verification gold set for CPU latency, calibration, and accuracy.
+  - [ ] **Train & ship a local Verify decision model:** Train a domain-specific CPU-runnable decision classifier (mirroring the Rampart local redaction training pipeline) for supported / weak / contradicted / review-required judgments with calibrated uncertainty thresholds and clean fallback escalation when confidence is low.
+- **Conclusion:** Obiter runs fast, low-cost, privacy-preserving verification locally on CPU alongside local Rampart redaction.
+
+### 8.2 Governed Legal Bots (Exploratory)
+
+- **Issue:** Beyond interactive chat and single-document tools, law firms have recurring, event-driven operational and compliance work (deadline monitoring, incoming document triage, playbook pre-checks, authority-change alerts) where autonomous agents could save substantial lawyer time — provided they cannot act silently or violate privilege.
+- **Rule:** Autonomous legal bots must operate under explicit organisation policies, per-bot permissions, ethical-wall isolation, immutable audit trails, and mandatory human-in-the-loop approval gates before any external or client-facing action.
+- **Application:**
+  - [ ] **Define the Governed Legal Bot architecture:** Explore how bounded, event-driven legal bots operate safely inside Obiter (trigger model, scoped matter/module permissions, spend/rate budgets, deterministic replay, and approval queues).
+  - [ ] **Pilot high-value read-only & draft-only bots:** Prototype initial bots (e.g. incoming matter triage, automated citation/legislation change watchers, deadline/chronology monitors) that produce audited drafts and findings for lawyer sign-off.
+- **Conclusion:** Obiter explores autonomous legal automation on a governed, traceable foundation rather than unguarded general-purpose bots.
