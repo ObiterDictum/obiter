@@ -3,6 +3,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -41,6 +42,7 @@ import { DocumentPdfPages } from './pdf-view'
 import { EditorIconButton } from './editor-controls'
 import { PdfWorkspaceToolbar } from './pdf-toolbar'
 import { RedactedMark } from '../../redacted-mark'
+import { HighlightBubble } from '../../views/highlight-bubble'
 import {
   LoadingBlock,
   QueryError,
@@ -154,12 +156,18 @@ function DocumentWorkspaceBody({
       </VerifiedViewer>
     )
   }
+  const highlight = {
+    matterId: version.matterId,
+    documentId,
+    documentName: documentFilename(document, version),
+    versionId: version.id,
+  }
   if (kind === 'txt') {
     return (
-      <VerifiedViewer>
+      <VerifiedViewer highlight={highlight}>
         <TxtWorkspace
           documentId={documentId}
-          filename={documentFilename(document, version)}
+          filename={highlight.documentName}
           layout={layout}
           mark={
             <RedactedMark
@@ -173,10 +181,10 @@ function DocumentWorkspaceBody({
   }
   if (kind === 'pdf') {
     return (
-      <VerifiedViewer>
+      <VerifiedViewer highlight={highlight}>
         <PdfWorkspace
           documentId={documentId}
-          filename={documentFilename(document, version)}
+          filename={highlight.documentName}
           layout={layout}
           mark={
             <RedactedMark
@@ -197,7 +205,7 @@ function DocumentWorkspaceBody({
             versionId={version.id}
             versionNumber={version.versionNumber}
             matterId={version.matterId}
-            filename={documentFilename(document, version)}
+            filename={highlight.documentName}
             layout={layout}
             onDocumentEdited={onDocumentEdited}
           />
@@ -206,14 +214,14 @@ function DocumentWorkspaceBody({
     )
   }
   return (
-    <VerifiedViewer dock={false}>
+    <VerifiedViewer dock={false} highlight={highlight}>
       <DocxWorkspace
         documentId={documentId}
         verifyRequest={verifyRequest}
         versionId={version.id}
         versionNumber={version.versionNumber}
         matterId={version.matterId}
-        filename={documentFilename(document, version)}
+        filename={highlight.documentName}
         layout={layout}
         document={document}
         versions={versions}
@@ -227,14 +235,33 @@ function DocumentWorkspaceBody({
 function VerifiedViewer({
   children,
   dock = true,
+  highlight,
 }: {
   children: ReactNode
   dock?: boolean
+  highlight?: {
+    matterId: string
+    documentId: string
+    documentName: string
+    versionId?: string
+  }
 }) {
+  const containerRef = useRef<HTMLDivElement>(null)
   return (
     <div className="flex h-full min-h-0 flex-col">
       {dock ? <VerificationDock /> : null}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+        {children}
+      </div>
+      {highlight ? (
+        <HighlightBubble
+          containerRef={containerRef}
+          matterId={highlight.matterId}
+          documentId={highlight.documentId}
+          documentName={highlight.documentName}
+          versionId={highlight.versionId}
+        />
+      ) : null}
     </div>
   )
 }

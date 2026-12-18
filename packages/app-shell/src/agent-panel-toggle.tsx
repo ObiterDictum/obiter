@@ -2,9 +2,17 @@ import { createContext, useContext } from 'react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@obiter/ui'
 import { SidebarSimple } from '@obiter/ui/icons/shell'
 import { ShortcutHint } from './shell-shortcuts'
+export type AgentPanelPrompt = {
+  id: number
+  text: string
+}
+
 export const AgentPanelContext = createContext<{
   open: boolean
   toggle: () => void
+  openWithPrompt?: (prompt: string) => void
+  pendingPrompt?: AgentPanelPrompt | null
+  consumePendingPrompt?: (id: number) => void
 } | null>(null)
 export function AgentPanelToggle() {
   const panel = useContext(AgentPanelContext)
