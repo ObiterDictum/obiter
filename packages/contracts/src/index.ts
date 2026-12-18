@@ -519,11 +519,11 @@ export {
   judgmentPaginationSchema,
   type JudgmentPage,
 } from './legal-search'
-
 export * from './error-reports'
 export * from './agent-connections'
 export * from './audit'
 export * from './discord-integration'
 export * from './entitlements'
 export * from './ethical-walls'
+export * from './matter-chronology'
 export * from './traces'

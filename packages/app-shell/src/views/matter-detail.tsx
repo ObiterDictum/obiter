@@ -31,6 +31,7 @@ import { PageScaffold } from '../page-scaffold'
 import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
 import { MatterDocumentsTable } from './matter-documents-table'
+import { MatterChronologySection } from './matter-chronology'
 import { MatterModelTracesSection } from './matter-model-traces'
 import { MatterProvenanceSection } from './matter-provenance'
 import { MatterSavedSources } from './matter-saved-sources'
@@ -195,6 +196,10 @@ export function MatterRouteView({
                 }
               />
             </section>
+            <MatterChronologySection
+              matterId={m.id}
+              documents={documents.data}
+            />
             <MatterProvenanceSection matterId={m.id} />
             <MatterModelTracesSection matterId={m.id} />
           </div>
