@@ -4,11 +4,12 @@ import {
   type AgentSession,
   type AgentThinkingLevel,
 } from '@obiter/contracts'
-import { useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@obiter/ui'
 import { ArrowRight, CircleNotch, ShieldCheck } from '@obiter/ui/icons'
 import { agentModelsQueryOptions } from '../agent-models'
+import { AgentPanelContext } from '../agent-panel-toggle'
 import { AgentModelControls } from './agent-model-controls'
 import { ApiError } from '../api'
 import { createSession, postTurn, sessionKeys } from '../agent-sessions'
@@ -35,6 +36,8 @@ export function AgentComposer({
   showStarters?: boolean
 }) {
   const id = useId()
+  const agentPanel = useContext(AgentPanelContext)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = useState('')
   const [safeEgress, setSafeEgress] = useState(true)
   const catalogue = useQuery(agentModelsQueryOptions())
@@ -128,6 +131,22 @@ export function AgentComposer({
   })
   const disabled = live || send.isPending
   const unavailable = catalogue.isPending || !model
+  const pendingPrompt = agentPanel?.pendingPrompt ?? null
+  const consumePendingPrompt = agentPanel?.consumePendingPrompt
+  useEffect(() => {
+    if (!pendingPrompt) return
+    setText(pendingPrompt.text)
+    submission.current = null
+    consumePendingPrompt?.(pendingPrompt.id)
+    const node = textareaRef.current
+    if (node) {
+      node.focus()
+      node.setSelectionRange(
+        pendingPrompt.text.length,
+        pendingPrompt.text.length,
+      )
+    }
+  }, [pendingPrompt, consumePendingPrompt])
   function submit() {
     if (!disabled && !unavailable && text.trim()) send.mutate()
   }
@@ -152,6 +171,7 @@ export function AgentComposer({
               : 'Ask about case law or legislation…'
           }
           ref={(node) => {
+            textareaRef.current = node
             if (node) {
               node.style.height = 'auto'
               node.style.height = `${Math.min(node.scrollHeight, 192)}px`

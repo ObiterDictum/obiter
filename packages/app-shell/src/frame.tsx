@@ -1,4 +1,4 @@
-import { AgentPanelContext } from './agent-panel-toggle'
+import { AgentPanelContext, type AgentPanelPrompt } from './agent-panel-toggle'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate, useRouterState } from '@tanstack/react-router'
 import type { AppPlatform } from '@obiter/contracts'
@@ -155,6 +155,10 @@ export function ShellFrame({
   )
   const [contentsOpen, setContentsOpen] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
+  const [pendingPrompt, setPendingPrompt] = useState<AgentPanelPrompt | null>(
+    null,
+  )
+  const promptCounter = useRef(0)
   const layout = useShellLayout()
   const chrome = layout === 'tabs' && bottomBar ? 'sidebar' : layout
 
@@ -201,6 +205,23 @@ export function ShellFrame({
     setRightSlotTab('agent')
     setFocusMode(false)
     setRightSlotOpen(!rightSlotOpen)
+  }
+
+  function openWithPrompt(prompt: string) {
+    if (!isModuleEnabled(me, 'agent')) return
+    promptCounter.current += 1
+    setPendingPrompt({ id: promptCounter.current, text: prompt })
+    if (!matterId) {
+      void navigate({ to: '/agent' })
+      return
+    }
+    setRightSlotTab('agent')
+    setFocusMode(false)
+    setRightSlotOpen(true)
+  }
+
+  function consumePendingPrompt(id: number) {
+    setPendingPrompt((current) => (current?.id === id ? null : current))
   }
 
   function showRightSlotTab(tab: DocumentPanelTab | null) {
@@ -301,16 +322,19 @@ export function ShellFrame({
                 showSearch={chrome !== 'sidebar' || rail || focusMode}
                 chrome={chrome}
               />
-              <div className="relative flex min-h-0 flex-1 flex-col-reverse gap-2 pr-2 pb-2 max-md:pb-0 max-md:pl-2 md:flex-row">
-                <div
-                  id="app-shell-pane"
-                  className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-raised"
-                >
-                  <AgentPanelContext.Provider
-                    value={{
-                      open: rightSlotOpen && !focusMode,
-                      toggle: toggleRightSlot,
-                    }}
+              <AgentPanelContext.Provider
+                value={{
+                  open: rightSlotOpen && !focusMode,
+                  toggle: toggleRightSlot,
+                  openWithPrompt,
+                  pendingPrompt,
+                  consumePendingPrompt,
+                }}
+              >
+                <div className="relative flex min-h-0 flex-1 flex-col-reverse gap-2 pr-2 pb-2 max-md:pb-0 max-md:pl-2 md:flex-row">
+                  <div
+                    id="app-shell-pane"
+                    className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-raised"
                   >
                     <MatterPreviewProvider>
                       <ShellPane
@@ -328,20 +352,20 @@ export function ShellFrame({
                         {children}
                       </ShellPane>
                     </MatterPreviewProvider>
-                  </AgentPanelContext.Provider>
-                </div>
-                {matterId && rightSlotOpen && !focusMode ? (
-                  <div id="app-shell-right-slot" className="contents">
-                    <Suspense fallback={null}>
-                      <RightSlotLazy
-                        pathname={pathname}
-                        tab={normaliseTab(rightSlotTab)}
-                        onTabChange={setRightSlotTab}
-                      />
-                    </Suspense>
                   </div>
-                ) : null}
-              </div>
+                  {matterId && rightSlotOpen && !focusMode ? (
+                    <div id="app-shell-right-slot" className="contents">
+                      <Suspense fallback={null}>
+                        <RightSlotLazy
+                          pathname={pathname}
+                          tab={normaliseTab(rightSlotTab)}
+                          onTabChange={setRightSlotTab}
+                        />
+                      </Suspense>
+                    </div>
+                  ) : null}
+                </div>
+              </AgentPanelContext.Provider>
             </div>
           </div>
         </RightSlotPortalProvider>
