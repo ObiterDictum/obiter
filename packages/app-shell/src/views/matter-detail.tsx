@@ -35,6 +35,7 @@ import { MatterModelTracesSection } from './matter-model-traces'
 import { MatterProvenanceSection } from './matter-provenance'
 import { MatterSavedSources } from './matter-saved-sources'
 import { MatterOverview } from './matter-overview'
+import { MatterEthicalWallsControls } from './matter-ethical-walls-dialog'
 import { MatterShareControls } from './matter-share-dialog'
 import { MatterTransferControls } from './matter-transfer-dialog'
 import { openWorkByMatter, openWorkFor } from './matters-rows'
@@ -139,6 +140,15 @@ export function MatterRouteView({
               matter={m}
               organisationId={m.organisationId}
               currentUserId={me.user.id}
+              size="sm"
+            />
+          ) : null}
+          {canManage || isOwner ? (
+            <MatterEthicalWallsControls
+              matter={m}
+              organisationId={m.organisationId}
+              currentUserId={me.user.id}
+              canLift={canManage}
               size="sm"
             />
           ) : null}

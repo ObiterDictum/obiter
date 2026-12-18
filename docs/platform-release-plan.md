@@ -226,8 +226,8 @@ All platform workstreams share one canonical module taxonomy:
 - **Issue:** Firms want frontier LLM quality (Claude/GPT/Gemini) but cannot legally or ethically upload raw client identities and privileged facts to external providers.
 - **Rule:** Never silently leak client matter data; external AI calls must respect org/user privacy policy (`RULES.md` Data & Security).
 - **Application:**
-  - [ ] **Auto-pseudonymise before egress:** Automatically run local Rampart ONNX detection to replace PII/client entities with deterministic tokens before sending prompts/matter text to external model providers.
-  - [ ] **Local re-hydration & trace linkage:** Re-hydrate tokens locally in the streamed response and link the token map ID in `model_call_traces` so the AI Provenance Certificate proves zero raw PII left the boundary.
+  - [x] **Auto-pseudonymise before egress:** Automatically run local CPU Litura (`@obiter/litura-inference`) detection to replace PII/client entities with deterministic tokens before sending prompts/matter text to external model providers, failing closed if the detector is unavailable.
+  - [x] **Local re-hydration & trace linkage:** Re-hydrate tokens locally in streamed responses (`StreamingPlaceholderRestorer`) and link `pseudonym_map_id` in `model_call_traces`, `ModelTraceInspector`, and the Ed25519-signed AI Provenance Certificate.
 - **Conclusion:** Lawyers get frontier model intelligence with provable, zero-PII external egress.
 
 ### 6.3 Ethical Walls (Information Barriers) & Instant Conflict Checks (Core Platform)

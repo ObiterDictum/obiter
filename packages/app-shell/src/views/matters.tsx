@@ -22,6 +22,7 @@ import { PageScaffold } from '../page-scaffold'
 import { useShellContents } from '../shell-contents'
 import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
+import { ConflictCheckDialog } from './conflict-check-dialog'
 import { CreateMatterDialog } from './create-matter-dialog'
 import { MatterPreview } from './matters-preview'
 import {
@@ -125,9 +126,12 @@ export function MattersRouteView({
             } open work.`
       }
       actions={
-        rows.length > 0 ? (
-          <CreateMatterDialog trigger="New matter" size="md" />
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <ConflictCheckDialog />
+          {rows.length > 0 ? (
+            <CreateMatterDialog trigger="New matter" size="md" />
+          ) : null}
+        </div>
       }
     >
       {matters.isPending ? (
