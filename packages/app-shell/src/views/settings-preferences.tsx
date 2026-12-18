@@ -2,6 +2,12 @@ import { Button } from '@obiter/ui'
 import { Moon, Sun } from '@obiter/ui/icons'
 import { SegmentedControl } from '../segmented-control'
 import {
+  setClientExportPackEnabled,
+  setPassiveTimeTrailEnabled,
+  useClientExportPackEnabled,
+  usePassiveTimeTrailEnabled,
+} from '../matter-tool-preferences'
+import {
   setPreferredEditor,
   usePreferredEditor,
   type PreferredEditor,
@@ -40,10 +46,17 @@ const EDITOR_OPTIONS = [
   { value: 'word' as const, label: 'Microsoft Word' },
 ]
 
+const TOGGLE_OPTIONS = [
+  { value: 'off' as const, label: 'Off' },
+  { value: 'on' as const, label: 'On' },
+]
+
 export function PreferencesSection({ active }: { active: boolean }) {
   const choice = useThemeChoice()
   const layout = useShellLayout()
   const preferredEditor = usePreferredEditor()
+  const passiveTimeTrail = usePassiveTimeTrailEnabled()
+  const clientExportPack = useClientExportPackEnabled()
   const { welcomeGuide: openWelcomeGuide } = usePaletteActions()
 
   return (
@@ -107,6 +120,49 @@ export function PreferencesSection({ active }: { active: boolean }) {
           options={EDITOR_OPTIONS}
           onChange={setPreferredEditor}
         />
+      </div>
+
+      <div className="flex flex-col gap-6 border-t border-line pt-6">
+        <SectionHeading
+          id="settings-matter-tools-heading"
+          level="h3"
+          title="Optional matter tools"
+          description="Turn these on only if they fit your practice. Both are off by default and apply on this device."
+        />
+
+        <div className="flex flex-wrap items-start justify-between gap-8">
+          <div className="min-w-0 max-w-[21rem]">
+            <p className="text-meta text-ink">Passive time trail</p>
+            <p className="mt-1 text-caption text-subtle">
+              Drafts editable daily billable narratives on each matter from your
+              own activity (edits, redactions, verifications, searches) with
+              copy and CSV export. Nothing is billed or submitted automatically.
+            </p>
+          </div>
+          <SegmentedControl<'off' | 'on'>
+            label="Passive time trail"
+            value={passiveTimeTrail ? 'on' : 'off'}
+            options={TOGGLE_OPTIONS}
+            onChange={(next) => setPassiveTimeTrailEnabled(next === 'on')}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-8">
+          <div className="min-w-0 max-w-[21rem]">
+            <p className="text-meta text-ink">Client &amp; court export pack</p>
+            <p className="mt-1 text-caption text-subtle">
+              Shows a one-click tamper-evident bundle export on matters
+              combining clean document hashes, the redaction audit schedule,
+              citation verification report, and an Ed25519-signed manifest.
+            </p>
+          </div>
+          <SegmentedControl<'off' | 'on'>
+            label="Client and court export pack"
+            value={clientExportPack ? 'on' : 'off'}
+            options={TOGGLE_OPTIONS}
+            onChange={(next) => setClientExportPackEnabled(next === 'on')}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-8 border-t border-line pt-6">
