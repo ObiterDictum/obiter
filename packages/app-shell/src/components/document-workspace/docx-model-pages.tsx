@@ -27,17 +27,17 @@ const EMPTY_DELETED_IDS: string[] = []
 const VIRTUALIZE_PAGE_THRESHOLD = 6
 const INITIAL_MOUNTED_PAGES = 3
 
-function pageContainsParagraph(
+function pageContainsTarget(
   laid: LaidOutPage,
-  paragraphId: string,
+  matches: (id: string) => boolean,
 ): boolean {
   for (const block of laid.blocks) {
     if (block.type === 'paragraph') {
-      if (block.paragraph.id === paragraphId) return true
+      if (matches(block.paragraph.id)) return true
     } else if (block.type === 'table') {
       for (const row of block.table.rows) {
         for (const cell of row.cells) {
-          if (cell.paragraphIds.includes(paragraphId)) return true
+          if (cell.paragraphIds.some(matches)) return true
         }
       }
     }
@@ -197,21 +197,14 @@ export function DocxModelPages({
     for (let i = 0; i < Math.min(INITIAL_MOUNTED_PAGES, pages.length); i += 1) {
       pinned.add(i)
     }
-    const targetIds = new Set<string>()
-    if (selectedParagraphId) targetIds.add(selectedParagraphId)
-    if (restoreCaret?.paragraphId) targetIds.add(restoreCaret.paragraphId)
-    for (const id of selectionSegments.keys()) targetIds.add(id)
-    if (targetIds.size > 0) {
-      for (let i = 0; i < pages.length; i += 1) {
-        const laid = pages[i]
-        if (!laid) continue
-        for (const id of targetIds) {
-          if (pageContainsParagraph(laid, id)) {
-            pinned.add(i)
-            break
-          }
-        }
-      }
+    const caretId = restoreCaret?.paragraphId
+    if (!selectedParagraphId && !caretId && !selectionSegments.size)
+      return pinned
+    const matches = (id: string) =>
+      id === selectedParagraphId || id === caretId || selectionSegments.has(id)
+    for (let i = INITIAL_MOUNTED_PAGES; i < pages.length; i += 1) {
+      const laid = pages[i]
+      if (laid && pageContainsTarget(laid, matches)) pinned.add(i)
     }
     return pinned
   }, [
