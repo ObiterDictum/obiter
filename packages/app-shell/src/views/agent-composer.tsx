@@ -197,8 +197,8 @@ export function AgentComposer({
                 disabled={disabled}
                 title={
                   safeEgress
-                    ? 'Safe egress on: pseudonymises names, organisations, addresses, contacts and IDs locally via Litura before sending to the model.'
-                    : 'Safe egress off: sends text directly to the selected model without local pseudonymisation.'
+                    ? 'Safe mode on: replaces names, organisations, addresses, contacts and IDs locally before sending to the model.'
+                    : 'Safe mode off: sends text directly to the selected model without local anonymisation.'
                 }
                 onClick={() => {
                   setSafeEgress((current) => !current)
@@ -215,7 +215,7 @@ export function AgentComposer({
                 )}
               >
                 <ShieldCheck size={12} aria-hidden className="shrink-0" />
-                <span>{safeEgress ? 'Safe egress' : 'Safe egress off'}</span>
+                <span>{safeEgress ? 'Safe' : 'Safe off'}</span>
               </button>
             </div>
           ) : (
@@ -227,36 +227,34 @@ export function AgentComposer({
                   : 'Set up a model and API key in Settings → Agent.'}
             </p>
           )}
-          <p
-            id={`${id}-reason`}
-            className={
-              matterId !== null ? 'sr-only' : 'text-caption text-muted'
-            }
-          >
+          <div className="flex items-center gap-2">
             {live ? (
-              'Wait for the current answer before sending another message.'
-            ) : (
-              <span className="hidden sm:inline">
-                Enter to send · Shift+Enter for a new line
-              </span>
-            )}
-          </p>
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={disabled || unavailable || !text.trim()}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-surface disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {disabled ? (
-              <CircleNotch
-                size={16}
-                aria-hidden
-                className="motion-safe:animate-spin"
-              />
-            ) : (
-              <ArrowRight size={16} aria-hidden className="-rotate-90" />
-            )}
-          </button>
+              <p
+                id={`${id}-reason`}
+                className={
+                  matterId !== null ? 'sr-only' : 'text-caption text-muted'
+                }
+              >
+                Wait for the current answer before sending another message.
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              aria-label="Send"
+              disabled={disabled || unavailable || !text.trim()}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-surface disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {disabled ? (
+                <CircleNotch
+                  size={16}
+                  aria-hidden
+                  className="motion-safe:animate-spin"
+                />
+              ) : (
+                <ArrowRight size={16} aria-hidden className="-rotate-90" />
+              )}
+            </button>
+          </div>
         </div>
         {send.error ? (
           <p role="alert" className="text-meta text-danger">
@@ -267,13 +265,13 @@ export function AgentComposer({
         ) : null}
       </form>
       {showStarters ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           {starters.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => setText(prompt)}
-              className="rounded-full border border-line px-3 py-1.5 text-meta text-muted hover:bg-hover hover:text-ink"
+              className="whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-caption text-muted hover:bg-hover hover:text-ink"
             >
               {prompt}
             </button>

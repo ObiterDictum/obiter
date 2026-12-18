@@ -247,13 +247,13 @@ it('invites questions about the matter inside a matter and about the law elsewhe
   ).toBe('Ask about case law or legislation…')
 })
 
-it('defaults Safe egress to on and lets the user toggle it off per turn', async () => {
+it('defaults Safe mode to on and lets the user toggle it off per turn', async () => {
   const sent = setup('mtr_1')
-  const toggle = await screen.findByRole('button', { name: 'Safe egress' })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(toggle)
   expect(toggle.getAttribute('aria-pressed')).toBe('false')
-  expect(toggle.textContent).toBe('Safe egress off')
+  expect(toggle.textContent).toBe('Safe off')
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Summarise the supplier dispute' },
   })
