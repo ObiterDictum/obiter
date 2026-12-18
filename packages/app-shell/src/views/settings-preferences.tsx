@@ -96,8 +96,9 @@ export function PreferencesSection({ active }: { active: boolean }) {
           <p className="text-meta text-ink">Preferred editor</p>
           <p className="mt-1 text-caption text-subtle">
             Choose whether Word documents open in Obiter’s built-in editor or
-            Microsoft Word on this device. Changes saved from Word are ingested
-            as new immutable document versions.
+            the embedded Word editor (with Desktop “Open in Word” round-trip
+            available when Microsoft Word is installed). Saves are ingested as
+            new immutable document versions.
           </p>
         </div>
         <SegmentedControl<PreferredEditor>

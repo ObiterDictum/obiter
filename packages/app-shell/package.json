@@ -23,6 +23,9 @@
     "./error-reporting": "./src/error-reporting.ts"
   },
   "dependencies": {
+    "@docx-editor.dev/core": "2.44.0",
+    "@docx-editor.dev/fonts": "2.44.0",
+    "@docx-editor.dev/react": "2.44.0",
     "@obiter/config": "workspace:*",
     "@obiter/contracts": "workspace:*",
     "@obiter/ooxml": "workspace:*",

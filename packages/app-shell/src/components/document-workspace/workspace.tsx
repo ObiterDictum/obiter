@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { EmptyState } from '@obiter/ui'
 import { FileArrowDown } from '@obiter/ui/icons'
+import { usePreferredEditor } from '../../preferred-editor'
 import { downloadBlob, downloadPlainText } from '../../document-edits'
 import { clampFindIndex, pdfFindHits } from '../../document-find'
 import { useFindState } from './use-workspace-find'
@@ -40,6 +48,8 @@ import {
   WorkspaceShell,
 } from './workspace-chrome'
 import type { DocumentWorkspaceLayout } from './workspace-chrome'
+
+const EmbeddedWordWorkspace = lazy(() => import('./embedded-word-workspace'))
 
 export type { VerifyPanelRequest }
 
@@ -94,8 +104,10 @@ function DocumentWorkspaceBody({
   versions = [],
   headerLinks,
   onViewVersion,
+  onDocumentEdited,
   verifyRequest,
 }: DocumentWorkspaceProps) {
+  const preferredEditor = usePreferredEditor()
   const kind = workspaceKind(version?.fileType)
   const ready = version?.documentStatus === 'ready'
 
@@ -173,6 +185,23 @@ function DocumentWorkspaceBody({
             />
           }
         />
+      </VerifiedViewer>
+    )
+  }
+  if (preferredEditor === 'word') {
+    return (
+      <VerifiedViewer dock={false}>
+        <Suspense fallback={<LoadingBlock label="Loading Word editor" />}>
+          <EmbeddedWordWorkspace
+            documentId={documentId}
+            versionId={version.id}
+            versionNumber={version.versionNumber}
+            matterId={version.matterId}
+            filename={documentFilename(document, version)}
+            layout={layout}
+            onDocumentEdited={onDocumentEdited}
+          />
+        </Suspense>
       </VerifiedViewer>
     )
   }
