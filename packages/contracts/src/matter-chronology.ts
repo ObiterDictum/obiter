@@ -139,6 +139,7 @@ export type ExtractMatterChronologyResponse = z.infer<
   typeof extractMatterChronologyResponseSchema
 >
 
+export * from './integrations-connections'
 export * from './matter-tools'
 export * from './playbooks'
 export * from './tabular-review'
