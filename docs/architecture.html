@@ -2980,8 +2980,8 @@
                 migration framework.
               </p>
               <dl class="kv">
-                <dt>Count</dt>
-                <dd>51 migrations, 0001 to 0052, 0008 withdrawn</dd>
+                <dt>Range</dt>
+                <dd>Forward-only migrations, 0001 to 0104 (0008 withdrawn)</dd>
               </dl>
             </article>
 
@@ -4185,6 +4185,90 @@
                   </td>
                 </tr>
                 <tr>
+                  <td class="id">
+                    GET · POST /api/matters/:matterId/ethical-walls<br />
+                    POST /api/matters/:matterId/ethical-walls/:wallId/lift
+                  </td>
+                  <td class="id">ethical-walls.ts</td>
+                  <td>
+                    Owner/admin matter-level ethical-wall deny-lists. Active
+                    walls supersede role and share grants across matter,
+                    document, search, and agent resolvers; lifts are audited
+                    with a reason.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    POST /api/organisations/current/conflict-check<br />
+                    POST /api/conflicts/check
+                  </td>
+                  <td class="id">ethical-walls.ts</td>
+                  <td>
+                    Audited organisation-wide conflict check across matter
+                    names, client references, and entities. Returns match
+                    metadata without exposing walled-off document bodies.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    GET /api/matters/:matterId/chronology<br />
+                    POST /api/matters/:matterId/chronology/extract<br />
+                    POST · DELETE /api/matters/:matterId/chronology/events<br />
+                    POST · DELETE /api/matters/:matterId/chronology/entities
+                  </td>
+                  <td class="id">matter-chronology.ts</td>
+                  <td>
+                    Living matter chronology, key dates, and dramatis personae.
+                    Extracts and stores source-cited events and entities tied to
+                    matter document versions.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">GET /api/matters/:matterId/time-trail</td>
+                  <td class="id">matter-tools.ts</td>
+                  <td>
+                    Opt-in passive activity summary derived from the acting
+                    user&apos;s own matter audit events for billable narrative
+                    drafting.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">POST /api/matters/:matterId/export-pack</td>
+                  <td class="id">matter-tools.ts</td>
+                  <td>
+                    Opt-in client/court-ready export pack bundling clean matter
+                    artefacts, redaction audit schedule, verification report,
+                    and tamper-evident manifest.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    GET /api/playbooks<br />
+                    GET · DELETE /api/playbooks/:playbookId<br />
+                    POST /api/playbooks/compile
+                  </td>
+                  <td class="id">playbooks.ts</td>
+                  <td>
+                    Entitlement-gated firm negotiation playbooks. Compiles
+                    source guides into structured review rules with required
+                    source paragraph/table references.
+                  </td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    GET · POST /api/matters/:matterId/tabular-reviews<br />
+                    GET · DELETE
+                    /api/matters/:matterId/tabular-reviews/:matrixId<br />
+                    POST /api/matters/:matterId/tabular-reviews/:matrixId/run
+                  </td>
+                  <td class="id">tabular-review.ts</td>
+                  <td>
+                    Entitlement-gated multi-document matrix review scoped to a
+                    matter. Extracts structured columns across matter documents
+                    with cell-level source citations.
+                  </td>
+                </tr>
+                <tr>
                   <td class="id">POST /api/auth/sign-out</td>
                   <td class="id">app.ts</td>
                   <td>
@@ -5269,6 +5353,55 @@
                     decided.
                   </td>
                   <td class="id">0035</td>
+                </tr>
+                <tr>
+                  <td class="id">matter_ethical_walls</td>
+                  <td>
+                    Explicit per-matter user deny-lists enforced at the database
+                    and API access boundary across matters, documents, search,
+                    and agent runs, with audited lift metadata.
+                  </td>
+                  <td class="id">0100</td>
+                </tr>
+                <tr>
+                  <td class="id">matter_chronology_events · matter_entities</td>
+                  <td>
+                    Living matter chronology rows (dated events, deadlines,
+                    precision, category, origin) and dramatis personae entities
+                    linked to source document versions.
+                  </td>
+                  <td class="id">0101</td>
+                </tr>
+                <tr>
+                  <td class="id">playbooks · playbook_rules</td>
+                  <td>
+                    Organisation-scoped compiled negotiation playbooks and
+                    structured review rules (standard, fallback, unacceptable
+                    positions, sample clauses, escalations) with mandatory
+                    source references.
+                  </td>
+                  <td class="id">0102</td>
+                </tr>
+                <tr>
+                  <td class="id">
+                    tabular_review_matrices · tabular_review_cells
+                  </td>
+                  <td>
+                    Matter-scoped matrix review definitions, column schemas, and
+                    extracted document cells with source citations.
+                  </td>
+                  <td class="id">0103</td>
+                </tr>
+                <tr>
+                  <td class="id">agent_model_settings</td>
+                  <td>
+                    Organisation and user agent provider routing settings;
+                    migration
+                    <code>0104_agent_model_settings_ollama_base_url.sql</code>
+                    adds local Ollama base URL configuration alongside Managed
+                    EU and BYOK routes.
+                  </td>
+                  <td class="id">0104</td>
                 </tr>
               </tbody>
             </table>
