@@ -28,6 +28,7 @@ import {
 import { IntegrationCard } from './integration-card'
 import { IntegrationRule } from './integration-rule'
 import { IntegrationDetail } from './settings-integration-detail'
+import { GovernedConnectionsPanel } from './settings-integrations-connections'
 
 function discordConnectedFacts(status: DiscordBotPublicStatus): string[] {
   const facts = [status.botName, `/${status.primaryCommand} · /map`]
@@ -133,6 +134,8 @@ function IntegrationsDirectory({
 
   return (
     <div className="flex flex-col gap-8">
+      <GovernedConnectionsPanel canManage={canConnect} />
+
       <div className="flex flex-col gap-3 @[42rem]:flex-row @[42rem]:items-center @[42rem]:justify-between">
         <SegmentedControl
           label="Filter integrations"
