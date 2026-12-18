@@ -32,8 +32,10 @@ import { useOrganisationVerificationRuns } from '../verification-runs'
 import { buildAttentionItems } from './home-attention'
 import { MatterDocumentsTable } from './matter-documents-table'
 import { MatterChronologySection } from './matter-chronology'
+import { MatterExportPackSection } from './matter-export-pack'
 import { MatterModelTracesSection } from './matter-model-traces'
 import { MatterProvenanceSection } from './matter-provenance'
+import { MatterTimeTrailSection } from './matter-time-trail'
 import { MatterSavedSources } from './matter-saved-sources'
 import { MatterOverview } from './matter-overview'
 import { MatterEthicalWallsControls } from './matter-ethical-walls-dialog'
@@ -200,6 +202,8 @@ export function MatterRouteView({
               matterId={m.id}
               documents={documents.data}
             />
+            <MatterTimeTrailSection matterId={m.id} />
+            <MatterExportPackSection matterId={m.id} matterName={m.name} />
             <MatterProvenanceSection matterId={m.id} />
             <MatterModelTracesSection matterId={m.id} />
           </div>
