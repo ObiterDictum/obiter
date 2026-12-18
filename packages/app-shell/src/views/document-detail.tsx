@@ -18,6 +18,7 @@ import {
 } from '../components/document-workspace/workspace'
 import { DocumentTitle } from '../components/document-workspace/document-title'
 import { WordRoundtripBanner } from '../components/document-workspace/word-roundtrip-banner'
+import { usePreferredEditor } from '../preferred-editor'
 import { DocumentVersionView } from '../components/document-workspace/document-version-view'
 import { documentRedactionRunsId } from '../components/document-workspace/document-actions'
 import { DocumentHistoryPortal } from '../components/document-workspace/document-history-tab'
@@ -56,6 +57,7 @@ function DocumentDetailBody({
   const document = useDocument(documentId)
   const queryClient = useQueryClient()
   const draft = useDocumentDraftStatus()
+  const preferredEditor = usePreferredEditor()
   const [restoredVersionId, setRestoredVersionId] = useState<string>()
   const { toast } = useToast()
   const restore = useMutation({
@@ -205,11 +207,19 @@ function DocumentDetailBody({
     )
   }
 
+  const usingEmbeddedWord =
+    !viewingHistorical &&
+    preferredEditor === 'word' &&
+    current?.documentStatus === 'ready' &&
+    workspaceKind(current.fileType) === 'docx'
+
   return (
     <div className="flex flex-col">
       {rightSlotPanels}
       <div className="flex h-[calc(100dvh-5.5rem)] min-h-[34rem] shrink-0 flex-col">
-        <DocumentTitle document={loaded.document} />
+        {usingEmbeddedWord ? null : (
+          <DocumentTitle document={loaded.document} />
+        )}
         {!viewingHistorical &&
         current &&
         current.documentStatus === 'ready' &&

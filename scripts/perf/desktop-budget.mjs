@@ -7,13 +7,13 @@ import { classifyManifest } from './desktop-manifest.mjs'
 export const BUDGETS = {
   rendererInitialJsBytes: 851_000,
   rendererInitialCssBytes: 93_000,
-  lazyChunksBytes: 1_855_000,
-  largestLazyChunkBytes: 420_000,
+  lazyChunksBytes: 9_300_000,
+  largestLazyChunkBytes: 5_500_000,
   workerPayloadBytes: 1_099_000,
-  productAssetsBytes: 425_000,
+  productAssetsBytes: 14_200_000,
   mainBundleBytes: 390_000,
   preloadBundleBytes: 2_200,
-  applicationPayloadBytes: 5_352_000,
+  applicationPayloadBytes: 26_500_000,
 }
 
 const MANIFEST_PARTS = ['renderer', '.vite', 'manifest.json']
