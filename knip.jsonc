@@ -21,6 +21,10 @@
       "ignoreBinaries": ["psql"],
       "ignoreDependencies": ["unpdf"],
     },
+    "apps/word-addin": {
+      "entry": ["e2e/**/*.spec.ts"],
+      "playwright": false,
+    },
     "packages/app-shell": {
       "ignoreIssues": {
         "src/lib/desktop-bridge.ts": ["exports"],
