@@ -109,13 +109,15 @@ function MatrixCellView({
   onToggleExcerpt: () => void
 }) {
   if (!cell || cell.status === 'not_found' || !cell.value) {
-    return <span className="text-caption italic text-subtle">Not stated</span>
+    return <span className="text-[11px] italic text-subtle">Not stated</span>
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-start gap-1.5">
-        <span className="text-meta font-medium text-ink">{cell.value}</span>
+        <span className="break-words text-[13px] font-medium leading-snug text-ink">
+          {cell.value}
+        </span>
         {cell.status === 'uncertain' ? (
           <Badge tone="warning">
             <Warning size={11} aria-hidden />
@@ -125,10 +127,10 @@ function MatrixCellView({
       </div>
 
       {cell.sourceExcerpt ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <p
             className={cn(
-              'border-l-2 border-line pl-2 text-caption italic text-muted',
+              'break-words border-l-2 border-line pl-2 text-[11px] italic leading-relaxed text-muted',
               expanded ? null : 'line-clamp-2',
             )}
           >
@@ -139,7 +141,7 @@ function MatrixCellView({
               type="button"
               aria-expanded={expanded}
               onClick={onToggleExcerpt}
-              className="w-fit text-caption text-subtle underline-offset-2 hover:text-ink hover:underline"
+              className="w-fit text-[11px] text-subtle underline-offset-2 hover:text-ink hover:underline"
             >
               {expanded ? 'Show less' : 'Expand excerpt'}
             </button>
@@ -150,10 +152,12 @@ function MatrixCellView({
       <Link
         to="/matters/$matterId/documents/$documentId"
         params={{ matterId, documentId: cell.documentId }}
-        className="inline-flex w-fit items-center gap-1 text-caption text-brand hover:underline"
+        className="inline-flex w-fit max-w-full items-center gap-1 text-[11px] text-brand hover:underline"
       >
-        <FileText size={12} aria-hidden />
-        <span>{cell.sourceReference ?? 'View source'}</span>
+        <FileText size={11} className="shrink-0" aria-hidden />
+        <span className="break-words">
+          {cell.sourceReference ?? 'View source'}
+        </span>
       </Link>
     </div>
   )
@@ -190,14 +194,24 @@ function MatrixGrid({
     )
   }
 
+  const fitToPanel = columns.length <= 5
+
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-raised">
-      <table className="w-full min-w-[680px] border-collapse text-left">
+      <table
+        className={cn(
+          'w-full border-collapse text-left',
+          fitToPanel ? 'table-fixed' : 'min-w-[960px]',
+        )}
+      >
         <thead>
           <tr className="border-b border-line bg-surface-subtle">
             <th
               scope="col"
-              className="w-56 px-3.5 py-2.5 align-top text-caption font-medium text-muted"
+              className={cn(
+                'px-3 py-2.5 align-top text-[11px] font-medium text-muted',
+                fitToPanel ? 'w-[19%]' : 'w-44 min-w-[140px]',
+              )}
             >
               Document
             </th>
@@ -205,12 +219,15 @@ function MatrixGrid({
               <th
                 key={column.id}
                 scope="col"
-                className="min-w-[200px] border-l border-line px-3.5 py-2.5 align-top"
+                className={cn(
+                  'border-l border-line px-3 py-2.5 align-top',
+                  fitToPanel ? null : 'min-w-[180px]',
+                )}
               >
-                <div className="text-caption font-medium text-ink">
+                <div className="break-words text-[13px] font-medium leading-snug text-ink">
                   {column.label}
                 </div>
-                <div className="mt-0.5 text-caption font-normal text-subtle">
+                <div className="mt-0.5 break-words text-[11px] font-normal leading-snug text-subtle">
                   {column.prompt}
                 </div>
               </th>
@@ -222,19 +239,21 @@ function MatrixGrid({
             <tr key={row.documentId} className="align-top">
               <th
                 scope="row"
-                className="px-3.5 py-3 text-left font-normal text-ink"
+                className="px-3 py-2.5 text-left font-normal text-ink"
               >
                 <Link
                   to="/matters/$matterId/documents/$documentId"
                   params={{ matterId, documentId: row.documentId }}
-                  className="inline-flex items-start gap-1.5 text-meta font-medium text-ink hover:text-brand hover:underline"
+                  className="inline-flex max-w-full items-start gap-1.5 text-[13px] font-medium leading-snug text-ink hover:text-brand hover:underline"
                 >
                   <FileText
-                    size={14}
+                    size={13}
                     className="mt-0.5 shrink-0 text-muted"
                     aria-hidden
                   />
-                  <span className="break-words">{row.documentName}</span>
+                  <span className="min-w-0 break-words">
+                    {row.documentName}
+                  </span>
                 </Link>
               </th>
               {columns.map((column) => {
@@ -243,7 +262,7 @@ function MatrixGrid({
                 return (
                   <td
                     key={column.id}
-                    className="border-l border-line px-3.5 py-3 align-top"
+                    className="border-l border-line px-3 py-2.5 align-top"
                   >
                     <MatrixCellView
                       matterId={matterId}
@@ -330,8 +349,11 @@ export function MatterTabularReviewSection({ matterId }: { matterId: string }) {
   }
 
   return (
-    <section aria-labelledby="matter-tabular-review" className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <section
+      aria-labelledby="matter-tabular-review"
+      className="mt-4 min-w-0 space-y-4 pt-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Table size={18} className="text-muted" aria-hidden />
           <h2 id="matter-tabular-review" className="text-section text-ink">
@@ -376,16 +398,14 @@ export function MatterTabularReviewSection({ matterId }: { matterId: string }) {
       </div>
 
       {creating ? (
-        <div className="mb-3">
-          <MatterTabularReviewForm
-            matterId={matterId}
-            onCreated={(matrixId) => {
-              setSelectedMatrixId(matrixId)
-              setCreating(false)
-            }}
-            onCancel={() => setCreating(false)}
-          />
-        </div>
+        <MatterTabularReviewForm
+          matterId={matterId}
+          onCreated={(matrixId) => {
+            setSelectedMatrixId(matrixId)
+            setCreating(false)
+          }}
+          onCancel={() => setCreating(false)}
+        />
       ) : null}
 
       {listQuery.isPending ? (
@@ -409,7 +429,7 @@ export function MatterTabularReviewSection({ matterId }: { matterId: string }) {
           body="Create a matrix to compare key clauses across matter documents with linked source citations."
         />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {matrices.map((matrix) => {
