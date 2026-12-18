@@ -79,6 +79,16 @@ export function VerifyTab({
                 </span>
               </div>
               <p className="text-caption text-muted">{finding.summary}</p>
+              <div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!word.isAvailable()}
+                  onClick={() => void word.selectText(finding.citation)}
+                >
+                  Jump to citation
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
@@ -168,14 +178,24 @@ export function RedactTab({
                 <span className="text-subtle">{span.replacement}</span>
               </div>
               <p className="text-meta text-ink">{span.text}</p>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!word.isAvailable()}
-                onClick={() => void handleApplyRedaction(span)}
-              >
-                Redact as tracked change
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!word.isAvailable()}
+                  onClick={() => void handleApplyRedaction(span)}
+                >
+                  Redact as tracked change
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!word.isAvailable()}
+                  onClick={() => void word.selectText(span.text)}
+                >
+                  Jump to span
+                </Button>
+              </div>
             </li>
           ))}
         </ul>

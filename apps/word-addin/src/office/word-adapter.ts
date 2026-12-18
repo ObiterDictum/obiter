@@ -6,6 +6,13 @@ export interface WordTrackedChangeItem {
   text: string
 }
 
+export interface WordCommentItem {
+  id: string
+  author: string
+  content: string
+  resolved: boolean
+}
+
 export interface WordSelectionSnapshot {
   text: string
   paragraphText: string
@@ -14,6 +21,7 @@ export interface WordSelectionSnapshot {
 export interface ApplyTrackedChangeInput {
   searchText?: string
   replacementText: string
+  replacementOoxml?: string
   comment?: string
 }
 
@@ -21,17 +29,25 @@ export interface WordHostAdapter {
   isAvailable(): boolean
   readSelection(): Promise<WordSelectionSnapshot>
   readDocumentText(): Promise<string>
+  selectText(searchText: string): Promise<boolean>
   applyTrackedChange(input: ApplyTrackedChangeInput): Promise<void>
   listTrackedChanges(): Promise<WordTrackedChangeItem[]>
   acceptTrackedChange(changeId: string): Promise<void>
   rejectTrackedChange(changeId: string): Promise<void>
+  listComments(): Promise<WordCommentItem[]>
+  replyToComment(commentId: string, replyText: string): Promise<void>
 }
 
 interface OfficeWordRange {
   text: string
   load(props: string): void
+  select?(): void
   insertText(
     text: string,
+    location: 'Replace' | 'After' | 'Before',
+  ): OfficeWordRange
+  insertOoxml?(
+    ooxml: string,
     location: 'Replace' | 'After' | 'Before',
   ): OfficeWordRange
   insertComment?(commentText: string): void
@@ -53,6 +69,14 @@ interface OfficeWordTrackedChange {
   reject(): void
 }
 
+interface OfficeWordComment {
+  id: string
+  authorName?: string
+  content?: string
+  resolved?: boolean
+  reply?(replyText: string): void
+}
+
 interface OfficeWordContext {
   document: {
     changeTrackingMode: string
@@ -68,6 +92,10 @@ interface OfficeWordContext {
       }
       getTrackedChanges(): {
         items: OfficeWordTrackedChange[]
+        load(props: string): void
+      }
+      getComments?(): {
+        items: OfficeWordComment[]
         load(props: string): void
       }
     }
@@ -140,6 +168,22 @@ export function createOfficeWordAdapter(): WordHostAdapter {
         return body.text ?? ''
       }),
 
+    selectText: async (searchText) =>
+      requireWord().run(async (context) => {
+        const trimmed = searchText.trim()
+        if (!trimmed) return false
+        const results = context.document.body.search(trimmed, {
+          matchCase: false,
+        })
+        results.load('items/text')
+        await context.sync()
+        const first = results.items[0]
+        if (!first) return false
+        first.select?.()
+        await context.sync()
+        return true
+      }),
+
     applyTrackedChange: async (input) =>
       requireWord().run(async (context) => {
         context.document.changeTrackingMode = 'TrackAll'
@@ -161,7 +205,10 @@ export function createOfficeWordAdapter(): WordHostAdapter {
           target = context.document.getSelection()
         }
 
-        const inserted = target.insertText(input.replacementText, 'Replace')
+        const inserted =
+          input.replacementOoxml && target.insertOoxml
+            ? target.insertOoxml(input.replacementOoxml, 'Replace')
+            : target.insertText(input.replacementText, 'Replace')
         if (input.comment && input.comment.trim().length > 0) {
           inserted.insertComment?.(input.comment.trim())
         }
@@ -216,6 +263,38 @@ export function createOfficeWordAdapter(): WordHostAdapter {
           )
         }
         match.reject()
+        await context.sync()
+      }),
+
+    listComments: async () =>
+      requireWord().run(async (context) => {
+        const collection = context.document.body.getComments?.()
+        if (!collection) return []
+        collection.load(
+          'items/id,items/authorName,items/content,items/resolved',
+        )
+        await context.sync()
+        return collection.items.map((item) => ({
+          id: item.id,
+          author: item.authorName || 'Unknown author',
+          content: item.content ?? '',
+          resolved: Boolean(item.resolved),
+        }))
+      }),
+
+    replyToComment: async (commentId, replyText) =>
+      requireWord().run(async (context) => {
+        const collection = context.document.body.getComments?.()
+        if (!collection) {
+          throw new Error('Word comments API is not available in this host.')
+        }
+        collection.load('items/id')
+        await context.sync()
+        const match = collection.items.find((item) => item.id === commentId)
+        if (!match) {
+          throw new Error('Comment is no longer present in the document.')
+        }
+        match.reply?.(replyText)
         await context.sync()
       }),
   }

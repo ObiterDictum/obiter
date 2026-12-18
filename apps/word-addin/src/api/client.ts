@@ -65,16 +65,17 @@ const redactionDetectResponseSchema = z.object({
   spans: z.array(redactionSpanSchema),
 })
 
+const proposedEditSchema = z.object({
+  searchText: z.string(),
+  replacementText: z.string(),
+  replacementOoxml: z.string().optional(),
+  rationale: z.string(),
+})
+
 const agentSuggestionResponseSchema = z.object({
   reply: z.string(),
-  proposedEdit: z
-    .object({
-      searchText: z.string(),
-      replacementText: z.string(),
-      rationale: z.string(),
-    })
-    .nullable()
-    .optional(),
+  proposedEdit: proposedEditSchema.nullable().optional(),
+  proposedEdits: z.array(proposedEditSchema).default([]),
 })
 
 export type WordAddinSession = z.infer<typeof meResponseSchema>
@@ -82,9 +83,15 @@ export type WordAddinMatter = z.infer<typeof matterSummarySchema>
 export type WordAddinDocument = z.infer<typeof matterDocumentSchema>
 export type WordAddinVerifyFinding = z.infer<typeof verifyFindingSchema>
 export type WordAddinRedactionSpan = z.infer<typeof redactionSpanSchema>
+export type WordAddinProposedEdit = z.infer<typeof proposedEditSchema>
 export type WordAddinAgentSuggestion = z.infer<
   typeof agentSuggestionResponseSchema
 >
+
+export interface WordAddinChatTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
 
 export class WordAddinApiError extends Error {
   readonly status: number
@@ -188,6 +195,7 @@ export function askWordAddinAgent(input: {
   matterId: string
   prompt: string
   selectionText: string
+  history?: WordAddinChatTurn[]
 }): Promise<WordAddinAgentSuggestion> {
   return requestJson('/api/agent/word-suggest', agentSuggestionResponseSchema, {
     method: 'POST',
