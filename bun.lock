@@ -69,6 +69,25 @@
         "unpdf": "1.6.2",
       },
     },
+    "apps/word-addin": {
+      "name": "@obiter/word-addin",
+      "version": "0.1.0",
+      "dependencies": {
+        "@obiter/ui": "workspace:*",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@obiter/test-dom": "workspace:*",
+        "@playwright/test": "^1.62.1",
+        "@tailwindcss/vite": "^4.3.2",
+        "@testing-library/react": "^16.3.2",
+        "@vitejs/plugin-react": "^5.2.0",
+        "tailwindcss": "^4.3.2",
+        "vite": "^7.2.0",
+      },
+    },
     "packages/app-shell": {
       "name": "@obiter/app-shell",
       "version": "0.0.0",
@@ -548,6 +567,8 @@
     "@obiter/ui": ["@obiter/ui@workspace:packages/ui"],
 
     "@obiter/web": ["@obiter/web@workspace:apps/web"],
+
+    "@obiter/word-addin": ["@obiter/word-addin@workspace:apps/word-addin"],
 
     "@oozcitak/dom": ["@oozcitak/dom@2.0.2", "", { "dependencies": { "@oozcitak/infra": "2.0.2", "@oozcitak/url": "3.0.0", "@oozcitak/util": "10.0.0" } }, "sha512-GjpKhkSYC3Mj4+lfwEyI1dqnsKTgwGy48ytZEhm4A/xnH/8z9M3ZVXKr/YGQi3uCLs1AEBS+x5T2JPiueEDW8w=="],
 

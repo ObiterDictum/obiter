@@ -1,0 +1,30 @@
+{
+  "name": "@obiter/word-addin",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Obiter Microsoft Word Task-Pane Add-in (Office.js WordApi 1.6).",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --port 3443",
+    "preview": "vite preview --port 3443",
+    "test": "bun test --isolate --preload ../../scripts/test/vitest-compat.ts --preload ../../scripts/test/dom-preload.ts src",
+    "test:e2e": "playwright test --config playwright.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@obiter/ui": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@obiter/test-dom": "workspace:*",
+    "@playwright/test": "^1.62.1",
+    "@tailwindcss/vite": "^4.3.2",
+    "@testing-library/react": "^16.3.2",
+    "@vitejs/plugin-react": "^5.2.0",
+    "tailwindcss": "^4.3.2",
+    "vite": "^7.2.0"
+  }
+}
