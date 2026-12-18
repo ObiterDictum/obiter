@@ -1,9 +1,18 @@
 import { z } from 'zod'
 import { agentProviderSchema, agentThinkingLevelSchema } from './agent-models'
-import { secureHttpsUrlSchema } from './agent-secure-url'
+import { httpOrHttpsUrlSchema, secureHttpsUrlSchema } from './agent-secure-url'
 
 export { agentProviderSchema } from './agent-models'
 export type AgentProvider = z.infer<typeof agentProviderSchema>
+
+export const OLLAMA_DEFAULT_BASE_URL = 'http://127.0.0.1:11434'
+
+export const OLLAMA_PRESET_MODELS = [
+  'llama3.3:70b',
+  'qwen2.5:32b',
+  'gemma3:27b',
+  'mistral-nemo',
+] as const
 
 export const AGENT_PROVIDERS = {
   anthropic: {
@@ -26,10 +35,32 @@ export const AGENT_PROVIDERS = {
     modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
     modelIdExample: 'model-name',
   },
+  ollama: {
+    label: 'Ollama',
+    modelIdPattern: /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/,
+    modelIdExample: 'llama3.3:70b',
+  },
 } as const satisfies Record<
   AgentProvider,
   { label: string; modelIdPattern: RegExp; modelIdExample: string }
 >
+
+function requireHttpsUrl(
+  baseUrl: string | null | undefined,
+  context: z.RefinementCtx,
+) {
+  if (!baseUrl) return
+  const check = secureHttpsUrlSchema.safeParse(baseUrl)
+  if (!check.success) {
+    for (const issue of check.error.issues) {
+      context.addIssue({
+        code: 'custom',
+        path: ['baseUrl'],
+        message: issue.message,
+      })
+    }
+  }
+}
 
 const modelIdSchema = z.string().trim().min(1).max(128)
 
@@ -38,7 +69,7 @@ export const agentModelChoiceSchema = z
     provider: agentProviderSchema,
     modelId: modelIdSchema,
     snapshot: modelIdSchema.nullable(),
-    baseUrl: secureHttpsUrlSchema.nullable().default(null),
+    baseUrl: httpOrHttpsUrlSchema.nullable().default(null),
   })
   .strict()
   .superRefine((choice, context) => {
@@ -53,19 +84,27 @@ export const agentModelChoiceSchema = z
           message: `${label} model ids look like ${modelIdExample}.`,
         })
     }
-    if (choice.provider === 'openai_compatible' && choice.baseUrl === null)
+    if (choice.provider === 'openai_compatible') {
+      if (choice.baseUrl === null)
+        context.addIssue({
+          code: 'custom',
+          path: ['baseUrl'],
+          message: 'OpenAI compatible models need a base URL.',
+        })
+      else requireHttpsUrl(choice.baseUrl, context)
+    } else if (choice.provider !== 'ollama' && choice.baseUrl !== null) {
       context.addIssue({
         code: 'custom',
         path: ['baseUrl'],
-        message: 'OpenAI compatible models need a base URL.',
+        message: 'Only OpenAI compatible and Ollama models use a base URL.',
       })
-    if (choice.provider !== 'openai_compatible' && choice.baseUrl !== null)
-      context.addIssue({
-        code: 'custom',
-        path: ['baseUrl'],
-        message: `Only OpenAI compatible models use a base URL.`,
-      })
+    }
   })
+  .transform((choice) =>
+    choice.provider === 'ollama' && choice.baseUrl === null
+      ? { ...choice, baseUrl: OLLAMA_DEFAULT_BASE_URL }
+      : choice,
+  )
 export type AgentModelChoice = z.infer<typeof agentModelChoiceSchema>
 
 export const agentApiKeySchema = z
@@ -194,6 +233,7 @@ export const agentSessionProviderSchema = z.enum([
   'openai',
   'gemini',
   'openai_compatible',
+  'ollama',
 ])
 export type AgentSessionProvider = z.infer<typeof agentSessionProviderSchema>
 export const AGENT_SESSION_PROVIDERS = {
@@ -206,6 +246,7 @@ export const AGENT_SESSION_PROVIDERS = {
   openai: AGENT_PROVIDERS.openai,
   gemini: AGENT_PROVIDERS.gemini,
   openai_compatible: AGENT_PROVIDERS.openai_compatible,
+  ollama: AGENT_PROVIDERS.ollama,
 } as const satisfies Record<
   AgentSessionProvider,
   { label: string; modelIdPattern: RegExp; modelIdExample: string }
@@ -215,10 +256,14 @@ export const userAgentModelSettingsSchema = z
   .object({
     provider: agentSessionProviderSchema,
     model: modelIdSchema,
-    baseUrl: secureHttpsUrlSchema.nullable(),
+    baseUrl: httpOrHttpsUrlSchema.nullable(),
     keyConfigured: z.boolean(),
   })
   .strict()
+  .superRefine((settings, context) => {
+    if (settings.provider !== 'ollama')
+      requireHttpsUrl(settings.baseUrl, context)
+  })
 export type UserAgentModelSettings = z.infer<
   typeof userAgentModelSettingsSchema
 >
@@ -227,12 +272,15 @@ export const userAgentModelSettingsUpdateSchema = z
   .object({
     provider: agentSessionProviderSchema.optional(),
     model: modelIdSchema.optional(),
-    baseUrl: secureHttpsUrlSchema.nullable().optional(),
+    baseUrl: httpOrHttpsUrlSchema.nullable().optional(),
     key: agentKeyChangeSchema.optional(),
   })
   .strict()
   .refine((update) => Object.keys(update).length > 0, {
     message: 'Nothing to change.',
+  })
+  .superRefine((update, context) => {
+    if (update.provider !== 'ollama') requireHttpsUrl(update.baseUrl, context)
   })
 export type UserAgentModelSettingsUpdate = z.infer<
   typeof userAgentModelSettingsUpdateSchema
@@ -267,7 +315,7 @@ const sessionSettingsFields = {
   model: agentSessionModelChoiceSchema.nullable(),
   keyLastFour: z.string().length(4).nullable(),
   keySetAt: z.string().datetime({ offset: true }).nullable(),
-  baseUrl: secureHttpsUrlSchema.nullable().optional(),
+  baseUrl: httpOrHttpsUrlSchema.nullable().optional(),
   fastModel: agentSessionModelChoiceSchema.nullable().optional(),
   monthlyUsage: agentMonthlyUsageSchema.nullable().optional(),
   managedMatterOptOut: z.boolean().optional(),
@@ -295,6 +343,8 @@ export const agentSessionSettingsSchema = z
     }
   })
   .superRefine((settings, context) => {
+    if (settings.model?.provider !== 'ollama')
+      requireHttpsUrl(settings.baseUrl, context)
     if ((settings.keyLastFour === null) !== (settings.keySetAt === null))
       context.addIssue({
         code: 'custom',
@@ -329,7 +379,7 @@ export const agentSessionSettingsUpdateSchema = z
     model: agentSessionModelChoiceSchema.optional(),
     key: agentKeyChangeSchema.optional(),
     accessMode: agentAccessModeSchema.optional(),
-    baseUrl: secureHttpsUrlSchema.nullable().optional(),
+    baseUrl: httpOrHttpsUrlSchema.nullable().optional(),
     fastModel: agentSessionModelChoiceSchema.nullable().optional(),
     managedMatterOptOut: z.boolean().optional(),
     strictLockdown: z.boolean().optional(),
@@ -357,6 +407,10 @@ export const agentSessionSettingsUpdateSchema = z
       ),
     'Model providers must match the access mode and lockdown.',
   )
+  .superRefine((update, context) => {
+    if (update.model?.provider !== 'ollama')
+      requireHttpsUrl(update.baseUrl, context)
+  })
 export type AgentSessionSettingsUpdate = z.infer<
   typeof agentSessionSettingsUpdateSchema
 >

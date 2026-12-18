@@ -5,6 +5,7 @@ export const agentProviderSchema = z.enum([
   'openai',
   'gemini',
   'openai_compatible',
+  'ollama',
 ])
 
 export const agentThinkingLevelSchema = z.enum(['off', 'low', 'medium', 'high'])

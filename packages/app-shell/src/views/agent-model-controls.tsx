@@ -1,6 +1,7 @@
 import type { AgentAvailableModel, AgentThinkingLevel } from '@obiter/contracts'
 import { Fragment, useState } from 'react'
 import {
+  Badge,
   Popover,
   PopoverPortal,
   PopoverPopup,
@@ -45,6 +46,11 @@ export function AgentModelControls({
         <span className="truncate">
           {shortModelLabel(model.label)} · {thinkingPillLabel(thinking)}
         </span>
+        {model.provider === 'ollama' ? (
+          <Badge tone="success" className="px-1.5 py-0">
+            Local
+          </Badge>
+        ) : null}
         <CaretDown size={12} aria-hidden className="shrink-0" />
       </PopoverTrigger>
       <PopoverPortal>
@@ -95,8 +101,15 @@ export function AgentModelControls({
                         )}
                       >
                         <span className="flex min-w-0 flex-col">
-                          <span className="text-item text-ink">
-                            {shortModelLabel(option.label)}
+                          <span className="flex items-center gap-1.5 text-item text-ink">
+                            <span className="truncate">
+                              {shortModelLabel(option.label)}
+                            </span>
+                            {option.provider === 'ollama' ? (
+                              <Badge tone="success" className="px-1.5 py-0">
+                                Local
+                              </Badge>
+                            ) : null}
                           </span>
                           {option.description !== option.group ? (
                             <span className="text-caption text-muted">

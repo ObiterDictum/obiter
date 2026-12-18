@@ -87,6 +87,13 @@ export function MatterTextNote({
       </p>
     )
   if (lawOnly || !settings.data?.model) return null
+  if (settings.data.model.provider === 'ollama')
+    return (
+      <p className="text-caption text-muted">
+        Zero egress · Local Ollama: matter text stays on your machine or private
+        network.
+      </p>
+    )
   const provider = AGENT_PROVIDERS[settings.data.model.provider].label
   const text = settings.data.matterTextToModel
     ? `Your question and the documents it reads go to ${provider}.`
