@@ -8,6 +8,7 @@ import { documentModelQueryOptions } from './document-workspace-queries'
 import { documentQueryOptions } from './documents'
 import { matterQueryOptions, mattersListQueryOptions } from './matters'
 import { invitePreviewQueryOptions } from './organisation-membership'
+import { isModuleEnabled } from './entitlements'
 import {
   organisationVerificationRunDocumentIds,
   organisationVerificationRunsQueryOptions,
@@ -121,4 +122,17 @@ export async function prefetchInviteAcceptData(
 ): Promise<void> {
   if (!token) return
   await queryClient.ensureQueryData(invitePreviewQueryOptions(token))
+}
+
+export async function prefetchPlaybooksData(
+  queryClient: QueryClient,
+  location: RouteLocation,
+): Promise<void> {
+  await guardAuth(location, () =>
+    queryClient.ensureQueryData(currentUserQueryOptions()),
+  )
+  const me = queryClient.getQueryData<MeResponse>(['current-user'])
+  if (!me?.organisation || !isModuleEnabled(me, 'playbooks')) return
+  const { playbooksListQueryOptions } = await import('./playbooks')
+  await queryClient.prefetchQuery(playbooksListQueryOptions())
 }

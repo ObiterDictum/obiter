@@ -16,6 +16,7 @@ export type ShellCommand =
   | 'go-matters'
   | 'go-verify'
   | 'go-redact'
+  | 'go-playbooks'
   | 'go-search'
   | 'go-map'
   | 'go-agent'
@@ -29,6 +30,7 @@ const COMMAND_KEYS = {
   'go-matters': ['g', 'm'],
   'go-verify': ['g', 'v'],
   'go-redact': ['g', 'r'],
+  'go-playbooks': ['g', 'p'],
   'go-search': ['g', 's'],
   'go-map': ['g', 'l'],
   'go-agent': ['g', 'a'],
@@ -46,6 +48,7 @@ const SEQUENCE_KEYS = new Map<string, ShellCommand>([
   ['m', 'go-matters'],
   ['v', 'go-verify'],
   ['r', 'go-redact'],
+  ['p', 'go-playbooks'],
   ['s', 'go-search'],
   ['l', 'go-map'],
   ['a', 'go-agent'],
@@ -70,6 +73,8 @@ export function moduleShortcut(module: ModuleId): ShellCommand {
       return 'go-agent'
     case 'redact':
       return 'go-redact'
+    case 'playbooks':
+      return 'go-playbooks'
     default: {
       const unhandled: never = module
       return unhandled

@@ -105,6 +105,7 @@ describe('entitlement helpers', () => {
     expect(moduleForNavId('map')).toEqual(['authority_map'])
     expect(moduleForNavId('verify')).toEqual(['verify'])
     expect(moduleForNavId('redact')).toEqual(['redact'])
+    expect(moduleForNavId('playbooks')).toEqual(['playbooks'])
     expect(moduleForNavId('agent')).toEqual(['agent'])
   })
 

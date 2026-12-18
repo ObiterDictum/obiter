@@ -6,7 +6,14 @@ import type {
 } from '@obiter/contracts'
 
 export type NavModuleId =
-  'home' | 'search' | 'map' | 'matters' | 'verify' | 'redact' | 'agent'
+  | 'home'
+  | 'search'
+  | 'map'
+  | 'matters'
+  | 'verify'
+  | 'redact'
+  | 'playbooks'
+  | 'agent'
 
 export function getModuleAccess(
   me: MeResponse | null | undefined,
@@ -38,6 +45,7 @@ const NAV_MODULE_REQUIREMENTS = {
   map: ['authority_map'],
   verify: ['verify'],
   redact: ['redact'],
+  playbooks: ['playbooks'],
   agent: ['agent'],
 } satisfies Record<NavModuleId, readonly ModuleId[]>
 

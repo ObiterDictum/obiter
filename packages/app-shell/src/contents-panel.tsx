@@ -28,6 +28,7 @@ const SECTION_TITLES = {
   map: 'Authority map',
   verify: 'Verify runs',
   redact: 'Redaction runs',
+  playbooks: 'Playbooks',
   settings: 'Settings',
   other: 'Contents',
 } satisfies Record<ShellSection, string>

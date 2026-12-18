@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as PlaybooksRouteImport } from './routes/playbooks'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as AgentRouteImport } from './routes/agent'
@@ -70,6 +71,11 @@ const SearchRoute = SearchRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlaybooksRoute = PlaybooksRouteImport.update({
+  id: '/playbooks',
+  path: '/playbooks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MapRoute = MapRouteImport.update({
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/map': typeof MapRoute
+  '/playbooks': typeof PlaybooksRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/map': typeof MapRoute
+  '/playbooks': typeof PlaybooksRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/map': typeof MapRoute
+  '/playbooks': typeof PlaybooksRoute
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/forgot-password'
     | '/map'
+    | '/playbooks'
     | '/reset-password'
     | '/search'
     | '/settings'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/forgot-password'
     | '/map'
+    | '/playbooks'
     | '/reset-password'
     | '/search'
     | '/settings'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/forgot-password'
     | '/map'
+    | '/playbooks'
     | '/reset-password'
     | '/search'
     | '/settings'
@@ -358,6 +370,7 @@ export interface RootRouteChildren {
   AgentRoute: typeof AgentRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   MapRoute: typeof MapRoute
+  PlaybooksRoute: typeof PlaybooksRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -428,6 +441,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/playbooks': {
+      id: '/playbooks'
+      path: '/playbooks'
+      fullPath: '/playbooks'
+      preLoaderRoute: typeof PlaybooksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/map': {
@@ -597,6 +617,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentRoute: AgentRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   MapRoute: MapRoute,
+  PlaybooksRoute: PlaybooksRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,

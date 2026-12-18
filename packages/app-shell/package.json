@@ -18,6 +18,7 @@
     "./views/matter-detail": "./src/views/matter-detail.tsx",
     "./views/matters": "./src/views/matters.tsx",
     "./views/settings": "./src/views/settings.tsx",
+    "./views/playbooks": "./src/views/playbooks.tsx",
     "./views/verify": "./src/views/verify.tsx",
     "./views/agent-window": "./src/views/agent-window.tsx",
     "./error-reporting": "./src/error-reporting.ts"

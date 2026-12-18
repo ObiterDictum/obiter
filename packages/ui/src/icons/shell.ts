@@ -1,6 +1,7 @@
 export { ArrowClockwise } from './ArrowClockwise'
 export { ArrowLeft } from './ArrowLeft'
 export { ArrowRight } from './ArrowRight'
+export { BookOpen } from './BookOpen'
 export { CaretLeft } from './CaretLeft'
 export { CaretRight } from './CaretRight'
 export { CircleNotch } from './CircleNotch'

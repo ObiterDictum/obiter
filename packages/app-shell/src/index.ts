@@ -25,6 +25,7 @@ export {
   prefetchDocumentRouteData,
   prefetchHomeData,
   prefetchInviteAcceptData,
+  prefetchPlaybooksData,
   prefetchVerifyData,
   type RouteLocation,
 } from './route-loaders'
