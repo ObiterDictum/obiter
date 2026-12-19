@@ -1,6 +1,7 @@
 # Obiter — Remaining Work & Modularity Handoff
 
 **Last verified `dev` SHAs:**
+
 - `ObiterDictum/obiter` `origin/dev`: `7b7b41f7c26632b17ef290a268dd43f0c5c98329` (through `#667`)
 - `ObiterDictum/backend` `origin/dev`: `a82094476032ab93e86561f2e778996c8a3441d9` (through `#251`, migration `0106`)
 
@@ -11,6 +12,7 @@
 Obiter is a **modular, traceable legal operating system**, not a monolithic chatbot wrapper. Organisations should choose Obiter over Claude/ChatGPT because of **provenance, governance, privacy, and legal workflow integration**.
 
 ### Principles
+
 1. **Everything is modularised:** Organisations install only the modules they need (`matters`, `vault`, `word_addin`, `inbox`, `legislation`, `case_law`, `authority_map`, `verify`, `redact`, `agent`, `playbooks`, `tabular_review`).
 2. **Module-gated, not buried in admin-only Settings:** Organisation-enabled modules (like `playbooks` or `inbox`) must remain accessible to non-admin associates when enabled, while staying hidden from practices that do not use them.
 3. **Optional user tools belong behind off-by-default Settings switches:** Power/workflow add-ons (like Passive Time Trail and Client/Court Export Pack under `Settings → Preferences → Optional matter tools`) should be togglable on/off per user and make zero API calls while disabled.
@@ -25,11 +27,12 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
 6. **Licence hygiene:** Obiter is Elastic-2.0. Never copy code from AGPL-3.0 projects (such as Mike OSS); adopt architectural mechanisms and governance policies only.
 
 ### Repository Ecosystem
-- **`ObiterDictum/obiter`** *(public)* — Customer clients (`apps/web`, `apps/desktop`, `apps/word-addin`), shared app shell (`packages/app-shell`), shared Zod contracts (`packages/contracts`), and docs/specs.
-- **`ObiterDictum/backend`** *(private, includes `obiter/` as a git submodule)* — Hono API (`services/api`), Postgres migrations (`packages/database/migrations`, currently `0001`–`0106`), legal ingestion, search, Verify, agent harness, and `apps/staff-web` (planned for extraction into its own private repo).
-- **`ObiterDictum/ui`** *(public standalone UI design-system repo)* — Shared `@obiter/ui` component library, tokens, and icons. **Important:** Much of the newer Wave 6/7 UI (`playbooks`, `tabular_review`, `matter-chronology`, `highlight-bubble`, `settings-integrations-connections`, embedded Word editor chrome) was built directly in `packages/app-shell` using existing `@obiter/ui` primitives; reusable primitives (floating toolbars, dense legal review grids, governed policy switches, collapsible trace disclosures, citation badges, split inbox panes) still need to be extracted and polished in `ObiterDictum/ui` so all standalone modules and apps share one cohesive component library.
+
+- **`ObiterDictum/obiter`** _(public)_ — Customer clients (`apps/web`, `apps/desktop`, `apps/word-addin`), shared app shell (`packages/app-shell`), shared Zod contracts (`packages/contracts`), and docs/specs.
+- **`ObiterDictum/backend`** _(private, includes `obiter/` as a git submodule)_ — Hono API (`services/api`), Postgres migrations (`packages/database/migrations`, currently `0001`–`0106`), legal ingestion, search, Verify, agent harness, and `apps/staff-web` (planned for extraction into its own private repo).
+- **`ObiterDictum/ui`** _(public standalone UI design-system repo)_ — Shared `@obiter/ui` component library, tokens, and icons. **Important:** Much of the newer Wave 6/7 UI (`playbooks`, `tabular_review`, `matter-chronology`, `highlight-bubble`, `settings-integrations-connections`, embedded Word editor chrome) was built directly in `packages/app-shell` using existing `@obiter/ui` primitives; reusable primitives (floating toolbars, dense legal review grids, governed policy switches, collapsible trace disclosures, citation badges, split inbox panes) still need to be extracted and polished in `ObiterDictum/ui` so all standalone modules and apps share one cohesive component library.
 - **Standalone open-source modules:** `ObiterDictum/redact`, `ObiterDictum/tabula` (and future standalone modules).
-- **Secure Vault (`vault.legal`)** *(owned domain; service to be built)* — Obiter's canonical, 100% secure file store. Every document, email attachment, redacted export, signed PDF, bundle, and media asset enters and lives here first, then is linked (never duplicated) to matters, matter documents, versions, chronology, playbooks, and deliverables by immutable content ID.
+- **Secure Vault (`vault.legal`)** _(owned domain; service to be built)_ — Obiter's canonical, 100% secure file store. Every document, email attachment, redacted export, signed PDF, bundle, and media asset enters and lives here first, then is linked (never duplicated) to matters, matter documents, versions, chronology, playbooks, and deliverables by immutable content ID.
 - **Ops & benchmarks:** `ObiterDictum/obiter-ops` (deployment/sync), `ObiterDictum/bench` (private quality/speed evals).
 
 ---
@@ -55,11 +58,13 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
 ## 3. Remaining Work (Priority Order)
 
 ### A. Wave 7.1 — Unified Legal Inbox (`inbox` module)
+
 - **Migration `0107_legal_inbox.sql`:** `inbox_accounts` (encrypted IMAP/SMTP or OAuth M365/Gmail creds, accepted-sender-domain allowlist, DMARC/SPF/DKIM enforcement), `inbox_threads` (hard separation: `visibility: 'external_email' | 'internal_privileged'`, optional `matter_id`), `inbox_messages` (immutable evidential store with `Message-ID`, `In-Reply-To`, DKIM/SPF/DMARC verdicts, raw RFC-822 SHA-256 in `StorageService`), `inbox_attachments`, `inbox_filings`.
 - **Sync & Send Pipeline:** Postgres-leased `background_jobs` IMAP poller + SMTP/Graph/Gmail sender. Adopt split-send safety: default compose mode is **Internal Privileged Note**; external email requires explicit send confirmation; optional pre-send **Redact** (attachments) and **Verify** (citations) guardrails.
 - **Frontend (`packages/app-shell`):** Module-gated `Inbox` view across Web & Desktop with unmistakable visual distinction between External Email and Internal Privileged Threads, one-click **File to Matter** (immutable `matter_documents` version + audit event), and matter-grounded **Draft with Agent**.
 
 ### B. Wave 7.2 — Bidirectional Slack & Microsoft Teams (`inbox` + `agent`)
+
 - **Generalised channel bridge (`services/api/src/routes/channel-turn.ts`):** Generalise `discord-turn.ts` to `POST /api/internal/channels/:platform/turn` (`slack | teams | discord`):
   1. Verify Slack `X-Slack-Signature` (HMAC-SHA256) / Teams Bot Framework JWT.
   2. Ignore foreign Slack Connect / external tenant users fail-closed.
@@ -69,6 +74,7 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
 - **Frontend:** Self-serve Slack & Teams setup flows in `Settings → Integrations`.
 
 ### C. Wave 7.3 — High-Value UK Legal Integrations (Ranked by ROI)
+
 1. **Microsoft 365 (Outlook Mail/Calendar + SharePoint/OneDrive):** Single Entra ID OAuth app; feeds `inbox` via Graph delta/push sync and imports/exports SharePoint `.docx` files as immutable Obiter versions.
 2. **Google Workspace (Gmail + Google Calendar + Drive):** Same OAuth + read-default/approve-writes connector model.
 3. **UK Practice Management (Clio & LEAP):** Matter/client sync + one-click export of **Passive Time Trail** billable narratives into Clio/LEAP time entries.
@@ -77,12 +83,14 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
 6. **Governed MCP Connectors UI & OAuth DCR:** Wire `Settings → Integrations → Custom MCP` to `/api/agent/mcp-grants` (`backend#250`) with per-tool read/write toggles and OAuth Dynamic Client Registration.
 
 ### D. Frontend UI Wiring for Wave 6.5 Power-User & Wave 6.6 Follow-ups
+
 - **3-Scope Agent Memory UI:** Settings / Agent sidebar panel wired to `/api/agent/memory` (`personal` / `team` / `org`).
 - **MCP Egress Grants UI:** Org-admin management wired to `/api/agent/mcp-grants`.
 - **Sandboxed `run_script` Agent Tool Registration:** Register `runSandboxedScript` (`agent-run-script.ts`) as a first-class harness tool descriptor for multi-document scans.
 - **Wave 6.6 polish:** Host-scheduled between-turn async compaction on `context.fastRoute`, unified `cachedTokens` / cache-hit-ratio observability in `model_call_traces` & `ModelTraceInspector`, and parameterised cloud BYOK regions/API versions.
 
 ### E. `ObiterDictum/ui` Design-System Extraction & Component Parity
+
 - Audit components added across Waves 6–7 in `packages/app-shell` and promote reusable primitives into `ObiterDictum/ui` (`@obiter/ui`):
   - Dense legal review grid / sticky-column matrix table (`tabular_review`, `playbooks`, `chronology`)
   - Floating selection action toolbar (`HighlightBubble`)
@@ -91,11 +99,13 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
   - Source citation pills & expandable excerpt quotes
   - Split External-vs-Internal inbox thread chrome (for Wave 7.1)
 
-### F. Wave 5.1 — Paid Billing (Autumn on UK Stripe Rails) *(Deferred until paid rollout)*
+### F. Wave 5.1 — Paid Billing (Autumn on UK Stripe Rails) _(Deferred until paid rollout)_
+
 - Connect Autumn products/seats/metered usage, reconcile webhooks idempotently into `organisation_modules`, add row-locked seat enforcement (`409 seat_limit_reached`), wire `org_monthly_cap`, and build `Settings → Plan & Billing`.
 - Extract `apps/staff-web` out of `backend` into its own private repository; add automated 30-day legal-licence renewal reminders.
 
 ### G. Wave 1.3 / 1.4 — Pre-Deploy Production Hardening
+
 - Populate `OBITER_REDACTION_RENDERER_TOKEN` and `OBITER_FEEDBACK_TO` in Kamal/production secrets; decide Turnstile widget vs. closed staff-invite onboarding.
 - Complete infra-level airgapped agent worker + TLS-terminating egress edge before multi-tenant external tester launch.
 - Update `docs/architecture.html` with migrations `0105` and `0106` (via `python3 scripts/architecture-diagrams.py --apply`).
@@ -127,4 +137,3 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
    - **Content-addressed immutable blobs:** Each file stored once by SHA-256 (dedup + tamper evidence), with immutable versions, an append-only `audit_events` ledger, WORM/legal-hold retention, and irreversible crypto-shredding on erasure or matter close (destroying the DEK, not just rows).
    - **Governance & safety:** Every Vault access enforces tenant isolation, **Ethical Walls**, module entitlements, and RBAC; on-ingest **malware/AV scan**, file-type validation, optional auto-**Redact** (Safe Egress), and DLP checks before a file can be linked to a matter. Full per-access audit trail (who viewed/downloaded/linked/shared) feeds Ed25519 manifests and the 30-day archive/break-glass workflow.
    - **Matter linking & lifecycle:** One-click **Save to Vault** / **File to Matter** and drag-drop ingestion; Vault IDs are the canonical `storage_key` referenced by `StorageService`; connectors (Wave 7.3 Microsoft 365/Google Drive, DocuSign, Inbox) push source files into the Vault and reference them by Vault ID. UK/EU data residency (UK-hosted buckets, no third-country replication by default), signed access URLs for Client Portal share links, and an optional standalone `ObiterDictum/vault` repo + `@obiter/vault-client` SDK so external apps can integrate against `vault.legal`.
-
