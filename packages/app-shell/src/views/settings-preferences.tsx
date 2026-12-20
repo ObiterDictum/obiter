@@ -44,6 +44,7 @@ const LAYOUT_OPTIONS = [
 const EDITOR_OPTIONS = [
   { value: 'obiter' as const, label: 'Obiter Editor' },
   { value: 'word' as const, label: 'Microsoft Word' },
+  { value: 'scribo' as const, label: 'Scribo (preview)' },
 ]
 
 const TOGGLE_OPTIONS = [
@@ -108,10 +109,10 @@ export function PreferencesSection({ active }: { active: boolean }) {
         <div className="min-w-0 max-w-[21rem]">
           <p className="text-meta text-ink">Preferred editor</p>
           <p className="mt-1 text-caption text-subtle">
-            Choose whether Word documents open in Obiter’s built-in editor or
-            the embedded Word editor (with Desktop “Open in Word” round-trip
-            available when Microsoft Word is installed). Saves are ingested as
-            new immutable document versions.
+            Choose whether Word documents open in Obiter’s built-in editor, the
+            embedded Word editor (with Desktop “Open in Word” round-trip
+            available when Microsoft Word is installed) or the Scribo editor
+            preview. Saves are ingested as new immutable document versions.
           </p>
         </div>
         <SegmentedControl<PreferredEditor>
