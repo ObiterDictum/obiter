@@ -51,6 +51,7 @@ export default defineConfig({
     '.roo/**',
     '.windsurf/**',
     'tools/oxlint/anti-slop/**',
+    'vendor/scribo/**',
   ],
   jsPlugins: [
     { name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' },
@@ -85,7 +86,6 @@ export default defineConfig({
     },
     {
       files: [
-        'packages/ooxml/src/**',
         'packages/app-shell/src/components/verification/verification-context.tsx',
         'packages/app-shell/src/components/verification/verification-evidence-panel.tsx',
         'packages/app-shell/src/document-format-edits.ts',

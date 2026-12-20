@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { TableStructureOperation } from '@obiter/ooxml'
+import type { TableStructureOperation } from '@scribo/ooxml'
 
 const commands = [
   ['Insert row above', 'insert_table_row', 'before'],

@@ -95,7 +95,7 @@ export type DocumentStructureToolbar = {
   tableStructureUnavailable?: string
   caretInTable?: boolean
   onTableStructure?: (
-    operation: import('@obiter/ooxml').TableStructureOperation,
+    operation: import('@scribo/ooxml').TableStructureOperation,
   ) => void
   tableUnavailable?: string
   pictureUnavailable?: string

@@ -4,8 +4,8 @@ import {
   definedTermBookmarkName,
   definedTermFromBookmarkName,
   definedTermWords,
-} from './defined-terms'
-import { documentEditOperationSchema } from './document-edit'
+  documentEditOperationSchema,
+} from '@scribo/contracts'
 
 describe('definedTermWords', () => {
   it('normalises the marked text to lowercase word characters', () => {

@@ -4,7 +4,7 @@ import {
   parseDocx,
   serialiseDocx,
   applyDocumentEdits,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { inlineChanges } from './document-inline-changes'
 import { projectRangeEmphasis } from './document-format-paint'
 import { effectiveParagraph } from './document-model-text'

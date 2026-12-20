@@ -17,7 +17,7 @@ import {
   parseDocx,
   applyDocumentEdits,
   serialiseDocx,
-} from '../../../packages/ooxml/src/index'
+} from '../../../vendor/scribo/packages/ooxml/src/index'
 
 const commands = [
   ['Insert row above', 3, 2],

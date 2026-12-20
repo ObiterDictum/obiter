@@ -9,7 +9,7 @@ import {
   parseDocx,
   applyDocumentEdits,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { useInsertRibbon } from './components/document-workspace/use-insert-ribbon'
 import { useWorkspaceDraftHistory } from './document-editor-history'
 import {

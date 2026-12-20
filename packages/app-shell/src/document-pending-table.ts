@@ -1,5 +1,5 @@
 import type { DocumentModelWire } from '@obiter/contracts'
-import type { TableStructureOperation } from '@obiter/ooxml'
+import type { TableStructureOperation } from '@scribo/ooxml'
 import { storyTables } from './document-page-tables'
 import { withStructuralDrafts } from './document-structure-fold'
 import {

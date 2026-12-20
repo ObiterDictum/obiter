@@ -15,7 +15,7 @@
   "dependencies": {
     "@obiter/app-shell": "workspace:*",
     "@obiter/contracts": "workspace:*",
-    "@obiter/ooxml": "workspace:*",
+    "@scribo/ooxml": "workspace:*",
     "playwright": "^1.62.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

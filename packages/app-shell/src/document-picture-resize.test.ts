@@ -5,7 +5,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import { emptyDraftState, planDocumentSave } from './document-save-plan'
 import type { DocumentModelWire } from '@obiter/contracts'

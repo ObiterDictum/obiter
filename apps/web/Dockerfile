@@ -12,6 +12,8 @@ ARG OBITER_BUILD_DIRTY=""
 WORKDIR /repo
 
 COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
+COPY vendor/scribo/tsconfig.base.json ./vendor/scribo/tsconfig.base.json
+COPY vendor/scribo/packages/ ./vendor/scribo/packages/
 COPY packages/ ./packages/
 COPY apps/web/package.json ./apps/web/package.json
 
@@ -29,6 +31,8 @@ ENV CI=1
 WORKDIR /repo
 
 COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
+COPY vendor/scribo/tsconfig.base.json ./vendor/scribo/tsconfig.base.json
+COPY vendor/scribo/packages/ ./vendor/scribo/packages/
 COPY packages/ ./packages/
 COPY apps/web/package.json ./apps/web/package.json
 

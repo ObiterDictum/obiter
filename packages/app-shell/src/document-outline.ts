@@ -1,5 +1,5 @@
 import type { DocumentModelWire } from '@obiter/contracts'
-import { paragraphOutlineLevel } from '@obiter/ooxml'
+import { paragraphOutlineLevel } from '@scribo/ooxml'
 
 import {
   documentStory,

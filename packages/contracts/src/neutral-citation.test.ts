@@ -3,7 +3,7 @@ import {
   classifyNeutralCitationCandidate,
   neutralCitationPatternSource,
   parseNeutralCitationCandidate,
-} from './neutral-citation'
+} from '@scribo/contracts'
 
 describe('parseNeutralCitationCandidate', () => {
   it.each([

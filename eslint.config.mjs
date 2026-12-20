@@ -59,6 +59,7 @@ export default [
       '**/.output/**',
       '**/routeTree.gen.ts',
       'packages/litura-inference/**',
+      'vendor/scribo/**',
     ],
   },
   {

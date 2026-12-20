@@ -9,7 +9,7 @@ import {
   createBlankDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { runPropertiesFromFragments } from './document-edits'
 import { translateSnapshot } from './document-history-baseline'
 import { documentStory } from './document-model-text'

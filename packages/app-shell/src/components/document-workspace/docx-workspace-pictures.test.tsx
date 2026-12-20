@@ -16,7 +16,7 @@ import {
   parseDocx,
   serialiseDocx,
   writeTrackRevisions,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { ApiError } from '../../api'
 import {
   command,

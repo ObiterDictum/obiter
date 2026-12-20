@@ -4,7 +4,7 @@ import {
   insertPropertyChild,
   patchSectionPropertiesXml,
   stripPropertyChild,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { documentSectionXml } from './document-page-layout'
 import { xmlNumber, xmlTagAttrs } from './document-page-units'
 import type { BreakDraft } from './document-edits'

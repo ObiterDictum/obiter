@@ -11,7 +11,7 @@ import {
   toaEntryParagraphWire,
   toaHeadingParagraphWire,
   type ToaEntry,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import { spliceRunAtOffset } from './document-footnote-fold'
 import { documentStory } from './document-model-text'

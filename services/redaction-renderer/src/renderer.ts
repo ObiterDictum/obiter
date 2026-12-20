@@ -7,7 +7,7 @@ import {
   parseDocx,
   readPackageImageParts,
   serialiseModelJson,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import type { RedactionRendererErrorCode } from './contract'
 import type { DocumentRenderResult } from './browser-entry'
 import { RENDERER_LIMITS, type RendererLimits } from './limits'

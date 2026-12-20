@@ -1,6 +1,6 @@
 import '@obiter/test-dom'
 import { describe, expect, it } from 'bun:test'
-import { parseDocx } from '@obiter/ooxml'
+import { parseDocx } from '@scribo/ooxml'
 import {
   emptyFormatDrafts,
   formatControlState,

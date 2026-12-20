@@ -4,7 +4,7 @@ import {
   createBlankDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { collectEditOperations } from './document-edits'
 import { documentStory } from './document-model-text'
 import { emptyFormatDrafts } from './document-format-edits'

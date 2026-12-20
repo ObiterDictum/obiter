@@ -6,7 +6,7 @@ import {
   applyDocumentEdits,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { emptyDraftState, planDocumentSave } from './document-save-plan'
 import { effectiveParagraph } from './document-model-text'
 import { inlineChanges, inlineSlice } from './document-inline-changes'

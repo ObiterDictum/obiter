@@ -8,7 +8,7 @@ import {
   hasPureStartOverride,
   patchParagraphFormatXml,
   patchRunEmphasisXml,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { xmlAttr, xmlTagAttrs } from './document-page-units'
 import { paintSectionFragments } from './document-section-format'
 import type {

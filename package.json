@@ -40,6 +40,10 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "services/*"
+    "services/*",
+    "vendor/scribo/packages/contracts",
+    "vendor/scribo/packages/ooxml",
+    "vendor/scribo/packages/core",
+    "vendor/scribo/packages/react"
   ]
 }

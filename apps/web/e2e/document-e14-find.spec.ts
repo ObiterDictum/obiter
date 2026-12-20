@@ -98,7 +98,7 @@ function buildUnicodeFixture() {
        zip.file('word/document.xml', ${JSON.stringify(UNICODE_DOCUMENT_XML)})
        await Bun.write('${UNICODE_FIXTURE}', await zip.generateAsync({ type: 'uint8array' }))`,
     ],
-    { cwd: `${REPO_ROOT}/packages/ooxml`, stdio: 'pipe' },
+    { cwd: `${REPO_ROOT}/vendor/scribo/packages/ooxml`, stdio: 'pipe' },
   )
 }
 

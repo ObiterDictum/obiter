@@ -16,7 +16,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { loadRendererAssets } from './assets'
 import type { RedactionRendererErrorCode } from './contract'
 import { RENDERER_LIMITS } from './limits'

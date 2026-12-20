@@ -2,9 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import {
   documentCommentReplySchema,
   documentCommentSchema,
-} from './document-comments'
+  personAttributionSchema,
+} from '@scribo/contracts'
 import { matterShareListResponseSchema } from './index'
-import { personAttributionSchema } from './person'
 import { verificationFindingDismissalSchema } from './verification'
 
 const alex = { id: 'usr_1', name: 'Alex Morgan' }

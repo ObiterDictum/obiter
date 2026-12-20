@@ -46,9 +46,9 @@ function buildFixture() {
     'bun',
     [
       '-e',
-      `const { buildOoxmlFixture } = await import('${REPO_ROOT}/packages/ooxml/fixtures/builder.ts'); const { default: JSZip } = await import('jszip'); const bytes = await buildOoxmlFixture('full-fidelity-with-w14-ids'); await Bun.write('${FIXTURE_PATH}', bytes); const zip = await JSZip.loadAsync(bytes); const xml = await zip.file('word/document.xml').async('string'); zip.file('word/document.xml', xml.replace('${MIXED_ANCHOR}', '${MIXED_MARKUP}' + '${MIXED_ANCHOR}')); await Bun.write('${MIXED_PATH}', await zip.generateAsync({ type: 'uint8array' }))`,
+      `const { buildOoxmlFixture } = await import('${REPO_ROOT}/vendor/scribo/packages/ooxml/fixtures/builder.ts'); const { default: JSZip } = await import('jszip'); const bytes = await buildOoxmlFixture('full-fidelity-with-w14-ids'); await Bun.write('${FIXTURE_PATH}', bytes); const zip = await JSZip.loadAsync(bytes); const xml = await zip.file('word/document.xml').async('string'); zip.file('word/document.xml', xml.replace('${MIXED_ANCHOR}', '${MIXED_MARKUP}' + '${MIXED_ANCHOR}')); await Bun.write('${MIXED_PATH}', await zip.generateAsync({ type: 'uint8array' }))`,
     ],
-    { cwd: `${REPO_ROOT}/packages/ooxml`, stdio: 'pipe' },
+    { cwd: `${REPO_ROOT}/vendor/scribo/packages/ooxml`, stdio: 'pipe' },
   )
 }
 
@@ -527,7 +527,7 @@ test('saved tracked text stays visible inline after reload and ordinary typing e
       '-e',
       `const { default: JSZip } = await import('jszip'); const zip = await JSZip.loadAsync(await Bun.file('${FIXTURE_PATH}').arrayBuffer()); const xml = await zip.file('word/document.xml').async('string'); zip.file('word/document.xml', xml.replace('<w:t>Alice Example overview</w:t></w:r>', '<w:t>Alice Example overview</w:t></w:r><w:r><w:t xml:space="preserve"> adjacent</w:t></w:r>')); await Bun.write('${INLINE_PATH}', await zip.generateAsync({ type: 'uint8array' }));`,
     ],
-    { cwd: `${REPO_ROOT}/packages/ooxml`, stdio: 'pipe' },
+    { cwd: `${REPO_ROOT}/vendor/scribo/packages/ooxml`, stdio: 'pipe' },
   )
   await openFixtureDocument(
     page,

@@ -6,7 +6,7 @@ import {
 import { pendingTableChange } from '../../document-pending-table'
 import { storyTables } from '../../document-page-tables'
 import { foldTableStructure } from '../../document-table-structure-fold'
-import { OoxmlError } from '@obiter/ooxml'
+import { OoxmlError } from '@scribo/ooxml'
 import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DocumentModelWire, DocumentTextRunWire } from '@obiter/contracts'

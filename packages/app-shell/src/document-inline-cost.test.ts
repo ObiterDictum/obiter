@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { createBlankDocx, parseDocx } from '@obiter/ooxml'
+import { createBlankDocx, parseDocx } from '@scribo/ooxml'
 import type { DocumentChangeWire } from '@obiter/contracts'
 import { layoutDocument } from './document-page-engine'
 

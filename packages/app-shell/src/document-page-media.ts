@@ -5,7 +5,7 @@ import type {
   DocumentStoryWire,
   DocumentTextRunWire,
 } from '@obiter/contracts'
-import { resolveRelationshipTarget } from '@obiter/ooxml'
+import { resolveRelationshipTarget } from '@scribo/ooxml'
 import { emuToPx, xmlDigitAttr } from './document-page-units'
 
 const IMAGE_MARK =

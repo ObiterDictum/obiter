@@ -1,5 +1,5 @@
 import type { DocumentModelWire, DocumentStoryWire } from '@obiter/contracts'
-import { activeSectionXml, resolveRelationshipTarget } from '@obiter/ooxml'
+import { activeSectionXml, resolveRelationshipTarget } from '@scribo/ooxml'
 import {
   A4_HEIGHT_PX,
   A4_WIDTH_PX,

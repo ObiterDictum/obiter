@@ -13,7 +13,7 @@ import {
   tableOfAuthoritiesCitations,
   type AuthorityOccurrence,
   type TableOfAuthoritiesEntry,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import type { BreakDraft } from './document-draft-state'
 import type {

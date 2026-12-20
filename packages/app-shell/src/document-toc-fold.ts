@@ -9,7 +9,7 @@ import {
   FALLBACK_TAB_POSITION_TWIPS,
   paragraphOutlineLevel,
   type TocEntry,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import type { StructuralDraft } from './document-structural-drafts'
 

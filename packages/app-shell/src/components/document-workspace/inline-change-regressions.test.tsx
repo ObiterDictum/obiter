@@ -6,7 +6,7 @@ import type {
   DocumentModelWire,
   DocumentParagraphWire,
 } from '@obiter/contracts'
-import { createBlankDocx, parseDocx } from '@obiter/ooxml'
+import { createBlankDocx, parseDocx } from '@scribo/ooxml'
 import {
   collectEditOperations,
   replacedEmptyParagraphIds,

@@ -1,0 +1,3 @@
+[submodule "vendor/scribo"]
+	path = vendor/scribo
+	url = https://github.com/ObiterDictum/scribo.git

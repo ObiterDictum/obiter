@@ -25,7 +25,7 @@ function buildFixture() {
     'bun',
     [
       '-e',
-      `const { buildOoxmlFixture } = await import('${REPO_ROOT}/packages/ooxml/fixtures/builder.ts'); const bytes = await buildOoxmlFixture('full-fidelity-with-w14-ids'); await Bun.write('${FIXTURE_PATH}', bytes)`,
+      `const { buildOoxmlFixture } = await import('${REPO_ROOT}/vendor/scribo/packages/ooxml/fixtures/builder.ts'); const bytes = await buildOoxmlFixture('full-fidelity-with-w14-ids'); await Bun.write('${FIXTURE_PATH}', bytes)`,
     ],
     { cwd: REPO_ROOT, stdio: 'pipe' },
   )

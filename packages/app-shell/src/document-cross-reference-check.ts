@@ -3,7 +3,7 @@ import type {
   DocumentParagraphWire,
   DocumentTextRunWire,
 } from '@obiter/contracts'
-import { decodeXmlReferences } from '@obiter/ooxml'
+import { decodeXmlReferences } from '@scribo/ooxml'
 
 import type { LegalCheckFinding } from './document-legal-checks'
 import { effectiveParagraph, paragraphPlainText } from './document-model-text'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { planTextRevision } from './text-revision-plan'
+import { planTextRevision } from '@scribo/contracts'
 
 describe('planTextRevision', () => {
   it('expands a word-level edit to whole words and keeps the shared edges equal', () => {

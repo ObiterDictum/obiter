@@ -4,7 +4,7 @@ import {
   type DocumentParagraphWire,
   type DocumentStyleWire,
 } from '@obiter/contracts'
-import { paragraphOutlineLevel } from '@obiter/ooxml'
+import { paragraphOutlineLevel } from '@scribo/ooxml'
 
 export function wireHasTrackedChanges(
   paragraph: DocumentParagraphWire,

@@ -1,5 +1,5 @@
 import type { DocumentModelWire } from '@obiter/contracts'
-import { drawingSizeSupport, setDrawingExtent } from '@obiter/ooxml'
+import { drawingSizeSupport, setDrawingExtent } from '@scribo/ooxml'
 
 import { drawingBoxSize } from './document-page-media'
 import type { StructuralDraft } from './document-structural-drafts'

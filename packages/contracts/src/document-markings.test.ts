@@ -5,7 +5,7 @@ import {
   documentMarkingsRequestSchema,
   documentMarkingsStateSchema,
   documentMarkingsWireSchema,
-} from './document-markings'
+} from '@scribo/contracts'
 
 describe('document markings contract', () => {
   it('keeps a stored document kind this deployment does not list', () => {

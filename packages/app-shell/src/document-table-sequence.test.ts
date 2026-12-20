@@ -13,7 +13,7 @@ import {
   parseDocx,
   serialiseDocx,
   type TableStructureOperation,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { useWorkspaceDraftHistory } from './document-editor-history'
 import { emptyDraftState, type DraftState } from './document-save-plan'
 import { withStructuralDrafts } from './document-structure-fold'

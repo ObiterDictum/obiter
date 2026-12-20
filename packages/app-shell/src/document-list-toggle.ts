@@ -3,7 +3,7 @@ import type {
   DocumentNumberingWire,
   DocumentParagraphWire,
 } from '@obiter/contracts'
-import { hasPureStartOverride, levelStartOverride } from '@obiter/ooxml'
+import { hasPureStartOverride, levelStartOverride } from '@scribo/ooxml'
 import type { FormatDrafts } from './document-format-edits'
 import { paragraphNumPr } from './document-page-lists'
 
