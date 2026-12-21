@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 
 import type { DocumentVersionRecord } from '../../documents'
+import { setPreferredEditor } from '../../preferred-editor'
 
 const workspaceApi = vi.hoisted(() => ({
   fetchDocumentDownload: vi.fn(),
@@ -48,6 +49,21 @@ mock.module('./docx-workspace', () =>
     { ...docxWorkspaceModuleKeys },
     (() => ({
       DocxWorkspace: () => <div>Word workspace</div>,
+    }))(),
+  ),
+)
+
+const scriboWorkspaceModuleKeys = Object.fromEntries(
+  Object.keys(await import('./scribo-docx-workspace')).map((key) => [
+    key,
+    undefined,
+  ]),
+)
+mock.module('./scribo-docx-workspace', () =>
+  Object.assign(
+    { ...scriboWorkspaceModuleKeys },
+    (() => ({
+      ScriboDocxWorkspace: () => <div>Scribo workspace</div>,
     }))(),
   ),
 )
@@ -144,6 +160,8 @@ afterEach(() => {
 })
 
 beforeEach(() => {
+  window.localStorage.clear()
+  setPreferredEditor('obiter')
   verification.useDocument.mockReturnValue({
     isPending: false,
     isError: false,
@@ -175,6 +193,14 @@ describe('DocumentWorkspace', () => {
       <DocumentWorkspace documentId="doc_1" version={version()} />,
     )
     expect(screen.getByText('Word workspace')).toBeTruthy()
+  })
+
+  it('opens the Scribo workspace for a ready docx version when chosen', async () => {
+    setPreferredEditor('scribo')
+    renderWorkspace(
+      <DocumentWorkspace documentId="doc_1" version={version()} />,
+    )
+    expect(await screen.findByText('Scribo workspace')).toBeTruthy()
   })
 
   it('opens the PDF layout view for a ready pdf version', () => {
