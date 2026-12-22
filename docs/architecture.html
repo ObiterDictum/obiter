@@ -1064,8 +1064,8 @@
                 >
                 <a
                   class="node"
-                  href="https://github.com/ObiterDictum/obiter/tree/dev/packages/rampart-inference"
-                  ><b>@obiter/rampart-inference</b
+                  href="https://github.com/ObiterDictum/obiter/tree/dev/packages/litura-inference"
+                  ><b>@obiter/litura-inference</b
                   ><span>Vendored ONNX NER</span></a
                 >
                 <a
@@ -1153,8 +1153,8 @@
                   ><span>TNA · transactional licence held</span></span
                 >
                 <span class="node"
-                  ><b>qarlus/rampart</b
-                  ><span>Pinned model · CC BY 4.0</span></span
+                  ><b>Obiter/litura-17m, 32m</b
+                  ><span>Pinned Litura v3 models</span></span
                 >
                 <span class="node"
                   ><b>Resend</b><span>Transactional email</span></span
@@ -1782,14 +1782,14 @@
                   <rect
                     x="728"
                     y="226"
-                    width="173.2"
+                    width="167.2"
                     height="30"
                     rx="2"
                     fill="var(--raised)"
                     stroke="var(--warning)"
                   />
-                  <text x="814.6" y="244.5" text-anchor="middle" class="n">
-                    @obiter/rampart-inference
+                  <text x="811.6" y="244.5" text-anchor="middle" class="n">
+                    @obiter/litura-inference
                   </text>
                 </g>
                 <g>
@@ -2005,7 +2005,7 @@
                   marker-end="url(#ah-t-build-time-dependency-graph)"
                 />
                 <path
-                  d="M464.25,67 Q699.425,146.5 814.6,226"
+                  d="M464.25,67 Q697.925,146.5 811.6,226"
                   fill="none"
                   stroke="var(--line-strong)"
                   stroke-width="1"
@@ -2070,7 +2070,7 @@
                 <tr>
                   <td class="id">@obiter/api</td>
                   <td class="id">
-                    contracts · legal-schema · ooxml · rampart-inference ·
+                    contracts · legal-schema · ooxml · litura-inference ·
                     redaction-policy · search-client
                   </td>
                   <td>
@@ -2111,7 +2111,7 @@
                   <td>meilisearch</td>
                 </tr>
                 <tr>
-                  <td class="id">@obiter/rampart-inference</td>
+                  <td class="id">@obiter/litura-inference</td>
                   <td class="id">none</td>
                   <td>@huggingface/transformers</td>
                 </tr>
@@ -2702,9 +2702,7 @@
                   applyPseudonymised · createTokenMap
                 </dd>
                 <dt>Files</dt>
-                <dd>
-                  merge · supplement · rampart-map · chunk · apply · types
-                </dd>
+                <dd>merge · supplement · litura-map · chunk · apply · types</dd>
               </dl>
             </article>
 
@@ -2712,8 +2710,8 @@
               <header>
                 <h4>
                   <a
-                    href="https://github.com/ObiterDictum/obiter/tree/dev/packages/rampart-inference/src"
-                    >@obiter/rampart-inference</a
+                    href="https://github.com/ObiterDictum/obiter/tree/dev/packages/litura-inference/src"
+                    >@obiter/litura-inference</a
                   >
                 </h4>
                 <span class="pill warn">Vendored</span>
@@ -2721,20 +2719,17 @@
               <p>
                 ONNX token classification for personal data. Vendored from
                 <code>@nationaldesignstudio/rampart</code> under CC BY 4.0 and
-                kept byte-faithful except one recorded P0.31 patch to
-                <code>detectNer</code> (see the package README), so it is
-                excluded from Prettier and lint.
+                changed only as the package README records, so it is excluded
+                from Prettier and lint.
               </p>
               <dl class="kv">
                 <dt>Exports</dt>
                 <dd>
-                  detectNer · detectHeuristics · applyPolicy · RAMPART_MODEL_ID
-                  · RAMPART_MODEL_REVISION
+                  detectNer · detectHeuristics · loadNerClassifier ·
+                  MODEL_LABELS · REDACTION_MODELS
                 </dd>
                 <dt>Model</dt>
-                <dd>qarlus/rampart, pinned mirror</dd>
-                <dt>Note</dt>
-                <dd>classifier.ts is 831 lines, over the 500 ceiling</dd>
+                <dd>Litura v3, 17M default and 32M, pinned revisions</dd>
               </dl>
             </article>
 
@@ -7645,10 +7640,6 @@
                   (941)
                 </li>
                 <li>
-                  <code>packages/rampart-inference/src/ner/classifier.ts</code>
-                  (621)
-                </li>
-                <li>
                   <code>apps/desktop/src/renderer/src/router.tsx</code> (553)
                 </li>
                 <li>
@@ -7848,20 +7839,21 @@
                     keep a redact-required contributor. Exact duplicates are
                     still dropped. Recorded with the upstream tarball and
                     re-vendor instructions in
-                    <code>packages/rampart-inference/README.md</code>.
+                    <code>packages/litura-inference/README.md</code>.
                   </td>
                   <td class="id">architecture.md</td>
                 </tr>
                 <tr>
                   <td>
-                    Dates without a date-of-birth cue are not detected (archived
-                    F20)
+                    Dates without a date-of-birth cue are listed, not redacted
+                    (archived F20)
                   </td>
                   <td>
-                    The UK supplement matches a date only after a short-window
-                    cue. Ungated dates would fire on hearings, citations, and
-                    page references. <code>qarlus/rampart</code> at
-                    <code>c3221c5</code> emits no DATE or DOB group.
+                    The UK supplement marks a date for redaction only after a
+                    short-window cue. Litura v3 also labels dates of birth,
+                    which are redacted, and other private dates, which are
+                    listed with a keep suggestion because hearing and limitation
+                    dates usually matter to the reader.
                   </td>
                   <td class="id">architecture.md</td>
                 </tr>

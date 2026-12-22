@@ -5,7 +5,8 @@ import {
   type RedactionModelId,
   resolveOnDeviceNerConfig,
 } from '../models'
-import { finishNerWindow, prepareForNer } from './bio-decoder'
+import { assertModelLabels, finishNerWindow, prepareForNer } from './bio-decoder'
+import { byteOffsets } from './byte-offsets'
 import {
   createDirectBatchClassifier,
   type DirectTokenClassificationPipeline,
@@ -80,18 +81,24 @@ export async function loadNerClassifier(
   if (!isDirectTokenClassificationPipeline(classifier)) {
     throw new Error('Token-classification pipeline is not callable')
   }
-  const adapter: TokenClassifier = (text, opts) => classifier(text, opts)
-  const directBatch = createDirectBatchClassifier(classifier)
-  adapter.classifyBatch = directBatch
-    ? (texts) => directBatch(texts)
-    : (texts, opts) => classifier(texts, opts)
+  assertModelLabels(classifier.model?.config?.id2label)
+  const classifyBatch = createDirectBatchClassifier(classifier)
+  const adapter: TokenClassifier = async (text) => {
+    const [entities] = await classifyBatch([text])
+    if (entities === undefined) {
+      throw new Error('The redaction model returned no result.')
+    }
+    return entities
+  }
+  adapter.classifyBatch = classifyBatch
   const tokenizer = classifier.tokenizer
   if (tokenizer?.encode) {
     adapter.countTokens = (text) =>
       tokenizer.encode!(text, { add_special_tokens: false }).length
   }
   if (tokenizer?.tokenize) {
-    adapter.tokenize = (text) => tokenizer.tokenize!(text)
+    adapter.tokenOffsets = (text) =>
+      byteOffsets(text, tokenizer.tokenize!(text))
   }
   return adapter
 }
@@ -144,8 +151,11 @@ export async function detectNer(
         const window = batch[i]
         const slice = rawSlices[i]
         const inferText = inferTexts[i]
-        const entities = batchEntities[i] ?? []
+        const entities = batchEntities[i]
         if (!window || slice === undefined || inferText === undefined) continue
+        if (entities === undefined) {
+          throw new Error('The redaction model skipped part of the text.')
+        }
         const windowSpans = finishNerWindow(
           slice,
           inferText,

@@ -1097,6 +1097,9 @@ as recorded; a targeted re-reconcile of those runs is a tracked follow-up.
 
 ### Rampart DATE/DOB labels are aspirational (2 September 2026)
 
+Superseded by "Litura v3 labels are mapped explicitly" (23 December 2026): v3
+emits date labels, and `GROUP_TO_LABEL` no longer exists.
+
 Context: a finalized redaction disclosed `12 March 1979` after a date-of-birth
 cue. `GROUP_TO_LABEL` in `packages/rampart-inference/src/ner/classifier.ts`
 drops unknown groups, and it has no DATE or DOB entry.
@@ -1114,6 +1117,34 @@ a cue precedes the date; do not add an ungated date pattern (hearings,
 citations, and page references). `mergeSpans` does not pass
 `isDateOfBirth`, so the supplement span must already carry suggestion
 `redact`.
+
+### Litura v3 labels are mapped explicitly (23 December 2026)
+
+Context: Litura v3 replaces the earlier 17 labels with 30. The decoder used to
+drop a label it did not know, so moving to v3 without a new map would have lost
+most detections, names included, without an error.
+
+Decision: `packages/redaction-policy/src/litura-map.ts` maps every v3 label to
+an existing span category, so stored runs, contracts and the review screen do
+not change shape. A model with an unmapped label fails to load, and the run is
+marked as limited detection like any other model failure.
+
+Judgement calls:
+
+- Titles (`Mr`, `Dr`) and post-nominals (`KC`) are listed as person names with a
+  keep suggestion. The model sometimes gives those labels to a real name, so
+  only a recognised title or post-nominal is kept; anything else is redacted.
+- Organisations carry a redact suggestion. A span that is only the name of a
+  court or tribunal is listed with a keep suggestion.
+- Dates of birth carry a redact suggestion and other dates a keep suggestion. A
+  date label on a bare run of digits is treated as an account number.
+- Case, client and service references carry a keep suggestion.
+- Usernames map to account number and device identifiers to IP address, the
+  closest existing categories.
+
+Labelled NHS, CHI, UTR and passport numbers are also matched by the UK
+supplement, because the model sometimes reads them as references, which would
+suggest keeping them.
 
 ### Document edit operations: range addressing on set_run_emphasis (3 September 2026)
 

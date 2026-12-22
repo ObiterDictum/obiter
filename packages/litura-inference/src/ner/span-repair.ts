@@ -1,8 +1,7 @@
-import type { PiiLabel, Span } from '../types'
+import type { Span } from '../types'
 
 export const EXTEND_SCORE = 0.15
 const CONNECTOR_RE = /^[ \t'\u2019.-]*$/
-const PERSON_LABELS: ReadonlySet<PiiLabel> = new Set(['GIVEN_NAME', 'SURNAME'])
 const LEFT_PARTICLE_RE =
   /(?<![\p{L}\p{M}\u2019'])([\p{Lu}][\p{L}\p{M}\u2019']{0,3})([ \t'\u2019.-]{1,3})$/u
 const RIGHT_PARTICLE_RE =
@@ -124,7 +123,7 @@ function rescueCapitalizedParticles(
   all: readonly Span[] = [],
   selfIndex = -1,
 ): Span {
-  if (!PERSON_LABELS.has(span.label)) return span
+  if (span.label !== 'PERSON') return span
 
   let leftBound = 0
   let rightBound = raw.length
@@ -151,7 +150,6 @@ function rescueCapitalizedParticles(
 
   const right = RIGHT_PARTICLE_RE.exec(raw.slice(end, Math.min(raw.length, end + 24)))
   if (
-    span.label === 'SURNAME' &&
     right !== null &&
     !right[1].includes('.') &&
     !NON_NAME_PARTICLES.has(right[2].toLowerCase()) &&
@@ -166,14 +164,19 @@ function rescueCapitalizedParticles(
 }
 
 const NAME_WORD = String.raw`\p{Lu}(?=[\p{L}\p{M}]*\p{Ll})[\p{L}\p{M}]+(?:['’\-]\p{Lu}?[\p{Ll}\p{M}]+)*|\p{Lu}['’]\p{Lu}[\p{Ll}\p{M}]+`
-const SURNAME = String.raw`(?:(?:[Vv]an|[Vv]on|[Dd]e|[Dd]el|[Dd]er|[Dd]en|[Dd]a|[Dd]i|[Dd]u|[Ll]a|[Ll]e|[Tt]er)[ \t]+){0,3}(?:${NAME_WORD})`
+const PARTICLE = String.raw`(?:[Vv]an|[Vv]on|[Dd]e|[Dd]el|[Dd]er|[Dd]en|[Dd]a|[Dd]i|[Dd]u|[Ll]a|[Ll]e|[Tt]er)`
+const SURNAME = String.raw`(?:${PARTICLE}[ \t]+){0,3}(?:${NAME_WORD})`
 const NAME_CONTINUATION = /[\p{L}\p{M}'’-]/u
-const SINGLE_NAME_WORD = new RegExp(
-  String.raw`^(?:${NAME_WORD})(?![\p{L}\p{M}'’\-])`,
+const FORENAME = new RegExp(
+  String.raw`^(${NAME_WORD})(?:[ \t]+${PARTICLE}){0,3}$`,
   'u',
 )
 const FOLLOWING_SURNAME = new RegExp(
   String.raw`^[ \t]+(${SURNAME})(?![\p{L}\p{N}\p{M}'’\-]|[ \t]+\p{Lu})`,
+  'u',
+)
+const FULL_NAME = new RegExp(
+  String.raw`^(${NAME_WORD})[ \t]+(${SURNAME})$`,
   'u',
 )
 const NAME_LINE = new RegExp(
@@ -207,69 +210,61 @@ function overlaps(span: Span, start: number, end: number) {
   return span.start < end && start < span.end
 }
 
+const LETTERS_BEFORE = /[\p{L}\p{M}]+$/u
+const LETTERS_AFTER = /^[\p{L}\p{M}]+/u
+
+function coverWholeWords(raw: string, span: Span): Span {
+  if (span.label !== 'PERSON') return span
+  const before = LETTERS_AFTER.test(raw.slice(span.start, span.start + 1))
+    ? LETTERS_BEFORE.exec(raw.slice(Math.max(0, span.start - 60), span.start))
+    : null
+  const after = LETTERS_BEFORE.test(raw.slice(span.end - 1, span.end))
+    ? LETTERS_AFTER.exec(raw.slice(span.end, span.end + 60))
+    : null
+  if (before === null && after === null) return span
+  const start = span.start - (before?.[0].length ?? 0)
+  const end = span.end + (after?.[0].length ?? 0)
+  return { ...span, start, end, text: raw.slice(start, end) }
+}
+
 export function completePersonSpans(raw: string, detections: Span[]): Span[] {
-  const spans = detections.map((span, index) => {
-    if (
-      span.label !== 'SURNAME' ||
-      NAME_CONTINUATION.test(raw[span.start - 1] ?? '')
-    )
-      return span
-    const word = SINGLE_NAME_WORD.exec(
-      raw.slice(span.start, span.start + 120),
-    )?.[0]
-    if (!word || word.length <= span.text.length) return span
-    const end = span.start + word.length
-    if (
-      end > (detections[index + 1]?.start ?? raw.length) ||
-      NAME_CONTINUATION.test(raw[end] ?? '')
-    )
-      return span
-    return { ...span, end, text: word }
-  })
+  const spans = detections.map((span) => coverWholeWords(raw, span))
   const surnames = new Map<string, Set<string>>()
   const completed: Span[] = []
   for (let index = 0; index < spans.length; index++) {
     const span = spans[index]
+    if (span.label !== 'PERSON') {
+      completed.push(span)
+      continue
+    }
     const next = spans[index + 1]
-    if (span.label !== 'GIVEN_NAME') {
-      completed.push(span)
-      continue
-    }
-
-    const fromModel =
-      next?.label === 'SURNAME' &&
-      next.start > span.end &&
-      /^[ \t]+$/u.test(raw.slice(span.end, next.start))
+    const forename = span.score >= 0.7 ? FORENAME.exec(span.text)?.[1] : undefined
+    const forenameEnd = span.start + (forename?.length ?? 0)
     const inferred =
-      span.score >= 0.7 && !fromModel
-        ? FOLLOWING_SURNAME.exec(raw.slice(span.end, span.end + 120))
-        : null
-    const surname = fromModel ? next.text : inferred?.[1]
-    const end = fromModel ? next.end : span.end + (inferred?.[0].length ?? 0)
-    if (
-      !surname ||
-      NON_SURNAMES.has(surname.toLowerCase()) ||
-      (!fromModel &&
-        (NAME_CONTINUATION.test(raw[end] ?? '') ||
-          (next !== undefined && next.start < end)))
-    ) {
-      completed.push(span)
-      continue
-    }
-
-    if (fromModel) index++
-    completed.push({
-      ...span,
-      end,
-      score: fromModel
-        ? Math.min(span.score, next.score)
-        : Math.min(span.score, 0.79),
-      text: raw.slice(span.start, end),
-    })
-    if (SINGLE_NAME_WORD.exec(span.text)?.[0] !== span.text) continue
-    const givenNames = surnames.get(surname) ?? new Set<string>()
-    givenNames.add(span.text)
-    surnames.set(surname, givenNames)
+      forename === undefined
+        ? null
+        : FOLLOWING_SURNAME.exec(raw.slice(forenameEnd, forenameEnd + 120))
+    const end = forenameEnd + (inferred?.[0].length ?? 0)
+    const completes =
+      inferred !== null &&
+      end > span.end &&
+      !NON_SURNAMES.has(inferred[1].toLowerCase()) &&
+      !NAME_CONTINUATION.test(raw[end] ?? '') &&
+      (next === undefined || next.start >= end)
+    const person = completes
+      ? {
+          ...span,
+          end,
+          score: Math.min(span.score, 0.79),
+          text: raw.slice(span.start, end),
+        }
+      : span
+    completed.push(person)
+    const parts = FULL_NAME.exec(person.text)
+    if (parts === null) continue
+    const givenNames = surnames.get(parts[2]) ?? new Set<string>()
+    givenNames.add(parts[1])
+    surnames.set(parts[2], givenNames)
   }
 
   for (const match of raw.matchAll(NAME_LINE)) {
@@ -281,7 +276,7 @@ export function completePersonSpans(raw: string, detections: Span[]): Span[] {
     completed.push({
       start,
       end,
-      label: 'GIVEN_NAME',
+      label: 'PERSON',
       source: 'ner',
       score: 0.6,
       text: name,

@@ -1,36 +1,45 @@
-export type PiiLabel =
-  | "SSN"
-  | "CREDIT_CARD"
-  | "IP_ADDRESS"
-  | "GIVEN_NAME"
-  | "SURNAME"
-  | "EMAIL"
-  | "PHONE"
-  | "URL"
-  | "TAX_ID"
-  | "BANK_ACCOUNT"
-  | "ROUTING_NUMBER"
-  | "GOVERNMENT_ID"
-  | "PASSPORT"
-  | "DRIVERS_LICENSE"
-  | "BUILDING_NUMBER"
-  | "STREET_NAME"
-  | "SECONDARY_ADDRESS"
-  | "CITY"
-  | "STATE"
-  | "ZIP_CODE";
+export const MODEL_LABELS = [
+  'PERSON',
+  'ORGANISATION',
+  'ADDRESS',
+  'EMAIL',
+  'PHONE',
+  'URL',
+  'IP_ADDRESS',
+  'DEVICE_ID',
+  'USERNAME',
+  'DATE_OF_BIRTH',
+  'PRIVATE_DATE',
+  'PASSPORT',
+  'DRIVERS_LICENSE',
+  'NATIONAL_INSURANCE',
+  'TAX_ID',
+  'GOVERNMENT_ID',
+  'NHS_NUMBER',
+  'CHI_NUMBER',
+  'PATIENT_ID',
+  'MEDICAL_RECORD_NUMBER',
+  'BANK_ACCOUNT',
+  'SORT_CODE',
+  'ROUTING_NUMBER',
+  'PAYMENT_CARD',
+  'CASE_REFERENCE',
+  'CLIENT_REFERENCE',
+  'SERVICE_REFERENCE',
+  'SECRET',
+  'HONORIFIC',
+  'POST_NOMINAL',
+] as const
 
-export const KEEP_LABELS: ReadonlySet<PiiLabel> = new Set<PiiLabel>(["CITY", "STATE", "ZIP_CODE"]);
+export type ModelLabel = (typeof MODEL_LABELS)[number]
+
+export type PiiLabel = ModelLabel | 'SSN' | 'CREDIT_CARD'
 
 export interface Span {
-  readonly start: number;
-  readonly end: number;
-  readonly label: PiiLabel;
-  readonly score: number;
-  readonly source: "heuristic" | "ner";
-  readonly text: string;
-}
-
-export function shouldRedact(label: PiiLabel, keepLabels: ReadonlySet<PiiLabel> = KEEP_LABELS): boolean {
-  return !keepLabels.has(label);
+  readonly start: number
+  readonly end: number
+  readonly label: PiiLabel
+  readonly score: number
+  readonly source: 'heuristic' | 'ner'
+  readonly text: string
 }

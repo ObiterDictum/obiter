@@ -99,7 +99,7 @@ describe('detectNer', () => {
     const text = 'Jones\nLaw and software'
     const classifier: TokenClassifier = async () => [
       {
-        entity_group: 'SURNAME',
+        entity_group: 'PERSON',
         score: 0.92,
         start: 0,
         end: 5,
@@ -139,7 +139,7 @@ describe('detectNer', () => {
         word: entity_group,
       })
       if (index === 0) return [emit('URL', 0.95, 50, 70)]
-      if (index === 1) return [emit('GIVEN_NAME', 0.5, 60, 80)]
+      if (index === 1) return [emit('PERSON', 0.5, 63, 86)]
       return []
     }
     classifier.countTokens = (value) => value.length
@@ -149,7 +149,7 @@ describe('detectNer', () => {
     expect(spans.map(({ start, end, label }) => ({ start, end, label }))).toEqual(
       [
         { start: 50, end: 70, label: 'URL' },
-        { start: 60, end: 80, label: 'GIVEN_NAME' },
+        { start: 63, end: 86, label: 'PERSON' },
       ],
     )
   })
@@ -187,7 +187,7 @@ describe('detectNer', () => {
       const at = window.indexOf('John Smith')
       return at < 0
         ? []
-        : [aggregated('GIVEN_NAME', at, at + 'John Smith'.length)]
+        : [aggregated('PERSON', at, at + 'John Smith'.length)]
     }
     classifier.countTokens = (value) => value.length
 
@@ -290,12 +290,57 @@ describe('detectNer', () => {
     expect(received).toEqual({ aggregation_strategy: 'simple' })
   })
 
-  it('drops an entity group the label map does not know', async () => {
-    const spans = await detectNer('born 1970', async () => [
+  it('fails on a label it does not know instead of dropping the detection', async () => {
+    const detection = detectNer('born 1970', async () => [
       aggregated('DATE', 5, 9),
     ])
 
-    expect(spans).toEqual([])
+    await expect(detection).rejects.toThrow('Unrecognised model label: DATE')
+  })
+
+  it('fails when a batched model result leaves out a window', async () => {
+    const classifier: TokenClassifier = async () => []
+    classifier.countTokens = (value) => value.length
+    classifier.classifyBatch = async (texts) => texts.slice(1).map(() => [])
+
+    await expect(
+      detectNer('word '.repeat(40), classifier, 0.4, 20),
+    ).rejects.toThrow('skipped part of the text')
+  })
+
+  it('keeps one number whole when the model spreads it over reference labels', async () => {
+    const text = 'Account 1234 5678 closed'
+    const spans = await detectNer(text, async () => [
+      { entity: 'B-BANK_ACCOUNT', score: 0.9, labelScore: 0.3, start: 0, end: 0, word: '1234' },
+      { entity: 'I-CASE_REFERENCE', score: 0.9, labelScore: 0.2, start: 0, end: 0, word: '56' },
+      { entity: 'I-BANK_ACCOUNT', score: 0.9, labelScore: 0.3, start: 0, end: 0, word: '78' },
+    ])
+
+    expect(spans).toEqual([
+      expect.objectContaining({ label: 'BANK_ACCOUNT', text: '1234 5678' }),
+    ])
+  })
+
+  it('does not join a person to a neighbouring reference', async () => {
+    const text = 'Jane 1234'
+    const spans = await detectNer(text, async () => [
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jane' },
+      { entity: 'I-CASE_REFERENCE', score: 0.9, start: 0, end: 0, word: '1234' },
+    ])
+
+    expect(spans.map(({ label, text: found }) => [label, found])).toEqual([
+      ['PERSON', 'Jane'],
+      ['CASE_REFERENCE', '1234'],
+    ])
+  })
+
+  it('covers the whole word when the model marks only part of a name', async () => {
+    const text = 'Signed by Özdemir today'
+    const spans = await detectNer(text, async () => [
+      aggregated('PERSON', 12, 15),
+    ])
+
+    expect(spans.map((span) => span.text)).toEqual(['Özdemir'])
   })
 
   it('drops a detection below the minimum score', async () => {
@@ -318,10 +363,10 @@ describe('detectNer', () => {
 
   it('returns a kept-class detection so the policy layer can shield it', async () => {
     const spans = await detectNer('Leeds', async () => [
-      aggregated('CITY', 0, 5),
+      aggregated('ADDRESS', 0, 5),
     ])
 
-    expect(spans.map((span) => span.label)).toEqual(['CITY'])
+    expect(spans.map((span) => span.label)).toEqual(['ADDRESS'])
   })
 
   it('keeps offsets aligned when a hyphen is folded to a space before inference', async () => {
@@ -342,8 +387,8 @@ describe('detectNer', () => {
 
   it('extends a span with a matching I token even when the separator is not a name connector', async () => {
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'john' },
-      { entity: 'I-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'smith' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'john' },
+      { entity: 'I-PERSON', score: 0.9, start: 0, end: 0, word: 'smith' },
     ]
 
     const spans = await detectNer('john/smith', classifier)
@@ -355,7 +400,7 @@ describe('detectNer', () => {
 
   it('recovers the raw offset of an accented name from the folded projection', async () => {
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'jose' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jose' },
     ]
 
     const spans = await detectNer('José called', classifier)
@@ -365,8 +410,8 @@ describe('detectNer', () => {
 
   it("keeps a name's raw offsets exact when an emoji follows it", async () => {
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'jane' },
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'smith' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jane' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'smith' },
     ]
 
     const spans = await detectNer('Jane😀 Smith', classifier)
@@ -379,7 +424,7 @@ describe('detectNer', () => {
 
   it("keeps a name's raw offsets exact when an emoji precedes it", async () => {
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'jane' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jane' },
     ]
 
     const spans = await detectNer('😀 Jane', classifier)
@@ -391,7 +436,7 @@ describe('detectNer', () => {
 
   it("keeps an accented name's raw offsets exact when an emoji follows it", async () => {
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.9, start: 0, end: 0, word: 'jose' },
+      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jose' },
     ]
 
     const spans = await detectNer('José😀', classifier)
@@ -423,12 +468,12 @@ describe('detectNer', () => {
 
   it('bridges a full stop only across a single-letter initial', async () => {
     const initial = await detectNer('J. R. Smith', async () => [
-      aggregated('GIVEN_NAME', 0, 1),
-      aggregated('GIVEN_NAME', 3, 4),
+      aggregated('PERSON', 0, 1),
+      aggregated('PERSON', 3, 4),
     ])
     const word = await detectNer('Garcia. I', async () => [
-      aggregated('GIVEN_NAME', 0, 6),
-      aggregated('GIVEN_NAME', 8, 9),
+      aggregated('PERSON', 0, 6),
+      aggregated('PERSON', 8, 9),
     ])
 
     expect(initial.map((span) => span.text)).toEqual(['J. R'])
@@ -437,10 +482,10 @@ describe('detectNer', () => {
 
   it('extends a name left across a one-letter initial but not a title', async () => {
     const initial = await detectNer('J. Smith', async () => [
-      aggregated('SURNAME', 3, 8),
+      aggregated('PERSON', 3, 8),
     ])
     const title = await detectNer('Dr. Smith', async () => [
-      aggregated('SURNAME', 4, 9),
+      aggregated('PERSON', 4, 9),
     ])
 
     expect(initial[0]).toMatchObject({ start: 0, end: 8, text: 'J. Smith' })
@@ -449,7 +494,7 @@ describe('detectNer', () => {
 
   it('never extends a name rightwards across a full stop', async () => {
     const spans = await detectNer('Chen. After', async () => [
-      aggregated('SURNAME', 0, 4),
+      aggregated('PERSON', 0, 4),
     ])
 
     expect(spans[0]).toMatchObject({ start: 0, end: 4, text: 'Chen' })
@@ -457,7 +502,7 @@ describe('detectNer', () => {
 
   it('does not extend a name into a title or heading word', async () => {
     const spans = await detectNer('Smith Ltd', async () => [
-      aggregated('SURNAME', 0, 5),
+      aggregated('PERSON', 0, 5),
     ])
 
     expect(spans[0]).toMatchObject({ start: 0, end: 5, text: 'Smith' })
@@ -467,7 +512,7 @@ describe('detectNer', () => {
     'recovers an unlabelled surname in %s',
     async (name) => {
       const spans = await detectNer(`${name} gave evidence.`, async () => [
-        aggregated('GIVEN_NAME', 0, name.indexOf(' ')),
+        aggregated('PERSON', 0, name.indexOf(' ')),
       ])
       expect(spans).toMatchObject([{ start: 0, end: name.length, text: name }])
     },
@@ -475,8 +520,8 @@ describe('detectNer', () => {
 
   it('completes a surname clipped at a subword boundary and joins the given name', async () => {
     const spans = await detectNer('Oliver Hedgerow signed.', async () => [
-      aggregated('GIVEN_NAME', 0, 6),
-      aggregated('SURNAME', 7, 12, 0.57),
+      aggregated('PERSON', 0, 6),
+      aggregated('PERSON', 7, 12, 0.57),
     ])
     expect(spans).toMatchObject([{ start: 0, end: 15, text: 'Oliver Hedgerow' }])
   })
@@ -487,11 +532,11 @@ describe('detectNer', () => {
     const secondJane = text.indexOf('Jane', jane + 1)
     const thirdJane = text.lastIndexOf('Jane')
     const spans = await detectNer(text, async () => [
-      aggregated('SURNAME', 8, 13),
-      aggregated('GIVEN_NAME', jane, jane + 4),
-      aggregated('GIVEN_NAME', secondJane, secondJane + 4),
-      aggregated('CITY', secondJane + 5, secondJane + 12),
-      aggregated('GIVEN_NAME', thirdJane, thirdJane + 4),
+      aggregated('PERSON', 8, 13),
+      aggregated('PERSON', jane, jane + 4),
+      aggregated('PERSON', secondJane, secondJane + 4),
+      aggregated('ADDRESS', secondJane + 5, secondJane + 12),
+      aggregated('PERSON', thirdJane, thirdJane + 4),
     ])
     expect(spans.map((span) => span.text)).toEqual(['Smith', 'Jane', 'Jane', 'Bristol', 'Jane'])
   })
@@ -501,7 +546,7 @@ describe('detectNer', () => {
     const spans = await detectNer(text, async () =>
       ['Jane', 'Sarah', 'Bob'].map((name) => {
         const start = text.indexOf(name)
-        return aggregated('GIVEN_NAME', start, start + name.length, 0.74)
+        return aggregated('PERSON', start, start + name.length, 0.74)
       }),
     )
     expect(spans.map((span) => span.text)).toEqual([
@@ -537,7 +582,7 @@ describe('detectNer', () => {
       batchLengths.push(texts.map((item) => item.length))
       return texts.map((item) => {
         const index = item.indexOf('Alice')
-        return index === -1 ? [] : [aggregated('GIVEN_NAME', index, index + 5, 0.95)]
+        return index === -1 ? [] : [aggregated('PERSON', index, index + 5, 0.95)]
       })
     }
 
@@ -562,9 +607,9 @@ describe('detectNer', () => {
     const text = 'Claimant Jonathan Ashworth attended.'
     const tokens = ['Claim', 'ant', '\u0120Jonathan', '\u0120Ash', 'worth', '\u0120attended', '.']
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.96, index: 3, word: '\u0120Jonathan', start: 0, end: 0 },
-      { entity: 'B-SURNAME', score: 0.94, index: 4, word: '\u0120Ash', start: 0, end: 0 },
-      { entity: 'B-SURNAME', score: 0.92, index: 5, word: 'worth', start: 0, end: 0 },
+      { entity: 'B-PERSON', score: 0.96, index: 3, word: '\u0120Jonathan', start: 0, end: 0 },
+      { entity: 'B-PERSON', score: 0.94, index: 4, word: '\u0120Ash', start: 0, end: 0 },
+      { entity: 'B-PERSON', score: 0.92, index: 5, word: 'worth', start: 0, end: 0 },
     ]
     classifier.tokenize = () => tokens
 
@@ -572,7 +617,7 @@ describe('detectNer', () => {
 
     expect(spans).toEqual([
       expect.objectContaining({
-        label: 'GIVEN_NAME',
+        label: 'PERSON',
         text: 'Jonathan Ashworth',
         start: text.indexOf('Jonathan'),
         end: text.indexOf('Ashworth') + 'Ashworth'.length,
@@ -584,10 +629,10 @@ describe('detectNer', () => {
     const text = 'Contact Claire O\u2019Connor today.'
     const tokens = ['\u2581Contact', '\u2581Claire', '\u2581O', '\u2019', 'Connor', '\u2581today', '.']
     const classifier: TokenClassifier = async () => [
-      { entity: 'B-GIVEN_NAME', score: 0.95, index: 2, word: '\u2581Claire', start: 0, end: 0 },
-      { entity: 'B-SURNAME', score: 0.93, index: 3, word: '\u2581O', start: 0, end: 0 },
-      { entity: 'I-SURNAME', score: 0.91, index: 4, word: '\u2019', start: 0, end: 0 },
-      { entity: 'I-SURNAME', score: 0.92, index: 5, word: 'Connor', start: 0, end: 0 },
+      { entity: 'B-PERSON', score: 0.95, index: 2, word: '\u2581Claire', start: 0, end: 0 },
+      { entity: 'B-PERSON', score: 0.93, index: 3, word: '\u2581O', start: 0, end: 0 },
+      { entity: 'I-PERSON', score: 0.91, index: 4, word: '\u2019', start: 0, end: 0 },
+      { entity: 'I-PERSON', score: 0.92, index: 5, word: 'Connor', start: 0, end: 0 },
     ]
     classifier.tokenize = () => tokens
 
@@ -595,7 +640,7 @@ describe('detectNer', () => {
 
     expect(spans).toEqual([
       expect.objectContaining({
-        label: 'GIVEN_NAME',
+        label: 'PERSON',
         text: 'Claire O\u2019Connor',
         start: text.indexOf('Claire'),
         end: text.indexOf('O\u2019Connor') + 'O\u2019Connor'.length,

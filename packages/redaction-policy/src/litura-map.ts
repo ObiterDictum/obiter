@@ -1,4 +1,9 @@
-import type { RedactionSpan, SpanCategory, SpanSource } from './types'
+import type {
+  RedactionSpan,
+  SpanCategory,
+  SpanSource,
+  SpanSuggestion,
+} from './types'
 import { suggestedAction } from './merge'
 
 export interface RampartSpanInput {
@@ -15,37 +20,60 @@ export interface RampartOutput {
   spans: RampartSpanInput[]
 }
 
-interface RampartLabelMap {
-  [label: string]: {
-    category: SpanCategory
-    source: SpanSource
-    dateOfBirth?: boolean
-  }
+interface LabelMapping {
+  category: SpanCategory
+  source: SpanSource
+  suggestion?: SpanSuggestion
 }
 
-const labelMap: RampartLabelMap = {
-  GIVEN_NAME: { category: 'person_name', source: 'rampart_model' },
-  SURNAME: { category: 'person_name', source: 'rampart_model' },
-  PHONE: { category: 'phone', source: 'rampart_model' },
-  PASSPORT: { category: 'passport', source: 'rampart_model' },
-  DRIVERS_LICENSE: { category: 'drivers_license', source: 'rampart_model' },
-  DATE: { category: 'date', source: 'rampart_model' },
-  DOB: { category: 'date', source: 'rampart_model', dateOfBirth: true },
-  BUILDING_NUMBER: { category: 'address', source: 'rampart_model' },
-  STREET_NAME: { category: 'address', source: 'rampart_model' },
-  SECONDARY_ADDRESS: { category: 'address', source: 'rampart_model' },
-  CITY: { category: 'address', source: 'rampart_model' },
-  STATE: { category: 'address', source: 'rampart_model' },
-  ZIP_CODE: { category: 'address', source: 'rampart_model' },
-  EMAIL: { category: 'email', source: 'rampart_deterministic' },
-  URL: { category: 'url', source: 'rampart_deterministic' },
-  IP_ADDRESS: { category: 'ip_address', source: 'rampart_deterministic' },
-  CREDIT_CARD: { category: 'account_number', source: 'rampart_deterministic' },
-  BANK_ACCOUNT: { category: 'account_number', source: 'rampart_model' },
-  ROUTING_NUMBER: { category: 'account_number', source: 'rampart_model' },
-  SSN: { category: 'government_id', source: 'rampart_deterministic' },
-  GOVERNMENT_ID: { category: 'government_id', source: 'rampart_model' },
-  TAX_ID: { category: 'government_id', source: 'rampart_model' },
+interface LabelMap {
+  readonly [label: string]: LabelMapping
+}
+
+function model(
+  category: SpanCategory,
+  suggestion?: SpanSuggestion,
+): LabelMapping {
+  return { category, source: 'rampart_model', suggestion }
+}
+
+function pattern(category: SpanCategory): LabelMapping {
+  return { category, source: 'rampart_deterministic' }
+}
+
+const labelMap: LabelMap = {
+  PERSON: model('person_name'),
+  HONORIFIC: model('person_name'),
+  POST_NOMINAL: model('person_name'),
+  ORGANISATION: model('organisation_name'),
+  ADDRESS: model('address'),
+  EMAIL: pattern('email'),
+  PHONE: model('phone'),
+  URL: pattern('url'),
+  IP_ADDRESS: pattern('ip_address'),
+  DEVICE_ID: model('ip_address'),
+  USERNAME: model('account_number'),
+  DATE_OF_BIRTH: model('date', 'redact'),
+  PRIVATE_DATE: model('date'),
+  PASSPORT: model('passport'),
+  DRIVERS_LICENSE: model('drivers_license'),
+  NATIONAL_INSURANCE: model('national_insurance'),
+  TAX_ID: model('government_id'),
+  GOVERNMENT_ID: model('government_id'),
+  NHS_NUMBER: model('government_id'),
+  CHI_NUMBER: model('government_id'),
+  PATIENT_ID: model('government_id'),
+  MEDICAL_RECORD_NUMBER: model('government_id'),
+  BANK_ACCOUNT: model('account_number'),
+  SORT_CODE: model('account_number'),
+  ROUTING_NUMBER: model('account_number'),
+  PAYMENT_CARD: model('account_number'),
+  CREDIT_CARD: pattern('account_number'),
+  SSN: pattern('government_id'),
+  CASE_REFERENCE: model('case_reference'),
+  CLIENT_REFERENCE: model('case_reference'),
+  SERVICE_REFERENCE: model('case_reference'),
+  SECRET: model('secret'),
 }
 
 function confidence(score: number | undefined): RedactionSpan['confidence'] {
@@ -145,7 +173,7 @@ export function normalizePersonDetections<T extends RampartSpanInput>(
   const kept: T[] = []
   for (const span of spans) {
     const label = span.label ?? span.entity
-    if (label === undefined || labelMap[label]?.category !== 'person_name') {
+    if (label !== 'PERSON') {
       kept.push(span)
       continue
     }
@@ -182,17 +210,48 @@ export function mapRampartSpans(output: RampartOutput): RedactionSpan[] {
     .sort((left, right) => left.start - right.start || left.end - right.end)
 }
 
+const POST_NOMINALS =
+  /^(?:[KQ]C|LJJ?|JJ?|JSC|P|MR|C[BHV]E|CB|CH|[OMDK]BE|GBE|TD|DL|JP|MP|QPM|BA|MA|LL[BM]|BSc|MSc|MBA|PhD|DPhil|MD|MB|MBBS|MBChB|BM|BS|FRC[A-Z]+|MRC[A-Z]+|FCA|ACA|FRICS|MRICS|CEng|RN|FRS)$/u
+
+function isTitleOrPostNominal(label: string, text: string): boolean {
+  if (label === 'HONORIFIC')
+    return trimLeadingTitles(text, 0, text.length) === text.length
+  if (label === 'POST_NOMINAL')
+    return text
+      .split(/[\s,()]+/u)
+      .filter(Boolean)
+      .every((part) => POST_NOMINALS.test(part.replaceAll('.', '')))
+  return false
+}
+
+const PLAUSIBLE_YEAR = /(?<!\d)(?:18|19|20)\d{2}(?!\d)/u
+
+function isBareNumber(text: string): boolean {
+  return (
+    /\d{6}/u.test(text) ||
+    (/^[\d\s-]+$/u.test(text) && !PLAUSIBLE_YEAR.test(text))
+  )
+}
+
+function mappingFor(label: string, text: string): LabelMapping {
+  if (!Object.hasOwn(labelMap, label)) {
+    throw new Error(`Unrecognised Rampart label: ${label}`)
+  }
+  if (label === 'PRIVATE_DATE' && isBareNumber(text)) {
+    return labelMap.BANK_ACCOUNT
+  }
+  return labelMap[label]
+}
+
 function mapRampartSpan(
   text: string,
   span: RampartSpanInput,
   id: string,
 ): RedactionSpan {
   const label = span.label ?? span.entity
-  if (!label || !Object.hasOwn(labelMap, label)) {
-    throw new Error(`Unrecognised Rampart label: ${label ?? '<missing>'}`)
-  }
-  const mapping = labelMap[label]
+  if (!label) throw new Error('Unrecognised Rampart label: <missing>')
   const sliced = text.slice(span.start, span.end)
+  const mapping = mappingFor(label, sliced)
   return {
     id,
     start: span.start,
@@ -201,7 +260,9 @@ function mapRampartSpan(
     category: mapping.category,
     source: mapping.source,
     confidence: confidence(span.score),
-    suggestion: suggestedAction(mapping.category, mapping.dateOfBirth),
+    suggestion: isTitleOrPostNominal(label, sliced)
+      ? 'keep'
+      : (mapping.suggestion ?? suggestedAction(mapping.category)),
   }
 }
 

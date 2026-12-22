@@ -32,6 +32,18 @@ const patterns: Pattern[] = [
     confidence: 'high',
   },
   {
+    category: 'government_id',
+    regex:
+      /(?<=\b(?:NHS|CHI|UTR|unique[ \t]+taxpayer[ \t]+reference)(?:[ \t]+(?:no\.?|number))?[ \t:]{1,6})\d(?:[ \t-]?\d){9}(?!\d)/giu,
+    confidence: 'medium',
+  },
+  {
+    category: 'passport',
+    regex:
+      /(?<=\bpassport(?:[ \t]+(?:no\.?|number))?[ \t:]{1,6})\d{9}(?!\d)/giu,
+    confidence: 'medium',
+  },
+  {
     category: 'case_reference',
     regex:
       /\b(?:[A-Z]{1,4}-\d{4}-\d{3,6}|\d{4}\/[A-Z]{2,8}\/\d{1,6}|REF\/\d{4}\/\d{3,8})(?![\w/-])/g,

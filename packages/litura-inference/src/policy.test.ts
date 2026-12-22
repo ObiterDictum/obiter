@@ -26,7 +26,7 @@ describe('mergeSpans', () => {
       {
         start: 0,
         end: 8,
-        label: 'GIVEN_NAME',
+        label: 'PERSON',
         score: 0.99,
         source: 'ner',
         text: 'name',
@@ -45,7 +45,7 @@ describe('mergeSpans', () => {
 
   it('prefers the higher-confidence span when two spans partially overlap', () => {
     const merged = mergeSpans([
-      span(0, 5, 'GIVEN_NAME', 0.6, 'ner'),
+      span(0, 5, 'PERSON', 0.6, 'ner'),
       span(3, 8, 'EMAIL', 0.9, 'ner'),
     ])
     expect(merged).toEqual([
