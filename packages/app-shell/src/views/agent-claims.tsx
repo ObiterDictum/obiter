@@ -4,6 +4,7 @@ import type {
   AgentSessionEvidence,
   AgentSessionRun,
 } from '@obiter/contracts'
+import { Warning } from '@obiter/ui/icons/shell'
 import { evidenceLabel } from '../agent-evidence'
 import { readCaseLawQuoteToken } from '../personal-store/case-law'
 import { EvidencePanel } from './agent-evidence-panel'
@@ -87,30 +88,61 @@ function ClaimBody({
   )
 }
 
+function deterministicCheckLabel(
+  kind: AgentSessionClaim['kind'],
+): string | null {
+  if (kind === 'quoted') return 'Quote found word for word in source'
+  if (kind === 'paraphrase') return 'Citation matched to a served source'
+  if (kind === 'negative') return 'Search completed without error'
+  return null
+}
+
+function WarningNote({ children }: { children: string }) {
+  return (
+    <span
+      role="note"
+      className="inline-flex items-center gap-1 font-medium text-warning"
+    >
+      <Warning size={14} aria-hidden className="shrink-0" />
+      <span className="sr-only">Warning: </span>
+      <span>{children}</span>
+    </span>
+  )
+}
+
 function ClaimCheck({
+  kind,
   check,
   expanded,
 }: {
+  kind: AgentSessionClaim['kind']
   check: AgentSessionClaim['check']
   expanded: boolean
 }) {
   if (!check) return null
   const verdict = check.model?.verdict.replaceAll('_', ' ')
-  const warning = check.model && check.model.verdict !== 'supported'
-  if (!expanded && !warning) return null
+  const modelWarning =
+    check.model !== null && check.model.verdict !== 'supported'
+  const unconfirmed =
+    check.model === null && check.modelCheckStatus === 'unconfirmed'
+  const deterministicLabel = expanded ? deterministicCheckLabel(kind) : null
+  const supportedModel =
+    expanded && check.model !== null && check.model.verdict === 'supported'
+  if (!deterministicLabel && !supportedModel && !modelWarning && !unconfirmed)
+    return null
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted">
-      {expanded ? <span>Checked against the source</span> : null}
-      {check.model ? (
-        <span
-          className={
-            check.model.verdict === 'supported'
-              ? 'text-muted'
-              : 'font-medium text-warning'
-          }
-        >
+      {deterministicLabel ? <span>{deterministicLabel}</span> : null}
+      {supportedModel && check.model ? (
+        <span className="text-muted">
           {`Model check by ${check.model.checkerModel}: ${verdict}`}
         </span>
+      ) : null}
+      {modelWarning && check.model ? (
+        <WarningNote>{`Model check by ${check.model.checkerModel}: ${verdict}`}</WarningNote>
+      ) : null}
+      {unconfirmed ? (
+        <WarningNote>{"Couldn't confirm the source supports this"}</WarningNote>
       ) : null}
     </span>
   )
@@ -204,7 +236,11 @@ function Claim({
           evidence={openEvidence}
         />
       ) : null}
-      <ClaimCheck check={claim.check} expanded={openEvidence !== undefined} />
+      <ClaimCheck
+        kind={claim.kind}
+        check={claim.check}
+        expanded={openEvidence !== undefined}
+      />
     </div>
   )
 }

@@ -134,7 +134,7 @@ async function readLatestEvents(
   callbacks: StreamCallbacks,
 ) {
   const response = await apiFetchEventStream(
-    `/api/agent-runs/${encodeURIComponent(runId)}/events`,
+    `/api/agent-runs/${encodeURIComponent(runId)}/events?claimCheckStatus=1`,
     { signal },
   )
   if (!response.body) return

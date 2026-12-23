@@ -1,4 +1,5 @@
 import { downloadBlob, scheduleFilename } from './output-transfer'
+import { PrintOutput } from './print-output'
 import { ShareOutput } from './share-output'
 import { useState } from 'react'
 import { Badge, Button, Card, Skeleton, StatusDot } from '@obiter/ui'
@@ -129,6 +130,8 @@ export function FinalizedOutput({
       ? previewReady && Boolean(outputFile)
       : Boolean(outputFile)
     : output?.text != null
+  const canPrint =
+    isPdf && securePdf && run.summary.outputMode !== 'pseudonymised'
   const textBlob = () =>
     new Blob([output?.text ?? ''], { type: 'text/plain;charset=utf-8' })
   const outputBlob = () =>
@@ -272,6 +275,9 @@ export function FinalizedOutput({
               >
                 Download {isPdf ? 'PDF' : isDocx ? 'Word copy' : 'text copy'}
               </Button>
+              {canPrint ? (
+                <PrintOutput ready={downloadReady} getBlob={outputBlob} />
+              ) : null}
               <ShareOutput
                 filename={filename}
                 ready={downloadReady}

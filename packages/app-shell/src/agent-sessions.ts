@@ -28,7 +28,7 @@ export function sessionQueryOptions(id: string) {
     queryKey: sessionKeys.detail(id),
     queryFn: () =>
       apiFetch<AgentSessionDetailResponse>(
-        `/api/agent-sessions/${encodeURIComponent(id)}`,
+        `/api/agent-sessions/${encodeURIComponent(id)}?claimCheckStatus=1`,
       ),
     refetchInterval: (query) =>
       query.state.data?.session.activeRunId ? 2000 : false,

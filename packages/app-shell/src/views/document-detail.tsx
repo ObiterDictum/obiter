@@ -214,9 +214,9 @@ function DocumentDetailBody({
     workspaceKind(current.fileType) === 'docx'
 
   return (
-    <div className="flex flex-col">
+    <div className="flex h-full flex-col">
       {rightSlotPanels}
-      <div className="flex h-[calc(100dvh-5.5rem)] min-h-[34rem] shrink-0 flex-col">
+      <div className="flex h-full min-h-[34rem] shrink-0 flex-col">
         {usingEmbeddedWord ? null : (
           <DocumentTitle document={loaded.document} />
         )}

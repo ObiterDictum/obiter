@@ -40,7 +40,7 @@ function setup(
               { id: 's1', title: 'Newest', updatedAt: '2026-11-14T10:00:00Z' },
             ],
           })
-        if (url.endsWith('/api/agent-sessions/s1'))
+        if (url.endsWith('/api/agent-sessions/s1?claimCheckStatus=1'))
           return missing
             ? Response.json(
                 {
