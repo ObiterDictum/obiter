@@ -244,4 +244,49 @@ describe('case law quotations in the personal store', () => {
       fetchJudgment.mockRestore()
     }
   })
+
+  it('preserves model check status when saving and restoring a completed run', async () => {
+    const run = agentSessionRunSchema.parse(
+      completedRun({
+        evidence: [caseLawEvidence],
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              quotedClaim({
+                claimId: 'unconfirmed',
+                evidenceId: caseLawEvidence.evidenceId,
+                text: `The court held ${quote}.`,
+                quote,
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'unconfirmed',
+                },
+              }),
+            ],
+          },
+        ],
+      }),
+    )
+    const fetchJudgment = spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        document: {
+          paragraphs: [
+            { paragraphNumber: 7, text: `The court held ${quote}.` },
+          ],
+        },
+      }),
+    )
+    try {
+      const stripped = await stripCaseLawQuotes(run)
+      const restored = await restoreCaseLawQuotes(
+        stripped,
+        readJudgmentParagraph,
+      )
+      expect(restored).toEqual({ run, unresolved: [] })
+    } finally {
+      fetchJudgment.mockRestore()
+    }
+  })
 })
