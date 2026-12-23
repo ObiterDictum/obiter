@@ -242,7 +242,7 @@
     },
     "vendor/scribo/packages/ooxml": {
       "name": "@scribo/ooxml",
-      "version": "0.0.0",
+      "version": "0.1.0-alpha.1",
       "dependencies": {
         "@scribo/contracts": "workspace:*",
         "fast-xml-parser": "^5.10.1",
