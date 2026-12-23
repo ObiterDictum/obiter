@@ -371,6 +371,63 @@ describe('session, deliverable, and approval contracts', () => {
     ).toBe(false)
   })
 
+  it('accepts optional model check status values and keeps unknown keys rejected', () => {
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          quotedClaim({
+            check: { deterministic: 'passed', model: null },
+          }),
+        ]),
+      ).success,
+    ).toBe(true)
+    for (const modelCheckStatus of [
+      'unconfirmed',
+      'skipped',
+      'not_needed',
+    ] as const) {
+      expect(
+        agentSessionRunSchema.safeParse(
+          runWithClaims([
+            quotedClaim({
+              check: {
+                deterministic: 'passed',
+                model: null,
+                modelCheckStatus,
+              },
+            }),
+          ]),
+        ).success,
+      ).toBe(true)
+    }
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          quotedClaim({
+            check: {
+              deterministic: 'passed',
+              model: null,
+              modelCheckStatus: 'unknown',
+            },
+          }),
+        ]),
+      ).success,
+    ).toBe(false)
+    expect(
+      agentSessionRunSchema.safeParse(
+        runWithClaims([
+          quotedClaim({
+            check: {
+              deterministic: 'passed',
+              model: null,
+              extra: true,
+            },
+          }),
+        ]),
+      ).success,
+    ).toBe(false)
+  })
+
   it('accepts the new failure reasons and keeps the legacy reasons', () => {
     for (const stopReason of [
       'weak_evidence',

@@ -46,11 +46,14 @@ describe('finalised disclosure copy', () => {
   it('keeps the download disabled until the first page has rendered', () => {
     renderView()
     const download = screen.getByRole('button', { name: 'Download PDF' })
+    const print = screen.getByRole('button', { name: 'Print PDF' })
     expect(download).toHaveProperty('disabled', true)
+    expect(print).toHaveProperty('disabled', true)
 
     setPreview({ kind: 'ready', pageCount: 12 })
     expect(screen.getByText('Preview ready · 12 pages')).toBeTruthy()
     expect(download).toHaveProperty('disabled', false)
+    expect(print).toHaveProperty('disabled', false)
   })
 
   it('disables the download and says why when the preview fails', () => {
@@ -62,6 +65,10 @@ describe('finalised disclosure copy', () => {
       ),
     ).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Download PDF' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(screen.getByRole('button', { name: 'Print PDF' })).toHaveProperty(
       'disabled',
       true,
     )
@@ -119,8 +126,16 @@ describe('finalised disclosure copy', () => {
       'disabled',
       true,
     )
+    expect(screen.getByRole('button', { name: 'Print PDF' })).toHaveProperty(
+      'disabled',
+      true,
+    )
     setPreview({ kind: 'ready', pageCount: 2 })
     expect(screen.getByRole('button', { name: 'Download PDF' })).toHaveProperty(
+      'disabled',
+      false,
+    )
+    expect(screen.getByRole('button', { name: 'Print PDF' })).toHaveProperty(
       'disabled',
       false,
     )
@@ -225,6 +240,7 @@ describe('finalised output variants', () => {
     renderView()
     expect(screen.queryByText('Redacted PDF')).toBeNull()
     expect(screen.getByText('Redacted Word document')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Print PDF' })).toBeNull()
     expect(
       screen.getByText(
         'Accepted text is replaced and the document keeps its formatting. Do not treat a Word copy as disclosure-safe: check every page before serving it.',
@@ -238,6 +254,78 @@ describe('finalised output variants', () => {
     expect(
       screen.getByRole('button', { name: 'Download Word copy' }),
     ).toHaveProperty('disabled', false)
+  })
+
+  it('hides Print PDF for older PDFs without the securePdf flag', () => {
+    hooks.useRedactionRun.mockReturnValue({
+      isPending: false,
+      data: {
+        ...baseRun,
+        summary: summary({
+          outputMimeType: 'application/pdf',
+          outputFilename: 'brief-legacy.pdf',
+          securePdf: false,
+        }),
+      },
+    })
+    hooks.useRedactionOutput.mockReturnValue({
+      isPending: false,
+      data: {
+        mimeType: 'application/pdf',
+        filename: 'brief-legacy.pdf',
+        text: null,
+        outputId: 'out_1',
+        sha256: null,
+        securePdf: false,
+      },
+    })
+    hooks.useRedactionOutputFile.mockReturnValue({
+      isPending: false,
+      data: outputFile,
+      error: null,
+    })
+
+    renderView()
+    expect(screen.queryByRole('button', { name: 'Print PDF' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toHaveProperty(
+      'disabled',
+      false,
+    )
+  })
+
+  it('hides Print PDF for pseudonymised outputs even when securePdf is true', () => {
+    hooks.useRedactionRun.mockReturnValue({
+      isPending: false,
+      data: {
+        ...baseRun,
+        summary: summary({
+          outputMode: 'pseudonymised',
+          outputMimeType: 'application/pdf',
+          outputFilename: 'brief-pseudonymised.pdf',
+          securePdf: true,
+        }),
+      },
+    })
+    hooks.useRedactionOutput.mockReturnValue({
+      isPending: false,
+      data: {
+        mimeType: 'application/pdf',
+        filename: 'brief-pseudonymised.pdf',
+        text: null,
+        outputId: 'out_1',
+        sha256: null,
+        securePdf: true,
+      },
+    })
+    hooks.useRedactionOutputFile.mockReturnValue({
+      isPending: false,
+      data: outputFile,
+      error: null,
+    })
+
+    renderView()
+    setPreview({ kind: 'ready', pageCount: 1 })
+    expect(screen.queryByRole('button', { name: 'Print PDF' })).toBeNull()
   })
 
   it('describes a pseudonymised run as an editable copy, not a disclosure copy', () => {
@@ -313,5 +401,6 @@ describe('finalised output variants', () => {
     expect(screen.getByText('Pseudonymised copy')).toBeTruthy()
     expect(screen.getByText('Plain text (.txt)')).toBeTruthy()
     expect(screen.queryByText(/Word document/u)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Print PDF' })).toBeNull()
   })
 })
