@@ -239,7 +239,13 @@ describe('ScriboDocxWorkspace', () => {
     const { editBodies } = mountScribo()
     const field = await screen.findByLabelText('Paragraph text')
     fireEvent.change(field, { target: { value: 'Hello world' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+    const typed = paragraphEditor()
+    typed.focus()
+    typed.setSelectionRange(0, 'Hello world'.length)
+    fireEvent.select(typed)
+    const [bold] = screen.getAllByRole('button', { name: 'Bold' })
+    if (!bold) throw new Error('expected a Bold button')
+    fireEvent.click(bold)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(editBodies).toHaveLength(1))
@@ -247,7 +253,13 @@ describe('ScriboDocxWorkspace', () => {
       baseVersionId: 'ver_1',
       operations: [
         { type: 'replace_run_text', runId: 'p1-r', text: 'Hello world' },
-        { type: 'set_run_emphasis', runId: 'p1-r', bold: true },
+        {
+          type: 'set_run_emphasis',
+          paragraphId: 'p1',
+          from: 0,
+          to: 11,
+          bold: true,
+        },
       ],
     })
 

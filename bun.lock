@@ -98,7 +98,6 @@
         "@obiter/config": "workspace:*",
         "@obiter/contracts": "workspace:*",
         "@obiter/ui": "workspace:*",
-        "@scribo/core": "workspace:*",
         "@scribo/ooxml": "workspace:*",
         "@scribo/react": "workspace:*",
         "@tanstack/react-query": "^5.100.1",
