@@ -66,4 +66,37 @@
   [data-document-desk] textarea::selection {
     background: transparent !important;
   }
+
+  body:has([data-redact-review]) {
+    margin: 0 !important;
+  }
+
+  body:has([data-redact-review]) * {
+    visibility: hidden !important;
+  }
+
+  body:has([data-redact-review])
+    [data-redact-review]
+    > :not([data-redact-print-notice]) {
+    display: none !important;
+  }
+
+  body:has([data-redact-review]) [data-redact-print-notice],
+  body:has([data-redact-review]) [data-redact-print-notice] * {
+    visibility: visible !important;
+  }
+
+  body:has([data-redact-review]) [data-redact-print-notice] {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483647 !important;
+    display: block !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 2.5rem !important;
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 14pt !important;
+    line-height: 1.5 !important;
+  }
 }
