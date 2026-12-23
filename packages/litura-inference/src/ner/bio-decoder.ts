@@ -1,43 +1,79 @@
-import type { PiiLabel, Span } from '../types'
+import { MODEL_LABELS, type ModelLabel, type Span } from '../types'
 import type { RawEntity, TokenClassifier } from './direct-pipeline'
 import { EXTEND_SCORE, repairSpans } from './span-repair'
 
-const GROUP_TO_LABEL = new Map<string, PiiLabel>([
-  ['GIVEN_NAME', 'GIVEN_NAME'],
-  ['GIVENNAME', 'GIVEN_NAME'],
-  ['SURNAME', 'SURNAME'],
-  ['LASTNAME', 'SURNAME'],
-  ['EMAIL', 'EMAIL'],
-  ['PHONE', 'PHONE'],
-  ['URL', 'URL'],
-  ['TAX_ID', 'TAX_ID'],
-  ['BANK_ACCOUNT', 'BANK_ACCOUNT'],
-  ['ROUTING_NUMBER', 'ROUTING_NUMBER'],
-  ['GOVERNMENT_ID', 'GOVERNMENT_ID'],
-  ['PASSPORT', 'PASSPORT'],
-  ['DRIVERS_LICENSE', 'DRIVERS_LICENSE'],
-  ['BUILDING_NUMBER', 'BUILDING_NUMBER'],
-  ['STREET_NAME', 'STREET_NAME'],
-  ['SECONDARY_ADDRESS', 'SECONDARY_ADDRESS'],
-  ['SECADDRESS', 'SECONDARY_ADDRESS'],
-  ['CITY', 'CITY'],
-  ['STATE', 'STATE'],
-  ['ZIP_CODE', 'ZIP_CODE'],
+const LABELS_BY_NAME: ReadonlyMap<string, ModelLabel> = new Map(
+  MODEL_LABELS.map((label) => [label, label]),
+)
+
+const DATE_LABELS: ReadonlySet<string> = new Set<ModelLabel>([
+  'DATE_OF_BIRTH',
+  'PRIVATE_DATE',
 ])
 
+const REFERENCE_LABELS: ReadonlySet<string> = new Set<ModelLabel>([
+  'PHONE',
+  'IP_ADDRESS',
+  'DEVICE_ID',
+  'PASSPORT',
+  'DRIVERS_LICENSE',
+  'NATIONAL_INSURANCE',
+  'TAX_ID',
+  'GOVERNMENT_ID',
+  'NHS_NUMBER',
+  'CHI_NUMBER',
+  'PATIENT_ID',
+  'MEDICAL_RECORD_NUMBER',
+  'BANK_ACCOUNT',
+  'SORT_CODE',
+  'ROUTING_NUMBER',
+  'PAYMENT_CARD',
+  'CASE_REFERENCE',
+  'CLIENT_REFERENCE',
+  'SERVICE_REFERENCE',
+])
+
+function modelLabel(group: string): ModelLabel {
+  const label = LABELS_BY_NAME.get(group)
+  if (label === undefined) {
+    throw new Error(`Unrecognised model label: ${group}`)
+  }
+  return label
+}
+
+export function assertModelLabels(
+  id2label: Readonly<Record<number, string>> | undefined,
+): void {
+  const names = Object.values(id2label ?? {})
+  if (names.length === 0) {
+    throw new Error('The redaction model config lists no labels.')
+  }
+  const unknown = names.filter(
+    (name) => name !== 'O' && !LABELS_BY_NAME.has(stripBio(name).base),
+  )
+  if (unknown.length > 0) {
+    throw new Error(
+      `The redaction model has labels Obiter does not map: ${unknown.join(', ')}`,
+    )
+  }
+}
+
 const COMBINING_MARKS_RE = /\p{M}/gu
-const ALL_CAPS_WORD_RE = /\b[A-Z]{2,}\b/g
+const ALL_CAPS_WORD_RE = /(?<![\p{L}\p{M}])\p{Lu}{2,}(?![\p{L}\p{M}])/gu
+const TWO_CAPITALS_RE = /\p{Lu}{2}/u
+const LOWERCASE_RE = /\p{Ll}/u
 
 export function prepareForNer(raw: string): string {
   const unfolded = raw.replaceAll('-', ' ')
   return unfolded
     .split('\n')
     .map((line) => {
-      if (/[a-z]/.test(line) || !/[A-Z]{2}/.test(line)) return line
-      return line.replace(
-        ALL_CAPS_WORD_RE,
-        (word) => word[0]! + word.slice(1).toLowerCase(),
-      )
+      if (LOWERCASE_RE.test(line) || !TWO_CAPITALS_RE.test(line)) return line
+      return line.replace(ALL_CAPS_WORD_RE, (word) => {
+        const [first] = word
+        const titled = first + word.slice(first.length).toLowerCase()
+        return titled.length === word.length ? titled : word
+      })
     })
     .join('\n')
 }
@@ -51,23 +87,24 @@ export function finishNerWindow(
 ): Span[] {
   const folded = foldForModel(inferText)
   const indexOffsets =
-    classifier.tokenize === undefined
+    classifier.tokenOffsets?.(inferText) ??
+    (classifier.tokenize === undefined
       ? undefined
-      : buildTokenIndexOffsets(folded, classifier.tokenize(inferText))
+      : buildTokenIndexOffsets(folded, classifier.tokenize(inferText)))
   const candidates: Span[] = []
-  for (const entity of mergeBioTokens(entities, folded, indexOffsets)) {
-    const label = GROUP_TO_LABEL.get(entity.group.toUpperCase())
-    if (label === undefined) continue
+  for (const entity of mergeBioTokens(
+    raw,
+    entities,
+    folded,
+    indexOffsets,
+  )) {
+    const label = modelLabel(entity.group)
     if (entity.score < EXTEND_SCORE || entity.end <= entity.start) continue
     let start = entity.start
     let end = entity.end
-    while (start < end && (raw[start] === ' ' || raw[start] === '\t')) {
-      start += 1
-    }
-    while (end > start && (raw[end - 1] === ' ' || raw[end - 1] === '\t')) {
-      end -= 1
-    }
-    if (end <= start) continue
+    while (start < end && /\s/u.test(raw[start]!)) start += 1
+    while (end > start && /\s/u.test(raw[end - 1]!)) end -= 1
+    if (!LETTER_OR_NUMBER_RE.test(raw.slice(start, end))) continue
     candidates.push({
       start,
       end,
@@ -199,19 +236,44 @@ function offsetFromTokenIndex(
   return pair
 }
 
+function sameFamily(left: string, right: string): boolean {
+  return (
+    left === right ||
+    (DATE_LABELS.has(left) && DATE_LABELS.has(right)) ||
+    (REFERENCE_LABELS.has(left) && REFERENCE_LABELS.has(right))
+  )
+}
+
+const LETTER_OR_NUMBER_RE = /[\p{L}\p{N}]/u
+const WORD_CHARACTER_RE = /[\p{L}\p{M}\p{N}]/u
+
+function splitsWord(raw: string, at: number): boolean {
+  return (
+    WORD_CHARACTER_RE.test(raw[at - 1] ?? '') &&
+    WORD_CHARACTER_RE.test(raw[at] ?? '')
+  )
+}
+
+function heaviestLabel(votes: ReadonlyMap<string, number>): string {
+  return [...votes].reduce((best, vote) => (vote[1] > best[1] ? vote : best))[0]
+}
+
 function mergeBioTokens(
+  raw: string,
   entities: RawEntity[],
   folded: FoldedProjection,
   indexOffsets?: ReadonlyArray<readonly [number, number]>,
 ): AggregatedEntity[] {
   const out: AggregatedEntity[] = []
   let cursor = 0
-  let current: (AggregatedEntity & { count: number }) | null = null
+  let current:
+    | (AggregatedEntity & { count: number; votes: Map<string, number> })
+    | null = null
 
   const flush = (): void => {
     if (current !== null) {
       out.push({
-        group: current.group,
+        group: heaviestLabel(current.votes),
         score: current.score / current.count,
         start: current.start,
         end: current.end,
@@ -262,15 +324,25 @@ function mergeBioTokens(
         !normalized.hasWordBoundaryPrefix)
     const continues =
       current !== null &&
-      current.group === base &&
-      (prefix !== 'B' || isSubword)
+      ((current.end === start && splitsWord(raw, start)) ||
+        (current.group === base && isSubword) ||
+        (prefix !== 'B' && sameFamily(current.group, base)))
+    const vote = entity.labelScore ?? entity.score
     if (continues && current !== null) {
       current.end = end
       current.score += entity.score
       current.count += 1
+      current.votes.set(base, (current.votes.get(base) ?? 0) + vote)
     } else {
       flush()
-      current = { group: base, score: entity.score, start, end, count: 1 }
+      current = {
+        group: base,
+        score: entity.score,
+        start,
+        end,
+        count: 1,
+        votes: new Map([[base, vote]]),
+      }
     }
   }
   flush()

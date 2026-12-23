@@ -6,7 +6,7 @@ This server-only subset retains: `heuristics` (structured PII regex/checksums), 
 
 Deleted upstream material: chat guard, session placeholders, streaming/browser transform, worker entry, compiled output, examples, benchmarks/evals, and product documentation. Obiter calls the retained lower-level API directly.
 
-The fork defaults to Obiter's `qarlus/rampart` mirror at revision `c3221c5cd838eb69a249ab40f8b442483865f233`; it never defaults to upstream's model id.
+The fork defaults to `Obiter/litura-17m`, with `Obiter/litura-32m` as the larger option. Both are pinned to a Litura v3 revision in `src/models.ts`; it never defaults to upstream's model id.
 
 ## Local divergence from upstream (P0.31)
 
@@ -35,6 +35,40 @@ These behavioural patches **must be re-applied on every re-vendor**:
 - Re-vendor check the classifier tests for overlap contributors, full name
   offsets, BPE/SentencePiece subword offsets and false positives at titles and
   organisation suffixes.
+
+## Local divergence for Litura v3
+
+These patches also **must be re-applied on every re-vendor**:
+
+- `src/types.ts`: `MODEL_LABELS` lists the 30 v3 categories. `SSN` and
+  `CREDIT_CARD` stay as heuristic-only labels. Upstream's `KEEP_LABELS` and
+  `shouldRedact` are gone; `@obiter/redaction-policy` owns that decision.
+- `src/ner/bio-decoder.ts`: upstream dropped a label it did not know. A model
+  whose config has an unmapped label now fails to load, and an unknown label at
+  detection time throws, so a mismatch shows as a failed model rather than as
+  missing detections.
+- `src/ner/direct-pipeline.ts`: a token's score is the probability that it is
+  anything other than ordinary text. v3 spreads its probability over similar
+  labels (account number, sort code, reference), so the best single label can
+  score below the threshold on a token the model is sure is sensitive. The label
+  itself is chosen by summing the label probabilities over the whole detection.
+- `src/ner/bio-decoder.ts`, `mergeBioTokens`: one word never splits between
+  labels, and neighbouring tokens join when both are date labels or both are
+  number or reference labels.
+- `src/ner/byte-offsets.ts`: exact offsets for byte-level tokenisers. Matching
+  token text against the source lost its place after an accent, curly quote or
+  pound sign and shifted the detections that followed. A token sequence that
+  does not match the source throws.
+- `src/ner/bio-decoder.ts`, `prepareForNer`: all-capitals lines are title-cased
+  for every alphabet, not only A to Z.
+- `src/ner/span-repair.ts`: v3 has one `PERSON` label in place of given name and
+  surname. Whole-word cover, following-surname completion and the corroborated
+  name-line rule work on that label.
+- `src/ner/classifier.ts`: single and batched windows use the same direct
+  classifier, and a batch result with a window missing throws.
+
+The minimum score stays 0.4. On synthetic legal text, 0.35 found nothing more and
+flagged slightly more ordinary text; 0.5 and above started to lose detections.
 
 ## Formatting / linting
 

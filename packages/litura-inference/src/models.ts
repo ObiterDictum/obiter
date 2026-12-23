@@ -19,11 +19,11 @@ export interface RedactionModelSpec {
 
 export const LITURA_17M_MODEL_ID = 'Obiter/litura-17m'
 export const LITURA_17M_MODEL_REVISION =
-  '87e5f321bf65f6fdb24279a8c651e46aac548fc6'
+  'ebfb0a7f949056d59b13ed91167f4d4181e44902'
 
 export const LITURA_32M_MODEL_ID = 'Obiter/litura-32m'
 export const LITURA_32M_MODEL_REVISION =
-  'f031980f052428fd55443d5206a6879fca8c5a6c'
+  '425d2bb8945bd86f9440089c9c0a01c737874546'
 
 export const DEFAULT_REDACTION_MODEL_ID: RedactionModelId = 'litura-17m'
 

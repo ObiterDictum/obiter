@@ -65,42 +65,25 @@ Rampart is the detection engine. National Design Studio, released June 2026, CC 
 - Runs in-process. No separate worker service, no Docker container, no model download step
 - Client-side capable. Can run in the browser or Electron desktop app, matching the "desktop-local redaction preferred" policy
 
-**Built-in PII categories (17 entity types + 5 deterministic):**
+**Labels (30 from the model + 2 deterministic only):**
 
-Model labels:
+Litura v3 replaced the model this plan was written for. Its labels and the Obiter category each one becomes are in `packages/redaction-policy/src/litura-map.ts`:
 
-| Label               | Description                             |
-| ------------------- | --------------------------------------- |
-| `GIVEN_NAME`        | Given / first names                     |
-| `SURNAME`           | Family / last names                     |
-| `PHONE`             | Phone numbers                           |
-| `TAX_ID`            | Tax identifiers                         |
-| `BANK_ACCOUNT`      | Bank account / IBAN numbers             |
-| `ROUTING_NUMBER`    | Bank routing numbers                    |
-| `GOVERNMENT_ID`     | Government-issued ID / case numbers     |
-| `PASSPORT`          | Passport numbers                        |
-| `DRIVERS_LICENSE`   | Driver's license numbers                |
-| `BUILDING_NUMBER`   | Street-line building number             |
-| `STREET_NAME`       | Street name                             |
-| `SECONDARY_ADDRESS` | Secondary-address line (apt/unit/suite) |
+| Labels                                                                                              | Category                                      |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `PERSON`, `HONORIFIC`, `POST_NOMINAL`                                                               | Person name; known titles are kept            |
+| `ORGANISATION`                                                                                      | Organisation name; court names are kept       |
+| `ADDRESS`                                                                                           | Address                                       |
+| `EMAIL`, `PHONE`, `URL`                                                                             | Email address, phone number, web address      |
+| `IP_ADDRESS`, `DEVICE_ID`                                                                           | IP address                                    |
+| `DATE_OF_BIRTH`, `PRIVATE_DATE`                                                                     | Date; only dates of birth are redacted        |
+| `PASSPORT`, `DRIVERS_LICENSE`, `NATIONAL_INSURANCE`                                                 | Passport, driving licence, National Insurance |
+| `TAX_ID`, `GOVERNMENT_ID`, `NHS_NUMBER`, `CHI_NUMBER`, `PATIENT_ID`, `MEDICAL_RECORD_NUMBER`, `SSN` | Government ID                                 |
+| `BANK_ACCOUNT`, `SORT_CODE`, `ROUTING_NUMBER`, `PAYMENT_CARD`, `CREDIT_CARD`, `USERNAME`            | Account number                                |
+| `CASE_REFERENCE`, `CLIENT_REFERENCE`, `SERVICE_REFERENCE`                                           | Case reference; kept                          |
+| `SECRET`                                                                                            | Secret                                        |
 
-Deterministic recognizer labels (regex + checksum, run before model):
-
-| Label         | Description                                     |
-| ------------- | ----------------------------------------------- |
-| `SSN`         | Social Security Numbers (structural validation) |
-| `CREDIT_CARD` | Payment card numbers (Luhn-validated)           |
-| `EMAIL`       | Email addresses                                 |
-| `URL`         | URLs                                            |
-| `IP_ADDRESS`  | IPv4 / IPv6 / MAC addresses                     |
-
-Kept by default (not redacted):
-
-| Label      | Description    |
-| ---------- | -------------- |
-| `CITY`     | City           |
-| `STATE`    | State / region |
-| `ZIP_CODE` | Postal code    |
+`SSN` and `CREDIT_CARD` come only from the deterministic recogniser, which also finds `EMAIL`, `URL` and `IP_ADDRESS` before the model runs.
 
 **Gaps for UK legal text (need Obiter supplement):**
 
@@ -233,10 +216,10 @@ type SpanSource =
   | 'uk_supplement' // Obiter UK legal-specific regex
 
 type SpanCategory =
-  | 'person_name' // rampart_model: GIVEN_NAME + SURNAME
+  | 'person_name' // rampart_model: PERSON, HONORIFIC, POST_NOMINAL
   | 'email' // rampart_deterministic: EMAIL
   | 'phone' // rampart_model: PHONE
-  | 'address' // rampart_model: BUILDING_NUMBER + STREET_NAME + SECONDARY_ADDRESS
+  | 'address' // rampart_model: ADDRESS
   | 'government_id' // rampart_mix: SSN, GOVERNMENT_ID, TAX_ID
   | 'account_number' // rampart_mix: CREDIT_CARD, BANK_ACCOUNT, ROUTING_NUMBER
   | 'passport' // rampart_model: PASSPORT
@@ -538,7 +521,7 @@ Review UI components (M2). Follows existing app-shell patterns: shared between w
 - [ ] Add new error codes to `apiErrorCodeSchema` (including `redaction_detection_failed`)
 - [ ] Create `packages/redaction-policy/` with `package.json`, `tsconfig.json`
 - [ ] Implement `types.ts` with all interfaces (RedactionSpan, SpanCategory, SpanSource, etc.)
-- [ ] Implement `rampart-map.ts`: map Rampart labels (GIVEN_NAME, SURNAME, PHONE, EMAIL, URL, etc.) to Obiter categories
+- [ ] Implement `rampart-map.ts`: map model labels (PERSON, PHONE, EMAIL, URL, etc.) to Obiter categories
 - [ ] Implement `supplement.ts` with regex patterns for: NI numbers, case references, organisation names
 - [ ] Implement `merge.ts`: merge Rampart spans + UK supplement spans, deduplicate overlaps (Rampart wins on confidence)
 - [ ] Implement `chunk.ts`: split text into 400-token chunks, run detection per chunk, adjust offsets to document level, handle spans at chunk boundaries

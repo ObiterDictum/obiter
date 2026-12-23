@@ -17,6 +17,12 @@ const placeBeforeCourt = new RegExp(
   'gu',
 )
 
+const courtWord = String.raw`[\p{L}'’-]+`
+const courtName = new RegExp(
+  String.raw`^(?:in[ \t]+)?(?:the[ \t]+)?(?:(?:${courtWord}[ \t]+)?(?:county|crown|family|magistrates['’]?)[ \t]+court|high[ \t]+court(?:[ \t]+of[ \t]+justice)?|supreme[ \t]+court|court[ \t]+of[ \t]+(?:appeal|protection|session)|employment[ \t]+(?:appeal[ \t]+)?tribunal|(?:first-tier|upper)[ \t]+tribunal|house[ \t]+of[ \t]+lords|privy[ \t]+council)(?:[ \t]+at[ \t]+${courtWord}(?:[ \t]+${courtWord}){0,2})?$`,
+  'iu',
+)
+
 const personalIdentifiers = new Set<SpanCategory>([
   'drivers_license',
   'government_id',
@@ -49,9 +55,16 @@ export function suppressCourtContextSpans(
     ...ranges(text, placeAfterCourt),
     ...ranges(text, placeBeforeCourt),
   ]
-  return spans.filter((span) => {
-    if (span.category === 'address') return !within(span, courtPlaces)
-    if (isPersonalIdentifier(span.category)) return !within(span, claimNumbers)
-    return true
-  })
+  return spans
+    .filter((span) => {
+      if (span.category === 'address') return !within(span, courtPlaces)
+      if (isPersonalIdentifier(span.category))
+        return !within(span, claimNumbers)
+      return true
+    })
+    .map((span) =>
+      span.category === 'organisation_name' && courtName.test(span.text)
+        ? { ...span, suggestion: 'keep' as const }
+        : span,
+    )
 }

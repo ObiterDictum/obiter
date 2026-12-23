@@ -140,7 +140,7 @@ d1.node("ooxml", 60, 226, "@obiter/ooxml", accent="var(--warning)")
 d1.node("policy", 330, 226, "@obiter/redaction-policy", accent="var(--warning)")
 d1.node("searchc", 560, 226, "@obiter/search-client", "backend",
         accent="var(--warning)")
-d1.node("rampart", 728, 226, "@obiter/rampart-inference", accent="var(--warning)")
+d1.node("rampart", 728, 226, "@obiter/litura-inference", accent="var(--warning)")
 d1.node("verifycore", 330, 284, "@obiter/verification-core", "backend",
         accent="var(--warning)")
 

@@ -1,7 +1,10 @@
+import { EXTEND_SCORE } from './span-repair'
+
 export interface RawEntity {
   readonly entity_group?: string
   readonly entity?: string
   readonly score: number
+  readonly labelScore?: number
   readonly start: number
   readonly end: number
   readonly word: string
@@ -22,6 +25,7 @@ export interface TokenClassifier {
   ) => Promise<RawEntity[][]>
   countTokens?: TokenCounter
   tokenize?: (text: string) => readonly string[]
+  tokenOffsets?: (text: string) => readonly (readonly [number, number])[]
 }
 
 export interface DirectTensor {
@@ -57,7 +61,7 @@ export interface DirectTokenClassificationPipeline {
 
 export function createDirectBatchClassifier(
   classifier: DirectTokenClassificationPipeline,
-): ((texts: string[]) => Promise<RawEntity[][]>) | undefined {
+): (texts: string[]) => Promise<RawEntity[][]> {
   const tokenizer = classifier.tokenizer
   const model = classifier.model
   const id2label = model?.config?.id2label
@@ -68,8 +72,15 @@ export function createDirectBatchClassifier(
     !id2label ||
     !vocab
   ) {
-    return undefined
+    throw new Error('The redaction model or its tokenizer did not load.')
   }
+  const outsideIndex = Object.entries(id2label).find(
+    ([, label]) => label === 'O',
+  )?.[0]
+  if (outsideIndex === undefined) {
+    throw new Error('The redaction model config has no outside label.')
+  }
+  const outside = Number(outsideIndex)
   const specialIds = new Set(tokenizer.all_special_ids ?? [])
   return async (texts: string[]): Promise<RawEntity[][]> => {
     const inputs = tokenizer(texts, {
@@ -96,24 +107,29 @@ export function createDirectBatchClassifier(
           const tokenId = Number(inputIds[flatIdx])
           if (specialIds.has(tokenId)) continue
           const base = flatIdx * numLabels
-          let maxVal = -Infinity
-          let maxIdx = 0
+          let peak = -Infinity
           for (let l = 0; l < numLabels; l += 1) {
-            const v = Number(data[base + l])
-            if (v > maxVal) {
-              maxVal = v
-              maxIdx = l
+            peak = Math.max(peak, Number(data[base + l]))
+          }
+          let total = 0
+          let best = -1
+          let bestWeight = 0
+          for (let l = 0; l < numLabels; l += 1) {
+            const weight = Math.exp(Number(data[base + l]) - peak)
+            total += weight
+            if (l !== outside && weight > bestWeight) {
+              best = l
+              bestWeight = weight
             }
           }
-          const label = id2label[maxIdx]
-          if (!label || label === 'O') continue
-          let sumExp = 0
-          for (let l = 0; l < numLabels; l += 1) {
-            sumExp += Math.exp(Number(data[base + l]) - maxVal)
-          }
+          const label = id2label[best]
+          const outsideWeight = Math.exp(Number(data[base + outside]) - peak)
+          const score = 1 - outsideWeight / total
+          if (label === undefined || score < EXTEND_SCORE) continue
           entities.push({
             entity: label,
-            score: 1 / sumExp,
+            score,
+            labelScore: bestWeight / total,
             index: s,
             word: vocab[tokenId] ?? '',
             start: 0,

@@ -75,7 +75,7 @@ function sampleResult(text: string): OnDeviceDetectResult {
       {
         start: 0,
         end: text.length,
-        label: 'GIVEN_NAME',
+        label: 'PERSON',
         text,
         source: 'ner',
         score: 0.99,

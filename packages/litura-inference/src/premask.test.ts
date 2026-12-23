@@ -35,7 +35,7 @@ describe('premask', () => {
   it('merges overlapping spans first so their union is masked once', () => {
     const result = premask('abcdef', [
       heuristic(0, 4, 'SSN', 'abcd'),
-      heuristic(2, 6, 'GIVEN_NAME', 'cdef'),
+      heuristic(2, 6, 'PERSON', 'cdef'),
     ])
     expect(result.masked).toBe('[SSN]')
   })

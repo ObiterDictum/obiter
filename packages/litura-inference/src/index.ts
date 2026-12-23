@@ -39,4 +39,4 @@ export {
   type NerOptions,
   type TokenClassifier,
 } from './ner/classifier'
-export type { Span } from './types'
+export { MODEL_LABELS, type ModelLabel, type Span } from './types'

@@ -521,3 +521,27 @@ describe('UK supplement — street addresses and case references', () => {
     expect(supplementSpans(text)).toEqual([])
   })
 })
+
+describe('UK supplement — labelled identifiers', () => {
+  it.each([
+    ['NHS number: 943 476 5919', '943 476 5919', 'government_id'],
+    ['CHI 0101701234', '0101701234', 'government_id'],
+    ['UTR: 12345 67890', '12345 67890', 'government_id'],
+    ['Unique Taxpayer Reference 1234567890', '1234567890', 'government_id'],
+    ['Passport No. 123456789', '123456789', 'passport'],
+  ] as const)('finds the identifier in "%s"', (text, found, category) => {
+    expect(byCategory(supplementSpans(text))[category]).toEqual([found])
+  })
+
+  it('leaves the same digits alone without the label or at another length', () => {
+    for (const text of [
+      'Invoice 9434765919',
+      'NHS number: 943 476 59',
+      'Passport No. 12345678901',
+    ]) {
+      const found = byCategory(supplementSpans(text))
+      expect(found.government_id).toBeUndefined()
+      expect(found.passport).toBeUndefined()
+    }
+  })
+})

@@ -68,4 +68,28 @@ describe('suppressCourtContextSpans', () => {
 
     expect(suppressCourtContextSpans(text, [widened])).toEqual([widened])
   })
+
+  it.each([
+    'Leicester County Court',
+    'the High Court of Justice',
+    'Crown Court at Snaresbrook',
+    'Employment Tribunal',
+  ])('keeps the court name %s visible but still listed', (text) => {
+    expect(
+      suppressCourtContextSpans(text, [
+        span(text, 0, text.length, 'organisation_name'),
+      ]),
+    ).toMatchObject([{ text, suggestion: 'keep' }])
+  })
+
+  it.each(['Court Lane Dental Ltd', 'Smith v Leicester County Court'])(
+    'still redacts %s',
+    (text) => {
+      expect(
+        suppressCourtContextSpans(text, [
+          span(text, 0, text.length, 'organisation_name'),
+        ]),
+      ).toMatchObject([{ suggestion: 'redact' }])
+    },
+  )
 })
