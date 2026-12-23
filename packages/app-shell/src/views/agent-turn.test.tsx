@@ -110,14 +110,45 @@ describe('claim kinds', () => {
 })
 
 describe('claim checks', () => {
-  it('shows the deterministic check when evidence is opened', async () => {
-    renderRun(completedRun())
-    const citation = await screen.findByRole('button', {
-      name: /Show evidence 1/,
-    })
+  it('shows only what the fixed check proves for each claim kind when evidence is opened', async () => {
+    renderRun(
+      completedRun({
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              quotedClaim(),
+              paraphraseClaim(),
+              inferenceClaim(),
+              negativeClaim(),
+              framingClaim(),
+            ],
+          },
+        ],
+        evidence: [evidence, searchEvidence],
+      }),
+    )
     expect(screen.queryByText('Checked against the source')).toBeNull()
-    fireEvent.click(citation)
-    expect(await screen.findByText('Checked against the source')).toBeTruthy()
+    expect(screen.queryByText('Quote found word for word in source')).toBeNull()
+    expect(screen.queryByText('Citation matched to a served source')).toBeNull()
+    expect(screen.queryByText('Search completed without error')).toBeNull()
+
+    const citations = await screen.findAllByRole('button', {
+      name: /Show evidence/,
+    })
+    fireEvent.click(citations[0])
+    expect(
+      await screen.findByText('Quote found word for word in source'),
+    ).toBeTruthy()
+    fireEvent.click(citations[1])
+    expect(
+      await screen.findByText('Citation matched to a served source'),
+    ).toBeTruthy()
+    fireEvent.click(citations[2])
+    expect(
+      await screen.findByText('Search completed without error'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Checked against the source')).toBeNull()
     expect(screen.queryByText(/Model check/)).toBeNull()
   })
 
@@ -136,13 +167,15 @@ describe('claim checks', () => {
       name: /Show evidence 1/,
     })
     expect(screen.queryByText(/Model check/)).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
     fireEvent.click(citation)
     expect(
       await screen.findByText('Model check by checker-small: supported'),
     ).toBeTruthy()
+    expect(screen.queryByRole('note')).toBeNull()
   })
 
-  it('shows overstated and not addressed verdicts without hiding them', async () => {
+  it('shows overstated and not addressed verdicts as accessible warnings without expanding', async () => {
     for (const [verdict, label] of [
       ['overstated', 'Model check by checker-small: overstated'],
       ['not_addressed', 'Model check by checker-small: not addressed'],
@@ -157,14 +190,153 @@ describe('claim checks', () => {
           ],
         }),
       )
-      expect(await screen.findByText(label)).toBeTruthy()
+      const note = await screen.findByRole('note')
+      expect(note.textContent).toBe(`Warning: ${label}`)
+      expect(note.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+      expect(screen.getByText(label)).toBeTruthy()
       cleanup()
     }
   })
 
-  it('never says verified for any check combination', async () => {
+  it('shows an unconfirmed source check warning without expanding and keeps it for screen readers', async () => {
+    renderRun(
+      completedRun({
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              paraphraseClaim({
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'unconfirmed',
+                },
+              }),
+            ],
+          },
+        ],
+      }),
+    )
+    const note = await screen.findByRole('note')
+    expect(note.textContent).toBe(
+      "Warning: Couldn't confirm the source supports this",
+    )
+    expect(note.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+    expect(
+      screen.getByText("Couldn't confirm the source supports this"),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Show evidence 1/ }))
+    expect(
+      await screen.findByText('Citation matched to a served source'),
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Couldn't confirm the source supports this"),
+    ).toBeTruthy()
+  })
+
+  it('shows no failure message when a check was skipped or not needed', async () => {
+    renderRun(
+      completedRun({
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              quotedClaim({
+                claimId: 'reported_1',
+                use: 'reported',
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'not_needed',
+                },
+              }),
+              paraphraseClaim({
+                claimId: 'skipped_1',
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'skipped',
+                },
+              }),
+              framingClaim({
+                claimId: 'framing_1',
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'not_needed',
+                },
+              }),
+              negativeClaim({
+                claimId: 'negative_1',
+                check: {
+                  deterministic: 'passed',
+                  model: null,
+                  modelCheckStatus: 'not_needed',
+                },
+              }),
+            ],
+          },
+        ],
+        evidence: [evidence, searchEvidence],
+      }),
+    )
+    const citations = await screen.findAllByRole('button', {
+      name: /Show evidence/,
+    })
+    expect(
+      screen.queryByText("Couldn't confirm the source supports this"),
+    ).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+    for (const citation of citations) fireEvent.click(citation)
+    expect(
+      screen.queryByText("Couldn't confirm the source supports this"),
+    ).toBeNull()
+    expect(screen.queryByText('Checked against the source')).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('shows no invented failure and no overclaimed source check for older answers without model check status', async () => {
+    renderRun(
+      completedRun({
+        deliverables: [
+          {
+            kind: 'prose',
+            claims: [
+              paraphraseClaim({
+                check: { deterministic: 'passed', model: null },
+              }),
+              framingClaim({
+                check: { deterministic: 'passed', model: null },
+              }),
+            ],
+          },
+        ],
+      }),
+    )
+    const citation = await screen.findByRole('button', {
+      name: /Show evidence 1/,
+    })
+    expect(
+      screen.queryByText("Couldn't confirm the source supports this"),
+    ).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+    fireEvent.click(citation)
+    expect(
+      await screen.findByText('Citation matched to a served source'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Checked against the source')).toBeNull()
+    expect(
+      screen.queryByText("Couldn't confirm the source supports this"),
+    ).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('never says verified or checked against the source for any check combination', async () => {
     const checks = [
       checked,
+      { deterministic: 'passed', model: null, modelCheckStatus: 'unconfirmed' },
+      { deterministic: 'passed', model: null, modelCheckStatus: 'skipped' },
+      { deterministic: 'passed', model: null, modelCheckStatus: 'not_needed' },
       modelCheck('supported'),
       modelCheck('overstated'),
       modelCheck('not_addressed'),
@@ -178,8 +350,9 @@ describe('claim checks', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: /Show evidence 1/ }),
       )
-      await screen.findByText('Checked against the source')
+      await screen.findByText('Quote found word for word in source')
       expect(screen.queryByText(/verified/i)).toBeNull()
+      expect(screen.queryByText('Checked against the source')).toBeNull()
       cleanup()
     }
   })

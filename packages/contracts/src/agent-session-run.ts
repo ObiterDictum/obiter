@@ -92,6 +92,15 @@ export type PendingApprovalSummary = z.infer<
   typeof pendingApprovalSummarySchema
 >
 
+export const agentSessionClaimModelCheckStatusSchema = z.enum([
+  'unconfirmed',
+  'skipped',
+  'not_needed',
+])
+export type AgentSessionClaimModelCheckStatus = z.infer<
+  typeof agentSessionClaimModelCheckStatusSchema
+>
+
 const agentSessionClaimCheckSchema = z
   .object({
     deterministic: z.literal('passed'),
@@ -102,6 +111,7 @@ const agentSessionClaimCheckSchema = z
       })
       .strict()
       .nullable(),
+    modelCheckStatus: agentSessionClaimModelCheckStatusSchema.optional(),
   })
   .strict()
 
