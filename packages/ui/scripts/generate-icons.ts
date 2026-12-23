@@ -70,6 +70,7 @@ const ICONS = [
   'Moon',
   'PencilSimple',
   'Plus',
+  'Printer',
   'Question',
   'RectangleDashed',
   'Ruler',
