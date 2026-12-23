@@ -1,7 +1,6 @@
 import '@obiter/test-dom'
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, describe, expect, it } from 'bun:test'
+import { cleanup, render, screen } from '@testing-library/react'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -18,11 +17,8 @@ import {
   searchRecord,
 } from '@obiter/contracts/agent-session-test-fixtures'
 import { AgentTurn } from './agent-turn'
-import { personalStoreQueryOptions } from '../personal-store/device-store'
-import { memoryPersonalStore } from '../personal-store/personal-store-test-support'
-import type { PersonalStore } from '../personal-store/store'
 
-function renderRun(run: Record<string, unknown>, store?: PersonalStore) {
+function renderRun(run: Record<string, unknown>) {
   const parsed = agentSessionRunSchema.parse(run)
   const root = createRootRoute()
   const router = createRouter({
@@ -35,15 +31,7 @@ function renderRun(run: Record<string, unknown>, store?: PersonalStore) {
     ]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  if (store) queryClient.setQueryData(personalStoreQueryOptions.queryKey, store)
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  )
+  render(<RouterProvider router={router} />)
   return parsed
 }
 
@@ -130,49 +118,5 @@ describe('successful outcomes', () => {
         "The model provider's quota is exhausted. Check the provider account or key in Settings, then try again.",
       ),
     ).toBeTruthy()
-  })
-})
-
-describe('answer actions', () => {
-  afterEach(() => {
-    mock.restore()
-  })
-
-  it('accepts an answer into the personal store without a network call', async () => {
-    const fetchSpy = spyOn(globalThis, 'fetch')
-    const store = memoryPersonalStore()
-    renderRun(completedRun(), store)
-    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }))
-    expect(screen.getByText('Accepted on this device.')).toBeTruthy()
-    expect(store.answerAction('run_1')?.action).toBe('accepted')
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('keeps an edited answer in the personal store beside the edit action', async () => {
-    const fetchSpy = spyOn(globalThis, 'fetch')
-    const store = memoryPersonalStore()
-    renderRun(completedRun(), store)
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    fireEvent.change(screen.getByLabelText('Answer text'), {
-      target: { value: 'A locally edited answer.' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Save edit' }))
-    expect(screen.getByText('Edited on this device.')).toBeTruthy()
-    expect(screen.getByText('A locally edited answer.')).toBeTruthy()
-    expect(store.answerAction('run_1')).toMatchObject({
-      action: 'edited',
-      editText: 'A locally edited answer.',
-    })
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('rejects an answer into the personal store without a network call', async () => {
-    const fetchSpy = spyOn(globalThis, 'fetch')
-    const store = memoryPersonalStore()
-    renderRun(completedRun(), store)
-    fireEvent.click(await screen.findByRole('button', { name: 'Reject' }))
-    expect(screen.getByText('Rejected on this device.')).toBeTruthy()
-    expect(store.answerAction('run_1')?.action).toBe('rejected')
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

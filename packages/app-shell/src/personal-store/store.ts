@@ -30,12 +30,6 @@ export interface PersonalStoreSessionDetail {
   turns: PersonalStoreTurn[]
 }
 
-export interface StoredAnswerAction {
-  action: string
-  at: string
-  editText: string | null
-}
-
 export interface RecordedTurn {
   session: AgentSession
   run: AgentSessionRun
@@ -46,20 +40,9 @@ export interface PersonalStore {
   recordTurn(turn: RecordedTurn): Promise<boolean>
   listSessions(): Promise<PersonalStoreSession[]>
   readSession(id: string): Promise<PersonalStoreSessionDetail | null>
-  answerAction(runId: string): StoredAnswerAction | null
-  saveAnswerAction(runId: string, action: string, at?: string): void
-  saveAnswerEdit(runId: string, text: string): void
-  deleteAnswerAction(runId: string): void
-  flush(): Promise<void>
   close(): Promise<void>
 }
 
-const UPSERT_ACTION = `insert into answer_actions (run_id, action, edit_text, updated_at)
-  values (?, ?, ?, ?)
-  on conflict(run_id) do update set
-    action = coalesce(excluded.action, answer_actions.action),
-    edit_text = coalesce(excluded.edit_text, answer_actions.edit_text),
-    updated_at = excluded.updated_at`
 const UPSERT_SESSION = `insert into sessions (id, title, matter_id, created_at, updated_at)
   values (?, ?, ?, ?, ?)
   on conflict(id) do update set
@@ -75,44 +58,6 @@ export async function openPersonalStore(options: {
   const { driver, key, readParagraph } = options
   const cipher = await contentCipher(key)
   await migrate(driver)
-
-  const actions = new Map<string, StoredAnswerAction>()
-  let pending: Promise<void> = Promise.resolve()
-  let failure: Error | null = null
-  const enqueue = (work: () => Promise<void>) => {
-    pending = pending.then(work).catch((error: unknown) => {
-      const reason =
-        error instanceof Error
-          ? error
-          : new Error('The personal store write failed.')
-      failure = reason
-      console.warn('personal_store_write_failed', { reason: reason.message })
-    })
-  }
-  const persistAction = async (
-    runId: string,
-    action: string | null,
-    editText: string | null,
-    at: string,
-  ) => {
-    await driver.run(UPSERT_ACTION, [
-      runId,
-      action === null ? null : await cipher.seal(action),
-      editText === null ? null : await cipher.seal(editText),
-      at,
-    ])
-  }
-  for (const row of await driver.all(
-    'select run_id, action, edit_text, updated_at from answer_actions',
-  )) {
-    const sealedAction = nullableTextValue(row, 'action')
-    const sealedEdit = nullableTextValue(row, 'edit_text')
-    actions.set(textValue(row, 'run_id'), {
-      action: sealedAction === null ? '' : await cipher.open(sealedAction),
-      at: textValue(row, 'updated_at'),
-      editText: sealedEdit === null ? null : await cipher.open(sealedEdit),
-    })
-  }
 
   const storeSession = async (session: AgentSession) => {
     await driver.run(UPSERT_SESSION, [
@@ -198,45 +143,7 @@ export async function openPersonalStore(options: {
       return { session, turns }
     },
 
-    answerAction(runId) {
-      return actions.get(runId) ?? null
-    },
-
-    saveAnswerAction(runId, action, at = new Date().toISOString()) {
-      const previous = actions.get(runId)
-      actions.set(runId, { action, at, editText: previous?.editText ?? null })
-      enqueue(() => persistAction(runId, action, null, at))
-    },
-
-    saveAnswerEdit(runId, text) {
-      const at = new Date().toISOString()
-      const previous = actions.get(runId)
-      actions.set(runId, {
-        action: previous?.action ?? '',
-        at,
-        editText: text,
-      })
-      enqueue(() => persistAction(runId, null, text, at))
-    },
-
-    deleteAnswerAction(runId) {
-      actions.delete(runId)
-      enqueue(async () => {
-        await driver.run('delete from answer_actions where run_id = ?', [runId])
-      })
-    },
-
-    async flush() {
-      await pending
-      if (failure) {
-        const error = failure
-        failure = null
-        throw error
-      }
-    },
-
     async close() {
-      await pending
       await driver.close()
     },
   }

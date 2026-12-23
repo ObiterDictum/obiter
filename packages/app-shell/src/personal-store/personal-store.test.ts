@@ -204,7 +204,7 @@ describe('personal store', () => {
     expect(turn.unresolved[0]?.authorityId).toBe('case-law-1')
   })
 
-  it('keeps answer actions and sessions after the store is closed and reopened', async () => {
+  it('keeps sessions after the store is closed and reopened', async () => {
     const path = await storePath()
     const key = await generateContentKey()
     const first = await openPersonalStore({
@@ -213,9 +213,6 @@ describe('personal store', () => {
       readParagraph: judgment,
     })
     await first.recordTurn({ session, run: caseLawRun(), index: 0 })
-    first.saveAnswerAction('run_1', 'accepted')
-    first.saveAnswerEdit('run_1', 'Edited answer')
-    await first.flush()
     await first.close()
 
     const second = await openPersonalStore({
@@ -223,14 +220,9 @@ describe('personal store', () => {
       key,
       readParagraph: judgment,
     })
-    const action = second.answerAction('run_1')
     const sessions = await second.listSessions()
     await second.close()
 
-    expect(action).toMatchObject({
-      action: 'accepted',
-      editText: 'Edited answer',
-    })
     expect(sessions.map((item) => item.title)).toEqual(['Contract frustration'])
   })
 
@@ -257,8 +249,6 @@ describe('personal store', () => {
     try {
       const store = await openStore(path, await generateContentKey())
       await recordCaseLawTurn(store)
-      store.saveAnswerAction('run_1', 'rejected')
-      await store.flush()
       await store.listSessions()
       await store.close()
     } finally {

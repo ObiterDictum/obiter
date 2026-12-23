@@ -1,7 +1,6 @@
 import { AgentPresence } from '@obiter/ui/agent-presence'
 import type { AgentSessionRun } from '@obiter/contracts'
 import { formatRunProgressLabel, useRunLiveStream } from '../agent-presence'
-import { AnswerActions } from './agent-answer-actions'
 import { ClaimList, claimNumbers, runClaims } from './agent-claims'
 import { AgentDiagram } from './agent-diagram'
 import {
@@ -111,9 +110,6 @@ export function AgentTurn({
                 <InsufficientEvidenceNotice />
               ) : null}
               <Deliverables run={run} />
-              {run.stopReason === 'completed' ? (
-                <AnswerActions run={run} />
-              ) : null}
             </>
           ) : run.status === 'failed' ? (
             <FailureNotice run={run} />
