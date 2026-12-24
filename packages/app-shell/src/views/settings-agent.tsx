@@ -28,7 +28,7 @@ function DeviceHistoryNotice() {
         id="settings-agent-history-heading"
         level="h3"
         title="Conversation history"
-        description="Where your agent conversations and answer actions live."
+        description="Where your agent conversations live."
       />
       <p className="mt-2 text-meta text-muted">
         History is kept on this device, in this browser. Clearing site data

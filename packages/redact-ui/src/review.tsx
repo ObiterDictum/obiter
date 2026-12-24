@@ -23,6 +23,7 @@ import { FinalizeDialog } from './finalize-dialog'
 import { FinalizedOutput } from './finalized-output'
 import { DecisionBar } from './decision-bar'
 import { ReviewPanel, type SpanFilter } from './review-panel'
+import { ReviewPrintNotice, useReviewPrintGuard } from './review-print-guard'
 import { ReviewSummaryRow } from './review-summary-row'
 import { decisionCounts, spanDecisionState } from './span-copy'
 import { hasRedactionDocumentText } from './types'
@@ -74,6 +75,7 @@ export function RedactionReviewView({
   const listRef = useRef<HTMLDivElement | null>(null)
   const focusList = useRef(false)
   const decision = useSpanDecision(runId)
+  const printGuard = useReviewPrintGuard(runQuery.data, Boolean(textQuery.data))
 
   useEffect(() => {
     if (focusList.current) {
@@ -299,7 +301,15 @@ export function RedactionReviewView({
   const categories = Array.from(new Set(run.spans.map((span) => span.category)))
 
   return (
-    <div ref={reviewRef} className="flex h-full min-h-0 flex-col">
+    <div
+      ref={reviewRef}
+      data-redact-review
+      className="flex h-full min-h-0 flex-col"
+    >
+      <ReviewPrintNotice
+        blockedVisible={printGuard.noticeVisible}
+        onDismiss={printGuard.dismissNotice}
+      />
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-12 py-4 @max-pane:px-8">
         <div className="flex min-w-0 items-start gap-3">
           {onBack ? (

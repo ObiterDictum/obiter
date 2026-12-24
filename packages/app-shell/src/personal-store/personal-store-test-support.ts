@@ -1,6 +1,5 @@
 import { Database } from 'bun:sqlite'
 import type { SqlDriver, SqlRow, SqlValue } from './driver'
-import type { PersonalStore, StoredAnswerAction } from './store'
 
 export function bunSqliteDriver(path: string): SqlDriver {
   const database = new Database(path)
@@ -59,42 +58,5 @@ export function storedValues(path: string) {
     return values
   } finally {
     database.close()
-  }
-}
-
-export function memoryPersonalStore(): PersonalStore {
-  const actions = new Map<string, StoredAnswerAction>()
-  return {
-    async recordTurn() {
-      return false
-    },
-    async listSessions() {
-      return []
-    },
-    async readSession() {
-      return null
-    },
-    answerAction(runId) {
-      return actions.get(runId) ?? null
-    },
-    saveAnswerAction(runId, action, at = new Date().toISOString()) {
-      actions.set(runId, {
-        action,
-        at,
-        editText: actions.get(runId)?.editText ?? null,
-      })
-    },
-    saveAnswerEdit(runId, text) {
-      actions.set(runId, {
-        action: actions.get(runId)?.action ?? '',
-        at: new Date().toISOString(),
-        editText: text,
-      })
-    },
-    deleteAnswerAction(runId) {
-      actions.delete(runId)
-    },
-    async flush() {},
-    async close() {},
   }
 }
