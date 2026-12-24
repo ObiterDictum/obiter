@@ -18,6 +18,11 @@ export * from './api-error'
 export * from './authority-map'
 export * from './document-collaboration'
 export * from './document-compare'
+export {
+  DOCUMENT_EDIT_OPERATION_MAX_COUNT,
+  documentEditRequestSchema,
+  type DocumentEditRequest,
+} from './document-edit-request'
 export * from './redaction-word-layout'
 export * from './document-name'
 export * from './legal-search'
