@@ -4,7 +4,7 @@ import {
   TRACKED_DECISION_MAX_IDS,
   documentTrackedChangeDecisionRequestSchema,
   documentTrackedChangeListResponseSchema,
-} from './document-tracked-changes'
+} from '@scribo/contracts'
 
 const change = {
   id: 'change-000001',
@@ -131,7 +131,7 @@ describe('tracked change contracts', () => {
 })
 
 it('requires inline-position metadata so cached revisions regenerate', async () => {
-  const { documentChangeWireSchema } = await import('./document-model')
+  const { documentChangeWireSchema } = await import('@scribo/contracts')
   expect(
     documentChangeWireSchema.safeParse({ ...change, inlinePosition: undefined })
       .success,
@@ -151,7 +151,7 @@ it('requires inline-position metadata so cached revisions regenerate', async () 
 })
 
 it('bounds display segments with the hyperlink scheme allowlist', async () => {
-  const { documentChangeWireSchema } = await import('./document-model')
+  const { documentChangeWireSchema } = await import('@scribo/contracts')
   const segments = (hyperlinkTarget: string) => ({
     ...change,
     inlinePosition: {

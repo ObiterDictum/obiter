@@ -6,7 +6,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import { documentStory } from './document-model-text'
 import { storyBlocks } from './document-page-tables'

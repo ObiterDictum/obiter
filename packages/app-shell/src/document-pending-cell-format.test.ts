@@ -6,7 +6,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 import { useWorkspaceDraftHistory } from './document-editor-history'
 import { emptyDraftState, planDocumentSave } from './document-save-plan'

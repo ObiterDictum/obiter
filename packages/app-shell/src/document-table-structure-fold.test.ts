@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { buildTableXml } from '@obiter/ooxml'
+import { buildTableXml } from '@scribo/ooxml'
 import { foldTableStructure } from './document-table-structure-fold'
 import type { DocumentParagraphWire } from '@obiter/contracts'
 

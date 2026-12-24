@@ -173,6 +173,14 @@ test(
   async () => {
     sandbox = await mkdtemp(join(tmpdir(), 'obiter-stylesheet-'))
     await mirror(join(repoRoot, 'packages'), join(sandbox, 'packages'))
+    await mirror(
+      join(repoRoot, 'vendor', 'scribo', 'packages'),
+      join(sandbox, 'vendor', 'scribo', 'packages'),
+    )
+    await copyFile(
+      join(repoRoot, 'vendor', 'scribo', 'tsconfig.base.json'),
+      join(sandbox, 'vendor', 'scribo', 'tsconfig.base.json'),
+    )
     await mirror(join(repoRoot, 'apps', 'web'), join(sandbox, 'apps', 'web'))
     await mirror(join(repoRoot, 'node_modules'), join(sandbox, 'node_modules'))
     await symlink(

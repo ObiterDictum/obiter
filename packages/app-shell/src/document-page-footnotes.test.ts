@@ -1,6 +1,6 @@
 import '@obiter/test-dom'
 import { expect, it } from 'bun:test'
-import { createSyntheticDocx, parseDocx } from '@obiter/ooxml'
+import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
 import { layoutDocument } from './document-page-engine'
 import { clearParagraphMeasureCache } from './document-page-measure'
 import { clearLineBreakCache } from './document-page-flow'

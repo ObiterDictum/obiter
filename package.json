@@ -32,6 +32,7 @@
     "knip": "6.48.0",
     "oxlint": "1.73.0",
     "prettier": "^3.9.5",
+    "react-dom": "^19.2.5",
     "typescript": "^5.7.2"
   },
   "overrides": {
@@ -40,6 +41,10 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "services/*"
+    "services/*",
+    "vendor/scribo/packages/contracts",
+    "vendor/scribo/packages/ooxml",
+    "vendor/scribo/packages/core",
+    "vendor/scribo/packages/react"
   ]
 }

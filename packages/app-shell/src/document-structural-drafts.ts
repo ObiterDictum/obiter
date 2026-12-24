@@ -121,7 +121,7 @@ type TableStructureDraft = {
   id: string
   kind: 'table-structure'
   paragraphId: string
-  operation: import('@obiter/ooxml').TableStructureOperation
+  operation: import('@scribo/ooxml').TableStructureOperation
 }
 
 export type StructuralDraft =

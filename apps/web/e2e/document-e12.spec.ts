@@ -30,7 +30,7 @@ const REPO_ROOT = path.resolve(HERE, '..', '..', '..')
 const RICH_FIXTURE = path.join('/tmp', 'e12-rich.docx')
 
 const FIXTURE_SCRIPT = `
-  const { buildOoxmlFixture } = await import('${REPO_ROOT}/packages/ooxml/fixtures/builder.ts')
+  const { buildOoxmlFixture } = await import('${REPO_ROOT}/vendor/scribo/packages/ooxml/fixtures/builder.ts')
   const { default: JSZip } = await import('jszip')
   const zip = await JSZip.loadAsync(await buildOoxmlFixture('full-fidelity-with-w14-ids'))
   const document = zip.file('word/document.xml')
@@ -50,7 +50,7 @@ const DOCX_MIME =
 function buildRichFixture() {
   rmSync(RICH_FIXTURE, { force: true })
   execFileSync('bun', ['-e', FIXTURE_SCRIPT], {
-    cwd: `${REPO_ROOT}/packages/ooxml`,
+    cwd: `${REPO_ROOT}/vendor/scribo/packages/ooxml`,
     stdio: 'pipe',
   })
 }
@@ -72,7 +72,7 @@ function inspectDocx(filePath: string) {
        process.stdout.write(JSON.stringify(parts))`,
     ],
     {
-      cwd: `${REPO_ROOT}/packages/ooxml`,
+      cwd: `${REPO_ROOT}/vendor/scribo/packages/ooxml`,
       env: { ...process.env, DOCX_PATH: filePath },
       encoding: 'utf8',
     },

@@ -6,7 +6,7 @@ import type {
   DocumentParagraphWire,
   DocumentStoryWire,
 } from '@obiter/contracts'
-import { decodeXmlReferences } from '@obiter/ooxml'
+import { decodeXmlReferences } from '@scribo/ooxml'
 
 import { emptyFormatDrafts } from './document-format-types'
 import { paragraphPlainText } from './document-model-text'

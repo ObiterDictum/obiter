@@ -3,7 +3,7 @@ import { openMatter } from './support'
 import { signIn } from './e13-support'
 import { expect, test, type Page } from '@playwright/test'
 
-import { createSyntheticDocx } from '../../../packages/ooxml/src/index'
+import { createSyntheticDocx } from '../../../vendor/scribo/packages/ooxml/src/index'
 import {
   commandRefusal,
   redoButton,

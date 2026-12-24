@@ -1,4 +1,4 @@
-import { createBlankDocx } from '@obiter/ooxml'
+import { createBlankDocx } from '@scribo/ooxml'
 
 export async function blankDocumentFile(name: string) {
   const bytes = await createBlankDocx()

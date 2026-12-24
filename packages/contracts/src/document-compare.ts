@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
-import { editIdSchema } from './document-edit'
-import { documentEditResponseSchema } from './document-edit-request'
+import { documentEditResponseSchema, editIdSchema } from '@scribo/contracts'
 
 export const DOCUMENT_COMPARISON_ENTRY_MAX_COUNT = 500
 export const DOCUMENT_COMPARISON_PREVIEW_MAX_LENGTH = 400

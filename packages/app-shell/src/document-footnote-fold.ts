@@ -10,7 +10,7 @@ import {
   buildFootnoteXml,
   FOOTNOTES_PART_NAME,
   missingFootnoteStyles,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import {
   footnoteNoteParagraphId,
   type StructuralDraft,

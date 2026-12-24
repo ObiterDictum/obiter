@@ -7,7 +7,7 @@ import {
   createLineageRecorder,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import {
   collectEditOperations,
   flowParagraphIds,

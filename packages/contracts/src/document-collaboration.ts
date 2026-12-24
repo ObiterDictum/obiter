@@ -1,25 +1,19 @@
 import { z } from 'zod'
 
-import { apiErrorResponseSchema } from './api-error'
-import { documentVersionLineageSchema } from './document-lineage'
 import {
-  DOCUMENT_EDIT_OPERATION_MAX_COUNT,
-  DOCUMENT_EDIT_TEXT_MAX_LENGTH,
+  documentCursorSchema,
   documentEditOperationSchema,
+  documentEditResponseSchema,
+  documentVersionLineageSchema,
   editIdSchema,
-} from './document-edit'
-import { documentEditResponseSchema } from './document-edit-request'
+} from '@scribo/contracts'
+
+import { apiErrorResponseSchema } from './api-error'
+import { DOCUMENT_EDIT_OPERATION_MAX_COUNT } from './document-edit-request'
+
+export { documentCursorSchema, type DocumentCursor } from '@scribo/contracts'
 
 export const DOCUMENT_COLLABORATION_PARTICIPANT_MAX_COUNT = 50
-
-export const documentCursorSchema = z
-  .object({
-    paragraphId: editIdSchema,
-    runId: editIdSchema,
-    offset: z.number().int().nonnegative().max(DOCUMENT_EDIT_TEXT_MAX_LENGTH),
-  })
-  .strict()
-export type DocumentCursor = z.infer<typeof documentCursorSchema>
 
 export const documentPresenceClientIdSchema = z.string().min(1).max(64)
 

@@ -13,6 +13,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       # Bun installs and runs the workspace scripts; Node hosts electron's
       # install script and electron-builder during packaging.

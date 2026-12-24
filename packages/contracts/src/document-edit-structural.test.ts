@@ -7,9 +7,9 @@ import {
   DOCUMENT_EDIT_IMAGE_NAME_MAX_LENGTH,
   DOCUMENT_EDIT_TABLE_MAX_COLUMNS,
   DOCUMENT_EDIT_TABLE_MAX_ROWS,
-} from './document-edit-structural'
-import { DOCUMENT_EDIT_TEXT_MAX_LENGTH } from './document-edit-shared'
-import { documentEditRequestSchema } from './document-edit-request'
+  DOCUMENT_EDIT_TEXT_MAX_LENGTH,
+  documentEditRequestSchema,
+} from '@scribo/contracts'
 
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUg=='
 

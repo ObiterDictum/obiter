@@ -8,7 +8,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import {
   emptyDraftState,
   planDocumentSave,

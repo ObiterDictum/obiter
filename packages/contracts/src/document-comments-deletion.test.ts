@@ -4,7 +4,7 @@ import {
   documentCommentRestoreRequestSchema,
   documentCommentDeleteResponseSchema,
   documentCommentRestoreResponseSchema,
-} from './document-comments'
+} from '@scribo/contracts'
 it('delete and restore accept only empty requests and nonempty comment identifiers', () => {
   for (const schema of [
     documentCommentDeleteRequestSchema,

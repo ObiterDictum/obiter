@@ -1,6 +1,8 @@
 import { z } from 'zod'
-import { documentStoryKindSchema } from './document-model'
-import { formerMemberFieldSchema } from './person'
+import {
+  documentStoryKindSchema,
+  formerMemberFieldSchema,
+} from '@scribo/contracts'
 
 export const verificationPassageSchema = z
   .object({

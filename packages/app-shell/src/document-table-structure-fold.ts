@@ -7,7 +7,7 @@ import {
   WORD_NAMESPACE,
   attributeValue,
   type TableStructureOperation,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 
 export function foldTableStructure(
   fragments: string[],

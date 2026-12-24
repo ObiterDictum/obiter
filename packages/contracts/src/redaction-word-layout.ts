@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { documentModelWireSchema } from './document-model'
+import { documentModelWireSchema } from '@scribo/contracts'
 
 const wordReviewRangeSchema = z
   .object({

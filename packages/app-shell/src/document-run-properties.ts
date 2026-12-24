@@ -5,7 +5,7 @@ import {
   documentEditHighlightSchema,
   documentEditVertAlignSchema,
 } from '@obiter/contracts'
-import { decodeXmlReferences, findXmlTagEnd } from '@obiter/ooxml'
+import { decodeXmlReferences, findXmlTagEnd } from '@scribo/ooxml'
 import type { HighlightValue, VertAlignValue } from './document-format-types'
 
 const RUN_HISTORY_ELEMENTS = new Set(['rPrChange'])

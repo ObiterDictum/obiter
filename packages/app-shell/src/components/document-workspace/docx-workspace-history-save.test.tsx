@@ -16,7 +16,7 @@ import {
   parseDocx,
   serialiseDocx,
   writeTrackRevisions,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { ApiError } from '../../api'
 import { emptyDraftState } from '../../document-save-plan'
 import { writeDocumentDraft } from '../../document-draft-store'

@@ -1,7 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["vendor/scribo/**"],
   "ignoreDependencies": ["tailwindcss"],
   "ignoreExportsUsedInFile": true,
+  "ignoreWorkspaces": [
+    "vendor/scribo/packages/contracts",
+    "vendor/scribo/packages/ooxml",
+    "vendor/scribo/packages/core",
+    "vendor/scribo/packages/react",
+  ],
   "workspaces": {
     ".": {
       "entry": [

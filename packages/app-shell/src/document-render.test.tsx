@@ -6,7 +6,7 @@ import {
   createSyntheticDocx,
   parseDocx,
   serialiseDocx,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { StaticDocumentPages, layoutDocumentPages } from './document-render'
 
 afterEach(cleanup)

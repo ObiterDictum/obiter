@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { documentEditOperationSchema } from './document-edit'
+import { documentEditOperationSchema } from '@scribo/contracts'
 
 function parse(operation: unknown) {
   return documentEditOperationSchema.safeParse(operation)

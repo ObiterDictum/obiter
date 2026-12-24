@@ -1,6 +1,6 @@
 import '@obiter/test-dom'
 import { beforeAll, expect, it } from 'bun:test'
-import { createSyntheticDocx, parseDocx } from '@obiter/ooxml'
+import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
 import { layoutDocument } from './document-page-engine'
 
 const DEV_BODY_KEYSTROKE_TEXT_READS = 1598

@@ -11,7 +11,7 @@ import {
   decideTablePlacement,
   IMAGE_RELATIONSHIP_TYPE,
   setDrawingExtent,
-} from '@obiter/ooxml'
+} from '@scribo/ooxml'
 import { storyTableCellIds } from './document-page-tables'
 import { foldFootnoteDrafts, spliceRunAtOffset } from './document-footnote-fold'
 import { pendingImageTarget } from './document-image-inserts'
