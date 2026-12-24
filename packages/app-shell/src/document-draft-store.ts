@@ -307,9 +307,7 @@ export function writeDocumentDraft(
     updatedAt: new Date().toISOString(),
     state: snapshot.state,
     held: snapshot.held,
-    ...(snapshot.trackChangesFlip !== undefined
-      ? { trackChangesFlip: snapshot.trackChangesFlip }
-      : {}),
+    trackChangesFlip: snapshot.trackChangesFlip,
   }
   try {
     const raw = JSON.stringify(payload)

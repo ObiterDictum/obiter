@@ -52,7 +52,6 @@ export function currentUserRequest() {
   const started = generation
   const id = sessionId
   const marker = status(id)
-  // Only an account request started after the sign-out deadline can recover a crashed tab.
   const expired =
     marker === 'pending' ||
     (marker?.startsWith('pending:') && Number(marker.slice(8)) <= Date.now())
