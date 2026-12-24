@@ -68,6 +68,12 @@ export function versionQuery(versionId: string | undefined) {
     : `?versionId=${encodeURIComponent(versionId)}`
 }
 
+function moveQuery(versionId: string | undefined) {
+  return versionId === undefined
+    ? '?moveIds=1'
+    : versionQuery(versionId) + '&moveIds=1'
+}
+
 export function documentModelQueryOptions(
   documentId: string,
   versionId?: string,
@@ -76,7 +82,7 @@ export function documentModelQueryOptions(
     queryKey: workspaceKeys.model(documentId, versionId),
     queryFn: () =>
       apiFetch<DocumentModelResponse>(
-        `/api/documents/${documentId}/model${versionQuery(versionId)}`,
+        `/api/documents/${documentId}/model${moveQuery(versionId)}`,
       ),
     retry: retryUnlessClientError,
   })
@@ -148,7 +154,7 @@ export function documentTrackedChangesQueryOptions(
     queryKey: workspaceKeys.trackedChanges(documentId, versionId),
     queryFn: () =>
       apiFetch<DocumentTrackedChangeListResponse>(
-        `/api/documents/${documentId}/tracked-changes${versionQuery(versionId)}`,
+        `/api/documents/${documentId}/tracked-changes${moveQuery(versionId)}`,
       ),
     retry: retryUnlessClientError,
   })

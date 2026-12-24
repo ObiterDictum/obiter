@@ -1,0 +1,124 @@
+import '@obiter/test-dom'
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
+import {
+  documentEditBatches,
+  documentEditRequestSchema,
+  type DocumentEditOperation,
+} from '@obiter/contracts'
+import {
+  clearStoredDocumentDraftsForUser,
+  resumeDocumentDraftWrites,
+  suspendDocumentDraftWrites,
+} from '../../document-draft-identity'
+import { emptyDraftState } from '../../document-draft-state'
+import { useScriboDrafts } from './use-scribo-drafts'
+
+const identity = { organisationId: 'org', userId: 'user', documentId: 'doc' }
+const { model } = await parseDocx(
+  await createSyntheticDocx([{ text: 'First', paraId: '00000001' }]),
+)
+const original = { documentId: 'doc', versionId: 'v1', versionNumber: 1, model }
+const next = { ...original, versionId: 'v2', versionNumber: 2 }
+const runId = model.stories[0]?.paragraphs[0]?.runs[0]?.id ?? ''
+const operation = { type: 'replace_run_text', runId, text: 'Unsaved' } as const
+const state = { ...emptyDraftState(), drafts: { [runId]: 'Unsaved' } }
+const draft = { editor: state, format: state.format }
+
+function mount(scope = identity) {
+  return renderHook((version) => useScriboDrafts(scope, version), {
+    initialProps: original,
+  })
+}
+beforeEach(() => {
+  resumeDocumentDraftWrites()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+afterEach(() => {
+  cleanup()
+  resumeDocumentDraftWrites()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+
+describe('Scribo recovery', () => {
+  it('restores unsaved edits after reload and removes them after commit', () => {
+    const first = mount()
+    act(() => {
+      first.result.current.change([operation], draft)
+    })
+    first.unmount()
+    const second = mount()
+    expect(second.result.current.active?.state.drafts).toEqual(state.drafts)
+    act(() => second.result.current.committed())
+    second.unmount()
+    expect(mount().result.current.active).toBeUndefined()
+  })
+  it('isolates identities and prevents a late editor callback from rewriting drafts after sign-out', () => {
+    const first = mount()
+    act(() => {
+      first.result.current.change([operation], draft)
+    })
+    first.unmount()
+    for (const different of [
+      { organisationId: 'org2' },
+      { userId: 'user2' },
+      { documentId: 'doc2' },
+    ]) {
+      const other = mount({ ...identity, ...different })
+      expect(other.result.current.active).toBeUndefined()
+      other.unmount()
+    }
+    const second = mount()
+    expect(second.result.current.active).toBeDefined()
+    suspendDocumentDraftWrites()
+    clearStoredDocumentDraftsForUser(identity.userId)
+    act(() => {
+      second.result.current.change([operation], draft)
+    })
+    second.unmount()
+    expect(mount().result.current.active).toBeUndefined()
+  })
+  it('keeps the original base through a newer arrival and parks the edits only on explicit review', () => {
+    const session = mount()
+    act(() => {
+      session.result.current.change([operation], draft)
+    })
+    session.rerender(next)
+    expect(session.result.current.base.versionId).toBe('v1')
+    expect(session.result.current.active?.operations).toEqual([operation])
+    act(() => session.result.current.reviewLatest())
+    expect(session.result.current.base.versionId).toBe('v2')
+    expect(session.result.current.active).toBeUndefined()
+    const id = session.result.current.recovery?.items[0]?.draftId ?? ''
+    expect(session.result.current.read(id)?.drafts).toEqual(state.drafts)
+    act(() => session.result.current.restore(state, id, true))
+    expect(session.result.current.active?.base.versionId).toBe('v2')
+    expect(session.result.current.active?.state.drafts).toEqual(state.drafts)
+    expect(session.result.current.recovery?.items).toHaveLength(0)
+  })
+})
+describe('Scribo atomic save', () => {
+  it('preserves order and one base across validated batches and retries the same payload', () => {
+    const operations: DocumentEditOperation[] = Array.from(
+      { length: 201 },
+      (_, i) => ({ ...operation, text: String(i) }),
+    )
+    const request = { baseVersionId: 'v1', operations }
+    const batches = documentEditBatches(request)
+    if (!Array.isArray(batches)) throw new Error('Expected batches')
+    expect(
+      batches.map(
+        (batch) => documentEditRequestSchema.parse(batch).operations.length,
+      ),
+    ).toEqual([100, 100, 1])
+    expect(batches.every((batch) => batch.baseVersionId === 'v1')).toBe(true)
+    expect(batches.flatMap((batch) => batch.operations)).toEqual(operations)
+    expect(documentEditBatches(request)).toEqual(batches)
+    expect(
+      documentEditBatches({ ...request, operations: operations.slice(0, 100) }),
+    ).toEqual(batches[0])
+  })
+})

@@ -213,8 +213,6 @@ export function adoptDocumentDraft(
   }
 }
 
-const parseSnapshot = parseDraftSnapshot
-
 function expired(updatedAt: string) {
   const written = Date.parse(updatedAt)
   return !Number.isFinite(written) || Date.now() - written > EXPIRY_MS
@@ -249,7 +247,7 @@ function getCachedActiveDraftId(
     byScope?.delete(activeDraftCacheKey(scope))
     return undefined
   }
-  const parsed = parseSnapshot(raw)
+  const parsed = parseDraftSnapshot(raw)
   if (
     !parsed ||
     parsed.writerId !== scope.tabId ||
@@ -335,12 +333,14 @@ export function clearCommittedDocumentDrafts(
   scope: DraftScope,
   baseVersionId: string,
   isCommitted: (snapshot: DocumentDraftSnapshot) => boolean,
+  includeWriter = false,
 ): string[] {
   const removed: string[] = []
   for (const record of scanPayloads(storage, scope)) {
     if (
-      record.writerId !== scope.tabId &&
-      !writerIsLive(storage, record.writerId) &&
+      (record.writerId === scope.tabId
+        ? includeWriter
+        : !writerIsLive(storage, record.writerId)) &&
       record.snapshot.baseVersionId === baseVersionId &&
       isCommitted(record.snapshot)
     ) {
@@ -411,7 +411,7 @@ function scanPayloads(
     if (!draftId || draftId.includes('.')) continue
     const raw = storage.getItem(key)
     if (raw === null) continue
-    const parsed = parseSnapshot(raw)
+    const parsed = parseDraftSnapshot(raw)
     if (
       !parsed ||
       parsed.organisationId !== scope.organisationId ||
@@ -440,6 +440,30 @@ function toRecoverable(record: Scanned): RecoverableDraft {
     baseVersionId: record.snapshot.baseVersionId,
     updatedAt: record.snapshot.updatedAt,
     status: record.status,
+  }
+}
+
+export function parkActiveDocumentDraft(
+  storage: DraftStorage,
+  scope: DraftScope,
+  baseVersionId: string,
+) {
+  if (documentDraftWritesSuspended()) return undefined
+  try {
+    const active = scanPayloads(storage, scope).find(
+      (record) =>
+        record.status === 'active' &&
+        record.writerId === scope.tabId &&
+        record.snapshot.baseVersionId === baseVersionId,
+    )
+    if (!active) return undefined
+    const parked = parkRecord(storage, active)
+    const stored = parseDraftSnapshot(storage.getItem(active.key) ?? '')
+    if (stored?.status !== 'parked') return undefined
+    clearCachedActiveDraftId(storage, scope)
+    return toRecoverable(parked)
+  } catch {
+    return undefined
   }
 }
 

@@ -148,7 +148,7 @@ function mountScribo(options: MountOptions = {}) {
     init?: RequestInit,
   ) => {
     const url = typeof input === 'string' ? input : input.toString()
-    const path = url.startsWith('http') ? new URL(url).pathname : url
+    const path = new URL(url, 'https://example.test').pathname
     requests.push(path)
     if (path === '/api/documents/doc_1/model') {
       return jsonResponse({
@@ -235,6 +235,17 @@ afterEach(() => {
 })
 
 describe('ScriboDocxWorkspace', () => {
+  it('keeps the movable formatting panel open while typing and routes Print to the host', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    mountScribo()
+    const field = await screen.findByLabelText('Paragraph text')
+    fireEvent.click(screen.getByLabelText('More formatting'))
+    fireEvent.change(field, { target: { value: 'Amended' } })
+    expect(screen.getByLabelText('Move panel')).toBeTruthy()
+    fireEvent.keyDown(field, { key: 'p', ctrlKey: true })
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+  })
+
   it('saves typed text and formatting against the loaded base version', async () => {
     const { editBodies } = mountScribo()
     const field = await screen.findByLabelText('Paragraph text')

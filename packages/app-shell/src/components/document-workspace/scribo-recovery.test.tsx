@@ -1,0 +1,267 @@
+import '@obiter/test-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
+import {
+  documentEditRequestSchema,
+  type DocumentModelResponse,
+} from '@obiter/contracts'
+import {
+  documentDraftTabId,
+  readDocumentDraft,
+  writeDocumentDraft,
+} from '../../document-draft-store'
+import { emptyDraftState } from '../../document-draft-state'
+
+const api = { ...(await import('../../api')) }
+const { model } = await parseDocx(
+  await createSyntheticDocx([
+    { text: 'Original', paraId: '00000001' },
+    { text: 'Second', paraId: '00000002' },
+  ]),
+)
+const original = { documentId: 'doc', versionId: 'v1', versionNumber: 1, model }
+const run = model.stories[0]?.paragraphs[0]?.runs[0]?.id ?? ''
+let latest: DocumentModelResponse = original
+const saves: string[] = []
+mock.module('../../api', () => ({
+  ...api,
+  apiFetch: (path: string, init?: RequestInit) => {
+    if (path.endsWith('/edit')) {
+      saves.push(String(init?.body))
+      if (saves.length === 1 && Array.isArray(JSON.parse(saves[0] ?? '')))
+        throw new api.ApiError(
+          'storage_unavailable',
+          'Unavailable',
+          503,
+          'request',
+        )
+      if (saves.length === 1)
+        throw new api.ApiError('conflict_detected', 'Conflict', 409, 'request')
+      return { versionNumber: 3, versionId: 'v3', documentId: 'doc' }
+    }
+    if (path.includes('/model'))
+      return path.includes('versionId=v1') ? original : latest
+    if (path.endsWith('/comments'))
+      return { comments: [], importedComments: [] }
+    throw new Error('Unexpected request ' + path)
+  },
+}))
+const { ScriboDocxWorkspace } = await import('./scribo-docx-workspace')
+
+function mount() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(['current-user'], {
+    user: { id: 'user' },
+    organisation: { id: 'org' },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ScriboDocxWorkspace
+        documentId="doc"
+        matterId="matter"
+        filename="Synthetic.docx"
+      />
+    </QueryClientProvider>,
+  )
+}
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+  latest = original
+  saves.length = 0
+})
+describe('embedded Scribo preview', () => {
+  it('restores a draft, blocks stale retry and saves only explicitly reapplied edits against the newer version', async () => {
+    writeDocumentDraft(
+      window.localStorage,
+      {
+        userId: 'user',
+        organisationId: 'org',
+        documentId: 'scribo:doc',
+        tabId: documentDraftTabId(window.sessionStorage),
+      },
+      {
+        baseVersionId: 'v1',
+        state: { ...emptyDraftState(), drafts: { [run]: 'My revision' } },
+        held: [],
+      },
+    )
+    mount()
+    const save = () =>
+      fireEvent.keyDown(screen.getByText('My revision', { selector: 'span' }), {
+        key: 's',
+        ctrlKey: true,
+      })
+    await screen.findByText('My revision', { selector: 'span' })
+    save()
+    const load = await screen.findByText('Load newer version')
+    save()
+    expect(saves).toHaveLength(1)
+    const newer = structuredClone(model)
+    const second = newer.stories[0]?.paragraphs[1]?.runs[0]
+    if (!second) throw new Error('Missing second paragraph')
+    second.text = 'Their revision'
+    latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
+    fireEvent.click(load)
+    fireEvent.click(await screen.findByText('Open newer version to review'))
+    await screen.findByText('Their revision', { selector: 'span' })
+    fireEvent.click(await screen.findByText(/Review unsaved changes/))
+    fireEvent.click(await screen.findByText('Reapply unchanged edits'))
+    await screen.findByText('My revision', { selector: 'span' })
+    expect(
+      screen.getByText('Their revision', { selector: 'span' }),
+    ).toBeTruthy()
+    expect(saves).toHaveLength(1)
+    save()
+    await waitFor(() => expect(saves).toHaveLength(2))
+    expect(JSON.parse(saves[1] ?? '')).toEqual({
+      baseVersionId: 'v2',
+      operations: [
+        { type: 'replace_run_text', runId: run, text: 'My revision' },
+      ],
+    })
+  }, 20_000)
+  it('keeps a conflicting run and formatting available for review without replacing the newer text', async () => {
+    const newer = structuredClone(model)
+    const first = newer.stories[0]?.paragraphs[0]?.runs[0]
+    if (!first) throw new Error('Missing first paragraph')
+    first.text = 'Their revision'
+    latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
+    const state = emptyDraftState()
+    state.drafts[run] = 'My revision'
+    state.format.emphasis.push({ runId: run, bold: true })
+    writeDocumentDraft(
+      window.localStorage,
+      {
+        userId: 'user',
+        organisationId: 'org',
+        documentId: 'scribo:doc',
+        tabId: documentDraftTabId(window.sessionStorage),
+      },
+      { baseVersionId: 'v1', state, held: [] },
+    )
+    mount()
+    fireEvent.click(await screen.findByText(/Review unsaved changes/))
+    expect(await screen.findByText(/changed in the document/)).toBeTruthy()
+    expect(
+      screen.getByText('Reapply unchanged edits').closest('button')?.disabled,
+    ).toBe(true)
+    fireEvent.click(screen.getByText('View original draft'))
+    await screen.findByText('My revision', { selector: 'span' })
+    expect(
+      screen.getByText('Their revision', { selector: 'span' }),
+    ).toBeTruthy()
+    expect(saves).toHaveLength(0)
+  }, 20_000)
+  it('keeps all 101 edits after a batch failure and retries the identical save before clearing storage', async () => {
+    const source = await createSyntheticDocx(
+      Array.from({ length: 101 }, (_, index) => ({
+        text: 'Line ' + String(index),
+      })),
+    )
+    latest = { ...original, model: (await parseDocx(source)).model }
+    const edits = Object.fromEntries(
+      latest.model.stories
+        .flatMap((story) => story.paragraphs)
+        .flatMap((p) => p.runs)
+        .map((r, i) => [r.id, 'Revision ' + String(i)]),
+    )
+    const scope = {
+      userId: 'user',
+      organisationId: 'org',
+      documentId: 'scribo:doc',
+      tabId: documentDraftTabId(window.sessionStorage),
+    }
+    writeDocumentDraft(window.localStorage, scope, {
+      baseVersionId: 'v1',
+      state: { ...emptyDraftState(), drafts: edits },
+      held: [],
+    })
+    mount()
+    const save = () =>
+      fireEvent.keyDown(screen.getByText('Revision 0', { selector: 'span' }), {
+        key: 's',
+        ctrlKey: true,
+      })
+    await screen.findByText(
+      'Revision 0',
+      { selector: 'span' },
+      { timeout: 5000 },
+    )
+    save()
+    await screen.findByText(
+      /save could not be confirmed/i,
+      {},
+      { timeout: 5000 },
+    )
+    expect(screen.queryByText('All changes saved')).toBeNull()
+    expect(readDocumentDraft(window.localStorage, scope, 'v1')).toMatchObject({
+      status: 'restored',
+      state: { drafts: edits },
+    })
+    const batches = documentEditRequestSchema
+      .array()
+      .parse(JSON.parse(saves[0] ?? ''))
+    expect(batches.map((batch) => batch.operations.length)).toEqual([100, 1])
+    save()
+    await waitFor(
+      () =>
+        expect(readDocumentDraft(window.localStorage, scope, 'v1').status).toBe(
+          'empty',
+        ),
+      { timeout: 5000 },
+    )
+    expect(saves).toEqual([saves[0], saves[0]])
+  }, 20000)
+  it.each([true, false])(
+    'groups both sides of a tracked move in Review using moveId or a legacy pair',
+    async (enabled) => {
+      const shared = {
+        kind: 'move' as const,
+        storyPartName: 'word/document.xml',
+        inlinePosition: null,
+        text: 'Clause',
+        ...(enabled ? { moveId: 'shared' } : {}),
+      }
+      latest = {
+        ...original,
+        model: {
+          ...model,
+          changes: [
+            {
+              ...shared,
+              id: 'a',
+              ...(enabled ? {} : { pairId: 'b' }),
+              elementName: 'moveFrom',
+              direction: 'from',
+            },
+            {
+              ...shared,
+              id: 'b',
+              ...(enabled ? {} : { pairId: 'a' }),
+              elementName: 'moveTo',
+              direction: 'to',
+            },
+          ],
+        },
+      }
+      mount()
+      fireEvent.click(await screen.findByRole('tab', { name: 'Review' }))
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Changes (1)' }),
+      )
+      expect(await screen.findByText(/Unknown author moved/)).toBeTruthy()
+    },
+  )
+})

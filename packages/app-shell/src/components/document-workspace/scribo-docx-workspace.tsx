@@ -1,10 +1,11 @@
 import '@scribo/react/editor.css'
 import { useState } from 'react'
-import type {
-  DocumentEditOperation,
-  DocumentModelWire,
-} from '@obiter/contracts'
-import { ScriboEditor, type EditorDraft } from '@scribo/react'
+import type { DocumentModelResponse } from '@obiter/contracts'
+import { Button } from '@obiter/ui'
+import { ApiError } from '../../api'
+import { useScriboDrafts } from './use-scribo-drafts'
+import { ScriboDraftReview } from './scribo-draft-review'
+import { ScriboEditor } from '@scribo/react'
 import { useCurrentUser } from '../../current-user'
 import { extractAuthorities } from '../../document-authorities'
 import { checkCrossReferences } from '../../document-cross-reference-check'
@@ -41,6 +42,7 @@ export function ScriboDocxWorkspace({
   layout?: DocumentWorkspaceLayout
 }) {
   const modelQuery = useDocumentModel(documentId)
+  const { data: me } = useCurrentUser()
   const loaded = modelQuery.data
   return (
     <WorkspaceShell layout={layout}>
@@ -52,15 +54,16 @@ export function ScriboDocxWorkspace({
             onRetry={() => void modelQuery.refetch()}
           />
         </>
-      ) : loaded ? (
+      ) : loaded && me?.organisation ? (
         <ScriboSession
-          key={loaded.versionId}
+          key={JSON.stringify([me.organisation.id, me.user.id, documentId])}
+          userId={me.user.id}
+          organisationId={me.organisation.id}
+          reload={() => void modelQuery.refetch()}
           documentId={documentId}
           matterId={matterId}
           filename={filename}
-          model={loaded.model}
-          versionId={loaded.versionId}
-          versionNumber={loaded.versionNumber}
+          latest={loaded}
           modelError={{ isError: modelQuery.isError, error: modelQuery.error }}
         />
       ) : (
@@ -77,26 +80,41 @@ function ScriboSession({
   documentId,
   matterId,
   filename,
-  model,
-  versionId,
-  versionNumber,
+  latest,
+  userId,
+  organisationId,
+  reload,
   modelError,
 }: {
   documentId: string
   matterId: string
   filename: string
-  model: DocumentModelWire
-  versionId: string
-  versionNumber: number
+  latest: DocumentModelResponse
+  userId: string
+  organisationId: string
+  reload: () => void
   modelError: { isError: boolean; error: unknown }
 }) {
   const { data: me } = useCurrentUser()
-  const edit = useEditDocument(documentId, matterId)
   const commentsQuery = useDocumentComments(documentId)
   const [zoom, setZoom] = useState(100)
   const [showRuler, setShowRuler] = useState(true)
-  const [operations, setOperations] = useState<DocumentEditOperation[]>([])
-  const [pendingDrafts, setPendingDrafts] = useState<Record<string, string>>({})
+  const drafts = useScriboDrafts({ documentId, userId, organisationId }, latest)
+  const { base, active, recovery } = drafts
+  const { model, versionId, versionNumber } = base
+  const pendingDrafts = active?.state.drafts ?? {}
+  const [committed, setCommitted] = useState<number>()
+  const edit = useEditDocument(documentId, matterId, (input, saved) => {
+    if (active?.operations !== input.operations) return
+    setCommitted(saved.versionNumber)
+    drafts.committed()
+  })
+  const waiting = committed !== undefined && latest.versionNumber < committed
+  const conflict = edit.error instanceof ApiError && edit.error.status === 409
+  const newer = latest.versionId !== versionId
+  const blocked = edit.isPending || waiting || newer || conflict
+  const tooLarge = (active?.operations.length ?? 0) > 10_000
+  const canSave = Boolean(active?.operations.length) && !blocked && !tooLarge
 
   const checksShown = useRightSlotTarget('checks') !== null
   const legalChecks = checksShown
@@ -123,28 +141,22 @@ function ScriboSession({
     revealCommentAnchor: () => undefined,
   })
 
-  usePublishDocumentDirty(operations.length > 0)
-
-  const applyOperations = (
-    next: DocumentEditOperation[],
-    draft: EditorDraft,
-  ) => {
-    setOperations(next)
-    setPendingDrafts(draft.editor.drafts)
-  }
-
+  usePublishDocumentDirty(Boolean(active || recovery?.items.length))
   const save = () => {
-    if (operations.length === 0 || edit.isPending) return
-    edit.mutate({ baseVersionId: versionId, operations })
+    if (!active || !canSave) return
+    edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
-
-  const statusBarText = edit.isError
-    ? 'Save failed. Your changes are still here; try again.'
-    : edit.isPending
-      ? 'Saving…'
-      : operations.length > 0
-        ? 'Unsaved changes'
-        : 'All changes saved'
+  const statusBarText = edit.isPending
+    ? 'Saving…'
+    : waiting
+      ? 'Saved. Loading the saved version…'
+      : newer || conflict
+        ? 'Unsaved changes on an earlier version'
+        : active
+          ? 'Unsaved changes'
+          : recovery?.items.length
+            ? 'Unsaved drafts available'
+            : 'All changes saved'
 
   return (
     <>
@@ -156,22 +168,107 @@ function ScriboSession({
         comments={comments}
       />
       <div className="flex min-h-0 flex-1 flex-col">
-        <ScriboEditor
-          model={model}
-          title={filename}
-          showTitle={false}
-          zoom={zoom}
-          onZoomChange={setZoom}
-          showRuler={showRuler}
-          onToggleRuler={() => setShowRuler((value) => !value)}
-          onApplyOperations={applyOperations}
-          onSave={save}
-          canSave={operations.length > 0 && !edit.isPending}
-          saving={edit.isPending}
-          versionLabel={`v${String(versionNumber)}`}
-          statusBarText={statusBarText}
-        />
+        {tooLarge ? (
+          <p role="alert">
+            This draft exceeds 10,000 edits. Copy your work and undo some
+            changes before saving in smaller groups.
+          </p>
+        ) : null}
+        {drafts.memoryOnly ? (
+          <p role="alert">
+            This browser cannot store your draft. Keep this tab open until you
+            save.
+          </p>
+        ) : null}
+        {!edit.isPending && (newer || conflict) ? (
+          <div role="alert">
+            Someone saved a newer version. Your edits are still here. Review
+            them before reapplying.
+            {newer ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  drafts.reviewLatest()
+                  edit.reset()
+                }}
+              >
+                Open newer version to review
+              </Button>
+            ) : (
+              <Button size="sm" onClick={reload}>
+                Load newer version
+              </Button>
+            )}
+          </div>
+        ) : waiting ? (
+          <div role="status">
+            Saved.{' '}
+            <Button size="sm" onClick={reload}>
+              Reload saved version
+            </Button>
+          </div>
+        ) : edit.isError ? (
+          <p role="alert">{saveMessage(edit.error)}</p>
+        ) : null}
+        {recovery?.items.map((item) => (
+          <ScriboDraftReview
+            key={item.draftId}
+            item={item}
+            drafts={drafts}
+            documentId={documentId}
+            disabled={blocked}
+          />
+        ))}
+        {recovery ? (
+          <ScriboEditor
+            key={versionId + ':' + String(drafts.generation)}
+            {...(active
+              ? {
+                  initialDraft: {
+                    editor: active.state,
+                    format: active.state.format,
+                  },
+                }
+              : {})}
+            readOnly={blocked}
+            model={model}
+            title={filename}
+            showTitle={false}
+            zoom={zoom}
+            onZoomChange={setZoom}
+            showRuler={showRuler}
+            onToggleRuler={() => setShowRuler((value) => !value)}
+            onApplyOperations={drafts.change}
+            onSave={save}
+            canSave={canSave}
+            saving={edit.isPending}
+            versionLabel={`v${String(versionNumber)}`}
+            statusBarText={statusBarText}
+          />
+        ) : (
+          <LoadingBlock label="Checking for unsaved changes" />
+        )}
       </div>
     </>
   )
+}
+
+function saveMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 400:
+      case 422:
+        return 'The document could not accept these edits. Undo the last change or copy your edits before reopening.'
+      case 401:
+        return 'Your session expired. Sign in again before saving.'
+      case 403:
+      case 404:
+        return 'You no longer have access to edit this document. Ask the matter owner for access.'
+      case 413:
+        return 'This save is too large. Copy your edits and save them in smaller groups.'
+      case 429:
+        return 'Too many save requests. Wait a moment, then save again.'
+    }
+  }
+  return 'The save could not be confirmed. Check your connection and save again. Your edits are still here.'
 }
