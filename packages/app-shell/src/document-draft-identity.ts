@@ -1,3 +1,4 @@
+import { draftSessionBlocked } from './document-draft-session'
 export const DOCUMENT_DRAFT_SCHEMA_VERSION = 1
 export const DOCUMENT_DRAFT_KEY_PREFIX = 'obiter.document-draft'
 const DOCUMENT_DRAFT_CLAIM_TTL_MS = 2000
@@ -235,7 +236,7 @@ export function rememberDocumentDraftUser(userId: string | null) {
 }
 
 export function documentDraftWritesSuspended() {
-  return writesSuspended
+  return writesSuspended || draftSessionBlocked()
 }
 
 function clearDocumentDraftsForUser(storage: DraftStorage, userId: string) {

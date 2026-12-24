@@ -285,6 +285,7 @@ export function writeDocumentDraft(
     held: HeldChange[]
     trackChangesFlip?: boolean
   },
+  written?: (id: string, raw: string) => void,
 ): boolean {
   if (documentDraftWritesSuspended()) return false
   let draftId = getCachedActiveDraftId(storage, scope)
@@ -311,7 +312,9 @@ export function writeDocumentDraft(
       : {}),
   }
   try {
-    storage.setItem(documentDraftKey(scope, draftId), JSON.stringify(payload))
+    const raw = JSON.stringify(payload)
+    storage.setItem(documentDraftKey(scope, draftId), raw)
+    written?.(draftId, raw)
     setCachedActiveDraftId(storage, scope, draftId)
     return true
   } catch {
@@ -333,14 +336,12 @@ export function clearCommittedDocumentDrafts(
   scope: DraftScope,
   baseVersionId: string,
   isCommitted: (snapshot: DocumentDraftSnapshot) => boolean,
-  includeWriter = false,
 ): string[] {
   const removed: string[] = []
   for (const record of scanPayloads(storage, scope)) {
     if (
-      (record.writerId === scope.tabId
-        ? includeWriter
-        : !writerIsLive(storage, record.writerId)) &&
+      record.writerId !== scope.tabId &&
+      !writerIsLive(storage, record.writerId) &&
       record.snapshot.baseVersionId === baseVersionId &&
       isCommitted(record.snapshot)
     ) {
