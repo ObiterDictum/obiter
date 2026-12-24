@@ -60,11 +60,12 @@ it('recovers abandoned sign-out only after a fresh account check past its deadli
     wrapper: createWrapper(client),
   })
   const clock = vi.spyOn(Date, 'now').mockReturnValue(100000)
+  const account = () =>
+    Promise.resolve(Response.json({ user: { id: scope.userId } }))
   const fetch = vi
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () =>
-      Response.json({ user: { id: scope.userId } }),
-    )
+    .mockReturnValueOnce(account())
+    .mockReturnValueOnce(account())
   const key = 'obiter.signed-out.session-crash'
   try {
     act(() => {
