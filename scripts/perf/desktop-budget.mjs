@@ -7,7 +7,7 @@ import { classifyManifest } from './desktop-manifest.mjs'
 export const BUDGETS = {
   rendererInitialJsBytes: 851_000,
   rendererInitialCssBytes: 93_000,
-  lazyChunksBytes: 9_300_000,
+  lazyChunksBytes: 9_600_000,
   largestLazyChunkBytes: 5_500_000,
   workerPayloadBytes: 1_099_000,
   productAssetsBytes: 14_200_000,

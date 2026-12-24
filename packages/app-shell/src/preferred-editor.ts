@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { SHELL_STORAGE_KEY } from './shell-preferences'
 
-export type PreferredEditor = 'obiter' | 'word'
+export type PreferredEditor = 'obiter' | 'word' | 'scribo'
 
 const subscribers = new Set<() => void>()
 let chosen: PreferredEditor | null = null
@@ -12,7 +12,7 @@ function readPreferredEditor(): PreferredEditor {
     const stored = window.localStorage.getItem(
       SHELL_STORAGE_KEY.preferredEditor,
     )
-    return stored === 'word' ? 'word' : 'obiter'
+    return stored === 'word' || stored === 'scribo' ? stored : 'obiter'
   } catch {
     return 'obiter'
   }

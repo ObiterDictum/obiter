@@ -52,6 +52,11 @@ import {
 import type { DocumentWorkspaceLayout } from './workspace-chrome'
 
 const EmbeddedWordWorkspace = lazy(() => import('./embedded-word-workspace'))
+const ScriboDocxWorkspace = lazy(() =>
+  import('./scribo-docx-workspace').then((module) => ({
+    default: module.ScriboDocxWorkspace,
+  })),
+)
 
 export type { VerifyPanelRequest }
 
@@ -208,6 +213,20 @@ function DocumentWorkspaceBody({
             filename={highlight.documentName}
             layout={layout}
             onDocumentEdited={onDocumentEdited}
+          />
+        </Suspense>
+      </VerifiedViewer>
+    )
+  }
+  if (preferredEditor === 'scribo') {
+    return (
+      <VerifiedViewer dock={false}>
+        <Suspense fallback={<LoadingBlock label="Loading Scribo editor" />}>
+          <ScriboDocxWorkspace
+            documentId={documentId}
+            matterId={version.matterId}
+            filename={highlight.documentName}
+            layout={layout}
           />
         </Suspense>
       </VerifiedViewer>
