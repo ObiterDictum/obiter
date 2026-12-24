@@ -162,6 +162,13 @@ device. That is a deliberate, bounded exception, and the bounds are:
 - draft contents are never logged, and a storage write that fails (quota,
   private mode) degrades to in-memory only and is reported in the UI.
 
+The optional Scribo preview uses the same store and sign-out cleanup. Its
+document key starts with `scribo:` so that switching editors cannot replace a
+draft held by the other editor. It keeps the original version open while edits
+are pending. Opening a newer version parks the edits for explicit review.
+Reapplied edits are drafts until saved. Large saves use ordered batches of up
+to 100 operations against one base, committed together as a single version.
+
 Browser storage is not a substitute for the server as the system of record.
 The workspace never reports content saved before the API commits it. See
 `docs/architecture.md`, "Document drafts: addressability, containment and reload
