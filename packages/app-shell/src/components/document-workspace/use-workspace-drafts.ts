@@ -11,7 +11,6 @@ import {
   listRecoverableDocumentDrafts,
   readDocumentDraft,
   rememberDocumentDraftUser,
-  resumeDocumentDraftWrites,
   writeDocumentDraft,
   type HeldChange,
   type RecoverableDraft,
@@ -126,7 +125,6 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     resolveDraftScope(scope, session, storage, instanceId.current)
   useEffect(() => {
     if (scope.userId && scope.userId !== 'anonymous') {
-      resumeDocumentDraftWrites()
       rememberDocumentDraftUser(scope.userId)
     }
   }, [scope.userId])

@@ -261,7 +261,10 @@ describe('embedded Scribo preview', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Changes (1)' }),
       )
-      expect(await screen.findByText(/Unknown author moved/)).toBeTruthy()
+      const row = await screen.findByText(/Unknown author moved/)
+      const panel = screen.getByRole('region', { name: 'Tracked changes' })
+      expect(panel.querySelectorAll('li')).toHaveLength(1)
+      expect(row.closest('li')?.textContent).toContain('Clause')
     },
   )
 })

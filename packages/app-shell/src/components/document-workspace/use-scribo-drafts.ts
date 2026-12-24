@@ -8,6 +8,7 @@ import { newTabId } from '../../document-draft-identity'
 import {
   clearCommittedDocumentDrafts,
   clearDocumentDraft,
+  documentDraftKey,
   discardRecoverableDraft,
   listRecoverableDocumentDrafts,
   readDocumentDraft,
@@ -48,6 +49,7 @@ export function useScriboDrafts(
     base: DocumentModelResponse
     state: DraftState
     operations: DocumentEditOperation[]
+    revision: { id: string; raw: string | null } | undefined
   }>()
   const [generation, setGeneration] = useState(0)
   const [memory, setMemory] = useState(new Map<string, DraftState>())
@@ -71,7 +73,7 @@ export function useScriboDrafts(
     const result = storage
       ? readDocumentDraft(storage, writer, latest.versionId)
       : { status: 'unavailable' as const }
-    const restored = result.status === 'restored' ? result.state : undefined
+
     const unavailable = result.status === 'unavailable'
     setRecovery({
       scope: writer,
@@ -81,7 +83,15 @@ export function useScriboDrafts(
           ? listRecoverableDocumentDrafts(storage, writer)
           : [],
     })
-    if (restored) setActive({ base: latest, state: restored, operations: [] })
+    if (storage && result.status === 'restored') {
+      const id = result.draftId
+      setActive({
+        base: latest,
+        state: result.state,
+        operations: [],
+        revision: { id, raw: storage.getItem(documentDraftKey(writer, id)) },
+      })
+    }
   }, [organisationId, userId, documentId, instanceId, storage])
   useDraftWriterClaim({
     storage: scope ? storage : null,
@@ -102,20 +112,35 @@ export function useScriboDrafts(
       setActive(undefined)
       return false
     }
-    setActive({ base, state, operations })
+    let revision = active?.revision
     const ok =
       storage &&
-      writeDocumentDraft(storage, scope, {
-        baseVersionId: base.versionId,
-        state,
-        held: [],
-      })
+      writeDocumentDraft(
+        storage,
+        scope,
+        {
+          baseVersionId: base.versionId,
+          state,
+          held: [],
+        },
+        (id, raw) => {
+          revision = { id, raw }
+        },
+      )
+    setActive({ base, state, operations, revision })
     setRecovery((current) => current && { ...current, unavailable: !ok })
     return ok
   }
 
   function committed() {
     if (storage && scope && active) {
+      const revision = active.revision
+      if (
+        revision?.raw &&
+        storage.getItem(documentDraftKey(scope, revision.id)) === revision.raw
+      ) {
+        discardRecoverableDraft(storage, scope, revision.id)
+      }
       const { covered } = partitionDraftState(base.model, active.state)
       const removed = clearCommittedDocumentDrafts(
         storage,
@@ -130,7 +155,6 @@ export function useScriboDrafts(
               clearableSlots(covered, active.state, snapshot.state),
             ),
           ),
-        true,
       )
       setRecovery(
         (current) =>
@@ -142,7 +166,7 @@ export function useScriboDrafts(
           },
       )
     }
-    setActive(undefined)
+    setActive((current) => (current === active ? undefined : current))
     setGeneration((value) => value + 1)
   }
 

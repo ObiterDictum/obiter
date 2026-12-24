@@ -1,4 +1,5 @@
 import '@obiter/test-dom'
+import { vi } from '../../../../../scripts/test/vitest-compat'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
@@ -55,6 +56,48 @@ describe('Scribo recovery', () => {
     act(() => second.result.current.committed())
     second.unmount()
     expect(mount().result.current.active).toBeUndefined()
+  })
+  it('clears the last owned revision when a newer edit saves after a quota failure', () => {
+    const session = mount()
+    act(() => {
+      session.result.current.change([operation], draft)
+    })
+    const quota = vi
+      .spyOn(window.Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('QuotaExceededError')
+      })
+    try {
+      act(() => {
+        session.result.current.change([{ ...operation, text: 'New' }], {
+          ...draft,
+          editor: { ...state, drafts: { [runId]: 'New' } },
+        })
+      })
+      expect(session.result.current.memoryOnly).toBe(true)
+      act(() => session.result.current.committed())
+    } finally {
+      quota.mockRestore()
+    }
+    session.unmount()
+    expect(mount().result.current.active).toBeUndefined()
+  })
+  it('keeps edits written after an earlier save started', () => {
+    const session = mount()
+    act(() => {
+      session.result.current.change([operation], draft)
+    })
+    const committed = session.result.current.committed
+    act(() => {
+      session.result.current.change([{ ...operation, text: 'Later' }], {
+        ...draft,
+        editor: { ...state, drafts: { [runId]: 'Later' } },
+      })
+    })
+    act(committed)
+    expect(session.result.current.active?.state.drafts[runId]).toBe('Later')
+    session.unmount()
+    expect(mount().result.current.active?.state.drafts[runId]).toBe('Later')
   })
   it('isolates identities and prevents a late editor callback from rewriting drafts after sign-out', () => {
     const first = mount()
