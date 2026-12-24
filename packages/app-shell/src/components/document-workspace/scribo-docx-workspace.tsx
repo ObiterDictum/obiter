@@ -26,6 +26,7 @@ import { useWorkspaceComments } from './use-workspace-comments'
 import {
   DocumentLoadError,
   LoadingBlock,
+  WorkspaceBanner,
   WorkspaceShell,
   type DocumentWorkspaceLayout,
 } from './workspace-chrome'
@@ -146,6 +147,12 @@ function ScriboSession({
     if (!active || !canSave) return
     edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
+  const hasNotice =
+    tooLarge ||
+    drafts.memoryOnly ||
+    (!edit.isPending && (newer || conflict)) ||
+    waiting ||
+    edit.isError
   const statusBarText = edit.isPending
     ? 'Saving…'
     : waiting
@@ -168,47 +175,58 @@ function ScriboSession({
         comments={comments}
       />
       <div className="flex min-h-0 flex-1 flex-col">
-        {tooLarge ? (
-          <p role="alert">
-            This draft exceeds 10,000 edits. Copy your work and undo some
-            changes before saving in smaller groups.
-          </p>
-        ) : null}
-        {drafts.memoryOnly ? (
-          <p role="alert">
-            This browser cannot store your draft. Keep this tab open until you
-            save.
-          </p>
-        ) : null}
-        {!edit.isPending && (newer || conflict) ? (
-          <div role="alert">
-            Someone saved a newer version. Your edits are still here. Review
-            them before reapplying.
-            {newer ? (
-              <Button
-                size="sm"
-                onClick={() => {
-                  drafts.reviewLatest()
-                  edit.reset()
-                }}
+        {hasNotice ? (
+          <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
+            {tooLarge ? (
+              <WorkspaceBanner
+                tone="warning"
+                role="alert"
+                body="This draft exceeds 10,000 edits. Copy your work and undo some changes before saving in smaller groups."
+              />
+            ) : null}
+            {drafts.memoryOnly ? (
+              <WorkspaceBanner
+                tone="warning"
+                role="alert"
+                body="This browser cannot store your draft. Keep this tab open until you save."
+              />
+            ) : null}
+            {!edit.isPending && (newer || conflict) ? (
+              <WorkspaceBanner
+                tone="warning"
+                role="alert"
+                body="Someone saved a newer version. Your edits are still here. Review them before reapplying."
               >
-                Open newer version to review
-              </Button>
-            ) : (
-              <Button size="sm" onClick={reload}>
-                Load newer version
-              </Button>
-            )}
+                {newer ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      drafts.reviewLatest()
+                      edit.reset()
+                    }}
+                  >
+                    Open newer version to review
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={reload}>
+                    Load newer version
+                  </Button>
+                )}
+              </WorkspaceBanner>
+            ) : waiting ? (
+              <WorkspaceBanner tone="info" body="Saved.">
+                <Button size="sm" onClick={reload}>
+                  Reload saved version
+                </Button>
+              </WorkspaceBanner>
+            ) : edit.isError ? (
+              <WorkspaceBanner
+                tone="danger"
+                role="alert"
+                body={saveMessage(edit.error)}
+              />
+            ) : null}
           </div>
-        ) : waiting ? (
-          <div role="status">
-            Saved.{' '}
-            <Button size="sm" onClick={reload}>
-              Reload saved version
-            </Button>
-          </div>
-        ) : edit.isError ? (
-          <p role="alert">{saveMessage(edit.error)}</p>
         ) : null}
         {recovery?.items.map((item) => (
           <ScriboDraftReview

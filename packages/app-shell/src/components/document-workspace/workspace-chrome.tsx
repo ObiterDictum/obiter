@@ -110,6 +110,36 @@ export function DocumentLoadError({
   )
 }
 
+export function WorkspaceBanner({
+  tone,
+  role = 'status',
+  body,
+  children,
+}: {
+  tone: 'info' | 'warning' | 'danger'
+  role?: 'alert' | 'status'
+  body: string
+  children?: ReactNode
+}) {
+  const background =
+    tone === 'danger'
+      ? 'bg-danger/15'
+      : tone === 'warning'
+        ? 'bg-warning/15'
+        : 'bg-raised'
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-md px-3 py-2 ${background}`}
+      role={role}
+    >
+      <p className="text-sm text-ink">{body}</p>
+      {children ? (
+        <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
+      ) : null}
+    </div>
+  )
+}
+
 export function ConflictBanner({
   body,
   actionLabel,
