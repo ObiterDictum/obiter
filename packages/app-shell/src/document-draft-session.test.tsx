@@ -11,9 +11,79 @@ import {
   refetch,
 } from './auth-test-support'
 import { currentUserQueryOptions } from './current-user'
-import { useClosedDraftSession } from './document-draft-session'
+import {
+  beginDraftSignOut,
+  useClosedDraftSession,
+} from './document-draft-session'
+import { resumeDocumentDraftWrites } from './document-draft-identity'
 import { writeDocumentDraft } from './document-draft-store'
-import { scope, stateWithText } from './document-draft-store-test-support'
+import {
+  MapStorage,
+  scope,
+  stateWithText,
+} from './document-draft-store-test-support'
+
+it('removes only the interrupted revision when sign-out races a payload write', () => {
+  const tab = renderHook(() => useClosedDraftSession('session-write'), {
+    wrapper: createWrapper(new QueryClient()),
+  })
+  try {
+    for (const replacement of [null, 'newer revision']) {
+      const storage = new MapStorage()
+      storage.setItem = (key, value) => {
+        window.localStorage.setItem('obiter.signed-out.session-write', 'closed')
+        storage.entries.set(key, replacement ?? value)
+      }
+      expect(
+        writeDocumentDraft(storage, scope, {
+          baseVersionId: 'v1',
+          state: stateWithText('Synthetic'),
+          held: [],
+        }),
+      ).toBe(false)
+      expect([...storage.entries.values()]).toEqual(
+        replacement ? [replacement] : [],
+      )
+      window.localStorage.clear()
+    }
+  } finally {
+    tab.unmount()
+    window.localStorage.clear()
+  }
+})
+
+it('recovers abandoned sign-out only after a fresh account check past its deadline', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const tab = renderHook(() => useClosedDraftSession('session-crash'), {
+    wrapper: createWrapper(client),
+  })
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(100000)
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () =>
+      Response.json({ user: { id: scope.userId } }),
+    )
+  const key = 'obiter.signed-out.session-crash'
+  try {
+    act(() => {
+      beginDraftSignOut('session-crash')
+    })
+    await expect(client.fetchQuery(currentUserQueryOptions())).rejects.toThrow(
+      'session changed',
+    )
+    clock.mockReturnValue(131000)
+    expect(window.localStorage.getItem(key)).toBeTruthy()
+    await client.fetchQuery(currentUserQueryOptions())
+    expect(window.localStorage.getItem(key)).toBeNull()
+  } finally {
+    clock.mockRestore()
+    fetch.mockRestore()
+    tab.unmount()
+    window.localStorage.clear()
+  }
+})
 
 it('fences the second tab before storage notification and rejects a delayed account response after sign-out', async () => {
   const client = new QueryClient()
@@ -92,6 +162,7 @@ it('blocks the mounted editor before the sign-out request resolves and restores 
     expect(JSON.stringify(window.localStorage)).not.toContain('Synthetic')
   } finally {
     first.unmount()
+    resumeDocumentDraftWrites()
     second.unmount()
     window.localStorage.clear()
   }

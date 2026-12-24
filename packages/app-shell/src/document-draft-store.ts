@@ -17,6 +17,7 @@ import {
   newTabId,
   removeKey,
   writerIsLive,
+  writeDraftPayload,
   writeRegistry,
   type DraftScope,
   type DraftStorage,
@@ -312,7 +313,8 @@ export function writeDocumentDraft(
   }
   try {
     const raw = JSON.stringify(payload)
-    storage.setItem(documentDraftKey(scope, draftId), raw)
+    if (!writeDraftPayload(storage, documentDraftKey(scope, draftId), raw))
+      return false
     written?.(draftId, raw)
     setCachedActiveDraftId(storage, scope, draftId)
     return true
@@ -475,7 +477,7 @@ function parkRecord(storage: DraftStorage, record: Scanned) {
     status: 'parked',
   }
   try {
-    storage.setItem(record.key, JSON.stringify(parked))
+    writeDraftPayload(storage, record.key, JSON.stringify(parked))
   } catch {}
   return { ...record, status: 'parked' as const, snapshot: parked }
 }
@@ -492,7 +494,7 @@ function adoptRecord(
     status: 'active',
   }
   try {
-    storage.setItem(record.key, JSON.stringify(next))
+    writeDraftPayload(storage, record.key, JSON.stringify(next))
   } catch {}
   return { ...record, writerId, snapshot: next, status: 'active' }
 }
