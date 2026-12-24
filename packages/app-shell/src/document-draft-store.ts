@@ -31,7 +31,6 @@ export {
   rememberDocumentDraftUser,
   releaseDocumentDraftWriterClaim,
   resolveDocumentDraftWriter,
-  resumeDocumentDraftWrites,
   touchDocumentDraftWriterClaim,
   type DraftScope,
   type DraftStorage,
