@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 import {
-  DOCUMENT_EDIT_OPERATION_MAX_COUNT,
   documentCursorSchema,
   documentEditOperationSchema,
   documentEditResponseSchema,
@@ -10,6 +9,7 @@ import {
 } from '@scribo/contracts'
 
 import { apiErrorResponseSchema } from './api-error'
+import { DOCUMENT_EDIT_OPERATION_MAX_COUNT } from './document-edit-request'
 
 export { documentCursorSchema, type DocumentCursor } from '@scribo/contracts'
 
