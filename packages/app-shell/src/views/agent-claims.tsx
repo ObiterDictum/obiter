@@ -9,6 +9,7 @@ import { evidenceLabel } from '../agent-evidence'
 import { readCaseLawQuoteToken } from '../personal-store/case-law'
 import { EvidencePanel } from './agent-evidence-panel'
 import { WithheldQuote } from './agent-claim-withheld'
+import { FramingText } from './agent-framing-text'
 
 type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
 
@@ -53,6 +54,7 @@ function ClaimBody({
   claim: AgentSessionClaim
   evidence: CompletedRun['evidence']
 }) {
+  if (claim.kind === 'framing') return <FramingText text={claim.text} />
   if (claim.kind !== 'quoted') return claim.text
   const start = claim.text.indexOf(claim.quote)
   const withheld = readCaseLawQuoteToken(claim.quote)
@@ -177,7 +179,9 @@ function Claim({
         className={
           standaloneQuote
             ? 'whitespace-pre-line border-l-2 border-line-strong pl-3 text-body text-muted'
-            : 'text-body text-ink'
+            : claim.kind === 'framing'
+              ? 'whitespace-pre-line text-body text-ink'
+              : 'text-body text-ink'
         }
       >
         {claim.kind === 'inference' ? (
