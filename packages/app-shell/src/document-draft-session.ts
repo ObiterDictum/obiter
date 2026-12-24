@@ -36,10 +36,11 @@ export function beginDraftSignOut(id: string | undefined) {
       generation++
     }
   }
-  publish(key, 'pending')
+  const pending = 'pending:' + String(Date.now() + 30_000)
+  publish(key, pending)
   return (success: boolean) => {
     if (success) publish(key, 'closed')
-    else if (status(key) === 'pending') publish(key, null)
+    else if (status(key) === pending) publish(key, null)
   }
 }
 
@@ -50,10 +51,19 @@ export function draftSessionBlocked() {
 export function currentUserRequest() {
   const started = generation
   const id = sessionId
-  return () =>
-    generation === started &&
-    (!id || id === sessionId) &&
-    !status(id ?? sessionId)
+  const marker = status(id)
+  // Only an account request started after the sign-out deadline can recover a crashed tab.
+  const expired =
+    marker === 'pending' ||
+    (marker?.startsWith('pending:') && Number(marker.slice(8)) <= Date.now())
+  return (authenticated = true) => {
+    if (generation !== started || (id && id !== sessionId)) return false
+    if (id && expired && status(id) === marker) {
+      publish(id, authenticated ? null : 'closed')
+      return true
+    }
+    return !status(id ?? sessionId)
+  }
 }
 
 export function useClosedDraftSession(id: string | undefined) {

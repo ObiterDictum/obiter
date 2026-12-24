@@ -239,6 +239,18 @@ export function documentDraftWritesSuspended() {
   return writesSuspended || draftSessionBlocked()
 }
 
+export function writeDraftPayload(
+  storage: DraftStorage,
+  key: string,
+  raw: string,
+) {
+  if (documentDraftWritesSuspended()) return false
+  storage.setItem(key, raw)
+  if (!documentDraftWritesSuspended()) return true
+  if (storage.getItem(key) === raw) removeKey(storage, key)
+  return false
+}
+
 function clearDocumentDraftsForUser(storage: DraftStorage, userId: string) {
   clearDocumentDraftsMatching(storage, (key) => keyIncludesUser(key, userId))
 }

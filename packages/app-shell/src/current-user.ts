@@ -34,9 +34,9 @@ export function currentUserQueryOptions() {
       } catch (error) {
         if (
           !signal?.aborted &&
-          valid() &&
           error instanceof ApiError &&
-          error.status === 401
+          error.status === 401 &&
+          valid(false)
         ) {
           suspendDocumentDraftWrites()
           clearStoredDocumentDrafts()
