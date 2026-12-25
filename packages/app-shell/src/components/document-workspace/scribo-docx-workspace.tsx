@@ -1,4 +1,5 @@
 import '@scribo/react/editor.css'
+import './scribo-workspace.css'
 import { useState } from 'react'
 import type { DocumentModelResponse } from '@obiter/contracts'
 import { Button } from '@obiter/ui'
