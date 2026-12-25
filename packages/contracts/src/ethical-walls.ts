@@ -76,14 +76,14 @@ export type ConflictCheckMatchField = z.infer<
 
 export const conflictCheckMatchSchema = z
   .object({
-    matterId: z.string().min(1),
+    matterId: z.string().nullable().optional(),
     matterName: z.string().min(1),
     clientReference: z.string(),
     status: matterStatusSchema,
     matchedFields: z.array(conflictCheckMatchFieldSchema).min(1),
     matchedSnippet: z.string().max(240).nullable(),
-    walledOff: z.boolean(),
-    createdAt: z.string().datetime({ offset: true }),
+    walledOff: z.boolean().optional().default(false),
+    createdAt: z.string().datetime({ offset: true }).nullable().optional(),
   })
   .strict()
 

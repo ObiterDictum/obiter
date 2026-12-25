@@ -40,6 +40,7 @@ let requests: Array<{ path: string; init?: RequestInit }>
 let owned: Array<{ matterId: string; title: string }>
 let rejectRemoval: boolean
 let rejectTransfer: boolean
+let transferNoContent: boolean
 
 function mount(node: ReactNode) {
   const client = new QueryClient({
@@ -70,6 +71,7 @@ beforeEach(() => {
   ]
   rejectRemoval = false
   rejectTransfer = false
+  transferNoContent = false
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
       async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -92,19 +94,21 @@ beforeEach(() => {
             )
           return new Response(null, { status: 204 })
         }
-        if (path.endsWith('/transfer'))
-          return rejectTransfer
-            ? response(
-                {
-                  error: {
-                    code: 'forbidden',
-                    message: 'Only administrators can transfer this matter.',
-                    requestId: 'req_2',
-                  },
+        if (path.endsWith('/transfer')) {
+          if (rejectTransfer)
+            return response(
+              {
+                error: {
+                  code: 'forbidden',
+                  message: 'Only administrators can transfer this matter.',
+                  requestId: 'req_2',
                 },
-                403,
-              )
-            : response({ matter: { ...matter, createdBy: 'next' } })
+              },
+              403,
+            )
+          if (transferNoContent) return new Response(null, { status: 204 })
+          return response({ matter: { ...matter, createdBy: 'next' } })
+        }
         if (path.endsWith('/matters')) return response({ matters: owned })
         if (path.endsWith('/members')) return response({ members })
         throw new Error(`Unexpected request ${path}`)
@@ -284,6 +288,21 @@ describe('matter ownership transfer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }))
     await screen.findByText('Only administrators can transfer this matter.')
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('treats a 204 No Content transfer response as success and closes the dialog', async () => {
+    transferNoContent = true
+    mount(<MatterTransferControls matter={matter} user={members[0]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
+    await choose('New owner', 'Jo · jo@example.test')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(
+      requests.find((request) => request.path.endsWith('/transfer'))?.init,
+    ).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ newOwnerUserId: 'next' }),
+    })
   })
 
   it('hides the action from ordinary members who did not create the matter', () => {

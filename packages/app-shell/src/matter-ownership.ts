@@ -24,13 +24,17 @@ export function useMemberOwnedMatters(organisationId: string, userId: string) {
 export function useTransferMatter(matterId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async (input: MatterTransferRequest) =>
-      matterTransferResponseSchema.parse(
-        await apiFetch<unknown>(`/api/matters/${matterId}/transfer`, {
+    mutationFn: async (input: MatterTransferRequest) => {
+      const response = await apiFetch<unknown>(
+        `/api/matters/${matterId}/transfer`,
+        {
           method: 'POST',
           body: JSON.stringify(input),
-        }),
-      ).matter,
+        },
+      )
+      if (response === undefined) return undefined
+      return matterTransferResponseSchema.parse(response).matter
+    },
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: mattersKeys.all }),
