@@ -1,20 +1,14 @@
 import { useState } from 'react'
-import { Button, EmptyState, cn } from '@obiter/ui'
+import { Button, EmptyState, Input, cn } from '@obiter/ui'
 import { formatDateTime } from '../../format'
 import { SegmentedControl } from '../../segmented-control'
 import { itemDecidable, itemLead } from './review-items'
 import {
-  rowMatchesFilter,
   type ChangeTextSegment,
   type ScriboReviewFilter,
   type ScriboReviewRow,
 } from './scribo-review-model'
-import {
-  CommentCard,
-  CommentComposer,
-  DeletedComments,
-  ReplyBody,
-} from './scribo-review-comments'
+import { ReviewCommentCard } from './comment-card'
 import type { ChangeReview } from './use-change-review'
 import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
 
@@ -31,11 +25,13 @@ export function ScriboReviewPanel({
   onFilterChange,
   activeRowId,
   currentRowId,
+  visible,
+  canPrevious,
+  canNext,
   onSelectRow,
   onStep,
   canEdit,
   comments,
-  commentsLoading,
   commentsLoadError,
   commentQuote,
   composing,
@@ -53,11 +49,13 @@ export function ScriboReviewPanel({
   onFilterChange: (filter: ScriboReviewFilter) => void
   activeRowId: string | undefined
   currentRowId: string | undefined
+  visible: readonly ScriboReviewRow[]
+  canPrevious: boolean
+  canNext: boolean
   onSelectRow: (row: ScriboReviewRow) => void
   onStep: (direction: -1 | 1) => void
   canEdit: boolean
   comments: WorkspaceCommentsPanelProps
-  commentsLoading: boolean
   commentsLoadError: string | null
   commentQuote: string
   composing: boolean
@@ -69,18 +67,10 @@ export function ScriboReviewPanel({
   onUndoDecision: () => void
 }) {
   const [showDeleted, setShowDeleted] = useState(false)
-  const visible = rows.filter((row) => rowMatchesFilter(row, filter))
-  const activeIndex = rows.findIndex((row) => row.rowId === activeRowId)
-  const currentVisibleIndex = visible.findIndex(
-    (row) => row.rowId === currentRowId,
+  const currentPosition = Math.max(
+    visible.findIndex((row) => row.rowId === currentRowId),
+    0,
   )
-  const activeVisible =
-    activeIndex >= 0 ? visible.indexOf(rows[activeIndex]!) : -1
-  const currentPosition = currentVisibleIndex >= 0 ? currentVisibleIndex : 0
-  const canPrevious = activeVisible > 0
-  const canNext =
-    visible.length > 0 &&
-    (activeVisible < 0 || activeVisible < visible.length - 1)
   const blocked = review.pending || Boolean(review.unavailable) || !canEdit
 
   return (
@@ -148,9 +138,7 @@ export function ScriboReviewPanel({
           <CommentComposer
             comments={comments}
             quote={commentQuote}
-            pending={comments.commentsPending}
-            onCancel={onCancelComposing}
-            onDone={onCancelComposing}
+            onClose={onCancelComposing}
           />
         ) : null}
         {comments.commentsError ? (
@@ -180,14 +168,13 @@ export function ScriboReviewPanel({
               const current = row.rowId === currentRowId
               if (row.kind === 'comment') {
                 return (
-                  <CommentCard
+                  <ReviewCommentCard
                     key={row.rowId}
                     row={row}
                     active={active}
                     current={current}
                     canEdit={canEdit}
                     comments={comments}
-                    loading={commentsLoading}
                     onSelect={() => onSelectRow(row)}
                   />
                 )
@@ -231,20 +218,6 @@ export function ScriboReviewPanel({
           >
             {showDeleted ? 'Active comments' : 'Deleted comments'}
           </Button>
-        ) : null}
-        {comments.orphanedReplies.length > 0 && filter !== 'change' ? (
-          <div className="scribo-review-orphans">
-            <h3 className="text-caption text-subtle">
-              Replies to comments no longer in this file
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {comments.orphanedReplies.map((reply) => (
-                <li key={reply.id} className="text-caption">
-                  <ReplyBody reply={reply} />
-                </li>
-              ))}
-            </ul>
-          </div>
         ) : null}
       </div>
       <div className="scribo-review-mobile-nav">
@@ -378,5 +351,96 @@ function ChangeCard({
         </p>
       ) : null}
     </li>
+  )
+}
+
+export function CommentComposer({
+  comments,
+  quote,
+  onClose,
+}: {
+  comments: WorkspaceCommentsPanelProps
+  quote: string
+  onClose: () => void
+}) {
+  const [body, setBody] = useState('')
+  const target = comments.commentTarget
+  const pending = comments.commentsPending
+  return (
+    <form
+      className="srp-composer"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        if (!target || body.trim() === '' || pending) return
+        if (await comments.onCreateComment(body.trim())) {
+          setBody('')
+          onClose()
+        }
+      }}
+    >
+      {quote ? <p className="srp-quote">On “{quote}”</p> : null}
+      <Input
+        label="New comment"
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        placeholder="Write a comment"
+        disabled={!target || pending}
+        className="srp-control"
+      />
+      <div className="srp-actions">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="srp-control"
+          onClick={onClose}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          className="srp-control"
+          disabled={!target || body.trim() === '' || pending}
+          loading={pending}
+        >
+          Post comment
+        </Button>
+      </div>
+      {!target ? <p className="srp-reason">Select text to comment.</p> : null}
+    </form>
+  )
+}
+
+export function DeletedComments({
+  comments,
+}: {
+  comments: WorkspaceCommentsPanelProps
+}) {
+  if (comments.deletedComments.length === 0)
+    return (
+      <p className="text-caption text-muted">
+        No deleted comments you can restore.
+      </p>
+    )
+  return (
+    <div className="flex flex-col gap-3">
+      {comments.deletedComments.map((entry) => (
+        <div key={entry.id} className="srp-card">
+          <p className="srp-author">{entry.authorName}</p>
+          <p className="srp-comment-body">{entry.body}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="srp-control self-start"
+            disabled={comments.commentsPending}
+            onClick={() => comments.onRestoreComment(entry.id)}
+          >
+            Restore {entry.isReply ? 'reply' : 'thread'}
+          </Button>
+        </div>
+      ))}
+    </div>
   )
 }

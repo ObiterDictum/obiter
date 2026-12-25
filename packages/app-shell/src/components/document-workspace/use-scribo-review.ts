@@ -1,25 +1,17 @@
-import { useRef, useState } from 'react'
-import type { EditorSelection, ScriboEditorHandle } from '@scribo/react'
+import { useState } from 'react'
+import type { EditorSelection } from '@scribo/react'
 import type {
   DocumentChangeWire,
   DocumentCommentAnchor,
   DocumentModelResponse,
 } from '@obiter/contracts'
 import type { DraftState } from '../../document-draft-state'
-import { editableParagraph, paragraphRunStart } from '../../document-model-text'
 import {
   useRestoreDocumentVersion,
   useTrackedChangeDecision,
 } from '../../document-workspace-api'
 import { useChangeReview } from './use-change-review'
-import {
-  itemChangeIds,
-  itemLead,
-  reviewItems,
-  type ReviewItem,
-} from './review-items'
-
-const WHOLE_PARAGRAPH = Number.MAX_SAFE_INTEGER
+import { itemLead, type ReviewItem } from './review-items'
 
 export function selectionAnchor(
   selection: EditorSelection | null,
@@ -64,7 +56,6 @@ export function useScriboReview({
   canEdit?: boolean
 }) {
   const { model, versionId, versionNumber } = base
-  const editor = useRef<ScriboEditorHandle>(null)
   const [selection, setSelection] = useState<EditorSelection | null>(null)
   const [changesShown, setChangesShown] = useState(true)
   const [panelOpen, setPanelOpen] = useState(true)
@@ -73,54 +64,26 @@ export function useScriboReview({
   const decision = useTrackedChangeDecision(documentId, matterId)
   const restore = useRestoreDocumentVersion(documentId, matterId)
 
-  function reveal(
-    paragraphId: string,
-    from = 0,
-    to = from,
-    endParagraphId?: string,
-    endOffset?: number,
-  ) {
+  function scrollTo(selector: string) {
     setChangesShown(true)
-    const shown =
-      editor.current?.reveal({
-        paragraphId,
-        from,
-        to,
-        ...(endParagraphId && endParagraphId !== paragraphId
-          ? { endParagraphId, endOffset }
-          : {}),
-      }) ?? false
-    setNotice(shown ? null : 'This text is no longer in the document.')
-  }
-
-  function revealAnchor(anchor: DocumentCommentAnchor) {
-    setChangesShown(true)
-    const paragraphId = anchor.paragraphId
     requestAnimationFrame(() => {
       document
-        .querySelector<HTMLElement>(
-          `[data-paragraph-id="${CSS.escape(paragraphId)}"]`,
-        )
+        .querySelector<HTMLElement>(selector)
         ?.scrollIntoView({ block: 'center' })
     })
   }
 
+  function revealAnchor(anchor: DocumentCommentAnchor) {
+    scrollTo(`[data-paragraph-id="${CSS.escape(anchor.paragraphId)}"]`)
+  }
+
   function revealChange(change: DocumentChangeWire) {
-    const { paragraphId, runId } = change
-    if (!paragraphId) return
-    if (change.inlinePosition) {
-      requestAnimationFrame(() =>
-        document
-          .querySelector(`[data-inline-change="${CSS.escape(change.id)}"]`)
-          ?.scrollIntoView({ block: 'center' }),
-      )
-      return
-    }
-    const paragraph = editableParagraph(model, paragraphId)
-    const run = paragraph?.runs.find(({ id }) => id === runId)
-    if (!paragraph || !run) return reveal(paragraphId, 0, WHOLE_PARAGRAPH)
-    const from = paragraphRunStart(paragraph, run.id, state?.drafts)
-    reveal(paragraphId, from, from + (state?.drafts[run.id] ?? run.text).length)
+    if (!change.paragraphId) return
+    scrollTo(
+      change.inlinePosition
+        ? `[data-inline-change="${CSS.escape(change.id)}"]`
+        : `[data-paragraph-id="${CSS.escape(change.paragraphId)}"]`,
+    )
   }
 
   const changes = useChangeReview({
@@ -145,9 +108,11 @@ export function useScriboReview({
     },
     caret: {
       editingKind: 'document',
-      selectParagraph: reveal,
-      openEditingStory: (_kind, paragraphId, offset) => {
-        if (paragraphId) reveal(paragraphId, offset)
+      selectParagraph: (paragraphId) =>
+        scrollTo(`[data-paragraph-id="${CSS.escape(paragraphId)}"]`),
+      openEditingStory: (_kind, paragraphId) => {
+        if (paragraphId)
+          scrollTo(`[data-paragraph-id="${CSS.escape(paragraphId)}"]`)
       },
       closeEditingStory: () => undefined,
       selectedParagraphId: selection?.caret.paragraphId ?? null,
@@ -169,25 +134,10 @@ export function useScriboReview({
     if (index >= 0) goTo(index)
   }
 
-  const selectChangeById = (changeId: string) => {
-    const item = reviewItems(model.changes).find((candidate) =>
-      itemChangeIds(candidate).includes(changeId),
-    )
-    if (item) {
-      selectItem(item)
-      return
-    }
-    const index = model.changes.findIndex((change) => change.id === changeId)
-    if (index >= 0) goTo(index)
-  }
-
   return {
-    editor,
     changes: {
       ...changes,
-      goTo,
       selectItem,
-      selectChangeById,
       unavailable: restore.isPending
         ? 'The decision is being undone.'
         : changes.unavailable,
