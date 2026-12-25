@@ -14,7 +14,6 @@ export const matterActionMatterSchema = z
     legalDomains: z.array(z.string().trim().min(1).max(120)).max(5),
   })
   .strict()
-export type MatterActionMatter = z.infer<typeof matterActionMatterSchema>
 
 export const matterActionSchema = z.discriminatedUnion('kind', [
   z
@@ -48,7 +47,6 @@ export const matterActionResultSchema = z
     recordIds: z.array(idSchema),
   })
   .strict()
-export type MatterActionResult = z.infer<typeof matterActionResultSchema>
 
 export const agentApprovalStatusSchema = z.enum([
   'pending',
@@ -79,7 +77,6 @@ export const agentApprovalDetailSchema = z
     (approval) => approval.status === 'approved' || approval.result === null,
     'Only an approved proposal carries a result.',
   )
-export type AgentApprovalDetail = z.infer<typeof agentApprovalDetailSchema>
 
 export const agentApprovalDetailResponseSchema = z
   .object({ approval: agentApprovalDetailSchema })
