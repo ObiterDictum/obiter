@@ -1,135 +1,250 @@
-import type { DocumentComment, DocumentCommentAnchor } from '@obiter/contracts'
+import type { DocumentCommentReply } from '@obiter/contracts'
 import {
-  Badge,
   Button,
   Menu,
   MenuContent,
   MenuTrigger,
   PersonName,
+  cn,
 } from '@obiter/ui'
 import { DotsThree } from '@obiter/ui/icons'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { formatDateTime } from '../../format'
+import {
+  commentDeleteItems,
+  DeleteCommentDialog,
+  type DeletingComment,
+} from './comment-deletion'
 import { ReplyList, ReplyForm } from './comment-replies'
-export function CommentCard({
-  deleteItems,
-  comment,
+import type { ScriboReviewRow } from './scribo-review-model'
+import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
+
+function ThreadCard({
+  author,
+  date,
+  body,
+  bodyTruncated,
+  quote,
+  note,
+  statusLabel,
+  resolved,
   canEdit,
+  canReply,
   mayResolve,
   pending,
-  onReply,
+  active,
+  current,
+  mainLabel,
+  onSelect,
   onResolve,
   onReopen,
-  onRevealAnchor,
+  onReply,
+  menu,
+  replies,
+  parentId,
+  replyAlwaysOpen,
 }: {
-  deleteItems: ReactNode | null
-  comment: DocumentComment
+  author: ReactNode
+  date?: string | null
+  body: string
+  bodyTruncated?: boolean
+  quote?: string
+  note?: string
+  statusLabel?: string
+  resolved: boolean
   canEdit: boolean
+  canReply: boolean
   mayResolve: boolean
   pending: boolean
+  active: boolean
+  current: boolean
+  mainLabel?: string
+  onSelect?: () => void
+  onResolve: () => void
+  onReopen: () => void
   onReply: (input: { parentId: string; body: string }) => Promise<boolean>
-  onResolve: (commentId: string) => void
-  onReopen: (commentId: string) => void
-  onRevealAnchor: (anchor: DocumentCommentAnchor) => void
+  menu: ReactNode | null
+  replies: DocumentCommentReply[]
+  parentId: string
+  replyAlwaysOpen?: boolean
 }) {
-  const resolved = comment.resolvedAt !== null
+  const [replying, setReplying] = useState(false)
   return (
-    <li className="flex flex-col gap-2 border-t border-line pt-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-medium text-ink">
-          <PersonName person={comment.author} />
-        </p>
-        <p className="text-caption text-subtle">
-          {formatDateTime(comment.createdAt)}
-        </p>
-      </div>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
-        {comment.body}
-      </p>
-      <CommentFooter
-        status={resolved ? 'Resolved' : 'Open'}
-        tone={resolved ? 'success' : 'neutral'}
-        note={comment.anchorResolved ? null : 'anchor no longer resolves'}
-        actions={
-          <>
-            {comment.anchorResolved ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onRevealAnchor(comment.anchor)}
-              >
-                Show in document
-              </Button>
-            ) : null}
-            {mayResolve ? (
-              resolved ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => onReopen(comment.id)}
-                >
-                  Reopen
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => onResolve(comment.id)}
-                >
-                  Resolve
-                </Button>
-              )
-            ) : null}
-          </>
-        }
-        menu={deleteItems}
-      />
-      <ReplyList replies={comment.replies} />
-      {canEdit ? (
-        <ReplyForm parentId={comment.id} pending={pending} onReply={onReply} />
+    <li
+      className={cn(
+        'srp-card',
+        active && 'srp-card-active',
+        resolved && 'srp-card-resolved',
+      )}
+      aria-current={active ? 'true' : undefined}
+      data-current={current ? 'true' : undefined}
+    >
+      <button
+        type="button"
+        className="srp-card-main"
+        aria-label={mainLabel}
+        onClick={onSelect}
+      >
+        <span className="srp-row-head">
+          <span className="srp-author">{author}</span>
+          <span className="srp-date">{date ? formatDateTime(date) : ''}</span>
+        </span>
+        {quote ? <span className="srp-quote">On “{quote}”</span> : null}
+        <span className="srp-comment-body">
+          {body}
+          {bodyTruncated ? '…' : ''}
+        </span>
+        {note ? <span className="srp-kind">{note}</span> : null}
+        {(statusLabel ?? (resolved ? 'Resolved' : null)) ? (
+          <span className="srp-kind">
+            {statusLabel ?? (resolved ? 'Resolved' : null)}
+          </span>
+        ) : null}
+      </button>
+      {canEdit && (!resolved || mayResolve || menu) ? (
+        <div className="srp-actions">
+          {!replyAlwaysOpen && !resolved && canReply && !replying ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="srp-control"
+              onClick={() => setReplying(true)}
+            >
+              Reply
+            </Button>
+          ) : null}
+          {mayResolve && !resolved ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="srp-control"
+              disabled={pending}
+              onClick={onResolve}
+            >
+              Resolve
+            </Button>
+          ) : null}
+          {mayResolve && resolved ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="srp-control"
+              disabled={pending}
+              onClick={onReopen}
+            >
+              Reopen
+            </Button>
+          ) : null}
+          {menu ? (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="srp-control"
+                    aria-label="More actions"
+                  >
+                    <DotsThree size={18} aria-hidden />
+                  </Button>
+                }
+              />
+              <MenuContent aria-label="Comment actions" className="w-56">
+                {menu}
+              </MenuContent>
+            </Menu>
+          ) : null}
+        </div>
+      ) : null}
+      <ReplyList replies={replies} />
+      {canEdit && canReply && (replyAlwaysOpen || replying) ? (
+        <ReplyForm
+          parentId={parentId}
+          pending={pending}
+          onReply={onReply}
+          onCancel={replyAlwaysOpen ? undefined : () => setReplying(false)}
+        />
       ) : null}
     </li>
   )
 }
 
-export function CommentFooter({
-  status,
-  tone,
+export function ReviewCommentCard({
+  row,
+  active,
+  current,
+  canEdit,
+  comments,
+  onSelect,
   note,
-  actions,
-  menu,
+  statusLabel,
+  mainLabel,
+  replyAlwaysOpen,
 }: {
-  status: string
-  tone: 'neutral' | 'success'
-  note?: string | null
-  actions: ReactNode
-  menu: ReactNode | null
+  row: Extract<ScriboReviewRow, { kind: 'comment' }>
+  active: boolean
+  current: boolean
+  canEdit: boolean
+  comments: WorkspaceCommentsPanelProps
+  onSelect: () => void
+  note?: string
+  statusLabel?: string
+  mainLabel?: string
+  replyAlwaysOpen?: boolean
 }) {
+  const [deleting, setDeleting] = useState<DeletingComment | null>(null)
+  const product = row.imported ? null : row.comment
+  const imported = row.imported ? row.comment : null
+  const mayResolve =
+    canEdit &&
+    product !== null &&
+    (product.author.id === comments.currentUserId || comments.canModerate)
+  const menu = commentDeleteItems(
+    row.comment,
+    comments.deletableCommentIds,
+    comments.commentsPending,
+    setDeleting,
+  )
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <span className="flex flex-wrap items-center gap-1">
-        <Badge tone={tone}>{status}</Badge>
-        {note ? <span className="text-caption text-subtle">{note}</span> : null}
-      </span>
-      <span className="-mr-2 flex flex-wrap items-center justify-end gap-1">
-        {actions}
-        {menu === null ? null : (
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button variant="ghost" size="sm" aria-label="More actions">
-                  <DotsThree size={18} aria-hidden />
-                </Button>
-              }
-            />
-            <MenuContent aria-label="Comment actions" className="w-56">
-              {menu}
-            </MenuContent>
-          </Menu>
-        )}
-      </span>
-    </div>
+    <>
+      <ThreadCard
+        author={
+          <PersonName
+            person={{ name: row.author, formerMember: row.formerMember }}
+          />
+        }
+        date={row.date}
+        body={row.body}
+        bodyTruncated={imported?.bodyTruncated}
+        quote={row.quote}
+        note={note}
+        statusLabel={statusLabel}
+        resolved={row.resolved}
+        canEdit={canEdit}
+        canReply={!row.imported || imported?.ooxmlId !== null}
+        mayResolve={mayResolve}
+        pending={comments.commentsPending}
+        active={active}
+        current={current}
+        mainLabel={
+          mainLabel ??
+          (row.imported ? 'Comment from the Word file' : 'Show this comment')
+        }
+        onSelect={onSelect}
+        onResolve={() => comments.onResolveComment(row.id)}
+        onReopen={() => comments.onReopenComment(row.id)}
+        onReply={comments.onReplyComment}
+        menu={menu}
+        replies={row.comment.replies}
+        parentId={row.id}
+        replyAlwaysOpen={replyAlwaysOpen}
+      />
+      <DeleteCommentDialog
+        deleting={deleting}
+        pending={comments.commentsPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={(id) => comments.onDeleteComment(id)}
+      />
+    </>
   )
 }

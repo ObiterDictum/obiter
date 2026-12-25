@@ -36,8 +36,8 @@ import {
 } from './workspace-chrome'
 import { itemChangeIds } from './review-items'
 import {
-  rowMatchesFilter,
   reviewCommentMarks,
+  reviewNavigation,
   scriboReviewCounts,
   scriboReviewRows,
   type ScriboReviewFilter,
@@ -207,22 +207,17 @@ function ScriboSession({
       ),
     [comments.props.comments, comments.props.importedComments],
   )
-  const visibleRows = rows.filter((row) => rowMatchesFilter(row, filter))
   const activeChangeIds = review.changes.activeChangeIds
   const activeRow = rows.find((row) =>
     row.kind === 'change'
       ? itemChangeIds(row.item).some((id) => activeChangeIds.includes(id))
       : row.id === activeCommentId,
   )
-  const currentRow =
-    activeRow && visibleRows.includes(activeRow) ? activeRow : visibleRows[0]
-  const activeVisibleIndex = activeRow
-    ? visibleRows.findIndex((row) => row.rowId === activeRow.rowId)
-    : -1
-  const canPreviousRow = activeVisibleIndex > 0
-  const canNextRow =
-    visibleRows.length > 0 &&
-    (activeVisibleIndex < 0 || activeVisibleIndex < visibleRows.length - 1)
+  const navigation = reviewNavigation(rows, filter, activeRow?.rowId)
+  const visibleRows = navigation.visible
+  const currentRow = navigation.current
+  const canPreviousRow = navigation.canPrevious
+  const canNextRow = navigation.canNext
 
   function selectRow(row: ScriboReviewRow) {
     review.openPanel()
@@ -240,11 +235,11 @@ function ScriboSession({
   function stepRows(direction: -1 | 1) {
     if (visibleRows.length === 0) return
     const nextIndex =
-      activeVisibleIndex < 0
+      navigation.index < 0
         ? direction === 1
           ? 0
           : visibleRows.length - 1
-        : activeVisibleIndex + direction
+        : navigation.index + direction
     const next = visibleRows[nextIndex]
     if (next) selectRow(next)
   }
@@ -255,11 +250,11 @@ function ScriboSession({
         candidate.kind === 'change' &&
         itemChangeIds(candidate.item).includes(changeId),
     )
-    if (!row) return
+    if (!row || row.kind !== 'change') return
     review.openPanel()
     setComposing(false)
     setActiveCommentId(undefined)
-    review.changes.selectChangeById(changeId)
+    review.changes.selectItem(row.item)
   }
 
   function moveInlineChange(fromId: string, direction: -1 | 1) {
@@ -419,7 +414,6 @@ function ScriboSession({
               >
                 <ScriboEditor
                   key={drafts.generation}
-                  ref={review.editor}
                   {...(active
                     ? {
                         initialDraft: {
@@ -459,11 +453,13 @@ function ScriboSession({
                 onFilterChange={setFilter}
                 activeRowId={activeRow?.rowId}
                 currentRowId={currentRow?.rowId}
+                visible={visibleRows}
+                canPrevious={canPreviousRow}
+                canNext={canNextRow}
                 onSelectRow={selectRow}
                 onStep={stepRows}
                 canEdit={canEdit}
                 comments={comments.props}
-                commentsLoading={comments.load.status === 'loading'}
                 commentsLoadError={
                   comments.load.status === 'error'
                     ? comments.load.error instanceof ApiError
