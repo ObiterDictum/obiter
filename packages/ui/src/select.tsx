@@ -85,7 +85,7 @@ export function Select({
                 : 'border-line hover:border-line-strong',
           )}
         >
-          <BaseSelect.Value>
+          <BaseSelect.Value className="min-w-0 flex-1 truncate text-left">
             {(value: string | null) =>
               value ? (
                 optionLabel(options, value)
@@ -94,7 +94,7 @@ export function Select({
               )
             }
           </BaseSelect.Value>
-          <BaseSelect.Icon className="text-muted">
+          <BaseSelect.Icon className="shrink-0 text-muted">
             <CaretDown
               size={compact ? 12 : 16}
               weight="regular"

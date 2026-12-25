@@ -23,8 +23,8 @@ const MATCH_FIELD_LABELS = {
   known_party: 'Known party',
 } satisfies Record<ConflictCheckMatchField, string>
 
-function formatConflictMatchDate(value: unknown) {
-  if (typeof value !== 'string' || value.trim().length === 0) return null
+function formatConflictMatchDate(value: string | null | undefined) {
+  if (!value || value.trim().length === 0) return null
   const timestamp = new Date(value).getTime()
   if (!Number.isFinite(timestamp) || timestamp <= 0) return null
   return formatDateTime(value)

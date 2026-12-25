@@ -14,9 +14,11 @@ export { departedMembersResponseSchema }
 
 export function DepartedMembersSection({
   organisationId,
+  selfId,
   active,
 }: {
   organisationId: string
+  selfId: string
   active: boolean
 }) {
   const [restoreRequest, setRestoreRequest] = useState<{
@@ -48,6 +50,7 @@ export function DepartedMembersSection({
       {restoreRequest ? (
         <RestoreArchivedItemDialog
           organisationId={organisationId}
+          selfId={selfId}
           archive={restoreRequest.archive}
           departedUserId={restoreRequest.departedUserId}
           onClose={() => setRestoreRequest(null)}

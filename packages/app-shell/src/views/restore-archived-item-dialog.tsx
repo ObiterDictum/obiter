@@ -21,12 +21,14 @@ import { ErrorNotice } from './settings-fields'
 
 export function RestoreArchivedItemDialog({
   organisationId,
+  selfId,
   archive,
   departedUserId,
   onClose,
   onRestored,
 }: {
   organisationId: string
+  selfId: string
   archive: ArchivedPrivateItem
   departedUserId: string
   onClose: () => void
@@ -63,7 +65,7 @@ export function RestoreArchivedItemDialog({
   })
 
   const candidates = (members.data ?? []).filter(
-    (member) => member.id !== departedUserId,
+    (member) => member.id !== departedUserId && member.id !== selfId,
   )
   const selected =
     candidates.find((member) => member.id === targetUserId) ?? null

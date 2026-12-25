@@ -418,6 +418,7 @@ function MembersPanel({
           {role === 'owner' ? (
             <DepartedMembersSection
               organisationId={organisationId}
+              selfId={selfId}
               active={active}
             />
           ) : null}
