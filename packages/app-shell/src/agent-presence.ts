@@ -1,7 +1,7 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useSyncExternalStore } from 'react'
 import {
+  QueryClientContext,
   useQuery,
-  useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -185,6 +185,7 @@ const EMPTY_STREAM_STATE: LiveStreamState = {
 interface SharedRunStream {
   state: LiveStreamState
   sessionId: string
+  client: QueryClient | undefined
   readonly listeners: Set<() => void>
   readonly controller: AbortController
   untrack: () => void
@@ -199,7 +200,6 @@ function notifyStreamListeners(entry: SharedRunStream): void {
 async function consumeRunStream(
   runId: string,
   entry: SharedRunStream,
-  client: QueryClient,
 ): Promise<void> {
   let terminal = false
   let previousDraft = ''
@@ -253,7 +253,7 @@ async function consumeRunStream(
             if (nextRun.status !== 'queued' && nextRun.status !== 'running') {
               terminal = true
               if (entry.sessionId) {
-                void client.invalidateQueries({
+                void entry.client?.invalidateQueries({
                   queryKey: sessionKeys.detail(entry.sessionId),
                 })
               }
@@ -273,7 +273,7 @@ async function consumeRunStream(
           })
         }
         if (!terminal && entry.sessionId) {
-          void client.invalidateQueries({
+          void entry.client?.invalidateQueries({
             queryKey: sessionKeys.detail(entry.sessionId),
           })
         }
@@ -292,7 +292,7 @@ async function consumeRunStream(
 function subscribeRunStream(
   runId: string,
   sessionId: string,
-  client: QueryClient,
+  client: QueryClient | undefined,
   listener: () => void,
 ): () => void {
   let entry = sharedStreams.get(runId)
@@ -300,6 +300,7 @@ function subscribeRunStream(
     const created: SharedRunStream = {
       state: EMPTY_STREAM_STATE,
       sessionId,
+      client,
       listeners: new Set(),
       controller: new AbortController(),
       untrack: () => {},
@@ -313,9 +314,10 @@ function subscribeRunStream(
     })
     entry = created
     sharedStreams.set(runId, entry)
-    void consumeRunStream(runId, entry, client)
-  } else if (sessionId) {
-    entry.sessionId = sessionId
+    void consumeRunStream(runId, entry)
+  } else {
+    if (sessionId) entry.sessionId = sessionId
+    if (client) entry.client = client
   }
   entry.listeners.add(listener)
   return () => {
@@ -339,7 +341,7 @@ export function useRunLiveStream(
   live = true,
   sessionId?: string,
 ) {
-  const client = useQueryClient()
+  const client = useContext(QueryClientContext)
   const streaming =
     live && (run?.status === 'queued' || run?.status === 'running')
   const runId = streaming ? run.id : null
