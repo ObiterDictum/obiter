@@ -50,11 +50,14 @@ export function claimNumbers(
 function ClaimBody({
   claim,
   evidence,
+  showGeneralLabel = true,
 }: {
   claim: AgentSessionClaim
   evidence: CompletedRun['evidence']
+  showGeneralLabel?: boolean
 }) {
-  if (claim.kind === 'framing') return <FramingText text={claim.text} />
+  if (claim.kind === 'framing')
+    return <FramingText text={claim.text} showLabel={showGeneralLabel} />
   if (claim.kind !== 'quoted') return claim.text
   const start = claim.text.indexOf(claim.quote)
   const withheld = readCaseLawQuoteToken(claim.quote)
@@ -155,11 +158,13 @@ function Claim({
   claim,
   claimsById,
   numbers,
+  showGeneralLabel = true,
 }: {
   run: CompletedRun
   claim: AgentSessionClaim
   claimsById: ReadonlyMap<string, AgentSessionClaim>
   numbers: ReadonlyMap<string, number>
+  showGeneralLabel?: boolean
 }) {
   const [openEvidenceId, setOpenEvidenceId] = useState<string | null>(null)
   const reported = 'use' in claim && claim.use === 'reported'
@@ -188,7 +193,11 @@ function Claim({
           <span className="font-medium">Analysis: </span>
         ) : null}
         {reported ? <span className="font-medium">Reported: </span> : null}
-        <ClaimBody claim={claim} evidence={run.evidence} />
+        <ClaimBody
+          claim={claim}
+          evidence={run.evidence}
+          showGeneralLabel={showGeneralLabel}
+        />
         {citationIds.map((evidenceId) => {
           const index = run.evidence.findIndex(
             (item) => item.evidenceId === evidenceId,
@@ -254,11 +263,13 @@ export function ClaimList({
   claims,
   claimsById,
   numbers,
+  showGeneralLabel = true,
 }: {
   run: CompletedRun
   claims: ReadonlyArray<AgentSessionClaim>
   claimsById: ReadonlyMap<string, AgentSessionClaim>
   numbers: ReadonlyMap<string, number>
+  showGeneralLabel?: boolean
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -269,6 +280,7 @@ export function ClaimList({
           claim={claim}
           claimsById={claimsById}
           numbers={numbers}
+          showGeneralLabel={showGeneralLabel}
         />
       ))}
     </div>

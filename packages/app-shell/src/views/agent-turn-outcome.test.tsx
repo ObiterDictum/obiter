@@ -19,6 +19,13 @@ import {
 } from '@obiter/contracts/agent-session-test-fixtures'
 import { AgentTurn } from './agent-turn'
 
+const generalExplanationLabel =
+  'General explanation, not checked against a source'
+const insufficientEvidenceNote =
+  'We searched but found nothing that supports an answer.'
+const scopeCaveat =
+  'The searches served in this run did not support an answer within the stated corpus scope.'
+
 function renderRun(run: Record<string, unknown>) {
   const parsed = agentSessionRunSchema.parse(run)
   const root = createRootRoute()
@@ -36,20 +43,58 @@ function renderRun(run: Record<string, unknown>) {
   return parsed
 }
 
+function follows(earlier: Element, later: Element) {
+  return Boolean(
+    earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+}
+
+function insufficientRun({
+  searches,
+  paragraphs = [],
+}: {
+  searches: Array<Record<string, unknown>>
+  paragraphs?: string[]
+}) {
+  return completedRun({
+    stopReason: 'insufficient_evidence',
+    deliverables: [
+      { kind: 'scope_caveats', caveats: [scopeCaveat] },
+      { ...searchRecord, searches },
+      ...(paragraphs.length > 0
+        ? [
+            {
+              kind: 'prose',
+              claims: [
+                framingClaim({
+                  claimId: 'general_1',
+                  text: paragraphs
+                    .map(
+                      (paragraph) => `${generalExplanationLabel}: ${paragraph}`,
+                    )
+                    .join('\n\n'),
+                }),
+              ],
+            },
+          ]
+        : []),
+    ],
+    evidence: [],
+  })
+}
+
 afterEach(cleanup)
 
 describe('text without a source', () => {
-  const label = 'General explanation, not checked against a source'
-
   it('marks the label on every labelled paragraph and keeps it in the copied text', async () => {
-    const text = `${label}: Borrowed things are returned.\n\n${label}: Ask first.`
+    const text = `${generalExplanationLabel}: Borrowed things are returned.\n\n${generalExplanationLabel}: Ask first.`
     renderRun(
       completedRun({
         deliverables: [{ kind: 'prose', claims: [framingClaim({ text })] }],
         evidence: [],
       }),
     )
-    const labels = await screen.findAllByText(label)
+    const labels = await screen.findAllByText(generalExplanationLabel)
     expect(labels).toHaveLength(2)
     expect(labels[0]?.closest('p')?.textContent).toBe(text)
   })
@@ -66,32 +111,148 @@ describe('text without a source', () => {
     expect(email.textContent).toBe(text)
     expect(email.className).toContain('whitespace-pre-line')
   })
-})
 
-describe('successful outcomes', () => {
-  it('treats insufficient evidence as a successful outcome with the searches shown', async () => {
+  it('keeps the label on a general passage beside sourced claims', async () => {
+    const generalText = `${generalExplanationLabel}: Ask first before relying on an unwritten term.`
     renderRun(
       completedRun({
-        stopReason: 'insufficient_evidence',
         deliverables: [
           {
-            ...searchRecord,
-            searches: [
-              { ...searchRecord.searches[0], failed: true, hitCount: 0 },
+            kind: 'prose',
+            claims: [
+              quotedClaim({ claimId: 'sourced' }),
+              framingClaim({ claimId: 'general', text: generalText }),
             ],
           },
         ],
-        evidence: [],
+        evidence: [evidence],
       }),
     )
-    expect(
-      await screen.findByText('Not enough evidence for an answer'),
-    ).toBeTruthy()
-    expect(screen.getByText('Searched')).toBeTruthy()
-    expect(screen.getByText('negligence exclusion')).toBeTruthy()
+    expect(await screen.findByText('supported finding')).toBeTruthy()
+    const labels = screen.getAllByText(generalExplanationLabel)
+    expect(labels).toHaveLength(1)
+    expect(labels[0]?.closest('p')?.textContent).toBe(generalText)
+    expect(screen.queryByText(insufficientEvidenceNote)).toBeNull()
+  })
+})
+
+describe('successful outcomes', () => {
+  it('shows the general explanation answer first with one label and one note before the searches', async () => {
+    const first =
+      'A notice period should give the recipient enough time to understand and respond to the notice.'
+    const second =
+      'What is reasonable depends on the circumstances of the arrangement.'
+    const run = renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'reasonable notice period',
+            hitCount: 2,
+            failed: false,
+          },
+        ],
+        paragraphs: [first, second],
+      }),
+    )
+    const answer = await screen.findByText(/A notice period should/u)
+    const label = screen.getByText(generalExplanationLabel)
+    const note = screen.getByText(insufficientEvidenceNote)
+    const searched = screen.getByText('Searched')
+    expect(screen.getAllByText(generalExplanationLabel)).toHaveLength(1)
+    expect(screen.getAllByText(insufficientEvidenceNote)).toHaveLength(1)
+    expect(screen.queryByText(scopeCaveat)).toBeNull()
+    expect(screen.queryByText('No sources found')).toBeNull()
+    expect(answer.textContent).toBe(`${first}\n\n${second}`)
+    expect(follows(answer, label)).toBe(true)
+    expect(follows(label, note)).toBe(true)
+    expect(follows(note, searched)).toBe(true)
+    const prose =
+      run.status === 'completed'
+        ? run.deliverables.find((block) => block.kind === 'prose')
+        : undefined
+    expect(prose?.kind === 'prose' ? prose.claims[0]?.text : null).toBe(
+      `${generalExplanationLabel}: ${first}\n\n${generalExplanationLabel}: ${second}`,
+    )
+    const article = document.querySelector('article')
+    expect(article?.textContent).toContain(generalExplanationLabel)
+    expect(article?.textContent?.split(generalExplanationLabel)).toHaveLength(2)
+  })
+
+  it('shows only the note and search record when there is no general explanation', async () => {
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'reasonable notice period',
+            hitCount: 0,
+            failed: true,
+          },
+        ],
+      }),
+    )
+    const note = await screen.findByText(insufficientEvidenceNote)
+    expect(screen.getAllByText(insufficientEvidenceNote)).toHaveLength(1)
+    expect(screen.queryByText(generalExplanationLabel)).toBeNull()
+    expect(screen.queryByText(scopeCaveat)).toBeNull()
+    expect(note.previousElementSibling?.textContent).toBe('Heilbron')
+    expect(note.nextElementSibling?.tagName).toBe('SECTION')
+    expect(follows(note, screen.getByText('Searched'))).toBe(true)
     expect(screen.getByText('0 hits')).toBeTruthy()
     expect(screen.getByText('Search failed')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows zero-result searches below the note', async () => {
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'written notice terms',
+            hitCount: 0,
+            failed: false,
+          },
+        ],
+        paragraphs: ['A notice period should be clear in the arrangement.'],
+      }),
+    )
+    const note = await screen.findByText(insufficientEvidenceNote)
+    expect(screen.getByText('0 hits')).toBeTruthy()
+    expect(follows(note, screen.getByText('Searched'))).toBe(true)
+  })
+
+  it('keeps the same note when searches returned results that did not help', async () => {
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'reasonable notice period',
+            hitCount: 4,
+            failed: false,
+          },
+        ],
+      }),
+    )
+    expect(await screen.findByText(insufficientEvidenceNote)).toBeTruthy()
+    expect(screen.getByText('4 hits')).toBeTruthy()
+    expect(screen.queryByText('No sources found')).toBeNull()
+    expect(screen.queryByText(/matching primary legal source/u)).toBeNull()
+    expect(screen.queryByText(generalExplanationLabel)).toBeNull()
+  })
+
+  it('keeps grounded answers and citations unchanged without the no-source notice', async () => {
+    renderRun(completedRun())
+    expect(await screen.findByText('supported finding')).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: 'Show evidence 1: A v B [2024] UKSC 1, para 2',
+      }),
+    ).toBeTruthy()
+    expect(screen.queryByText(generalExplanationLabel)).toBeNull()
+    expect(screen.queryByText(insufficientEvidenceNote)).toBeNull()
   })
 
   it('lists claims removed during checking with a reason in words', async () => {
