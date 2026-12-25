@@ -24,9 +24,6 @@ export const ethicalWallListResponseSchema = z
     walls: z.array(ethicalWallEntrySchema),
   })
   .strict()
-export type EthicalWallListResponse = z.infer<
-  typeof ethicalWallListResponseSchema
->
 
 export const createEthicalWallRequestSchema = z
   .object({
@@ -43,9 +40,6 @@ export const createEthicalWallResponseSchema = z
     wall: ethicalWallEntrySchema,
   })
   .strict()
-export type CreateEthicalWallResponse = z.infer<
-  typeof createEthicalWallResponseSchema
->
 
 export const liftEthicalWallRequestSchema = z
   .object({
@@ -61,9 +55,6 @@ export const liftEthicalWallResponseSchema = z
     wall: ethicalWallEntrySchema,
   })
   .strict()
-export type LiftEthicalWallResponse = z.infer<
-  typeof liftEthicalWallResponseSchema
->
 
 export const conflictCheckRequestSchema = z
   .object({
@@ -95,7 +86,6 @@ export const conflictCheckMatchSchema = z
     createdAt: z.string().datetime({ offset: true }),
   })
   .strict()
-export type ConflictCheckMatch = z.infer<typeof conflictCheckMatchSchema>
 
 export const conflictCheckResponseSchema = z
   .object({

@@ -68,9 +68,6 @@ export const auditEventListResponseSchema = z
     nextCursor: z.string().min(1).nullable(),
   })
   .strict()
-export type AuditEventListResponse = z.infer<
-  typeof auditEventListResponseSchema
->
 
 export const auditExportManifestEntrySchema = z
   .object({

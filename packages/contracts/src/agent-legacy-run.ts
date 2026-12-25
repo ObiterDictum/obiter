@@ -22,14 +22,12 @@ export const agentRunStatusSchema = z.enum([
   'cancelled',
   'refused',
 ])
-export type AgentRunStatus = z.infer<typeof agentRunStatusSchema>
 
 export const agentFailureReasonSchema = z.enum([
   'weak_evidence',
   'model_unavailable',
   'system_error',
 ])
-export type AgentFailureReason = z.infer<typeof agentFailureReasonSchema>
 
 export const agentRefusalReasonSchema = z.enum([
   'policy_blocked',
@@ -37,7 +35,6 @@ export const agentRefusalReasonSchema = z.enum([
   'missing_context',
   'over_budget',
 ])
-export type AgentRefusalReason = z.infer<typeof agentRefusalReasonSchema>
 
 export const agentStopReasonSchema = z.enum([
   'completed',
@@ -53,7 +50,6 @@ export const agentRefusalCodeSchema = z.enum([
   'wall_blocked',
   'cap_blocked',
 ])
-export type AgentRefusalCode = z.infer<typeof agentRefusalCodeSchema>
 
 export const agentMissingItemSchema = z
   .object({
@@ -62,7 +58,6 @@ export const agentMissingItemSchema = z
     label: z.string().min(1),
   })
   .strict()
-export type AgentMissingItem = z.infer<typeof agentMissingItemSchema>
 
 export const agentRefusalSchema = z
   .object({
@@ -72,7 +67,6 @@ export const agentRefusalSchema = z
     missing: agentMissingItemSchema.nullable(),
   })
   .strict()
-export type AgentRefusal = z.infer<typeof agentRefusalSchema>
 
 export const agentRunBudgetSchema = z
   .object({
@@ -88,7 +82,6 @@ export const agentRunBudgetSchema = z
     outputTokens: z.number().int().nonnegative().optional(),
   })
   .strict()
-export type AgentRunBudget = z.infer<typeof agentRunBudgetSchema>
 
 export const agentModelIdentitySchema = z
   .object({
@@ -109,7 +102,6 @@ export const agentRunVersionsSchema = z
     model: agentModelIdentitySchema,
   })
   .strict()
-export type AgentRunVersions = z.infer<typeof agentRunVersionsSchema>
 
 export const agentEvidenceSchema = z.discriminatedUnion('kind', [
   z
@@ -143,7 +135,6 @@ export const agentAnswerSentenceSchema = z
     evidenceIds: z.array(idSchema).min(1),
   })
   .strict()
-export type AgentAnswerSentence = z.infer<typeof agentAnswerSentenceSchema>
 
 export const agentAnswerSchema = z
   .object({
@@ -234,7 +225,6 @@ export const agentToolErrorCodeSchema = z.enum([
   'cap_exceeded',
   'system_error',
 ])
-export type AgentToolErrorCode = z.infer<typeof agentToolErrorCodeSchema>
 
 export const agentToolCallSchema = z
   .object({

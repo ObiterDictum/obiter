@@ -5,10 +5,7 @@ import {
   AGENT_CONNECTION_LISTED_MODEL_LIMIT,
 } from './limits'
 
-export {
-  AGENT_CONNECTION_ENABLED_MODEL_LIMIT,
-  AGENT_CONNECTION_LISTED_MODEL_LIMIT,
-} from './limits'
+export { AGENT_CONNECTION_LISTED_MODEL_LIMIT } from './limits'
 const modelIdSchema = z.string().trim().min(1).max(128)
 const fields = {
   name: z.string().trim().min(1).max(80),
@@ -45,7 +42,6 @@ export type AgentConnectionModel = z.infer<typeof agentConnectionModelSchema>
 export const agentConnectionTestSchema = z
   .object({ modelId: modelIdSchema.optional() })
   .strict()
-export type AgentConnectionTest = z.infer<typeof agentConnectionTestSchema>
 export const agentConnectionTestResponseSchema = z
   .object({
     message: z.string(),
@@ -59,8 +55,6 @@ export const agentConnectionTestResponseSchema = z
 export type AgentConnectionTestResponse = z.infer<
   typeof agentConnectionTestResponseSchema
 >
-export type AgentConnectionCreate = z.infer<typeof agentConnectionCreateSchema>
-export type AgentConnectionUpdate = z.infer<typeof agentConnectionUpdateSchema>
 
 export const agentModelUsageSchema = z
   .object({
@@ -78,4 +72,3 @@ export const agentModelUsageSchema = z
     latencyMs: z.number().nonnegative(),
   })
   .strict()
-export type AgentModelUsage = z.infer<typeof agentModelUsageSchema>

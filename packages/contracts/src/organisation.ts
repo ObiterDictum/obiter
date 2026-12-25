@@ -51,17 +51,6 @@ export const ORGANISATION_NAME_MAX_LENGTH = 120
 
 export const PERSONAL_WORKSPACE_NAME = 'Personal workspace'
 
-export const createOrganisationInputSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Organisation name is required.')
-    .max(ORGANISATION_NAME_MAX_LENGTH, 'Organisation name is too long.'),
-})
-export type CreateOrganisationInput = z.infer<
-  typeof createOrganisationInputSchema
->
-
 export function displayNameField(label: string, maxLength: number) {
   return z
     .string()
@@ -109,17 +98,11 @@ export type CreateOrganisationInviteInput = z.infer<
 export const acceptOrganisationInviteInputSchema = z.object({
   token: z.string().min(1),
 })
-export type AcceptOrganisationInviteInput = z.infer<
-  typeof acceptOrganisationInviteInputSchema
->
 
 export const organisationInviteAccountExistsInputSchema = z.object({
   token: z.string().min(1),
   email: z.string().trim().email().max(320),
 })
-export type OrganisationInviteAccountExistsInput = z.infer<
-  typeof organisationInviteAccountExistsInputSchema
->
 
 export const organisationInviteAccountExistsSchema = z.object({
   hasAccount: z.boolean(),
@@ -167,9 +150,6 @@ export type AssignableMemberRole = z.infer<typeof assignableMemberRoleSchema>
 export const updateOrganisationMemberRoleInputSchema = z.object({
   role: assignableMemberRoleSchema,
 })
-export type UpdateOrganisationMemberRoleInput = z.infer<
-  typeof updateOrganisationMemberRoleInputSchema
->
 
 export const updateOrganisationMemberRoleResponseSchema = z.object({
   member: organisationMemberSchema,
@@ -184,16 +164,3 @@ export const transferOrganisationOwnershipInputSchema = z.object({
 export type TransferOrganisationOwnershipInput = z.infer<
   typeof transferOrganisationOwnershipInputSchema
 >
-
-export const transferOrganisationOwnershipResponseSchema = z.object({
-  ownerUserId: z.string().min(1),
-})
-export type TransferOrganisationOwnershipResponse = z.infer<
-  typeof transferOrganisationOwnershipResponseSchema
->
-
-export type AuthViewState =
-  | { status: 'authenticated'; me: MeResponse }
-  | { status: 'unauthenticated' }
-  | { status: 'organisation_missing'; user: CurrentUser }
-  | { status: 'organisation_inactive'; user: CurrentUser }
