@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '@obiter/ui'
 import { useDocumentModel } from '../../document-workspace-queries'
+import { formatDateTime } from '../../format'
 import type { RecoverableDraft } from '../../document-draft-store'
 import {
   parkedDraftClipboardText,
@@ -103,7 +104,7 @@ function ParkedDraftReview({
     <section className="flex flex-col gap-2 rounded-md border border-line p-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium text-ink">
-          Draft from {formatStamp(draft.updatedAt)}
+          Draft from {formatDateTime(draft.updatedAt)}
         </p>
         <div className="flex gap-2">
           <Button
@@ -182,10 +183,4 @@ function ParkedDraftReview({
       ) : null}
     </section>
   )
-}
-
-function formatStamp(value: string) {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return 'an earlier session'
-  return new Date(parsed).toLocaleString()
 }

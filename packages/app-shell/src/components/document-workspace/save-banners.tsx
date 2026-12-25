@@ -1,4 +1,5 @@
 import { Button } from '@obiter/ui'
+import { formatDateTime } from '../../format'
 import { refocusCaretBeforeFlight } from './document-actions'
 import { blockedSummary, refusedSummary } from './document-save-messages'
 import type { ChromeSave } from './use-document-save'
@@ -48,7 +49,7 @@ export function DocumentSaveBanners({
                     drafts.restoreRecoverable(item.draftId)
                   }}
                 >
-                  Restore draft from {formatStamp(item.updatedAt)}
+                  Restore draft from {formatDateTime(item.updatedAt)}
                 </Button>
                 <DiscardWorkDialog
                   triggerLabel="Discard this draft"
@@ -164,10 +165,4 @@ function heldSummary(save: ChromeSave) {
     return `The server rejected ${first?.label ?? 'a change'}. It is held here and has not blocked the rest of your work. Saving will not resend it.`
   }
   return `The server rejected ${String(save.held.length)} changes. They are held here and have not blocked the rest of your work.`
-}
-
-function formatStamp(value: string) {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return 'an earlier session'
-  return new Date(parsed).toLocaleString()
 }
