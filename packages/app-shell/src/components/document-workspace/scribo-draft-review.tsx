@@ -7,7 +7,6 @@ import {
   DialogDescription,
   DialogCloseButton,
   DialogTrigger,
-  cn,
 } from '@obiter/ui'
 import { ScriboEditor } from '@scribo/react'
 import { useDocumentModel } from '../../document-workspace-api'
@@ -34,15 +33,16 @@ export function ScriboDraftReview({
   item,
   documentId,
   disabled,
-  compact,
+  open,
+  onOpenChange,
 }: {
   drafts: ReturnType<typeof useScriboDrafts>
   item: RecoverableDraft
   documentId: string
   disabled: boolean
-  compact: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const same = item.baseVersionId === drafts.base.versionId
   const earlier = useDocumentModel(documentId, {
@@ -87,15 +87,10 @@ export function ScriboDraftReview({
       item.draftId,
       same || (!review.otherCount && !review.changedCount),
     )
-    setOpen(false)
+    onOpenChange(false)
   }
   return (
-    <section
-      className={cn(
-        'flex min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-surface text-ink',
-        compact ? 'max-h-[min(14rem,24dvh)]' : 'max-h-[min(22rem,45dvh)]',
-      )}
-    >
+    <section className="flex min-h-0 max-h-[min(22rem,45dvh)] flex-col overflow-hidden rounded-lg border border-line bg-surface text-ink">
       <header className="flex shrink-0 items-start justify-between gap-3 px-4 pt-3 pb-2.5">
         <div className="min-w-0">
           <h2 className="text-item text-ink">
@@ -112,7 +107,7 @@ export function ScriboDraftReview({
           aria-expanded={open}
           onClick={() => {
             setConfirm(false)
-            setOpen(!open)
+            onOpenChange(!open)
           }}
         >
           {open ? 'Close' : 'Review draft'}
@@ -241,7 +236,7 @@ function reviewSummary(review: ParkedDraftReview, same: boolean) {
   if (same) {
     const otherNote =
       other > 0
-        ? ` ${String(other)} formatting or structural ${other === 1 ? 'change' : 'changes'} will also be restored.`
+        ? ` ${String(other)} other ${other === 1 ? 'change' : 'changes'} also restored.`
         : ''
     return `${edits}. Restore this draft to continue where you left off.${otherNote}`
   }
@@ -256,7 +251,7 @@ function reviewSummary(review: ParkedDraftReview, same: boolean) {
     )
   const otherNote =
     other > 0
-      ? ` ${String(other)} formatting or structural ${other === 1 ? 'change is' : 'changes are'} not listed.`
+      ? ` ${String(other)} other ${other === 1 ? 'change' : 'changes'} not listed.`
       : ''
   return `${edits}. ${clauses.join('; ')}.${otherNote}`
 }

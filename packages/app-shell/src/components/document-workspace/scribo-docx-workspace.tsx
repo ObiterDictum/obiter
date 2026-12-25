@@ -100,6 +100,7 @@ function ScriboSession({
   const commentsQuery = useDocumentComments(documentId)
   const [zoom, setZoom] = useState(100)
   const [showRuler, setShowRuler] = useState(true)
+  const [openDraftId, setOpenDraftId] = useState<string>()
   const drafts = useScriboDrafts({ documentId, userId, organisationId }, latest)
   const { base, active, recovery } = drafts
   const { model, versionId, versionNumber } = base
@@ -237,7 +238,10 @@ function ScriboSession({
                 drafts={drafts}
                 documentId={documentId}
                 disabled={blocked}
-                compact={recovery.items.length > 1}
+                open={openDraftId === item.draftId}
+                onOpenChange={(open) =>
+                  setOpenDraftId(open ? item.draftId : undefined)
+                }
               />
             ))}
           </div>

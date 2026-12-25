@@ -214,6 +214,50 @@ describe('embedded Scribo preview', () => {
         .hasAttribute('disabled'),
     ).toBe(false)
   }, 20_000)
+  it('keeps only one parked draft review open at a time', async () => {
+    const secondRun = model.stories[0]?.paragraphs[1]?.runs[0]?.id
+    if (!secondRun) throw new Error('Missing second run')
+    const seed = (draftId: string, runId: string, text: string) => {
+      window.localStorage.setItem(
+        `obiter.document-draft.1.org.user.scribo:doc.${draftId}`,
+        JSON.stringify({
+          schemaVersion: 1,
+          organisationId: 'org',
+          userId: 'user',
+          documentId: 'scribo:doc',
+          draftId,
+          writerId: `tab-${draftId}`,
+          status: 'parked',
+          baseVersionId: 'v1',
+          updatedAt: new Date().toISOString(),
+          state: { ...emptyDraftState(), drafts: { [runId]: text } },
+          held: [],
+        }),
+      )
+    }
+    seed('draft-a', run, 'First revision')
+    seed('draft-b', secondRun, 'Second revision')
+    mount()
+    const buttons = await screen.findAllByRole('button', {
+      name: 'Review draft',
+    })
+    expect(buttons).toHaveLength(2)
+    const first = buttons[0]
+    if (!first) throw new Error('Missing first review control')
+    fireEvent.click(first)
+    expect(await screen.findByText('Paragraph 1')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('button', { name: 'Review draft' }),
+    ).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
+    expect(await screen.findByText('Paragraph 2')).toBeTruthy()
+    expect(screen.queryByText('Paragraph 1')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('button', { name: 'Review draft' }),
+    ).toHaveLength(1)
+  }, 20_000)
   it('keeps all 101 edits after a batch failure and retries the identical save before clearing storage', async () => {
     const source = await createSyntheticDocx(
       Array.from({ length: 101 }, (_, index) => ({
