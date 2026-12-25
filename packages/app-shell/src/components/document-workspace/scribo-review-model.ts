@@ -2,6 +2,7 @@ import type {
   DocumentChangeWire,
   DocumentComment,
   DocumentCommentAnchor,
+  DocumentImportedComment,
   DocumentImportedCommentThread,
   DocumentModelWire,
 } from '@obiter/contracts'
@@ -396,6 +397,38 @@ export function scriboReviewCounts(rows: readonly ScriboReviewRow[]) {
   const changes = rows.filter((row) => row.kind === 'change').length
   const comments = rows.filter((row) => row.kind === 'comment').length
   return { all: rows.length, changes, comments }
+}
+
+export function reviewCommentMarks(
+  comments: readonly DocumentComment[],
+  importedComments: readonly DocumentImportedCommentThread[],
+): DocumentImportedComment[] {
+  return [
+    ...comments.map((comment) => ({
+      id: comment.id,
+      ooxmlId: null,
+      author: comment.author.name,
+      createdAt: comment.createdAt,
+      body: comment.body,
+      bodyTruncated: false,
+      paraId: comment.anchor.paragraphId,
+      anchor: comment.anchor,
+      resolved: comment.resolvedAt !== null,
+      parentId: null,
+    })),
+    ...importedComments.map((comment) => ({
+      id: comment.id,
+      ooxmlId: comment.ooxmlId,
+      author: comment.author,
+      createdAt: comment.createdAt,
+      body: comment.body,
+      bodyTruncated: comment.bodyTruncated,
+      paraId: comment.paraId,
+      anchor: comment.anchor,
+      resolved: comment.resolved,
+      parentId: comment.parentId,
+    })),
+  ]
 }
 
 export function rowMatchesFilter(

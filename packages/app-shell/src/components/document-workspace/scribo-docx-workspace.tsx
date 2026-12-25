@@ -1,6 +1,6 @@
 import '@scribo/react/editor.css'
 import './scribo-workspace.css'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DocumentModelResponse } from '@obiter/contracts'
 import { ApiError } from '../../api'
 import { useScriboDrafts } from './use-scribo-drafts'
@@ -20,6 +20,7 @@ import {
 } from '../../document-workspace-api'
 import { useRightSlotTarget } from '../../right-slot-portal'
 import { RightSlotHiddenTab } from '../../right-slot-portal'
+import { useMediaQuery } from '../../use-media-query'
 import { usePublishDocumentDirty } from './document-draft-status'
 import {
   DocumentTabsNotices,
@@ -36,6 +37,7 @@ import {
 import { itemChangeIds } from './review-items'
 import {
   rowMatchesFilter,
+  reviewCommentMarks,
   scriboReviewCounts,
   scriboReviewRows,
   type ScriboReviewFilter,
@@ -120,6 +122,7 @@ function ScriboSession({
   const [zoom, setZoom] = useState(100)
   const [showRuler, setShowRuler] = useState(true)
   const [openDraftId, setOpenDraftId] = useState<string>()
+  const narrowViewport = useMediaQuery('(max-width: 767px)')
   const [filter, setFilter] = useState<ScriboReviewFilter>('all')
   const [activeCommentId, setActiveCommentId] = useState<string>()
   const [composing, setComposing] = useState(false)
@@ -196,6 +199,14 @@ function ScriboSession({
     drafts: active?.state.drafts,
   })
   const counts = scriboReviewCounts(rows)
+  const editorComments = useMemo(
+    () =>
+      reviewCommentMarks(
+        comments.props.comments,
+        comments.props.importedComments,
+      ),
+    [comments.props.comments, comments.props.importedComments],
+  )
   const visibleRows = rows.filter((row) => rowMatchesFilter(row, filter))
   const activeChangeIds = review.changes.activeChangeIds
   const activeRow = rows.find((row) =>
@@ -343,6 +354,9 @@ function ScriboSession({
     statusBarText,
     reviewTools,
     defaultTab: 'review' as const,
+    zoomMode: narrowViewport ? ('fixed' as const) : undefined,
+    externalComments: editorComments,
+    activeCommentId,
     activeChangeIds,
     onSelectChange: selectInlineChange,
     onMoveChange: moveInlineChange,
