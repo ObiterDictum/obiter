@@ -17,20 +17,6 @@ export type TwoFactorBackupCodesResponse = z.infer<
   typeof twoFactorBackupCodesResponseSchema
 >
 
-export const twoFactorVerificationResponseSchema = z.object({
-  token: z.string().optional(),
-})
-export type TwoFactorVerificationResponse = z.infer<
-  typeof twoFactorVerificationResponseSchema
->
-
-export const twoFactorStatusResponseSchema = z.object({
-  status: z.literal(true),
-})
-export type TwoFactorStatusResponse = z.infer<
-  typeof twoFactorStatusResponseSchema
->
-
 export const totpProvisioningSchema = z.object({
   secret: z.string().min(1),
   issuer: z.string(),

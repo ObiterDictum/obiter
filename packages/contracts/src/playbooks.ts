@@ -57,7 +57,6 @@ export const playbookListResponseSchema = z
     playbooks: z.array(playbookSchema),
   })
   .strict()
-export type PlaybookListResponse = z.infer<typeof playbookListResponseSchema>
 
 export const playbookDetailResponseSchema = z
   .object({
@@ -78,7 +77,6 @@ export const createPlaybookRequestSchema = z
     rules: z.array(createPlaybookRuleSchema).min(1),
   })
   .strict()
-export type CreatePlaybookRequest = z.infer<typeof createPlaybookRequestSchema>
 
 export const compilePlaybookRequestSchema = z
   .object({

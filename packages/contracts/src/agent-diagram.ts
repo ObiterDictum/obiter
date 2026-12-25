@@ -19,9 +19,6 @@ export const agentDiagramNodeTargetSchema = z
     pinpoint: z.string().min(1).optional(),
   })
   .strict()
-export type AgentDiagramNodeTarget = z.infer<
-  typeof agentDiagramNodeTargetSchema
->
 
 export const agentDiagramNodeDetailSchema = z
   .object({
@@ -30,9 +27,6 @@ export const agentDiagramNodeDetailSchema = z
     badge: z.string().min(1).optional(),
   })
   .strict()
-export type AgentDiagramNodeDetail = z.infer<
-  typeof agentDiagramNodeDetailSchema
->
 
 export const agentDiagramNodeSchema = z
   .object({
@@ -110,4 +104,3 @@ export const stagedDocumentPreviewSchema = z
     wordCount: z.number().int().nonnegative().optional(),
   })
   .strict()
-export type StagedDocumentPreview = z.infer<typeof stagedDocumentPreviewSchema>

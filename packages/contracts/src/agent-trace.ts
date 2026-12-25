@@ -9,8 +9,6 @@ import {
   agentSessionToolIdSchema,
 } from './agent-run'
 
-export const AGENT_TRACE_VERSION = 'trace-v1'
-
 const idSchema = z.string().min(1)
 const countSchema = z.number().int().nonnegative()
 
@@ -123,7 +121,6 @@ export const agentTraceEventSchema = z.discriminatedUnion('event', [
     .strict(),
 ])
 export type AgentTraceEvent = z.infer<typeof agentTraceEventSchema>
-export type AgentTraceEventKind = AgentTraceEvent['event']
 
 export const agentSessionTraceEventSchema = z.union([
   agentTraceEventSchema,

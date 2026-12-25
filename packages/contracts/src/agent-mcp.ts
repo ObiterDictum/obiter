@@ -15,9 +15,7 @@ const secret = z
 const header = z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)
 
 export const mcpAuthKindSchema = z.enum(['none', 'bearer', 'custom_header'])
-export type McpAuthKind = z.infer<typeof mcpAuthKindSchema>
 export const mcpWritePolicySchema = z.enum(['supervised', 'read_only_trusted'])
-export type McpWritePolicy = z.infer<typeof mcpWritePolicySchema>
 
 const serverFields = {
   slug,
@@ -55,7 +53,6 @@ export const organisationMcpServerSchema = z
   })
   .strict()
   .refine(validServer, 'Transport and authentication settings must match.')
-export type OrganisationMcpServer = z.infer<typeof organisationMcpServerSchema>
 
 export const organisationMcpServerCreateRequestSchema = z
   .object({
@@ -68,9 +65,6 @@ export const organisationMcpServerCreateRequestSchema = z
     (value) => value.authKind !== 'none' || value.secret === undefined,
     'Unauthenticated servers cannot have a secret.',
   )
-export type OrganisationMcpServerCreateRequest = z.infer<
-  typeof organisationMcpServerCreateRequestSchema
->
 
 export const organisationMcpServerUpdateRequestSchema = z
   .object({
@@ -102,25 +96,10 @@ export const organisationMcpServerUpdateRequestSchema = z
     (value) => value.authKind !== 'none' || value.secret == null,
     'Unauthenticated servers cannot have a secret.',
   )
-export type OrganisationMcpServerUpdateRequest = z.infer<
-  typeof organisationMcpServerUpdateRequestSchema
->
 
-export const organisationMcpServerListResponseSchema = z
-  .object({ servers: z.array(organisationMcpServerSchema) })
-  .strict()
-export type OrganisationMcpServerListResponse = z.infer<
-  typeof organisationMcpServerListResponseSchema
->
 export const organisationMcpServerResponseSchema = z
   .object({ server: organisationMcpServerSchema })
   .strict()
-export type OrganisationMcpServerResponse = z.infer<
-  typeof organisationMcpServerResponseSchema
->
 export const mcpConnectionCheckResponseSchema = z
   .object({ ok: z.boolean(), message: z.string().min(1) })
   .strict()
-export type McpConnectionCheckResponse = z.infer<
-  typeof mcpConnectionCheckResponseSchema
->

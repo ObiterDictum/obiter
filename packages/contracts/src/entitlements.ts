@@ -152,9 +152,6 @@ export const organisationModulesListResponseSchema = z
     modules: z.array(organisationModuleSchema),
   })
   .strict()
-export type OrganisationModulesListResponse = z.infer<
-  typeof organisationModulesListResponseSchema
->
 
 export const memberModulePermissionsResponseSchema = z
   .object({
@@ -162,6 +159,3 @@ export const memberModulePermissionsResponseSchema = z
     overrides: z.array(memberModuleOverrideSchema),
   })
   .strict()
-export type MemberModulePermissionsResponse = z.infer<
-  typeof memberModulePermissionsResponseSchema
->

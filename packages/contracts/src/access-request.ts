@@ -105,12 +105,8 @@ export type CreateAccessRequestResponse = z.infer<
 export const confirmAccessRequestInputSchema = z
   .object({ token: z.string().trim().min(1) })
   .strict()
-export type ConfirmAccessRequestInput = z.infer<
-  typeof confirmAccessRequestInputSchema
->
 
 export const accessRequestNextStepSchema = z.enum(['account_setup', 'sign_in'])
-export type AccessRequestNextStep = z.infer<typeof accessRequestNextStepSchema>
 
 export const confirmAccessRequestResponseSchema = z.discriminatedUnion(
   'status',
@@ -133,11 +129,9 @@ export type ConfirmAccessRequestResponse = z.infer<
 export const accessSetupInputSchema = z.object({
   token: z.string().min(1).max(256),
 })
-export type AccessSetupInput = z.infer<typeof accessSetupInputSchema>
 
 export const accessSetupResponseSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('verified'), email: z.string().email() }),
   z.object({ status: z.literal('invalid') }),
   z.object({ status: z.literal('expired') }),
 ])
-export type AccessSetupResponse = z.infer<typeof accessSetupResponseSchema>

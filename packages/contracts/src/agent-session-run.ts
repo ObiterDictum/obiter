@@ -37,19 +37,15 @@ export const agentSessionToolIdSchema = z.enum([
   'toolbox',
   ...agentToolIdSchema.options,
 ])
-export type AgentSessionToolId = z.infer<typeof agentSessionToolIdSchema>
 
 export const agentSessionRunBudgetSchema = agentRunBudgetSchema.extend({
   cachedInputTokens: z.number().int().nonnegative().default(0),
   freshInputTokens: z.number().int().nonnegative().default(0),
   outputTokens: z.number().int().nonnegative().default(0),
 })
-export type AgentSessionRunBudget = z.infer<typeof agentSessionRunBudgetSchema>
 
 export const agentSessionModeSchema = z.enum(['supervised', 'auto_tracked'])
-export type AgentSessionMode = z.infer<typeof agentSessionModeSchema>
 export const agentSessionTaintSchema = z.enum(['clean', 'matter_tainted'])
-export type AgentSessionTaint = z.infer<typeof agentSessionTaintSchema>
 
 export const agentSessionSchema = z
   .object({
@@ -97,9 +93,6 @@ export const agentSessionClaimModelCheckStatusSchema = z.enum([
   'skipped',
   'not_needed',
 ])
-export type AgentSessionClaimModelCheckStatus = z.infer<
-  typeof agentSessionClaimModelCheckStatusSchema
->
 
 const agentSessionClaimCheckSchema = z
   .object({
@@ -320,9 +313,6 @@ export const agentSessionRefusalCodeSchema = z.enum([
   'approval_stale',
   'strict_lockdown_conflict',
 ])
-export type AgentSessionRefusalCode = z.infer<
-  typeof agentSessionRefusalCodeSchema
->
 const agentSessionRefusalSchema = agentRefusalSchema.extend({
   code: agentSessionRefusalCodeSchema,
 })
@@ -332,9 +322,6 @@ export const agentSessionFailureReasonSchema = z.enum([
   'limit_exceeded',
   'provider_quota_exhausted',
 ])
-export type AgentSessionFailureReason = z.infer<
-  typeof agentSessionFailureReasonSchema
->
 
 export const agentSessionRunSchema = z
   .discriminatedUnion('status', [
@@ -473,7 +460,6 @@ export const agentSessionToolCallSchema = agentToolCallSchema.extend({
   matterId: idSchema.nullable(),
   tool: agentSessionToolIdSchema,
 })
-export type AgentSessionToolCall = z.infer<typeof agentSessionToolCallSchema>
 
 export const authorityMapResponseSchema = z
   .object({

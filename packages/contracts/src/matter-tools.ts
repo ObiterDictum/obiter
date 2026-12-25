@@ -7,9 +7,6 @@ export const timeTrailActivityBreakdownSchema = z
     count: z.number().int().positive(),
   })
   .strict()
-export type TimeTrailActivityBreakdown = z.infer<
-  typeof timeTrailActivityBreakdownSchema
->
 
 export const passiveTimeTrailDaySchema = z
   .object({

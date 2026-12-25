@@ -26,7 +26,6 @@ export const verificationRunStatusSchema = z.enum([
   'completed',
   'failed',
 ])
-export type VerificationRunStatus = z.infer<typeof verificationRunStatusSchema>
 
 export const verificationFailureCodeSchema = z.enum([
   'model_unavailable',
@@ -66,12 +65,8 @@ export const verificationReviewReasonSchema = z.enum([
   'evidence_unavailable',
   'check_inconclusive',
 ])
-export type VerificationReviewReason = z.infer<
-  typeof verificationReviewReasonSchema
->
 
 export const verificationSeveritySchema = z.enum(['high', 'medium', 'low'])
-export type VerificationSeverity = z.infer<typeof verificationSeveritySchema>
 
 const wordLocationSchema = z
   .object({
@@ -145,9 +140,6 @@ export const verificationFindingDismissRequestSchema = z
     reason: z.string().trim().min(1).max(2000).optional(),
   })
   .strict()
-export type VerificationFindingDismissRequest = z.infer<
-  typeof verificationFindingDismissRequestSchema
->
 
 export const verificationFindingDismissResponseSchema = z
   .object({ dismissal: verificationFindingDismissalSchema })
@@ -216,9 +208,6 @@ export const verificationRunCreateRequestSchema = z
     versionId: z.string().min(1),
   })
   .strict()
-export type VerificationRunCreateRequest = z.infer<
-  typeof verificationRunCreateRequestSchema
->
 
 export const verificationRunResponseSchema = z
   .object({
@@ -235,17 +224,6 @@ export const verificationFindingsDefaultLimit = 50
 export const verificationFindingsMaxLimit = 200
 
 export const verificationCursorSchema = z.string().min(1)
-export type VerificationCursor = z.infer<typeof verificationCursorSchema>
-
-export const verificationRunListQuerySchema = z
-  .object({
-    limit: z.number().int().min(1).max(verificationListMaxLimit).optional(),
-    cursor: verificationCursorSchema.optional(),
-  })
-  .strict()
-export type VerificationRunListQuery = z.infer<
-  typeof verificationRunListQuerySchema
->
 
 export const verificationRunListResponseSchema = z
   .object({
