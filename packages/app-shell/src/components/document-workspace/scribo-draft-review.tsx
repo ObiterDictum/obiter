@@ -251,7 +251,7 @@ function reviewSummary(review: ParkedDraftReview, same: boolean) {
     )
   const otherNote =
     other > 0
-      ? ` ${String(other)} other ${other === 1 ? 'change' : 'changes'} not listed.`
+      ? ` ${String(other)} formatting or layout ${other === 1 ? "change isn't" : "changes aren't"} shown. View the original draft.`
       : ''
   return `${edits}. ${clauses.join('; ')}.${otherNote}`
 }

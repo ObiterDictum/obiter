@@ -132,42 +132,56 @@ describe('embedded Scribo preview', () => {
       ],
     })
   }, 20_000)
-  it('keeps a conflicting run and formatting available for review without replacing the newer text', async () => {
-    const newer = structuredClone(model)
-    const first = newer.stories[0]?.paragraphs[0]?.runs[0]
-    if (!first) throw new Error('Missing first paragraph')
-    first.text = 'Their revision'
-    latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
-    const state = emptyDraftState()
-    state.drafts[run] = 'My revision'
-    state.format.emphasis.push({ runId: run, bold: true })
-    writeDocumentDraft(
-      window.localStorage,
-      {
-        userId: 'user',
-        organisationId: 'org',
-        documentId: 'scribo:doc',
-        tabId: documentDraftTabId(window.sessionStorage),
-      },
-      { baseVersionId: 'v1', state, held: [] },
-    )
-    mount()
-    fireEvent.click(await screen.findByRole('button', { name: 'Review draft' }))
-    expect(
-      await screen.findByText(
-        'This paragraph has changed since your draft. Copy this edit by hand.',
-      ),
-    ).toBeTruthy()
-    expect(screen.getByText('Nothing to add').closest('button')?.disabled).toBe(
-      true,
-    )
-    fireEvent.click(screen.getByText('View original draft'))
-    await screen.findByText('My revision', { selector: 'span' })
-    expect(
-      screen.getByText('Their revision', { selector: 'span' }),
-    ).toBeTruthy()
-    expect(saves).toHaveLength(0)
-  }, 20_000)
+  it.each([
+    [1, "1 formatting or layout change isn't shown. View the original draft."],
+    [
+      2,
+      "2 formatting or layout changes aren't shown. View the original draft.",
+    ],
+  ] as const)(
+    'keeps a conflicting run and %i formatting edits available for review',
+    async (count, message) => {
+      const newer = structuredClone(model)
+      const first = newer.stories[0]?.paragraphs[0]?.runs[0]
+      if (!first) throw new Error('Missing first paragraph')
+      first.text = 'Their revision'
+      latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
+      const state = emptyDraftState()
+      state.drafts[run] = 'My revision'
+      state.format.emphasis.push({ runId: run, bold: true })
+      if (count === 2) state.format.emphasis.push({ runId: run, italic: true })
+      writeDocumentDraft(
+        window.localStorage,
+        {
+          userId: 'user',
+          organisationId: 'org',
+          documentId: 'scribo:doc',
+          tabId: documentDraftTabId(window.sessionStorage),
+        },
+        { baseVersionId: 'v1', state, held: [] },
+      )
+      mount()
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review draft' }),
+      )
+      expect(
+        await screen.findByText(
+          'This paragraph has changed since your draft. Copy this edit by hand.',
+        ),
+      ).toBeTruthy()
+      expect(
+        screen.getByText('Nothing to add').closest('button')?.disabled,
+      ).toBe(true)
+      expect(screen.getByText(message, { exact: false })).toBeTruthy()
+      fireEvent.click(screen.getByText('View original draft'))
+      await screen.findByText('My revision', { selector: 'span' })
+      expect(
+        screen.getByText('Their revision', { selector: 'span' }),
+      ).toBeTruthy()
+      expect(saves).toHaveLength(0)
+    },
+    20_000,
+  )
   it('summarises appliable and manual-copy edits with an inline diff and paragraph numbers', async () => {
     const newer = structuredClone(model)
     const second = newer.stories[0]?.paragraphs[1]?.runs[0]
