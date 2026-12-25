@@ -394,7 +394,7 @@ describe('the changes and comments panel', () => {
 })
 
 describe('show in document', () => {
-  it('shows a comment and selects its words after earlier words were edited', async () => {
+  it('scrolls to a comment and marks it active after earlier words were edited', async () => {
     const parsed = await parseDocx(source)
     const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id ?? ''
     comments = [
@@ -410,13 +410,7 @@ describe('show in document', () => {
         ),
       ).toBe(true),
     )
-    await waitFor(() =>
-      expect(
-        [...document.querySelectorAll('[data-selected-text]')]
-          .map((node) => node.textContent)
-          .join(''),
-      ).toBe('clause'),
-    )
+    expect(cardFor('Which?').getAttribute('aria-current')).toBe('true')
   }, 20_000)
 
   it('shows a replacement in the document and reveals its actions only when chosen', async () => {

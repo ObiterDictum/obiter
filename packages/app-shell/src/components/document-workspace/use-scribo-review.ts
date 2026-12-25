@@ -6,12 +6,7 @@ import type {
   DocumentModelResponse,
 } from '@obiter/contracts'
 import type { DraftState } from '../../document-draft-state'
-import {
-  editableParagraph,
-  paragraphPlainText,
-  paragraphRunStart,
-  textDiff,
-} from '../../document-model-text'
+import { editableParagraph, paragraphRunStart } from '../../document-model-text'
 import {
   useRestoreDocumentVersion,
   useTrackedChangeDecision,
@@ -98,38 +93,16 @@ export function useScriboReview({
     setNotice(shown ? null : 'This text is no longer in the document.')
   }
 
-  function currentOffset(paragraphId: string, offset: number) {
-    const paragraph = editableParagraph(model, paragraphId)
-    if (!paragraph || !state) return offset
-    const before = paragraphPlainText(paragraph)
-    const after = paragraphPlainText(
-      {
-        ...paragraph,
-        runs: [...paragraph.runs, ...(state.extraRuns[paragraphId] ?? [])],
-      },
-      state.drafts,
-    )
-    const { from, to, insert } = textDiff(before, after)
-    if (offset <= from) return offset
-    return offset >= to
-      ? offset + after.length - before.length
-      : Math.min(offset, from + insert.length)
-  }
-
   function revealAnchor(anchor: DocumentCommentAnchor) {
-    const { paragraphId, endParagraphId = paragraphId } = anchor
-    const from = currentOffset(paragraphId, anchor.startOffset)
-    if (endParagraphId === paragraphId) {
-      reveal(paragraphId, from, currentOffset(paragraphId, anchor.endOffset))
-      return
-    }
-    reveal(
-      paragraphId,
-      from,
-      from,
-      endParagraphId,
-      currentOffset(endParagraphId, anchor.endOffset),
-    )
+    setChangesShown(true)
+    const paragraphId = anchor.paragraphId
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(
+          `[data-paragraph-id="${CSS.escape(paragraphId)}"]`,
+        )
+        ?.scrollIntoView({ block: 'center' })
+    })
   }
 
   function revealChange(change: DocumentChangeWire) {
@@ -208,16 +181,6 @@ export function useScriboReview({
     if (index >= 0) goTo(index)
   }
 
-  const goToAdjacentChange = (fromId: string, direction: -1 | 1) => {
-    const items = reviewItems(model.changes)
-    const index = items.findIndex((item) =>
-      itemChangeIds(item).includes(fromId),
-    )
-    if (index < 0) return
-    const next = items[index + direction]
-    if (next) selectItem(next)
-  }
-
   return {
     editor,
     changes: {
@@ -225,12 +188,6 @@ export function useScriboReview({
       goTo,
       selectItem,
       selectChangeById,
-      goToAdjacentChange,
-      decideCurrent: (action: 'accept' | 'reject') => {
-        if (changes.activeItem) changes.decideItem(action, changes.activeItem)
-      },
-      goToNext: () => goTo(changes.activeIndex + 1),
-      goToPrevious: () => goTo(changes.activeIndex - 1),
       unavailable: restore.isPending
         ? 'The decision is being undone.'
         : changes.unavailable,
@@ -250,10 +207,6 @@ export function useScriboReview({
       setPanelOpen(true)
     },
     closePanel: () => setPanelOpen(false),
-    togglePanel: () => {
-      setChangesShown(true)
-      setPanelOpen((open) => !open)
-    },
     notice,
     pending: decision.isPending || restore.isPending,
     undoFailed: restore.isError,
