@@ -1,0 +1,131 @@
+import type { useScriboDrafts } from './use-scribo-drafts'
+import { Button } from '@obiter/ui'
+import { ApiError } from '../../api'
+import { ScriboDraftReview } from './scribo-draft-review'
+import { WorkspaceBanner } from './workspace-chrome'
+
+export function ScriboWorkspaceNotices({
+  tooLarge,
+  memoryOnly,
+  isPending,
+  error,
+  newer,
+  conflict,
+  waiting,
+  drafts,
+  openDraftId,
+  onOpenDraftChange,
+  onOpenNewer,
+  onReload,
+  documentId,
+  disabled,
+}: {
+  tooLarge: boolean
+  memoryOnly: boolean
+  isPending: boolean
+  error: unknown
+  newer: boolean
+  conflict: boolean
+  waiting: boolean
+  drafts: ReturnType<typeof useScriboDrafts>
+  openDraftId: string | undefined
+  onOpenDraftChange: (open: boolean, draftId: string) => void
+  onOpenNewer: () => void
+  onReload: () => void
+  documentId: string
+  disabled: boolean
+}) {
+  const recovery = drafts.recovery
+  const hasNotice =
+    tooLarge ||
+    memoryOnly ||
+    (!isPending && (newer || conflict)) ||
+    waiting ||
+    error
+  return (
+    <>
+      {hasNotice ? (
+        <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
+          {tooLarge ? (
+            <WorkspaceBanner
+              tone="warning"
+              role="alert"
+              body="This draft exceeds 10,000 edits. Copy your work and undo some changes before saving in smaller groups."
+            />
+          ) : null}
+          {memoryOnly ? (
+            <WorkspaceBanner
+              tone="warning"
+              role="alert"
+              body="This browser cannot store your draft. Keep this tab open until you save."
+            />
+          ) : null}
+          {!isPending && (newer || conflict) ? (
+            <WorkspaceBanner
+              tone="warning"
+              role="alert"
+              body="Someone saved a newer version. Your edits are still here. Review them before reapplying."
+            >
+              {newer ? (
+                <Button size="sm" onClick={onOpenNewer}>
+                  Open newer version to review
+                </Button>
+              ) : (
+                <Button size="sm" onClick={onReload}>
+                  Load newer version
+                </Button>
+              )}
+            </WorkspaceBanner>
+          ) : waiting ? (
+            <WorkspaceBanner tone="info" body="Saved.">
+              <Button size="sm" onClick={onReload}>
+                Reload saved version
+              </Button>
+            </WorkspaceBanner>
+          ) : error ? (
+            <WorkspaceBanner
+              tone="danger"
+              role="alert"
+              body={saveMessage(error)}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {recovery && recovery.items.length > 0 ? (
+        <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
+          {recovery.items.map((item) => (
+            <ScriboDraftReview
+              key={item.draftId}
+              item={item}
+              drafts={drafts}
+              documentId={documentId}
+              disabled={disabled}
+              open={openDraftId === item.draftId}
+              onOpenChange={(open) => onOpenDraftChange(open, item.draftId)}
+            />
+          ))}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+function saveMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 400:
+      case 422:
+        return 'The document could not accept these edits. Undo the last change or copy your edits before reopening.'
+      case 401:
+        return 'Your session expired. Sign in again before saving.'
+      case 403:
+      case 404:
+        return 'You no longer have access to edit this document. Ask the matter owner for access.'
+      case 413:
+        return 'This save is too large. Copy your edits and save them in smaller groups.'
+      case 429:
+        return 'Too many save requests. Wait a moment, then save again.'
+    }
+  }
+  return 'The save could not be confirmed. Check your connection and save again. Your edits are still here.'
+}

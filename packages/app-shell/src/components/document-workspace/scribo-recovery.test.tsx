@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
@@ -351,13 +352,11 @@ describe('embedded Scribo preview', () => {
         },
       }
       mount()
-      fireEvent.click(await screen.findByRole('tab', { name: 'Review' }))
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Changes (1)' }),
-      )
-      const row = await screen.findByText(/Unknown author moved/)
-      const panel = screen.getByRole('region', { name: 'Tracked changes' })
-      expect(panel.querySelectorAll('li')).toHaveLength(1)
+      const panel = await screen.findByRole('complementary', {
+        name: 'Changes and comments',
+      })
+      const row = await within(panel).findByText(/Moved text/)
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(1)
       expect(row.closest('li')?.textContent).toContain('Clause')
     },
   )

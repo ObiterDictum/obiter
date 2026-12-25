@@ -3,6 +3,7 @@ import type { DocumentChangeWire } from '@obiter/contracts'
 import {
   itemChangeIds,
   itemDecidable,
+  itemDecisionIds,
   itemKindLabel,
   itemLead,
   itemUnpairable,
@@ -169,5 +170,96 @@ describe('reviewCounts', () => {
     ])
     expect(reviewCounts(items)).toMatchObject({ changes: 1, undecidable: 1 })
     expect(itemKindLabel(items[0]!)).toBe('Formatting')
+  })
+})
+
+function inlineChange(
+  id: string,
+  kind: 'insert' | 'delete',
+  overrides: Partial<DocumentChangeWire> = {},
+) {
+  return {
+    id,
+    inlinePosition: { beforeRunId: 'run-2' },
+    elementName: kind === 'insert' ? 'ins' : 'del',
+    kind,
+    storyPartName: 'word/document.xml',
+    paragraphId: 'p1',
+    text: id,
+    author: 'Sam Example',
+    date: '2026-12-24T15:40:00.000Z',
+    ...overrides,
+  } as DocumentChangeWire
+}
+
+describe('replacement grouping', () => {
+  it('shows one change for an adjacent deletion and insertion by the same author', () => {
+    const items = reviewItems([
+      inlineChange('deleted', 'delete', { text: '30' }),
+      inlineChange('inserted', 'insert', { text: '60' }),
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0]?.kind).toBe('replacement')
+    expect(itemChangeIds(items[0]!)).toEqual(['deleted', 'inserted'])
+    expect(itemDecidable(items[0]!)).toBe(true)
+  })
+
+  it('does not combine changes by different authors', () => {
+    const items = reviewItems([
+      inlineChange('deleted', 'delete', { author: 'Sam Example' }),
+      inlineChange('inserted', 'insert', { author: 'Alex Example' }),
+    ])
+    expect(items).toHaveLength(2)
+    expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
+  })
+
+  it('does not combine edits that are not adjacent', () => {
+    const items = reviewItems([
+      inlineChange('deleted', 'delete', {
+        inlinePosition: { beforeRunId: 'run-2' },
+      }),
+      inlineChange('inserted', 'insert', {
+        inlinePosition: { beforeRunId: 'run-3' },
+      }),
+    ])
+    expect(items).toHaveLength(2)
+    expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
+  })
+
+  it('does not combine edits separated by another change', () => {
+    const items = reviewItems([
+      inlineChange('deleted', 'delete', { author: 'Sam Example' }),
+      inlineChange('other-insert', 'insert', {
+        author: 'Alex Example',
+        text: 'x',
+      }),
+      inlineChange('inserted', 'insert', {
+        author: 'Sam Example',
+        text: '60',
+      }),
+    ])
+    expect(items).toHaveLength(3)
+    expect(items.every((item) => item.kind === 'change')).toBe(true)
+  })
+
+  it('keeps both parts in one decision but moves decide by their lead', () => {
+    const items = reviewItems([
+      inlineChange('deleted', 'delete'),
+      inlineChange('inserted', 'insert'),
+    ])
+    expect(itemDecisionIds(items[0]!)).toEqual(['deleted', 'inserted'])
+    const move = reviewItems([
+      {
+        ...moveFrom('from', 'to'),
+        paragraphId: 'p1',
+        inlinePosition: { beforeRunId: 'run-2' },
+      },
+      {
+        ...moveTo('to', 'from'),
+        paragraphId: 'p1',
+        inlinePosition: { beforeRunId: 'run-2' },
+      },
+    ])
+    expect(itemDecisionIds(move[0]!)).toEqual(['from'])
   })
 })

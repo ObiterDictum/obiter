@@ -239,6 +239,7 @@ describe('ScriboDocxWorkspace', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     mountScribo()
     const field = await screen.findByLabelText('Paragraph text')
+    fireEvent.click(screen.getByRole('tab', { name: 'Format' }))
     fireEvent.click(screen.getByLabelText('More formatting'))
     fireEvent.change(field, { target: { value: 'Amended' } })
     expect(screen.getByLabelText('Move panel')).toBeTruthy()
@@ -310,7 +311,7 @@ describe('ScriboDocxWorkspace', () => {
     ).toBeTruthy()
   })
 
-  it('lists document comments in the Comments tab', async () => {
+  it('lists document comments in the changes and comments panel', async () => {
     const comment: DocumentComment = {
       id: 'cmt_1',
       documentId: 'doc_1',
@@ -325,12 +326,15 @@ describe('ScriboDocxWorkspace', () => {
       replies: [],
       anchorResolved: true,
     }
-    mountScribo({ comments: [comment], rightSlot: 'comments' })
-    const rightSlot = within(
-      screen.getByRole('complementary', { name: 'Right slot' }),
+    mountScribo({ comments: [comment] })
+    const panel = within(
+      await screen.findByRole('complementary', {
+        name: 'Changes and comments',
+      }),
     )
     expect(
-      await rightSlot.findByText('Confirm the commencement date.'),
+      await panel.findByText('Confirm the commencement date.'),
     ).toBeTruthy()
+    expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
   })
 })

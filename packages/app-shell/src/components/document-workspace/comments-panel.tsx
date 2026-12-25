@@ -164,16 +164,11 @@ export function DocumentCommentsPanel({
         </div>
       ) : (
         <>
-          <p className="text-caption text-subtle">
-            {commentTarget === null
-              ? 'Select text or place the caret in a paragraph to comment.'
-              : commentTarget.startOffset === commentTarget.endOffset &&
-                  !commentTarget.endParagraphId
-                ? 'The comment anchors at the caret.'
-                : commentTarget.endParagraphId
-                  ? 'The comment anchors to the selected text across paragraphs.'
-                  : 'The comment anchors to the selected text.'}
-          </p>
+          {commentTarget === null ? (
+            <p className="text-caption text-subtle">
+              Select text or place the caret in a paragraph to comment.
+            </p>
+          ) : null}
 
           {canEdit ? (
             <form
@@ -190,7 +185,7 @@ export function DocumentCommentsPanel({
                 onChange={(event) => setBody(event.target.value)}
                 placeholder={
                   commentTarget
-                    ? 'Comment on the anchored text'
+                    ? 'Write a comment'
                     : 'Select text or place the caret first'
                 }
                 disabled={!commentTarget || pending}

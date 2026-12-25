@@ -3,6 +3,12 @@ import type { DocumentChangeWire } from '@obiter/contracts'
 export type ReviewItem =
   | { kind: 'change'; id: string; change: DocumentChangeWire }
   | {
+      kind: 'replacement'
+      id: string
+      members: DocumentChangeWire[]
+      lead: DocumentChangeWire
+    }
+  | {
       kind: 'move'
       id: string
       members: DocumentChangeWire[]
@@ -56,7 +62,49 @@ export function reviewItems(
         : { kind: 'change', id: change.id, change },
     )
   }
-  return mergeUnpairedMoves(items)
+  return mergeUnpairedMoves(mergeReplacements(items))
+}
+
+function replacementPair(left: ReviewItem, right: ReviewItem): boolean {
+  if (left.kind !== 'change' || right.kind !== 'change') return false
+  const a = left.change
+  const b = right.change
+  if (a.undecidable !== undefined || b.undecidable !== undefined) return false
+  if (!(
+    (a.kind === 'delete' && b.kind === 'insert') ||
+    (a.kind === 'insert' && b.kind === 'delete')
+  ))
+    return false
+  if (!a.author || a.author !== b.author) return false
+  if (a.storyPartName !== b.storyPartName || !a.paragraphId) return false
+  if (a.paragraphId !== b.paragraphId) return false
+  if (!a.inlinePosition || !b.inlinePosition) return false
+  return a.inlinePosition.beforeRunId === b.inlinePosition.beforeRunId
+}
+
+function mergeReplacements(items: ReviewItem[]): ReviewItem[] {
+  const merged: ReviewItem[] = []
+  for (const item of items) {
+    const previous = merged.at(-1)
+    if (previous && replacementPair(previous, item) && item.kind === 'change') {
+      const first = previous.kind === 'change' ? previous : undefined
+      if (!first) {
+        merged.push(item)
+        continue
+      }
+      const members = [first.change, item.change]
+      merged[merged.length - 1] = {
+        kind: 'replacement',
+        id: first.id,
+        members,
+        lead:
+          members.find((change) => change.kind === 'insert') ?? first.change,
+      }
+      continue
+    }
+    merged.push(item)
+  }
+  return merged
 }
 
 function mergeUnpairedMoves(items: ReviewItem[]): ReviewItem[] {
@@ -95,14 +143,25 @@ export function itemChangeIds(item: ReviewItem) {
     : item.members.map((m) => m.id)
 }
 
+export function itemMembers(item: ReviewItem) {
+  return item.kind === 'change' ? [item.change] : item.members
+}
+
 export function itemUnpairable(item: ReviewItem) {
   return item.kind === 'move' && item.members.every(unpaired)
 }
 
 export function itemDecidable(item: ReviewItem) {
   if (item.kind === 'change') return item.change.undecidable === undefined
+  if (item.kind === 'replacement')
+    return item.members.every((member) => member.undecidable === undefined)
   if (item.members.length > 1 && item.members.every(unpaired)) return false
   return item.members.every((member) => member.undecidable === undefined)
+}
+
+export function itemDecisionIds(item: ReviewItem) {
+  if (item.kind === 'replacement') return itemChangeIds(item)
+  return [itemLead(item).id]
 }
 
 export function itemLead(item: ReviewItem) {
@@ -147,6 +206,7 @@ export function reviewCountsLabel(counts: ReviewCounts, comments: number) {
 }
 
 export function itemKindLabel(item: ReviewItem) {
+  if (item.kind === 'replacement') return 'Replacement'
   if (item.kind === 'move') {
     const { lead } = item
     if (itemUnpairable(item)) return "Move · can't be paired"

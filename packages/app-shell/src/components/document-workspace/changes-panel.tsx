@@ -133,7 +133,7 @@ export function DocumentReviewPanel({
 
   function decide(action: 'accept' | 'reject') {
     if (!active || active.kind !== 'change') return
-    review.decideChange(action, itemLead(active.item))
+    review.decideItem(action, active.item)
   }
 
   return (
@@ -342,7 +342,7 @@ export function DocumentReviewPanel({
                           size="sm"
                           disabled={decideBlocked || Boolean(reason)}
                           title={reason ?? barrierReason}
-                          onClick={() => review.decideChange('reject', lead)}
+                          onClick={() => review.decideItem('reject', row.item)}
                           iconStart={<X size={12} aria-hidden />}
                         >
                           Reject
@@ -352,7 +352,7 @@ export function DocumentReviewPanel({
                           size="sm"
                           disabled={decideBlocked || Boolean(reason)}
                           title={reason ?? barrierReason}
-                          onClick={() => review.decideChange('accept', lead)}
+                          onClick={() => review.decideItem('accept', row.item)}
                           iconStart={<Check size={12} aria-hidden />}
                         >
                           Accept
