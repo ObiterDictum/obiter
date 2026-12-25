@@ -22,6 +22,13 @@ import {
   type DecisionAction,
 } from './change-decisions'
 import { refocusCaretBeforeFlight } from './document-actions'
+import {
+  itemChangeIds,
+  itemDecisionIds,
+  itemLead,
+  reviewItems,
+  type ReviewItem,
+} from './review-items'
 import type { SaveState } from './use-document-save'
 import type { useEditingStory } from './use-editing-story'
 
@@ -44,6 +51,7 @@ export function useChangeReview({
   caret,
   onSaved,
   onNotice,
+  canEdit = true,
 }: {
   documentId: string
   model: DocumentModelWire | undefined
@@ -76,6 +84,7 @@ export function useChangeReview({
   }
   onSaved: (versionId: string) => void
   onNotice: (message: string) => void
+  canEdit?: boolean
 }) {
   const [active, setActive] = useState<{ id: string; index: number } | null>(
     null,
@@ -107,9 +116,17 @@ export function useChangeReview({
         change.paragraphId === caret.selectedParagraphId,
     )
 
+  const items = reviewItems(changes)
+  const itemFor = (changeId: string | undefined) =>
+    changeId
+      ? items.find((item) => itemChangeIds(item).includes(changeId))
+      : undefined
+  const activeItem = itemFor(activeChange?.id)
+  const currentItem = current ? itemFor(current.id) : undefined
   const status = save.saveState.status
-  const unavailable =
-    decision.isPending || status === 'saving'
+  const unavailable = !canEdit
+    ? 'This document is read-only.'
+    : decision.isPending || status === 'saving'
       ? 'A save or decision is still being committed.'
       : status === 'blocked'
         ? 'The edit history is blocked; resolve it before deciding changes.'
@@ -215,6 +232,7 @@ export function useChangeReview({
   ) {
     const supported = new Set(supportedFor(action).map(({ id }) => id))
     if (
+      !canEdit ||
       unavailable ||
       !model ||
       changeIds.length === 0 ||
@@ -252,9 +270,18 @@ export function useChangeReview({
     )
   }
 
+  function decideItem(action: 'accept' | 'reject', item: ReviewItem) {
+    const lead = itemLead(item)
+    const index = changes.findIndex((entry) => entry.id === lead.id)
+    if (index >= 0) setActive({ id: lead.id, index })
+    decide(action, itemDecisionIds(item))
+  }
+
   return {
     changes,
     activeChangeId: activeChange?.id,
+    activeItem,
+    activeChangeIds: activeItem ? itemChangeIds(activeItem) : [],
     inlineTabChangeId: (activeChange && paintedInline(activeChange, model)
       ? activeChange
       : changes.find((change) => paintedInline(change, model))
@@ -297,16 +324,36 @@ export function useChangeReview({
     },
     goToPrevious: () => goTo(activeIndex - 1),
     goToNext: () => goTo(activeIndex + 1),
+    selectItem: (item: ReviewItem) => {
+      const lead = itemLead(item)
+      const index = changes.findIndex((change) => change.id === lead.id)
+      if (index >= 0) goTo(index)
+    },
+    clearActive: () => setActive(null),
+    decideItem,
     decideChange: (action: 'accept' | 'reject', change: DocumentChangeWire) => {
-      const index = changes.findIndex((item) => item.id === change.id)
+      const item = itemFor(change.id)
+      const index = changes.findIndex((entry) => entry.id === change.id)
       if (index >= 0) setActive({ id: change.id, index })
-      decide(action, [change.id])
+      decide(action, item ? itemDecisionIds(item) : [change.id])
     },
     decideCurrent: (action: 'accept' | 'reject') => {
+      const item = activeItem ?? currentItem
+      if (item) {
+        decideItem(action, item)
+        return
+      }
       if (!current) return
-      const index = changes.findIndex((item) => item.id === current.id)
+      const index = changes.findIndex((entry) => entry.id === current.id)
       if (index >= 0) setActive({ id: current.id, index })
       decide(action, [current.id])
+    },
+    decideAll: (action: 'accept' | 'reject') => {
+      if (!model || bulkUnavailable) return
+      decide(
+        action,
+        supported.map((change) => change.id),
+      )
     },
     requestBulkDecision: (action: 'accept' | 'reject') => {
       if (!model || bulkUnavailable(action)) return

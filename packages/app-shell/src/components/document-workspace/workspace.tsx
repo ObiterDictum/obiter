@@ -70,6 +70,7 @@ type DocumentWorkspaceProps = {
   onViewVersion?: (versionId: string) => void
   onDocumentEdited?: () => void
   verifyRequest?: VerifyPanelRequest | null
+  readOnly?: boolean
 }
 
 export function DocumentWorkspace(props: DocumentWorkspaceProps) {
@@ -113,6 +114,7 @@ function DocumentWorkspaceBody({
   onViewVersion,
   onDocumentEdited,
   verifyRequest,
+  readOnly = false,
 }: DocumentWorkspaceProps) {
   const preferredEditor = usePreferredEditor()
   const kind = workspaceKind(version?.fileType)
@@ -227,6 +229,7 @@ function DocumentWorkspaceBody({
             matterId={version.matterId}
             filename={highlight.documentName}
             layout={layout}
+            readOnly={readOnly}
           />
         </Suspense>
       </VerifiedViewer>

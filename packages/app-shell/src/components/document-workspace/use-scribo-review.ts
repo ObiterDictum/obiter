@@ -17,6 +17,12 @@ import {
   useTrackedChangeDecision,
 } from '../../document-workspace-api'
 import { useChangeReview } from './use-change-review'
+import {
+  itemChangeIds,
+  itemLead,
+  reviewItems,
+  type ReviewItem,
+} from './review-items'
 
 const WHOLE_PARAGRAPH = Number.MAX_SAFE_INTEGER
 
@@ -51,6 +57,7 @@ export function useScriboReview({
   status,
   onSaved,
   reload,
+  canEdit = true,
 }: {
   documentId: string
   matterId: string
@@ -59,20 +66,35 @@ export function useScriboReview({
   status: 'saved' | 'unsaved' | 'saving' | 'stale' | 'failed'
   onSaved: (versionNumber: number) => void
   reload: () => void
+  canEdit?: boolean
 }) {
   const { model, versionId, versionNumber } = base
   const editor = useRef<ScriboEditorHandle>(null)
   const [selection, setSelection] = useState<EditorSelection | null>(null)
   const [changesShown, setChangesShown] = useState(true)
-  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const [decided, setDecided] = useState<{ from: string; saved: number }>()
   const decision = useTrackedChangeDecision(documentId, matterId)
   const restore = useRestoreDocumentVersion(documentId, matterId)
 
-  function reveal(paragraphId: string, from = 0, to = from) {
+  function reveal(
+    paragraphId: string,
+    from = 0,
+    to = from,
+    endParagraphId?: string,
+    endOffset?: number,
+  ) {
     setChangesShown(true)
-    const shown = editor.current?.reveal({ paragraphId, from, to }) ?? false
+    const shown =
+      editor.current?.reveal({
+        paragraphId,
+        from,
+        to,
+        ...(endParagraphId && endParagraphId !== paragraphId
+          ? { endParagraphId, endOffset }
+          : {}),
+      }) ?? false
     setNotice(shown ? null : 'This text is no longer in the document.')
   }
 
@@ -96,12 +118,17 @@ export function useScriboReview({
 
   function revealAnchor(anchor: DocumentCommentAnchor) {
     const { paragraphId, endParagraphId = paragraphId } = anchor
+    const from = currentOffset(paragraphId, anchor.startOffset)
+    if (endParagraphId === paragraphId) {
+      reveal(paragraphId, from, currentOffset(paragraphId, anchor.endOffset))
+      return
+    }
     reveal(
       paragraphId,
-      currentOffset(paragraphId, anchor.startOffset),
-      endParagraphId === paragraphId
-        ? currentOffset(paragraphId, anchor.endOffset)
-        : WHOLE_PARAGRAPH,
+      from,
+      from,
+      endParagraphId,
+      currentOffset(endParagraphId, anchor.endOffset),
     )
   }
 
@@ -154,6 +181,7 @@ export function useScriboReview({
     },
     onSaved: () => undefined,
     onNotice: setNotice,
+    canEdit,
   })
 
   const goTo = (index: number) => {
@@ -162,13 +190,44 @@ export function useScriboReview({
     if (change) revealChange(change)
   }
 
+  const selectItem = (item: ReviewItem) => {
+    const leadId = itemLead(item).id
+    const index = model.changes.findIndex((change) => change.id === leadId)
+    if (index >= 0) goTo(index)
+  }
+
+  const selectChangeById = (changeId: string) => {
+    const item = reviewItems(model.changes).find((candidate) =>
+      itemChangeIds(candidate).includes(changeId),
+    )
+    if (item) {
+      selectItem(item)
+      return
+    }
+    const index = model.changes.findIndex((change) => change.id === changeId)
+    if (index >= 0) goTo(index)
+  }
+
+  const goToAdjacentChange = (fromId: string, direction: -1 | 1) => {
+    const items = reviewItems(model.changes)
+    const index = items.findIndex((item) =>
+      itemChangeIds(item).includes(fromId),
+    )
+    if (index < 0) return
+    const next = items[index + direction]
+    if (next) selectItem(next)
+  }
+
   return {
     editor,
     changes: {
       ...changes,
       goTo,
+      selectItem,
+      selectChangeById,
+      goToAdjacentChange,
       decideCurrent: (action: 'accept' | 'reject') => {
-        if (changes.activeChangeId) changes.decideCurrent(action)
+        if (changes.activeItem) changes.decideItem(action, changes.activeItem)
       },
       goToNext: () => goTo(changes.activeIndex + 1),
       goToPrevious: () => goTo(changes.activeIndex - 1),
@@ -179,19 +238,21 @@ export function useScriboReview({
     onSelectionChange: setSelection,
     selection,
     commentTarget:
-      changesShown && (status === 'saved' || status === 'unsaved')
+      canEdit && changesShown && (status === 'saved' || status === 'unsaved')
         ? selectionAnchor(selection)
         : null,
     revealAnchor,
     changesShown,
-    toggleChanges: () => {
-      setChangesShown(!changesShown)
-      setPanelOpen(false)
-    },
+    toggleChanges: () => setChangesShown((shown) => !shown),
     panelOpen,
+    openPanel: () => {
+      setChangesShown(true)
+      setPanelOpen(true)
+    },
+    closePanel: () => setPanelOpen(false),
     togglePanel: () => {
       setChangesShown(true)
-      setPanelOpen(!panelOpen)
+      setPanelOpen((open) => !open)
     },
     notice,
     pending: decision.isPending || restore.isPending,

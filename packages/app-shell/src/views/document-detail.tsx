@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, Outlet } from '@tanstack/react-router'
 import { EmptyState, Skeleton, useToast } from '@obiter/ui'
 import { ShellQueryError } from '../shell-states'
-import { useDocument } from '../documents'
+import { useCitationTargets, useDocument } from '../documents'
 import { useMatter } from '../matters'
 import { ContentFrame } from '../content-frame'
 import {
@@ -58,6 +58,7 @@ function DocumentDetailBody({
   const queryClient = useQueryClient()
   const draft = useDocumentDraftStatus()
   const preferredEditor = usePreferredEditor()
+  const targets = useCitationTargets()
   const [restoredVersionId, setRestoredVersionId] = useState<string>()
   const { toast } = useToast()
   const restore = useMutation({
@@ -256,6 +257,11 @@ function DocumentDetailBody({
             onViewVersion={setSelectedVersionId}
             onDocumentEdited={onDocumentEdited}
             headerLinks={{ matter: matterLink }}
+            readOnly={
+              targets.data?.some(
+                (target) => target.documentId === documentId && !target.canEdit,
+              ) ?? false
+            }
           />
         </div>
       </div>

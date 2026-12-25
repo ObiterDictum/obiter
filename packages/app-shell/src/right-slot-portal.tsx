@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react'
@@ -12,6 +13,7 @@ export type DocumentPanelTab = 'comments' | 'checks' | 'history'
 type Targets = Record<DocumentPanelTab, HTMLElement | null>
 type Register = (tab: DocumentPanelTab, node: HTMLElement | null) => void
 type Show = (tab: DocumentPanelTab | null) => void
+type Hide = (tab: DocumentPanelTab, hidden: boolean) => void
 
 const NO_TARGETS = {
   comments: null,
@@ -21,6 +23,8 @@ const NO_TARGETS = {
 const TargetsContext = createContext<Targets>(NO_TARGETS)
 const RegisterContext = createContext<Register | null>(null)
 const ShowContext = createContext<Show | null>(null)
+const HiddenContext = createContext<ReadonlySet<DocumentPanelTab>>(new Set())
+const HideContext = createContext<Hide | null>(null)
 
 export function RightSlotPortalProvider({
   children,
@@ -30,6 +34,17 @@ export function RightSlotPortalProvider({
   onShow?: Show
 }) {
   const [targets, setTargets] = useState<Targets>(NO_TARGETS)
+  const [hidden, setHidden] = useState<ReadonlySet<DocumentPanelTab>>(new Set())
+  const [hide] = useState<Hide>(
+    () => (tab: DocumentPanelTab, value: boolean) =>
+      setHidden((current) => {
+        if (current.has(tab) === value) return current
+        const next = new Set(current)
+        if (value) next.add(tab)
+        else next.delete(tab)
+        return next
+      }),
+  )
   const [register] = useState(() => {
     const update: Register = (tab, node) =>
       setTargets((current) =>
@@ -40,9 +55,13 @@ export function RightSlotPortalProvider({
   return (
     <RegisterContext.Provider value={register}>
       <ShowContext.Provider value={onShow ?? null}>
-        <TargetsContext.Provider value={targets}>
-          {children}
-        </TargetsContext.Provider>
+        <HideContext.Provider value={hide}>
+          <HiddenContext.Provider value={hidden}>
+            <TargetsContext.Provider value={targets}>
+              {children}
+            </TargetsContext.Provider>
+          </HiddenContext.Provider>
+        </HideContext.Provider>
       </ShowContext.Provider>
     </RegisterContext.Provider>
   )
@@ -94,4 +113,17 @@ export function RightSlotOutlet({ tab }: { tab: DocumentPanelTab }) {
       </p>
     </div>
   )
+}
+
+export function useHiddenRightSlotTabs(): ReadonlySet<DocumentPanelTab> {
+  return useContext(HiddenContext)
+}
+
+export function RightSlotHiddenTab({ tab }: { tab: DocumentPanelTab }) {
+  const hide = useContext(HideContext)
+  useLayoutEffect(() => {
+    hide?.(tab, true)
+    return () => hide?.(tab, false)
+  }, [hide, tab])
+  return null
 }

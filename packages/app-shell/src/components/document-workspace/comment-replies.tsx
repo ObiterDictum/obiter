@@ -43,10 +43,12 @@ export function ReplyForm({
   parentId,
   pending,
   onReply,
+  onCancel,
 }: {
   parentId: string
   pending: boolean
   onReply: (input: { parentId: string; body: string }) => Promise<boolean>
+  onCancel?: () => void
 }) {
   const [body, setBody] = useState('')
   return (
@@ -67,6 +69,11 @@ export function ReplyForm({
           disabled={pending}
         />
       </div>
+      {onCancel ? (
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      ) : null}
       <Button
         type="submit"
         variant="ghost"

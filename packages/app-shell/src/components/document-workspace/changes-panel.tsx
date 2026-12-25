@@ -24,6 +24,7 @@ import {
   itemDecidable,
   itemKindLabel,
   itemLead,
+  itemMembers,
   itemUnpairable,
   reviewCounts,
   type ReviewItem,
@@ -106,8 +107,7 @@ export function DocumentReviewPanel({
   const bulkActive = selectedItems.length > 0
 
   function itemReason(item: ReviewItem, action: DecisionAction) {
-    const members = item.kind === 'move' ? item.members : [item.change]
-    return members
+    return itemMembers(item)
       .map((change) => review.changeReason(change, action))
       .find((reason) => reason !== undefined)
   }
@@ -152,7 +152,7 @@ export function DocumentReviewPanel({
 
   function decide(action: DecisionAction) {
     if (!active || active.kind !== 'change') return
-    review.decideChange(action, itemLead(active.item))
+    review.decideItem(action, active.item)
   }
 
   return (
@@ -383,7 +383,7 @@ export function DocumentReviewPanel({
                             decideBlocked || Boolean(reasonFor('reject'))
                           }
                           title={reasonFor('reject') ?? barrierReason}
-                          onClick={() => review.decideChange('reject', lead)}
+                          onClick={() => review.decideItem('reject', row.item)}
                           iconStart={<X size={12} aria-hidden />}
                         >
                           Reject
@@ -395,7 +395,7 @@ export function DocumentReviewPanel({
                             decideBlocked || Boolean(reasonFor('accept'))
                           }
                           title={reasonFor('accept') ?? barrierReason}
-                          onClick={() => review.decideChange('accept', lead)}
+                          onClick={() => review.decideItem('accept', row.item)}
                           iconStart={<Check size={12} aria-hidden />}
                         >
                           Accept
