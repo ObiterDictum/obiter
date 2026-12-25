@@ -23,6 +23,24 @@ const MATCH_FIELD_LABELS = {
   known_party: 'Known party',
 } satisfies Record<ConflictCheckMatchField, string>
 
+function formatConflictMatchDate(value: unknown) {
+  if (typeof value !== 'string' || value.trim().length === 0) return null
+  const timestamp = new Date(value).getTime()
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return null
+  return formatDateTime(value)
+}
+
+function linkableMatterId(
+  matterId: string | null | undefined,
+  walledOff: boolean,
+) {
+  if (walledOff) return null
+  const trimmed = matterId?.trim() ?? ''
+  if (trimmed.length === 0 || trimmed.toLowerCase() === 'restricted')
+    return null
+  return trimmed
+}
+
 export function ConflictCheckDialog() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -136,59 +154,72 @@ export function ConflictCheckDialog() {
 
                 {conflictCheck.data.matches.length > 0 ? (
                   <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
-                    {conflictCheck.data.matches.map((match) => (
-                      <li
-                        key={match.matterId}
-                        className="flex flex-col gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {match.walledOff ? (
-                              <span className="text-body font-medium text-ink">
-                                {match.matterName}
-                              </span>
-                            ) : (
-                              <Link
-                                to="/matters/$matterId"
-                                params={{ matterId: match.matterId }}
-                                onClick={() => setOpen(false)}
-                                className="text-body font-medium text-ink underline-offset-2 hover:underline"
-                              >
-                                {match.matterName}
-                              </Link>
-                            )}
-                            {match.clientReference ? (
-                              <span className="font-mono text-caption text-subtle">
-                                {match.clientReference}
-                              </span>
-                            ) : null}
-                            {match.walledOff ? (
-                              <Badge tone="danger">Ethical wall active</Badge>
-                            ) : null}
-                            {match.status === 'archived' ? (
-                              <Badge tone="neutral">Archived</Badge>
-                            ) : null}
+                    {conflictCheck.data.matches.map((match, index) => {
+                      const accessibleMatterId = linkableMatterId(
+                        match.matterId,
+                        match.walledOff,
+                      )
+                      const createdLabel = formatConflictMatchDate(
+                        match.createdAt,
+                      )
+                      const matterLabel =
+                        match.matterName.trim() || 'Restricted matter'
+                      return (
+                        <li
+                          key={`${match.matterId ?? 'restricted'}:${match.createdAt ?? 'unknown'}:${index}`}
+                          className="flex flex-col gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              {accessibleMatterId ? (
+                                <Link
+                                  to="/matters/$matterId"
+                                  params={{ matterId: accessibleMatterId }}
+                                  onClick={() => setOpen(false)}
+                                  className="text-body font-medium text-ink underline-offset-2 hover:underline"
+                                >
+                                  {matterLabel}
+                                </Link>
+                              ) : (
+                                <span className="text-body font-medium text-ink">
+                                  {matterLabel}
+                                </span>
+                              )}
+                              {match.clientReference ? (
+                                <span className="font-mono text-caption text-subtle">
+                                  {match.clientReference}
+                                </span>
+                              ) : null}
+                              {match.walledOff ? (
+                                <Badge tone="danger">Ethical wall active</Badge>
+                              ) : accessibleMatterId === null ? (
+                                <Badge tone="danger">Restricted match</Badge>
+                              ) : null}
+                              {match.status === 'archived' ? (
+                                <Badge tone="neutral">Archived</Badge>
+                              ) : null}
+                            </div>
+                            <span className="text-caption text-subtle">
+                              {createdLabel ?? 'Date unavailable'}
+                            </span>
                           </div>
-                          <span className="text-caption text-subtle">
-                            {formatDateTime(match.createdAt)}
-                          </span>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {match.matchedFields.map((field) => (
-                            <Badge key={field} tone="warning">
-                              {MATCH_FIELD_LABELS[field]}
-                            </Badge>
-                          ))}
-                        </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {match.matchedFields.map((field) => (
+                              <Badge key={field} tone="warning">
+                                {MATCH_FIELD_LABELS[field]}
+                              </Badge>
+                            ))}
+                          </div>
 
-                        {match.matchedSnippet ? (
-                          <p className="text-caption text-muted">
-                            {match.matchedSnippet}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
+                          {match.matchedSnippet ? (
+                            <p className="text-caption text-muted">
+                              {match.matchedSnippet}
+                            </p>
+                          ) : null}
+                        </li>
+                      )
+                    })}
                   </ul>
                 ) : null}
               </>

@@ -1,40 +1,16 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, EmptyState, Skeleton } from '@obiter/ui'
-import { z } from 'zod'
-import { ApiError, apiFetch, apiFetchValidated, isApiNotFound } from '../api'
+import {
+  departedMembersResponseSchema,
+  type ArchivedPrivateItem,
+} from '@obiter/contracts'
+import { ApiError, apiFetchValidated, isApiNotFound } from '../api'
 import { formatDateTime } from '../format'
-import { ErrorNotice, SavedNotice, SectionHeading } from './settings-fields'
+import { RestoreArchivedItemDialog } from './restore-archived-item-dialog'
+import { SavedNotice, SectionHeading } from './settings-fields'
 
-const archivedItemSchema = z.object({
-  id: z.string().min(1),
-  departureId: z.string().min(1),
-  entityType: z.string().min(1),
-  entityId: z.string().min(1),
-  itemLabel: z.string().min(1),
-  archivedAt: z.string().datetime({ offset: true }),
-  expiresAt: z.string().datetime({ offset: true }),
-  restoredAt: z.string().datetime({ offset: true }).nullable(),
-  restoredToUserId: z.string().min(1).nullable(),
-  status: z.enum(['archived', 'restored', 'expired']).optional(),
-})
-
-const departedMemberSchema = z.object({
-  id: z.string().min(1),
-  departedUserId: z.string().min(1),
-  emailSnapshot: z.string().min(1),
-  nameSnapshot: z.string().min(1),
-  successorUserId: z.string().min(1).nullable(),
-  departedAt: z.string().datetime({ offset: true }),
-  archiveExpiresAt: z.string().datetime({ offset: true }),
-  transferredSharedCount: z.number().int().nonnegative(),
-  archivedPrivateCount: z.number().int().nonnegative(),
-  archivedItems: z.array(archivedItemSchema),
-})
-
-export const departedMembersResponseSchema = z.object({
-  departedMembers: z.array(departedMemberSchema),
-})
+export { departedMembersResponseSchema }
 
 export function DepartedMembersSection({
   organisationId,
@@ -43,9 +19,10 @@ export function DepartedMembersSection({
   organisationId: string
   active: boolean
 }) {
-  const queryClient = useQueryClient()
-  const [restoringId, setRestoringId] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [restoreRequest, setRestoreRequest] = useState<{
+    archive: ArchivedPrivateItem
+    departedUserId: string
+  } | null>(null)
   const [restoredMessage, setRestoredMessage] = useState<string | null>(null)
 
   const departuresQuery = useQuery({
@@ -59,36 +36,6 @@ export function DepartedMembersSection({
     retry: (count, error) => !isApiNotFound(error) && count < 1,
   })
 
-  const restoreMutation = useMutation({
-    mutationFn: async (archiveId: string) => {
-      await apiFetch(
-        `/api/organisations/departed-members/archives/${archiveId}/restore`,
-        { method: 'POST', body: JSON.stringify({}) },
-      )
-    },
-    onMutate: (archiveId) => {
-      setRestoringId(archiveId)
-      setActionError(null)
-      setRestoredMessage(null)
-    },
-    onSuccess: async () => {
-      setRestoredMessage('Archived item restored to your account.')
-      await queryClient.invalidateQueries({
-        queryKey: ['organisation-departed-members', organisationId],
-      })
-    },
-    onError: (cause) => {
-      setActionError(
-        cause instanceof ApiError
-          ? cause.message
-          : 'Could not restore archived item.',
-      )
-    },
-    onSettled: () => {
-      setRestoringId(null)
-    },
-  })
-
   return (
     <div className="flex flex-col gap-6 border-t border-line pt-8">
       <SectionHeading
@@ -98,7 +45,19 @@ export function DepartedMembersSection({
         description="Private unshared work from departed members is retained for 30 days for owner-only recovery before permanent purge."
       />
 
-      {actionError ? <ErrorNotice message={actionError} /> : null}
+      {restoreRequest ? (
+        <RestoreArchivedItemDialog
+          organisationId={organisationId}
+          archive={restoreRequest.archive}
+          departedUserId={restoreRequest.departedUserId}
+          onClose={() => setRestoreRequest(null)}
+          onRestored={(message) => {
+            setRestoreRequest(null)
+            setRestoredMessage(message)
+          }}
+        />
+      ) : null}
+
       <SavedNotice
         message={restoredMessage ?? ''}
         show={restoredMessage !== null}
@@ -185,8 +144,13 @@ export function DepartedMembersSection({
                             type="button"
                             variant="secondary"
                             size="sm"
-                            loading={restoringId === archive.id}
-                            onClick={() => restoreMutation.mutate(archive.id)}
+                            onClick={() => {
+                              setRestoredMessage(null)
+                              setRestoreRequest({
+                                archive,
+                                departedUserId: departure.departedUserId,
+                              })
+                            }}
                           >
                             Restore
                           </Button>

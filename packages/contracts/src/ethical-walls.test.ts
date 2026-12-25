@@ -74,4 +74,26 @@ describe('ethical wall and conflict check contracts', () => {
     })
     expect(response.matches[0]?.walledOff).toBe(true)
   })
+
+  it('accepts hidden matches with a restricted sentinel matter id and no usable timestamp', () => {
+    const response = conflictCheckResponseSchema.parse({
+      query: 'Acme Holdings',
+      checkedAt: '2026-06-01T11:00:00Z',
+      totalMatches: 1,
+      matches: [
+        {
+          matterId: 'restricted',
+          matterName: 'Restricted matter',
+          clientReference: '',
+          status: 'active',
+          matchedFields: ['matter_name'],
+          matchedSnippet: null,
+          walledOff: false,
+          createdAt: null,
+        },
+      ],
+    })
+    expect(response.matches[0]?.matterId).toBe('restricted')
+    expect(response.matches[0]?.createdAt).toBeNull()
+  })
 })
