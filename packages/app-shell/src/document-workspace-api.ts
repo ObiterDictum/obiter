@@ -24,6 +24,7 @@ export {
   useEditDocument,
   useUpdateDocumentMarkings,
   useTrackedChangeDecision,
+  useRestoreDocumentVersion,
   useCollaborationMerge,
   usePresenceUpdate,
 } from './document-workspace-mutations'

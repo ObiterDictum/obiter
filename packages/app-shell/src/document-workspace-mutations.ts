@@ -1,4 +1,7 @@
-import { documentEditBatches } from '@obiter/contracts'
+import {
+  documentEditBatches,
+  documentVersionRestoreResponseSchema,
+} from '@obiter/contracts'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
   DocumentCollaborationMergeRequest,
@@ -15,6 +18,7 @@ import type {
   DocumentMarkingsResponse,
   DocumentPresenceUpdateRequest,
   DocumentTrackedChangeDecisionRequest,
+  DocumentVersionRestoreRequest,
 } from '@obiter/contracts'
 import { apiFetch } from './api'
 import { documentsKeys } from './documents'
@@ -152,6 +156,26 @@ export function useTrackedChangeDecision(documentId: string, matterId: string) {
       apiFetch<DocumentEditResponse>(
         `/api/documents/${documentId}/tracked-changes/decision`,
         { method: 'POST', body: JSON.stringify(input) },
+      ),
+    onSuccess: () => invalidateWorkspace(queryClient, documentId, matterId),
+  })
+}
+
+export function useRestoreDocumentVersion(
+  documentId: string,
+  matterId: string,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      versionId,
+      ...request
+    }: DocumentVersionRestoreRequest & { versionId: string }) =>
+      documentVersionRestoreResponseSchema.parse(
+        await apiFetch(
+          `/api/documents/${documentId}/versions/${versionId}/restore`,
+          { method: 'POST', body: JSON.stringify(request) },
+        ),
       ),
     onSuccess: () => invalidateWorkspace(queryClient, documentId, matterId),
   })

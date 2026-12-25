@@ -6,6 +6,12 @@ import { ApiError } from '../../api'
 import { useScriboDrafts } from './use-scribo-drafts'
 import { ScriboDraftReview } from './scribo-draft-review'
 import { ScriboEditor } from '@scribo/react'
+import { emptyDraftState } from '../../document-draft-state'
+import { documentWorkspaceKeyDown } from '../../document-workspace-keys'
+import { DocumentReviewPanel } from './changes-panel'
+import { cleanView } from './scribo-clean-view'
+import { ScriboReviewBar } from './scribo-review-bar'
+import { useScriboReview } from './use-scribo-review'
 import { useCurrentUser } from '../../current-user'
 import { extractAuthorities } from '../../document-authorities'
 import { checkCrossReferences } from '../../document-cross-reference-check'
@@ -114,7 +120,29 @@ function ScriboSession({
   const waiting = committed !== undefined && latest.versionNumber < committed
   const conflict = edit.error instanceof ApiError && edit.error.status === 409
   const newer = latest.versionId !== versionId
-  const blocked = edit.isPending || waiting || newer || conflict
+  const review = useScriboReview({
+    documentId,
+    matterId,
+    base,
+    state: active?.state,
+    status:
+      edit.isPending || waiting
+        ? 'saving'
+        : newer || conflict
+          ? 'stale'
+          : !active
+            ? 'saved'
+            : edit.isError
+              ? 'failed'
+              : 'unsaved',
+    onSaved: setCommitted,
+    reload,
+  })
+  const clean = review.changesShown
+    ? null
+    : cleanView(model, active?.state ?? emptyDraftState())
+  const blocked =
+    edit.isPending || waiting || newer || conflict || review.pending
   const tooLarge = (active?.operations.length ?? 0) > 10_000
   const canSave = Boolean(active?.operations.length) && !blocked && !tooLarge
 
@@ -137,10 +165,10 @@ function ScriboSession({
   const comments = useWorkspaceComments({
     documentId,
     query: commentsQuery,
-    commentTarget: null,
+    commentTarget: review.commentTarget,
     currentUserId: me?.user.id,
     canModerate: me?.user.role === 'owner' || me?.user.role === 'admin',
-    revealCommentAnchor: () => undefined,
+    revealCommentAnchor: review.revealAnchor,
   })
 
   usePublishDocumentDirty(Boolean(active || recovery?.items.length))
@@ -165,6 +193,22 @@ function ScriboSession({
           : recovery?.items.length
             ? 'Unsaved drafts available'
             : 'All changes saved'
+  const highlighted = review.panelOpen
+    ? review.changes.activeChangeId
+    : undefined
+  const editorProps = {
+    title: filename,
+    showTitle: false,
+    zoom,
+    onZoomChange: setZoom,
+    showRuler,
+    onToggleRuler: () => setShowRuler((value) => !value),
+    onSave: save,
+    canSave,
+    saving: edit.isPending,
+    versionLabel: `v${String(versionNumber)}`,
+    statusBarText,
+  }
 
   return (
     <>
@@ -247,31 +291,83 @@ function ScriboSession({
           </div>
         ) : null}
         {recovery ? (
-          <ScriboEditor
-            key={versionId + ':' + String(drafts.generation)}
-            {...(active
-              ? {
-                  initialDraft: {
-                    editor: active.state,
-                    format: active.state.format,
-                  },
-                }
-              : {})}
-            readOnly={blocked}
-            model={model}
-            title={filename}
-            showTitle={false}
-            zoom={zoom}
-            onZoomChange={setZoom}
-            showRuler={showRuler}
-            onToggleRuler={() => setShowRuler((value) => !value)}
-            onApplyOperations={drafts.change}
-            onSave={save}
-            canSave={canSave}
-            saving={edit.isPending}
-            versionLabel={`v${String(versionNumber)}`}
-            statusBarText={statusBarText}
-          />
+          <>
+            <ScriboReviewBar
+              review={review}
+              incomplete={clean?.incomplete ?? false}
+            />
+            <div className="flex min-h-0 flex-1 max-md:flex-col">
+              <div className="relative min-h-0 min-w-0 flex-1">
+                {highlighted ? (
+                  <style>{`@media screen{[data-inline-change="${CSS.escape(highlighted)}"]{background:var(--scribo-warning-soft);outline:1px solid currentColor}}`}</style>
+                ) : null}
+                <div
+                  className={`h-full${clean ? ' invisible print:hidden' : ''}`}
+                  inert={clean !== null}
+                >
+                  <ScriboEditor
+                    key={drafts.generation}
+                    ref={review.editor}
+                    {...(active
+                      ? {
+                          initialDraft: {
+                            editor: active.state,
+                            format: active.state.format,
+                          },
+                        }
+                      : {})}
+                    {...editorProps}
+                    readOnly={blocked || clean !== null}
+                    model={model}
+                    onApplyOperations={drafts.change}
+                    onSelectionChange={review.onSelectionChange}
+                  />
+                </div>
+                {clean ? (
+                  <div className="absolute inset-0">
+                    <ScriboEditor
+                      key={`${versionId}:${String(drafts.generation)}`}
+                      initialDraft={{
+                        editor: clean.state,
+                        format: clean.state.format,
+                      }}
+                      {...editorProps}
+                      readOnly
+                      model={clean.model}
+                    />
+                  </div>
+                ) : null}
+              </div>
+              {review.panelOpen ? (
+                <div
+                  className="flex min-h-0 shrink-0 border-line max-md:h-1/2 max-md:border-t md:border-l"
+                  onKeyDown={(event) =>
+                    documentWorkspaceKeyDown(event, {
+                      save,
+                      review: {
+                        onAccept: () => review.changes.decideCurrent('accept'),
+                        onReject: () => review.changes.decideCurrent('reject'),
+                        onNext: review.changes.goToNext,
+                        onPrevious: review.changes.goToPrevious,
+                      },
+                    })
+                  }
+                >
+                  <DocumentReviewPanel
+                    review={review.changes}
+                    comments={comments.props.comments}
+                    importedComments={comments.props.importedComments}
+                    model={model}
+                    currentVersionNumber={versionNumber}
+                    onRevealComment={({ anchor }) =>
+                      review.revealAnchor(anchor)
+                    }
+                    onClose={review.togglePanel}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </>
         ) : (
           <LoadingBlock label="Checking for unsaved changes" />
         )}
