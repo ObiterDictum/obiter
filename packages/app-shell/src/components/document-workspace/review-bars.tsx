@@ -77,7 +77,7 @@ export function ReviewDecisionBar({
             ? 'Formatting change'
             : 'Choose a change in the list, or use Next.'}
       </p>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
@@ -162,7 +162,7 @@ export function ReviewBulkBar({
           Reject {label}? This saves version {next}. Version {next - 1} stays
           available.
         </p>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -188,7 +188,7 @@ export function ReviewBulkBar({
   }
   return (
     <div className="flex flex-col gap-2" aria-label="Bulk decision">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-caption text-ink">{label} selected</p>
         <Button
           variant="ghost"
@@ -204,7 +204,7 @@ export function ReviewBulkBar({
           {reason}
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="secondary"
           size="sm"
