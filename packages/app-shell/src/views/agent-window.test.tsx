@@ -19,11 +19,18 @@ function setup(
   live = false,
   missing = false,
   runStatuses: string[] = [],
+  options?: {
+    titles?: string[]
+    onEvents?: () => Response
+  },
 ) {
+  let detailFetches = 0
   spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
       async (input: Parameters<typeof fetch>[0]) => {
         const url = String(input)
+        if (url.includes('/events') && options?.onEvents)
+          return options.onEvents()
         if (url.endsWith('/api/agent-sessions'))
           return Response.json({
             sessions: [
@@ -40,7 +47,13 @@ function setup(
               { id: 's1', title: 'Newest', updatedAt: '2026-11-14T10:00:00Z' },
             ],
           })
-        if (url.endsWith('/api/agent-sessions/s1?claimCheckStatus=1'))
+        if (url.endsWith('/api/agent-sessions/s1?claimCheckStatus=1')) {
+          const title =
+            options?.titles?.[
+              Math.min(detailFetches, options.titles.length - 1)
+            ] ?? 'Newest'
+          detailFetches += 1
+          const active = live && (!options?.titles || detailFetches === 1)
           return missing
             ? Response.json(
                 {
@@ -54,9 +67,9 @@ function setup(
               )
             : Response.json({
                 session: {
-                  title: 'Newest',
+                  title,
                   matterId: null,
-                  activeRunId: live ? 'r1' : null,
+                  activeRunId: active ? 'r1' : null,
                 },
                 runs: runStatuses.length
                   ? runStatuses.map((status, index) => ({
@@ -67,7 +80,7 @@ function setup(
                         ? { deliverables: [], evidence: [] }
                         : {}),
                     }))
-                  : live
+                  : active
                     ? [
                         {
                           id: 'r1',
@@ -77,6 +90,7 @@ function setup(
                       ]
                     : [],
               })
+        }
         return Response.json({ organisation: null })
       },
       { preconnect: globalThis.fetch.preconnect },
@@ -200,4 +214,28 @@ it('uses the conversation title as the last breadcrumb', async () => {
     name: 'Breadcrumb',
   })
   expect(await within(breadcrumb).findByText('Newest')).toBeTruthy()
+})
+
+it('refreshes the title bar breadcrumb when the shared live stream invalidates the session', async () => {
+  const streamControl: { close: (() => void) | null } = { close: null }
+  setup('/agent/s1', true, false, [], {
+    titles: ['Initial question', 'Refined legal title'],
+    onEvents: () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            streamControl.close = () => controller.close()
+          },
+        }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      ),
+  })
+  const breadcrumb = await screen.findByRole('navigation', {
+    name: 'Breadcrumb',
+  })
+  expect(await within(breadcrumb).findByText('Initial question')).toBeTruthy()
+  streamControl.close?.()
+  expect(
+    await within(breadcrumb).findByText('Refined legal title'),
+  ).toBeTruthy()
 })

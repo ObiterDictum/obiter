@@ -8,7 +8,7 @@ import {
   mock,
   spyOn,
 } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
@@ -23,6 +23,8 @@ import type {
   AgentRunDetailResponse,
 } from '@obiter/contracts'
 import { AgentTab } from './agent-panel'
+import { isRunStreamConnected } from './agent-presence'
+import { resetSharedRunStreams } from './agent-stream-reset'
 const baseRun = {
   id: 'arun_1',
   organisationId: 'org_1',
@@ -104,9 +106,13 @@ const running: AgentRun = {
   status: 'running',
   stopReason: null,
 }
+let activeSession = false
 let runs: AgentRun[] = []
 let models: AgentModelsResponse['models'] = []
 const requests: Array<{ url: string; method: string }> = []
+const eventSignals: AbortSignal[] = []
+let eventStreamFactory:
+  ((attempt: number) => ReadableStream<Uint8Array>) | null = null
 function detail(run: AgentRun): AgentRunDetailResponse {
   return { run, steps: [], toolCalls: [], events: [] }
 }
@@ -120,6 +126,8 @@ function json(body: unknown, status = 200) {
 
 beforeEach(() => {
   requests.length = 0
+  eventSignals.length = 0
+  let eventAttempts = 0
   spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
       async (
@@ -155,6 +163,19 @@ beforeEach(() => {
             defaultThinking: 'off',
             ...(models.length === 0 ? { reason: 'not_configured' } : {}),
           })
+        if (activeSession && url.includes('/api/agent-sessions')) {
+          const session = {
+            id: 'session1',
+            activeRunId: running.id,
+            matterId: 'mtr_1',
+            updatedAt: running.createdAt,
+          }
+          return json(
+            url.includes('/api/agent-sessions/session1')
+              ? { session, runs: [{ ...running, sessionId: session.id }] }
+              : { sessions: [session] },
+          )
+        }
         if (url.includes('/api/agent-sessions')) return json({ sessions: [] })
         if (url.endsWith('/api/matters/mtr_1/agent-runs')) return json({ runs })
         if (url.endsWith('/cancel')) {
@@ -167,7 +188,21 @@ beforeEach(() => {
           })
         }
         if (url.includes('/events')) {
-          return new Response(new ReadableStream({ start() {} }), {
+          if (init?.signal) eventSignals.push(init.signal)
+          eventAttempts += 1
+          const stream = eventStreamFactory
+            ? eventStreamFactory(eventAttempts)
+            : new ReadableStream({
+                start(controller) {
+                  if (activeSession)
+                    controller.enqueue(
+                      new TextEncoder().encode(
+                        'data: {"type":"draft_text_delta","unverified":true,"text":"Preview only"}\n\n',
+                      ),
+                    )
+                },
+              })
+          return new Response(stream, {
             headers: { 'Content-Type': 'text/event-stream' },
           })
         }
@@ -205,8 +240,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetSharedRunStreams()
   mock.restore()
   models = []
+  activeSession = false
+  eventStreamFactory = null
 })
 
 function renderTab(path = '/matters/mtr_1') {
@@ -330,4 +368,73 @@ it('offers a Heilbron question without law starter prompts in an empty panel', a
   expect(screen.queryByText('What are the elements of negligence?')).toBeNull()
   expect(screen.queryByText(/No runs on this matter yet/)).toBeNull()
   expect(screen.getAllByRole('img', { name: 'Heilbron, idle' })).toHaveLength(2)
+})
+
+it('shares a single live connection between the matter header and conversation', async () => {
+  activeSession = true
+  runs = []
+  renderTab()
+  await screen.findByText('Unverified draft')
+  expect(screen.getByText('Preview only')).toBeTruthy()
+  expect(isRunStreamConnected(running.id)).toBe(true)
+  expect(
+    requests.filter((request) => request.url.includes('/events')),
+  ).toHaveLength(1)
+  cleanup()
+  expect(isRunStreamConnected(running.id)).toBe(false)
+})
+
+it('deduplicates replayed draft text when the shared stream reconnects', async () => {
+  activeSession = true
+  runs = []
+  const encode = (text: string) =>
+    new TextEncoder().encode(
+      `data: ${JSON.stringify({ type: 'draft_text_delta', unverified: true, text })}\n\n`,
+    )
+  eventStreamFactory = (attempt) =>
+    new ReadableStream({
+      start(controller) {
+        if (attempt === 1) {
+          controller.enqueue(encode('Preview '))
+          controller.enqueue(encode('only'))
+          controller.close()
+          return
+        }
+        controller.enqueue(encode('Preview '))
+        controller.enqueue(encode('only'))
+        controller.enqueue(encode(' updated'))
+      },
+    })
+  renderTab()
+  await screen.findByText('Preview only updated')
+  expect(screen.queryByText(/Preview onlyPreview/)).toBeNull()
+  expect(
+    requests.filter((request) => request.url.includes('/events')),
+  ).toHaveLength(2)
+})
+
+it('aborts and clears the shared stream when switching to a new conversation or resetting on sign-out', async () => {
+  activeSession = true
+  runs = []
+  renderTab()
+  await screen.findByText('Preview only')
+  expect(isRunStreamConnected(running.id)).toBe(true)
+  expect(eventSignals[0]?.aborted).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(isRunStreamConnected(running.id)).toBe(false)
+  expect(eventSignals[0]?.aborted).toBe(true)
+  expect(screen.queryByText('Preview only')).toBeNull()
+
+  cleanup()
+  renderTab()
+  await screen.findByText('Preview only')
+  expect(isRunStreamConnected(running.id)).toBe(true)
+
+  act(() => {
+    resetSharedRunStreams()
+  })
+  expect(isRunStreamConnected(running.id)).toBe(false)
+  expect(eventSignals.at(-1)?.aborted).toBe(true)
+  expect(screen.queryByText('Preview only')).toBeNull()
 })

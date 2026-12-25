@@ -18,6 +18,7 @@ import {
 } from './lib/auth-token'
 import { readDesktopBridge } from './lib/desktop-bridge'
 import { apiFetch, ApiError } from './api'
+import { resetSharedRunStreams } from './agent-stream-reset'
 
 function authBaseURL(): string {
   if (typeof window !== 'undefined') {
@@ -280,6 +281,7 @@ export function useAuth(): UseAuthReturn {
     } finally {
       suspendDocumentDraftWrites()
       if (userId) clearStoredDocumentDraftsForUser(userId)
+      resetSharedRunStreams()
       queryClient.clear()
     }
   }
@@ -361,6 +363,7 @@ export function useAuth(): UseAuthReturn {
     } finally {
       suspendDocumentDraftWrites()
       if (userId) clearStoredDocumentDraftsForUser(userId)
+      resetSharedRunStreams()
       queryClient.clear()
     }
     await realSession.refetch().catch(() => {})

@@ -88,12 +88,18 @@ function Deliverables({ run }: { run: CompletedRun }) {
 
 export function AgentTurn({
   run,
+  sessionId,
   live = false,
 }: {
   run: AgentSessionRun
+  sessionId?: string
   live?: boolean
 }) {
-  const { presence, draftText, progress } = useRunLiveStream(run, live)
+  const { presence, draftText, progress } = useRunLiveStream(
+    run,
+    live,
+    sessionId,
+  )
   const progressLabel = formatRunProgressLabel(progress, run.status)
   return (
     <article className="flex flex-col gap-5 py-4">
@@ -132,6 +138,7 @@ export function AgentTurn({
               </p>
               {draftText.length > 0 ? (
                 <div className="whitespace-pre-wrap rounded-lg border border-line bg-fill/40 px-3 py-2 text-body text-muted">
+                  <p className="text-caption font-medium">Unverified draft</p>
                   {draftText}
                 </div>
               ) : null}
