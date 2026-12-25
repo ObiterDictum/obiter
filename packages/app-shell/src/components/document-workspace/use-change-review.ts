@@ -22,9 +22,8 @@ import {
   type DecisionAction,
 } from './change-decisions'
 import { refocusCaretBeforeFlight } from './document-actions'
-import type { useDocumentSave } from './use-document-save'
+import type { SaveState } from './use-document-save'
 import type { useEditingStory } from './use-editing-story'
-import type { WorkspaceDrafts } from './use-workspace-drafts'
 
 type DecisionMutation = Pick<
   ReturnType<typeof useTrackedChangeDecision>,
@@ -52,8 +51,18 @@ export function useChangeReview({
   baseVersionId: string
   trackChanges: boolean
   decision: DecisionMutation
-  drafts: WorkspaceDrafts
-  save: ReturnType<typeof useDocumentSave>
+  drafts: {
+    drafts: Record<string, string>
+    resetHistoryAfterDecision: (
+      versionId: string,
+      versionNumber: number,
+    ) => void
+  }
+  save: {
+    saveState: { status: SaveState['status'] }
+    editsPending: boolean
+    markStale: () => void
+  }
   caret: {
     editingKind: ReturnType<typeof useEditingStory>['editingKind']
     selectParagraph: (paragraphId: string, offset?: number) => void
