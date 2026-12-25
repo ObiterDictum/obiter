@@ -116,8 +116,8 @@ describe('embedded Scribo preview', () => {
     fireEvent.click(load)
     fireEvent.click(await screen.findByText('Open newer version to review'))
     await screen.findByText('Their revision', { selector: 'span' })
-    fireEvent.click(await screen.findByText(/Review unsaved changes/))
-    fireEvent.click(await screen.findByText('Reapply unchanged edits'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Review draft' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 edit' }))
     await screen.findByText('My revision', { selector: 'span' })
     expect(
       screen.getByText('Their revision', { selector: 'span' }),
@@ -152,17 +152,67 @@ describe('embedded Scribo preview', () => {
       { baseVersionId: 'v1', state, held: [] },
     )
     mount()
-    fireEvent.click(await screen.findByText(/Review unsaved changes/))
-    expect(await screen.findByText(/changed in the document/)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Review draft' }))
     expect(
-      screen.getByText('Reapply unchanged edits').closest('button')?.disabled,
-    ).toBe(true)
+      await screen.findByText(
+        'This paragraph has changed since your draft. Copy this edit by hand.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('Nothing to add').closest('button')?.disabled).toBe(
+      true,
+    )
     fireEvent.click(screen.getByText('View original draft'))
     await screen.findByText('My revision', { selector: 'span' })
     expect(
       screen.getByText('Their revision', { selector: 'span' }),
     ).toBeTruthy()
     expect(saves).toHaveLength(0)
+  }, 20_000)
+  it('summarises appliable and manual-copy edits with an inline diff and paragraph numbers', async () => {
+    const newer = structuredClone(model)
+    const second = newer.stories[0]?.paragraphs[1]?.runs[0]
+    if (!second) throw new Error('Missing second paragraph')
+    second.text = 'Second newer'
+    latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
+    const secondRun = second.id
+    const state = emptyDraftState()
+    state.drafts[run] = 'Replacement'
+    state.drafts[secondRun] = 'Second draft'
+    writeDocumentDraft(
+      window.localStorage,
+      {
+        userId: 'user',
+        organisationId: 'org',
+        documentId: 'scribo:doc',
+        tabId: documentDraftTabId(window.sessionStorage),
+      },
+      { baseVersionId: 'v1', state, held: [] },
+    )
+    mount()
+    expect(
+      await screen.findByRole('button', { name: 'Review draft' }),
+    ).toBeTruthy()
+    expect(screen.queryByText(/^2 edits\./)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
+    expect(
+      await screen.findByText(
+        '2 edits. 1 can be added to the latest version; 1 needs copying by hand.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('Paragraph 1')).toBeTruthy()
+    expect(screen.getByText('Paragraph 2')).toBeTruthy()
+    expect(screen.getByText('Original', { selector: 'del' })).toBeTruthy()
+    expect(screen.getByText('Replacement', { selector: 'ins' })).toBeTruthy()
+    expect(
+      screen.getByText(
+        'This paragraph has changed since your draft. Copy this edit by hand.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('button', { name: 'Add 1 edit' })
+        .hasAttribute('disabled'),
+    ).toBe(false)
   }, 20_000)
   it('keeps all 101 edits after a batch failure and retries the identical save before clearing storage', async () => {
     const source = await createSyntheticDocx(

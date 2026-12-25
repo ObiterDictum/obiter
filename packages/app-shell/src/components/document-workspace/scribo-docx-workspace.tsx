@@ -228,15 +228,20 @@ function ScriboSession({
             ) : null}
           </div>
         ) : null}
-        {recovery?.items.map((item) => (
-          <ScriboDraftReview
-            key={item.draftId}
-            item={item}
-            drafts={drafts}
-            documentId={documentId}
-            disabled={blocked}
-          />
-        ))}
+        {recovery && recovery.items.length > 0 ? (
+          <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
+            {recovery.items.map((item) => (
+              <ScriboDraftReview
+                key={item.draftId}
+                item={item}
+                drafts={drafts}
+                documentId={documentId}
+                disabled={blocked}
+                compact={recovery.items.length > 1}
+              />
+            ))}
+          </div>
+        ) : null}
         {recovery ? (
           <ScriboEditor
             key={versionId + ':' + String(drafts.generation)}
