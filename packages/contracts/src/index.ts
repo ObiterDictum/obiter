@@ -21,6 +21,7 @@ export * from './document-compare'
 export {
   DOCUMENT_EDIT_OPERATION_MAX_COUNT,
   documentEditRequestSchema,
+  documentEditBatches,
   type DocumentEditRequest,
 } from './document-edit-request'
 export * from './redaction-word-layout'

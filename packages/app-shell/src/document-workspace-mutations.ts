@@ -1,3 +1,4 @@
+import { documentEditBatches } from '@obiter/contracts'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
   DocumentCollaborationMergeRequest,
@@ -110,17 +111,20 @@ export function useReopenDocumentComment(documentId: string) {
 export function useEditDocument(
   documentId: string,
   matterId: string,
-  onCommitted?: (input: DocumentEditRequest) => void,
+  onCommitted?: (
+    input: DocumentEditRequest,
+    saved: DocumentEditResponse,
+  ) => void,
 ) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: DocumentEditRequest) =>
       apiFetch<DocumentEditResponse>(`/api/documents/${documentId}/edit`, {
         method: 'POST',
-        body: JSON.stringify(input),
+        body: JSON.stringify(documentEditBatches(input)),
       }),
-    onSuccess: (_saved, input) => {
-      onCommitted?.(input)
+    onSuccess: (saved, input) => {
+      onCommitted?.(input, saved)
       return invalidateWorkspace(queryClient, documentId, matterId)
     },
   })

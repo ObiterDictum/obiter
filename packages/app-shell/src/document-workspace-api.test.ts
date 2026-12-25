@@ -56,10 +56,10 @@ describe('document workspace query options', () => {
     await documentTrackedChangesQueryOptions('doc_1').queryFn?.({} as never)
 
     expect(api.apiFetch.mock.calls.map((call) => call[0])).toEqual([
-      '/api/documents/doc_1/model',
+      '/api/documents/doc_1/model?moveIds=1',
       '/api/documents/doc_1/pdf-view',
       '/api/documents/doc_1/comments',
-      '/api/documents/doc_1/tracked-changes',
+      '/api/documents/doc_1/tracked-changes?moveIds=1',
     ])
   })
 

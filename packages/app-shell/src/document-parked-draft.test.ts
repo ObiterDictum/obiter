@@ -84,6 +84,43 @@ describe('reviewParkedDraftEdits', () => {
     expect(review.edits[0]?.status).toBe('changed')
   })
 
+  it('keeps a formatting-only change out of a parked deletion and a changed anchor out of reapplication', () => {
+    const base = doc('Alpha', 'Bravo')
+    const latest = wireModel([
+      textParagraph('p1', 'Alpha', ['<w:b/>']),
+      textParagraph('p2', 'New anchor'),
+    ])
+    const review = reviewParkedDraftEdits(
+      base,
+      latest,
+      parked({
+        deletedParagraphIds: ['p1'],
+        inserts: [{ clientId: 'i', afterParagraphId: 'p2', text: 'New' }],
+      }),
+      0,
+      emptyDraftState(),
+    )
+    expect(review.changedCount).toBe(2)
+    expect(review.appliableCount).toBe(0)
+  })
+  it('does not reinsert a paragraph already committed before a lost response and stale retry', () => {
+    const latest = wireModel([
+      textParagraph('p1', 'Alpha'),
+      textParagraph('saved', 'New'),
+      textParagraph('p2', 'Bravo'),
+    ])
+    const review = reviewParkedDraftEdits(
+      doc('Alpha', 'Bravo'),
+      latest,
+      parked({
+        inserts: [{ clientId: 'i', afterParagraphId: 'p1', text: 'New' }],
+      }),
+      0,
+      emptyDraftState(),
+    )
+    expect(appliableParkedEdits(review.edits).inserts).toEqual([])
+    expect(review.changedCount).toBe(1)
+  })
   it('lists parked paragraph deletions and inserts for review', () => {
     const base = doc('Alpha', 'Bravo')
     const review = reviewParkedDraftEdits(

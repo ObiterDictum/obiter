@@ -38,12 +38,22 @@ function labelOf(text: string) {
 function paragraphIndex(model: DocumentModelWire | undefined) {
   const paragraphs = new Map<
     string,
-    { text: string; runTexts: Map<string, string> }
+    {
+      text: string
+      runTexts: Map<string, string>
+      shape: string
+      previous: string | undefined
+      next: string | undefined
+    }
   >()
   if (!model) return paragraphs
-  for (const paragraph of editableParagraphs(model)) {
+  const ordered = editableParagraphs(model)
+  for (const [index, paragraph] of ordered.entries()) {
     paragraphs.set(paragraph.id, {
       text: paragraphPlainText(paragraph),
+      shape: JSON.stringify(paragraph),
+      previous: ordered[index - 1]?.id,
+      next: ordered[index + 1]?.id,
       runTexts: new Map(paragraph.runs.map((run) => [run.id, run.text])),
     })
   }
@@ -109,7 +119,7 @@ export function reviewParkedDraftEdits(
     const appliable =
       baseEntry !== undefined &&
       nowEntry !== undefined &&
-      nowEntry.text === baseEntry.text &&
+      nowEntry.shape === baseEntry.shape &&
       !current.deletedParagraphIds.includes(paragraphId)
     edits.push({
       key: `delete:${paragraphId}`,
@@ -124,14 +134,17 @@ export function reviewParkedDraftEdits(
   }
 
   for (const insert of state.inserts) {
-    const anchor = base.get(insert.afterParagraphId)
+    const id = insert.beforeParagraphId ?? insert.afterParagraphId
+    const anchor = base.get(id)
+    const target = now.get(id)
+    const side = insert.beforeParagraphId ? 'previous' : 'next'
     const appliable =
       anchor !== undefined &&
-      !current.deletedParagraphIds.includes(insert.afterParagraphId) &&
-      (now.has(insert.afterParagraphId) ||
-        current.inserts.some(
-          (item) => item.clientId === insert.afterParagraphId,
-        ))
+      target !== undefined &&
+      anchor.shape === target.shape &&
+      anchor[side] === target[side] &&
+      !current.deletedParagraphIds.includes(id) &&
+      !current.inserts.some((item) => item.clientId === insert.clientId)
     edits.push({
       key: `insert:${insert.clientId}`,
       paragraphId: insert.afterParagraphId,
