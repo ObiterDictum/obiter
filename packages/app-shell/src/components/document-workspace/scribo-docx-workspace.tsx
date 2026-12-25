@@ -296,13 +296,17 @@ function ScriboSession({
               review={review}
               incomplete={clean?.incomplete ?? false}
             />
-            <div className="flex min-h-0 flex-1 max-md:flex-col">
-              <div className="relative min-h-0 min-w-0 flex-1">
+            <div className="flex min-h-0 flex-1 flex-col gap-px bg-line md:flex-row">
+              <div
+                className="relative min-w-0 flex-1 bg-canvas"
+                style={{ minHeight: '50%' }}
+              >
                 {highlighted ? (
                   <style>{`@media screen{[data-inline-change="${CSS.escape(highlighted)}"]{background:var(--scribo-warning-soft);outline:1px solid currentColor}}`}</style>
                 ) : null}
                 <div
-                  className={`h-full${clean ? ' invisible print:hidden' : ''}`}
+                  className={clean ? 'h-full print:hidden' : 'h-full'}
+                  style={clean ? { visibility: 'hidden' } : undefined}
                   inert={clean !== null}
                 >
                   <ScriboEditor
@@ -340,7 +344,7 @@ function ScriboSession({
               </div>
               {review.panelOpen ? (
                 <div
-                  className="flex min-h-0 shrink-0 border-line max-md:h-1/2 max-md:border-t md:border-l"
+                  className="flex min-h-0"
                   onKeyDown={(event) =>
                     documentWorkspaceKeyDown(event, {
                       save,
