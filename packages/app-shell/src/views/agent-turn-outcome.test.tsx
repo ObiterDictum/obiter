@@ -12,6 +12,7 @@ import { agentSessionRunSchema } from '@obiter/contracts'
 import {
   completedRun,
   evidence,
+  framingClaim,
   quotedClaim,
   runBase,
   searchRecord,
@@ -36,6 +37,36 @@ function renderRun(run: Record<string, unknown>) {
 }
 
 afterEach(cleanup)
+
+describe('text without a source', () => {
+  const label = 'General explanation, not checked against a source'
+
+  it('marks the label on every labelled paragraph and keeps it in the copied text', async () => {
+    const text = `${label}: Borrowed things are returned.\n\n${label}: Ask first.`
+    renderRun(
+      completedRun({
+        deliverables: [{ kind: 'prose', claims: [framingClaim({ text })] }],
+        evidence: [],
+      }),
+    )
+    const labels = await screen.findAllByText(label)
+    expect(labels).toHaveLength(2)
+    expect(labels[0]?.closest('p')?.textContent).toBe(text)
+  })
+
+  it('keeps the line breaks of a drafted email', async () => {
+    const text = 'Hi Sam,\n\nThank you.\n\nKind regards'
+    renderRun(
+      completedRun({
+        deliverables: [{ kind: 'prose', claims: [framingClaim({ text })] }],
+        evidence: [],
+      }),
+    )
+    const email = await screen.findByText(/Hi Sam/u)
+    expect(email.textContent).toBe(text)
+    expect(email.className).toContain('whitespace-pre-line')
+  })
+})
 
 describe('successful outcomes', () => {
   it('treats insufficient evidence as a successful outcome with the searches shown', async () => {
