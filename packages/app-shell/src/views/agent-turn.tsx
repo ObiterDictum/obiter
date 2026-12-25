@@ -14,13 +14,21 @@ import {
 
 type CompletedRun = Extract<AgentSessionRun, { status: 'completed' }>
 
-function Deliverables({ run }: { run: CompletedRun }) {
+function Deliverables({
+  run,
+  blocks = run.deliverables,
+  showGeneralLabel = true,
+}: {
+  run: CompletedRun
+  blocks?: CompletedRun['deliverables']
+  showGeneralLabel?: boolean
+}) {
   const claims = runClaims(run)
   const claimsById = new Map(claims.map((claim) => [claim.claimId, claim]))
   const numbers = claimNumbers(claims)
   return (
     <>
-      {run.deliverables.map((block, index) => {
+      {blocks.map((block, index) => {
         if (block.kind === 'prose')
           return (
             <div key={index} className="flex flex-col gap-3">
@@ -29,6 +37,7 @@ function Deliverables({ run }: { run: CompletedRun }) {
                 claims={block.claims}
                 claimsById={claimsById}
                 numbers={numbers}
+                showGeneralLabel={showGeneralLabel}
               />
             </div>
           )
@@ -60,6 +69,7 @@ function Deliverables({ run }: { run: CompletedRun }) {
                           claims={[claim]}
                           claimsById={claimsById}
                           numbers={numbers}
+                          showGeneralLabel={showGeneralLabel}
                         />
                       </td>
                     ))}
@@ -82,6 +92,29 @@ function Deliverables({ run }: { run: CompletedRun }) {
           return <AgentDiagram key={index} block={block} run={run} />
         return <DocumentChangeSet key={index} block={block} />
       })}
+    </>
+  )
+}
+
+function InsufficientEvidenceOutcome({ run }: { run: CompletedRun }) {
+  const answer = run.deliverables.filter(
+    (block) =>
+      block.kind !== 'search_record' &&
+      block.kind !== 'removed_claims' &&
+      block.kind !== 'scope_caveats',
+  )
+  const supporting = run.deliverables.filter(
+    (block) =>
+      block.kind === 'search_record' || block.kind === 'removed_claims',
+  )
+  const hasGeneralExplanation = answer.some((block) => block.kind === 'prose')
+  return (
+    <>
+      <Deliverables run={run} blocks={answer} showGeneralLabel={false} />
+      <InsufficientEvidenceNotice
+        hasGeneralExplanation={hasGeneralExplanation}
+      />
+      <Deliverables run={run} blocks={supporting} />
     </>
   )
 }
@@ -111,12 +144,11 @@ export function AgentTurn({
         <div className="flex min-w-0 flex-1 flex-col gap-3 break-words text-body text-ink">
           <div className="text-caption text-muted">Heilbron</div>
           {run.status === 'completed' ? (
-            <>
-              {run.stopReason === 'insufficient_evidence' ? (
-                <InsufficientEvidenceNotice />
-              ) : null}
+            run.stopReason === 'insufficient_evidence' ? (
+              <InsufficientEvidenceOutcome run={run} />
+            ) : (
               <Deliverables run={run} />
-            </>
+            )
           ) : run.status === 'failed' ? (
             <FailureNotice run={run} />
           ) : run.status === 'refused' ? (

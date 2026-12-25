@@ -3,6 +3,11 @@ import type {
   AgentSessionRun,
   PendingApprovalSummary,
 } from '@obiter/contracts'
+import { Badge } from '@obiter/ui'
+import { GENERAL_EXPLANATION_LABEL } from './agent-framing-text'
+
+const INSUFFICIENT_EVIDENCE_NOTE =
+  'We searched but found nothing that supports an answer.'
 
 const REMOVAL_REASONS = {
   unsupported: 'No source supported it.',
@@ -66,14 +71,21 @@ export function RemovedClaims({
   )
 }
 
-export function InsufficientEvidenceNotice() {
+export function InsufficientEvidenceNotice({
+  hasGeneralExplanation,
+}: {
+  hasGeneralExplanation: boolean
+}) {
+  const note = (
+    <p className="text-caption text-muted">{INSUFFICIENT_EVIDENCE_NOTE}</p>
+  )
+  if (!hasGeneralExplanation) return note
   return (
-    <div className="rounded-md bg-fill px-3 py-2 text-meta text-ink">
-      <p className="font-medium">Not enough evidence for an answer</p>
-      <p className="mt-1 text-muted">
-        The searches below did not find enough support to state the law. Try a
-        narrower question or add a source to the matter.
-      </p>
+    <div className="flex flex-col items-start gap-1">
+      <Badge tone="warning" className="whitespace-normal font-medium">
+        {GENERAL_EXPLANATION_LABEL}
+      </Badge>
+      {note}
     </div>
   )
 }
