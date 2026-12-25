@@ -15,13 +15,17 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
+import type { z } from 'zod'
 import {
   agentApprovalDecisionRequestSchema,
   agentSessionRunSchema,
-  type AgentApprovalDecisionRequest,
   type AgentApprovalDetailResponse,
   type MeResponse,
 } from '@obiter/contracts'
+
+type AgentApprovalDecisionRequest = z.infer<
+  typeof agentApprovalDecisionRequestSchema
+>
 import { runBase } from '@obiter/contracts/agent-session-test-fixtures'
 import { AgentTurn } from './agent-turn'
 
