@@ -1369,7 +1369,7 @@ describe('undo across a saved mid-run structure', () => {
       '',
       '',
       '',
-      '',
+      '1',
       '',
       ' world typed more',
     ])
@@ -1383,7 +1383,7 @@ describe('undo across a saved mid-run structure', () => {
       '',
       '',
       '',
-      '',
+      '1',
       '',
       ' world typed',
     ])
