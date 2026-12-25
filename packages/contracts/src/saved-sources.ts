@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export const savedSourceKindSchema = z.enum(['judgment', 'legislation'])
-export type SavedSourceKind = z.infer<typeof savedSourceKindSchema>
 
 export const savedMatterSourceSchema = z.object({
   id: z.string().min(1),
@@ -27,18 +26,4 @@ export const savedMatterSourceCreateRequestSchema = z
   .strict()
 export type SavedMatterSourceCreateRequest = z.infer<
   typeof savedMatterSourceCreateRequestSchema
->
-
-export const savedMatterSourceCreateResponseSchema = z.object({
-  savedSource: savedMatterSourceSchema,
-})
-export type SavedMatterSourceCreateResponse = z.infer<
-  typeof savedMatterSourceCreateResponseSchema
->
-
-export const savedMatterSourceListResponseSchema = z.object({
-  savedSources: z.array(savedMatterSourceSchema),
-})
-export type SavedMatterSourceListResponse = z.infer<
-  typeof savedMatterSourceListResponseSchema
 >

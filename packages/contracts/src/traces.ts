@@ -70,6 +70,3 @@ export const modelCallTraceListResponseSchema = z
     nextCursor: z.string().min(1).nullable(),
   })
   .strict()
-export type ModelCallTraceListResponse = z.infer<
-  typeof modelCallTraceListResponseSchema
->

@@ -17,8 +17,15 @@ import {
   within,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { OrganisationAgentSettings, UserRole } from '@obiter/contracts'
-import { OrganisationAgentSettingsSection } from './settings-agent'
+import type {
+  MeResponse,
+  OrganisationAgentSettings,
+  UserRole,
+} from '@obiter/contracts'
+import {
+  AgentSection,
+  OrganisationAgentSettingsSection,
+} from './settings-agent'
 
 const EMPTY: OrganisationAgentSettings = {
   matterTextToModel: false,
@@ -66,6 +73,13 @@ beforeEach(() => {
       ) => {
         if (String(input).endsWith('/api/agent/connections'))
           return json({ connections: [] })
+        if (String(input).endsWith('/api/me/agent-model-settings'))
+          return json({
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-5',
+            baseUrl: null,
+            keyConfigured: false,
+          })
         if (!String(input).endsWith('/api/organisations/org_1/agent-settings'))
           return json(
             { error: { code: 'not_found', message: 'No.', requestId: 'r' } },
@@ -110,6 +124,41 @@ async function renderEditing(role: UserRole) {
   fireEvent.click(await within(section).findByRole('button', { name: 'Edit' }))
   return section
 }
+
+describe('settings agent conversation history notice', () => {
+  it('states that conversation history is kept on Obiter servers as well as this device', async () => {
+    const me: MeResponse = {
+      user: {
+        id: 'usr_1',
+        email: 'owner@obiter.dev',
+        name: 'Imogen Hartley',
+        role: 'owner',
+      },
+      organisation: {
+        id: 'org_1',
+        name: 'Ashcombe Chambers',
+        plan: 'private_beta',
+      },
+    }
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <AgentSection me={me} active />
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Conversation history' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        "Conversation history is currently stored on Obiter's servers as well as on this device. Clearing site data removes only the copy in this browser. Matter chats and shared responses are stored on Obiter's servers.",
+      ),
+    ).toBeTruthy()
+  })
+})
 
 describe('settings agent model, empty', () => {
   it('an owner with nothing configured is asked for a model and a key', async () => {

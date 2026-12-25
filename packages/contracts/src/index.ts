@@ -39,9 +39,6 @@ export * from './verification'
 
 export type AppPlatform = 'web' | 'desktop'
 
-export const dataRegionSchema = z.enum(['eu'])
-export type DataRegion = z.infer<typeof dataRegionSchema>
-
 export const matterAccessLevelSchema = z.enum(['view', 'edit'])
 export type MatterAccessLevel = z.infer<typeof matterAccessLevelSchema>
 
@@ -56,15 +53,11 @@ export const matterShareGrantSchema = z.object({
   createdBy: z.string().min(1),
   createdAt: z.string().datetime({ offset: true }),
 })
-export type MatterShareGrant = z.infer<typeof matterShareGrantSchema>
 
 export const matterShareCreateRequestSchema = z.object({
   granteeUserId: z.string().min(1),
   accessLevel: matterAccessLevelSchema,
 })
-export type MatterShareCreateRequest = z.infer<
-  typeof matterShareCreateRequestSchema
->
 
 export const matterShareListResponseSchema = z.object({
   ownerUserId: z.string().min(1),
@@ -85,22 +78,12 @@ export type MatterShareCreateResponse = z.infer<
 export const matterShareUpdateRequestSchema = z.object({
   accessLevel: matterAccessLevelSchema,
 })
-export type MatterShareUpdateRequest = z.infer<
-  typeof matterShareUpdateRequestSchema
->
 
 export const matterShareUpdateResponseSchema = z.object({
   share: matterShareGrantSchema,
 })
 export type MatterShareUpdateResponse = z.infer<
   typeof matterShareUpdateResponseSchema
->
-
-export const matterShareRevokeRequestSchema = z.object({
-  shareId: z.string().min(1),
-})
-export type MatterShareRevokeRequest = z.infer<
-  typeof matterShareRevokeRequestSchema
 >
 
 export const matterShareRevokeResponseSchema = z.object({
@@ -119,35 +102,6 @@ export const documentStatusSchema = z.enum([
   'needs_review',
 ])
 export type DocumentStatus = z.infer<typeof documentStatusSchema>
-
-export const syncStateSchema = z.enum([
-  'local_only',
-  'queued',
-  'syncing',
-  'synced',
-  'conflict',
-  'failed',
-])
-export type SyncState = z.infer<typeof syncStateSchema>
-
-export const outputStatusSchema = z.enum([
-  'queued',
-  'generating',
-  'ready',
-  'failed',
-])
-export type OutputStatus = z.infer<typeof outputStatusSchema>
-
-export const outputTypeSchema = z.enum([
-  'document_text',
-  'upload_receipt',
-  'processing_log',
-  'redaction_report',
-  'redaction_output',
-  'verification_report',
-  'research_memo',
-])
-export type OutputType = z.infer<typeof outputTypeSchema>
 
 export const spanCategorySchema = z.enum([
   'person_name',
@@ -445,9 +399,6 @@ export const redactionReturnRequestSchema = z
     baseVersionId: z.string().min(1).max(255),
   })
   .strict()
-export type RedactionReturnRequest = z.infer<
-  typeof redactionReturnRequestSchema
->
 
 export const redactionReturnResponseSchema = z
   .object({
@@ -464,9 +415,6 @@ export type RedactionReturnResponse = z.infer<
 export const redactionSaveToMatterRequestSchema = z
   .object({ matterId: z.string().min(1).max(255) })
   .strict()
-export type RedactionSaveToMatterRequest = z.infer<
-  typeof redactionSaveToMatterRequestSchema
->
 
 export const redactionSaveToMatterResponseSchema = z
   .object({
@@ -481,12 +429,7 @@ export type RedactionSaveToMatterResponse = z.infer<
   typeof redactionSaveToMatterResponseSchema
 >
 
-export type Tone = 'ink' | 'sage' | 'amber' | 'rust'
-
-export {
-  createCanonicalCasePath,
-  resolveCaseDocumentIdFromSlug,
-} from './case-paths'
+export { createCanonicalCasePath } from './case-paths'
 export * from './organisation-update-policy'
 
 export * from './feedback'
@@ -503,9 +446,6 @@ export const documentVersionRestoreResponseSchema = z.object({
   versionId: z.string().min(1),
   versionNumber: z.number().int().positive(),
 })
-export type DocumentVersionRestoreResponse = z.infer<
-  typeof documentVersionRestoreResponseSchema
->
 
 export {
   judgmentPageSchema,

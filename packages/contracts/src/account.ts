@@ -34,7 +34,6 @@ export type RegisterOrganisationInviteInput = z.infer<
 export const updateProfileInputSchema = z.object({
   name: accountNameFieldSchema,
 })
-export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>
 
 export const updateProfileResponseSchema = z.object({
   user: currentUserSchema,
@@ -51,13 +50,11 @@ export const accountSessionSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-export type AccountSession = z.infer<typeof accountSessionSchema>
 
 export const accountSessionsResponseSchema = z.array(accountSessionSchema)
 
 export const deleteAccountInputSchema = z.object({
   password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
 })
-export type DeleteAccountInput = z.infer<typeof deleteAccountInputSchema>
 
 export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './limits'

@@ -25,19 +25,6 @@ export type LegalSearchCitationMatch = z.infer<
   typeof legalSearchCitationMatchSchema
 >
 
-export const legalFetchOutcomeSchema = z.enum([
-  'results',
-  'no_match',
-  'hydration_queued',
-  'stored_browse_empty',
-  'unsupported_source_type',
-  'recognised_not_held',
-  'legislation_title_unresolved',
-  'legislation_ambiguous',
-  'legislation_schedule_underspecified',
-])
-export type LegalFetchOutcome = z.infer<typeof legalFetchOutcomeSchema>
-
 export const legislationScheduleGuidanceSchema = z.object({
   example: z.string().nullable(),
   actTitle: z.string(),

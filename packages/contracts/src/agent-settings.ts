@@ -174,7 +174,6 @@ export const agentKeyChangeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('replace'), value: agentApiKeySchema }).strict(),
   z.object({ action: z.literal('remove') }).strict(),
 ])
-export type AgentKeyChange = z.infer<typeof agentKeyChangeSchema>
 
 export const organisationAgentSettingsUpdateSchema = z
   .object({
@@ -306,9 +305,6 @@ export const agentSessionModelChoiceSchema = z
         })
     }
   })
-export type AgentSessionModelChoice = z.infer<
-  typeof agentSessionModelChoiceSchema
->
 const sessionSettingsFields = {
   accessMode: agentAccessModeSchema.optional(),
   matterTextToModel: z.boolean(),
@@ -371,7 +367,6 @@ export const agentSessionSettingsSchema = z
         message: 'BYOK requires an external provider.',
       })
   })
-export type AgentSessionSettings = z.infer<typeof agentSessionSettingsSchema>
 export const agentSessionSettingsUpdateSchema = z
   .object({
     thinking: agentThinkingLevelSchema.optional(),
@@ -411,6 +406,3 @@ export const agentSessionSettingsUpdateSchema = z
     if (update.model?.provider !== 'ollama')
       requireHttpsUrl(update.baseUrl, context)
   })
-export type AgentSessionSettingsUpdate = z.infer<
-  typeof agentSessionSettingsUpdateSchema
->

@@ -37,10 +37,71 @@
         "src/lib/desktop-bridge.ts": ["exports"],
       },
     },
-    "packages/contracts": {
+    // Retained shared-package findings and their written reasons are recorded in
+    // docs/internal/deadcode-baseline.md.
+    "packages/config": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
       "ignoreIssues": {
-        "src/agent-api.ts": ["duplicates"],
+        "src/env-keys.d.mts": ["exports"],
+        "src/index.ts": ["exports"],
+        "src/local-env.d.mts": ["exports"],
+        "package.json": ["subpaths"],
       },
+    },
+    "packages/contracts": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
+      "ignoreIssues": {
+        "src/account.ts": ["exports"],
+        "src/agent-api.ts": ["duplicates", "exports", "types"],
+        "src/agent-connections.ts": ["exports"],
+        "src/agent-diagram.ts": ["types"],
+        "src/agent-legacy-run.ts": ["types"],
+        "src/agent-session-run.ts": ["exports"],
+        "src/agent-settings.ts": ["types"],
+        "src/api-error.ts": ["types"],
+        "src/audit.ts": ["types"],
+        "src/authority-map.ts": ["types"],
+        "src/document-compare.ts": ["exports"],
+        "src/entitlements.ts": ["exports", "types"],
+        "src/error-reports.ts": ["exports"],
+        "src/ethical-walls.ts": ["types"],
+        "src/feedback.ts": ["types"],
+        "src/index.ts": ["exports", "types"],
+        "src/legal-search.ts": ["exports"],
+        "src/legislation-act-text-query.ts": ["types"],
+        "src/legislation-paths.ts": ["exports"],
+        "src/legislation-reader.ts": ["types"],
+        "src/legislation-search-hit.ts": ["types"],
+        "src/matter-tools.ts": ["types"],
+        "src/matter.ts": ["types"],
+        "src/organisation.ts": ["exports", "types"],
+        "src/playbooks.ts": ["types"],
+        "src/saved-sources.ts": ["types"],
+        "src/tabular-review.ts": ["types"],
+        "src/verification.ts": ["exports", "types"],
+      },
+    },
+    "packages/litura-inference": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
+      "ignoreIssues": {
+        "src/index.ts": ["exports", "types"],
+        "src/ner/classifier.ts": ["exports"],
+      },
+    },
+    "packages/redaction-policy": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
+    },
+    "packages/redact-ui": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
+    },
+    "packages/test-dom": {
+      "includeEntryExports": true,
+      "includeSubpathExports": true,
     },
   },
 }

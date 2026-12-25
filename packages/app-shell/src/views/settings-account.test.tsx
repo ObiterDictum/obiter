@@ -178,7 +178,7 @@ describe('SettingsRouteView — account', () => {
     )
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(name)
+      expect(document.activeElement === name).toBe(true)
     })
   })
 })

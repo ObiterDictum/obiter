@@ -111,4 +111,3 @@ export const documentCompareQuerySchema = z
     targetVersionId: editIdSchema,
   })
   .strict()
-export type DocumentCompareQuery = z.infer<typeof documentCompareQuerySchema>

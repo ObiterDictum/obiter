@@ -47,7 +47,6 @@ export const discordIntegrationSchema = z
     updatedAt: timestamp.nullable(),
   })
   .strict()
-export type DiscordIntegration = z.infer<typeof discordIntegrationSchema>
 
 export const discordIntegrationUpdateRequestSchema = z
   .object({
@@ -68,16 +67,6 @@ export const discordIntegrationUpdateRequestSchema = z
     (value) => !value.enabled || value.applicationId !== null,
     'An Application ID is required when Discord is enabled.',
   )
-export type DiscordIntegrationUpdateRequest = z.infer<
-  typeof discordIntegrationUpdateRequestSchema
->
-
-export const discordIntegrationResponseSchema = z
-  .object({ integration: discordIntegrationSchema })
-  .strict()
-export type DiscordIntegrationResponse = z.infer<
-  typeof discordIntegrationResponseSchema
->
 
 export const discordIntegrationCheckResponseSchema = z
   .object({
@@ -86,9 +75,6 @@ export const discordIntegrationCheckResponseSchema = z
     botUsername: z.string().min(1).max(100).nullable(),
   })
   .strict()
-export type DiscordIntegrationCheckResponse = z.infer<
-  typeof discordIntegrationCheckResponseSchema
->
 
 export const discordBotPublicStatusSchema = z
   .object({
@@ -107,9 +93,6 @@ export type DiscordBotPublicStatus = z.infer<
 export const discordBotPublicStatusResponseSchema = z
   .object({ discord: discordBotPublicStatusSchema })
   .strict()
-export type DiscordBotPublicStatusResponse = z.infer<
-  typeof discordBotPublicStatusResponseSchema
->
 
 const DISCORD_BOT_PERMISSIONS = '326417591296'
 

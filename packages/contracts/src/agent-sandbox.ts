@@ -8,19 +8,9 @@ export const sandboxAllowedHostSchema = z
     active: z.boolean(),
   })
   .strict()
-export type SandboxAllowedHost = z.infer<typeof sandboxAllowedHostSchema>
 export const organisationSandboxPolicySchema = z
   .object({
     strictLockdown: z.boolean(),
     allowedHosts: z.array(sandboxAllowedHostSchema),
   })
   .strict()
-export type OrganisationSandboxPolicy = z.infer<
-  typeof organisationSandboxPolicySchema
->
-export const organisationSandboxPolicyUpdateRequestSchema = z
-  .object({ strictLockdown: z.boolean() })
-  .strict()
-export type OrganisationSandboxPolicyUpdateRequest = z.infer<
-  typeof organisationSandboxPolicyUpdateRequestSchema
->

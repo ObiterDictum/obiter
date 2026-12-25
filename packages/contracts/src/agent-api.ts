@@ -28,7 +28,6 @@ export const agentRunCreateRequestSchema = z
     message: 'A version needs its document.',
     path: ['versionId'],
   })
-export type AgentRunCreateRequest = z.infer<typeof agentRunCreateRequestSchema>
 
 export const agentRunResponseSchema = z.object({ run: agentRunSchema }).strict()
 export type AgentRunResponse = z.infer<typeof agentRunResponseSchema>
@@ -57,9 +56,6 @@ export const agentRunDraftTextDeltaSchema = z
     text: z.string(),
   })
   .strict()
-export type AgentRunDraftTextDelta = z.infer<
-  typeof agentRunDraftTextDeltaSchema
->
 
 export const agentRunProgressMessageSchema = z
   .object({
@@ -69,9 +65,6 @@ export const agentRunProgressMessageSchema = z
     detail: z.string().optional(),
   })
   .strict()
-export type AgentRunProgressMessage = z.infer<
-  typeof agentRunProgressMessageSchema
->
 
 export const agentRunStreamMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('event'), event: agentTraceEventSchema }).strict(),
@@ -141,9 +134,6 @@ export const agentSessionAnswerActionSchema = z
     at: answerActionAtSchema,
   })
   .strict()
-export type AgentSessionAnswerAction = z.infer<
-  typeof agentSessionAnswerActionSchema
->
 export const agentSessionAnswerActionRequestSchema = z
   .object({
     action: answerActionSchema,
@@ -151,20 +141,10 @@ export const agentSessionAnswerActionRequestSchema = z
     idempotencyKey: idempotencyKeySchema,
   })
   .strict()
-export type AgentSessionAnswerActionRequest = z.infer<
-  typeof agentSessionAnswerActionRequestSchema
->
 
 export const agentSessionAttachMatterRequestSchema = z
   .object({ matterId: sessionIdSchema, idempotencyKey: idempotencyKeySchema })
   .strict()
-export type AgentSessionAttachMatterRequest = z.infer<
-  typeof agentSessionAttachMatterRequestSchema
->
-export const agentSessionAttachMatterResponseSchema = agentSessionResponseSchema
-export type AgentSessionAttachMatterResponse = z.infer<
-  typeof agentSessionAttachMatterResponseSchema
->
 export const agentApprovalDecisionRequestSchema = z
   .object({
     decision: z.enum(['approve', 'reject']),
@@ -172,18 +152,12 @@ export const agentApprovalDecisionRequestSchema = z
     expectedPayloadSha256: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict()
-export type AgentApprovalDecisionRequest = z.infer<
-  typeof agentApprovalDecisionRequestSchema
->
 export const agentApprovalDecisionResponseSchema = z
   .object({
     approvalId: sessionIdSchema,
     status: z.enum(['approved', 'rejected']),
   })
   .strict()
-export type AgentApprovalDecisionResponse = z.infer<
-  typeof agentApprovalDecisionResponseSchema
->
 
 const streamBase = { seq: z.number().int().positive(), runId: sessionIdSchema }
 export const agentSessionStreamMessageSchema = z.discriminatedUnion('type', [
@@ -231,6 +205,3 @@ export const agentSessionStreamMessageSchema = z.discriminatedUnion('type', [
     })
     .strict(),
 ])
-export type AgentSessionStreamMessage = z.infer<
-  typeof agentSessionStreamMessageSchema
->

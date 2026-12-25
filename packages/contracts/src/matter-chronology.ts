@@ -22,7 +22,6 @@ export type ChronologyDatePrecision = z.infer<
 >
 
 export const chronologyOriginSchema = z.enum(['extracted', 'manual'])
-export type ChronologyOrigin = z.infer<typeof chronologyOriginSchema>
 
 export const matterChronologyEventSchema = z
   .object({
@@ -74,9 +73,6 @@ export const matterChronologyResponseSchema = z
     entities: z.array(matterEntitySchema),
   })
   .strict()
-export type MatterChronologyResponse = z.infer<
-  typeof matterChronologyResponseSchema
->
 
 export const createMatterChronologyEventRequestSchema = z
   .object({
@@ -101,9 +97,6 @@ export const matterChronologyEventResponseSchema = z
     event: matterChronologyEventSchema,
   })
   .strict()
-export type MatterChronologyEventResponse = z.infer<
-  typeof matterChronologyEventResponseSchema
->
 
 export const createMatterEntityRequestSchema = z
   .object({
@@ -125,7 +118,6 @@ export const matterEntityResponseSchema = z
     entity: matterEntitySchema,
   })
   .strict()
-export type MatterEntityResponse = z.infer<typeof matterEntityResponseSchema>
 
 export const extractMatterChronologyResponseSchema = z
   .object({
@@ -135,9 +127,6 @@ export const extractMatterChronologyResponseSchema = z
     entities: z.array(matterEntitySchema),
   })
   .strict()
-export type ExtractMatterChronologyResponse = z.infer<
-  typeof extractMatterChronologyResponseSchema
->
 
 export * from './integrations-connections'
 export * from './matter-tools'

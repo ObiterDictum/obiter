@@ -51,9 +51,6 @@ export const tabularMatrixListResponseSchema = z
     matrices: z.array(tabularMatrixSchema),
   })
   .strict()
-export type TabularMatrixListResponse = z.infer<
-  typeof tabularMatrixListResponseSchema
->
 
 export const tabularMatrixDetailResponseSchema = z
   .object({

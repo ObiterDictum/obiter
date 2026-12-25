@@ -10,9 +10,6 @@ export const integrationConnectionStatusSchema = z.enum([
   'revoked',
   'error',
 ])
-export type IntegrationConnectionStatus = z.infer<
-  typeof integrationConnectionStatusSchema
->
 
 export const integrationConnectionSchema = z
   .object({
@@ -45,9 +42,6 @@ export const integrationConnectionResponseSchema = z
     connection: integrationConnectionSchema,
   })
   .strict()
-export type IntegrationConnectionResponse = z.infer<
-  typeof integrationConnectionResponseSchema
->
 
 export const createIntegrationConnectionRequestSchema = z
   .object({
@@ -106,9 +100,6 @@ export const channelIdentityResponseSchema = z
     identity: channelIdentitySchema,
   })
   .strict()
-export type ChannelIdentityResponse = z.infer<
-  typeof channelIdentityResponseSchema
->
 
 export const createChannelIdentityRequestSchema = z
   .object({

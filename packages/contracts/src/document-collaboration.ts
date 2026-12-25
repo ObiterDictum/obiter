@@ -122,6 +122,3 @@ export const documentCollaborationConflictResponseSchema = z
     conflict: documentCollaborationConflictSchema,
   })
   .strict()
-export type DocumentCollaborationConflictResponse = z.infer<
-  typeof documentCollaborationConflictResponseSchema
->

@@ -28,11 +28,13 @@ function DeviceHistoryNotice() {
         id="settings-agent-history-heading"
         level="h3"
         title="Conversation history"
-        description="Where your agent conversations live."
+        description="Where your agent conversations are kept."
       />
       <p className="mt-2 text-meta text-muted">
-        History is kept on this device, in this browser. Clearing site data
-        removes it, and it is not synced to your other devices yet.
+        Conversation history is currently stored on Obiter's servers as well as
+        on this device. Clearing site data removes only the copy in this
+        browser. Matter chats and shared responses are stored on Obiter's
+        servers.
       </p>
     </div>
   )
