@@ -14,9 +14,16 @@ export function reviewItems(
 ): ReviewItem[] {
   const byId = new Map(changes.map((change) => [change.id, change]))
   const links = new Map<string, string[]>()
+  const moved = new Map<string, DocumentChangeWire>()
   for (const change of changes) {
     const partner =
-      change.pairId === undefined ? undefined : byId.get(change.pairId)
+      change.moveId !== undefined
+        ? moved.get(change.moveId)
+        : change.pairId === undefined
+          ? undefined
+          : byId.get(change.pairId)
+    if (change.moveId !== undefined && !partner)
+      moved.set(change.moveId, change)
     if (change.kind !== 'move' || partner?.kind !== 'move') continue
     for (const [from, to] of [
       [change.id, partner.id],
@@ -58,7 +65,7 @@ function mergeUnpairedMoves(items: ReviewItem[]): ReviewItem[] {
     if (
       item.kind !== 'move' ||
       item.members.length !== 1 ||
-      item.members[0]?.pairId !== undefined
+      !unpaired(item.members[0])
     ) {
       merged.push(item)
       continue
@@ -67,7 +74,7 @@ function mergeUnpairedMoves(items: ReviewItem[]): ReviewItem[] {
       (candidate): candidate is Extract<ReviewItem, { kind: 'move' }> =>
         candidate.kind === 'move' &&
         candidate.members.length === 1 &&
-        candidate.members[0]?.pairId === undefined &&
+        unpaired(candidate.members[0]) &&
         candidate.lead.text === item.lead.text,
     )
     if (!twin) {
@@ -79,6 +86,9 @@ function mergeUnpairedMoves(items: ReviewItem[]): ReviewItem[] {
   return merged
 }
 
+const unpaired = (change: DocumentChangeWire | undefined) =>
+  change?.pairId === undefined && change?.moveId === undefined
+
 export function itemChangeIds(item: ReviewItem) {
   return item.kind === 'change'
     ? [item.change.id]
@@ -86,19 +96,12 @@ export function itemChangeIds(item: ReviewItem) {
 }
 
 export function itemUnpairable(item: ReviewItem) {
-  return (
-    item.kind === 'move' &&
-    item.members.every((member) => member.pairId === undefined)
-  )
+  return item.kind === 'move' && item.members.every(unpaired)
 }
 
 export function itemDecidable(item: ReviewItem) {
   if (item.kind === 'change') return item.change.undecidable === undefined
-  if (
-    item.members.length > 1 &&
-    item.members.every((m) => m.pairId === undefined)
-  )
-    return false
+  if (item.members.length > 1 && item.members.every(unpaired)) return false
   return item.members.every((member) => member.undecidable === undefined)
 }
 

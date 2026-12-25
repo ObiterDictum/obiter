@@ -66,6 +66,22 @@ describe('reviewItems', () => {
     expect(itemKindLabel(items[0]!)).toBe('Move')
   })
 
+  it('shows every part of a move that shares a move id as one decidable row', () => {
+    const shared = { moveId: 'move_1', undecidable: undefined }
+    const items = reviewItems([
+      { ...moveFrom('from_a'), ...shared },
+      { ...moveFrom('from_b'), ...shared },
+      insertion('chg_ins'),
+      { ...moveTo('to_a'), ...shared },
+    ])
+    expect(items.map(itemChangeIds)).toEqual([
+      ['from_a', 'from_b', 'to_a'],
+      ['chg_ins'],
+    ])
+    expect(itemDecidable(items[0]!)).toBe(true)
+    expect(itemUnpairable(items[0]!)).toBe(false)
+  })
+
   it('pairs every wrapper of one move, not only the first pair', () => {
     const items = reviewItems([
       moveFrom('from_a', 'to_a'),
