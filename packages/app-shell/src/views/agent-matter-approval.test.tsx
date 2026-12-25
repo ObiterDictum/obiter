@@ -279,7 +279,7 @@ describe('matter work approval card', () => {
     expect(screen.getByText('England and Wales')).toBeTruthy()
     expect(screen.getByText('Property')).toBeTruthy()
     expect(
-      screen.getByText('Nothing is written to the matter until you approve.'),
+      screen.getByText('Nothing is created until you approve.'),
     ).toBeTruthy()
     expect(
       screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled'),
@@ -315,6 +315,14 @@ describe('matter work approval card', () => {
         .getByRole('link', { name: 'View source document' })
         .getAttribute('href'),
     ).toBe('/matters/mtr_1/documents/doc_1')
+    expect(screen.getByText('Nothing is added until you approve.')).toBeTruthy()
+    const list = screen.getByText('Synthetic letter sent').closest('ul')
+    expect(list?.className).toContain('border-t')
+    expect(list?.className).not.toContain('border-y')
+    const first = screen.getByText('Synthetic letter sent').closest('li')
+    const last = screen.getByText('Synthetic hearing').closest('li')
+    expect(first?.className).not.toContain('first:pt-0')
+    expect(last?.className).not.toContain('last:pb-0')
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy()
   })
@@ -339,6 +347,14 @@ describe('matter work approval card', () => {
         .getByRole('link', { name: 'Synthetic Matters Act 2087' })
         .getAttribute('href'),
     ).toBe('/ln/ukpga/2087/16/section/4')
+    expect(screen.getByText('Nothing is saved until you approve.')).toBeTruthy()
+    const list = screen.getByText('Synthetic v Example').closest('ul')
+    expect(list?.className).toContain('border-t')
+    expect(list?.className).not.toContain('border-y')
+    const first = screen.getByText('Synthetic v Example').closest('li')
+    const last = screen.getByText('Synthetic Matters Act 2087').closest('li')
+    expect(first?.className).not.toContain('first:pt-0')
+    expect(last?.className).not.toContain('last:pb-0')
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy()
   })
@@ -362,6 +378,10 @@ describe('matter work approval card', () => {
       ),
     ).toBeTruthy()
     expect(screen.getByText('Approved')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open matter' }).getAttribute('href'),
+    ).toBe('/matters/mtr_created')
+    expect(screen.queryByText('mtr_created')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull()
   })
@@ -385,6 +405,7 @@ describe('matter work approval card', () => {
       ),
     ).toBeTruthy()
     expect(screen.getByText('Declined')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Open matter' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull()
   })
@@ -467,7 +488,7 @@ describe('matter work approval card', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
-  it('shows an already approved proposal without approval actions', async () => {
+  it('shows an already approved proposal with a link to the matter and no raw id', async () => {
     setupApproval({
       approval: settledApproval(createMatterApproval(), 'approved'),
     })
@@ -478,8 +499,44 @@ describe('matter work approval card', () => {
       ),
     ).toBeTruthy()
     expect(screen.getByText('Approved')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open matter' }).getAttribute('href'),
+    ).toBe('/matters/mtr_created')
+    expect(screen.queryByText('mtr_created')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull()
+  })
+
+  it('explains when an approved response carries no matter link', async () => {
+    const approval = settledApproval(createMatterApproval(), 'approved')
+    approval.approval.result = null
+    setupApproval({ approval })
+
+    expect(
+      await screen.findByText(
+        'This proposal was approved, but the response did not include a matter link.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Open matter' })).toBeNull()
+  })
+
+  it('expires a pending proposal in place once its expiry passes without reloading', async () => {
+    const approval = createMatterApproval()
+    approval.approval.expiresAt = new Date(Date.now() + 400).toISOString()
+    const { requests } = setupApproval({ approval })
+
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy()
+    expect(
+      await screen.findByText(
+        'This proposal expired before it was decided. Nothing was written to the matter.',
+        {},
+        { timeout: 2000 },
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('Expired')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull()
+    expect(requests).toHaveLength(1)
   })
 
   it('shows the decision error and keeps the proposal available to decide again', async () => {

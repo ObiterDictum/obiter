@@ -61,26 +61,24 @@ export function useDecideAgentApproval(input: {
           ),
         },
       ),
-    onSuccess: (result) => {
-      queryClient.setQueryData<AgentApprovalDetailResponse>(
-        agentApprovalKeys.detail(input.runId, input.approvalId),
-        (previous) =>
-          previous
-            ? {
-                approval: {
-                  ...previous.approval,
-                  status: result.status,
-                  action: null,
-                  expiresAt: null,
-                  result:
-                    result.status === 'approved'
-                      ? previous.approval.result
-                      : null,
-                },
-              }
-            : previous,
-      )
-      void queryClient.invalidateQueries({
+    onSuccess: async (result) => {
+      if (result.status === 'rejected')
+        queryClient.setQueryData<AgentApprovalDetailResponse>(
+          agentApprovalKeys.detail(input.runId, input.approvalId),
+          (previous) =>
+            previous
+              ? {
+                  approval: {
+                    ...previous.approval,
+                    status: 'rejected',
+                    action: null,
+                    expiresAt: null,
+                    result: null,
+                  },
+                }
+              : previous,
+        )
+      await queryClient.invalidateQueries({
         queryKey: agentApprovalKeys.detail(input.runId, input.approvalId),
       })
       if (input.sessionId)

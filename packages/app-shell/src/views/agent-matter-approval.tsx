@@ -1,11 +1,13 @@
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import type {
   AgentApprovalStatus,
   AgentSessionRun,
+  MatterAction,
   PendingApprovalSummary,
 } from '@obiter/contracts'
-import { Badge, Button, type BadgeTone } from '@obiter/ui'
+import { Badge, Button, buttonClassName, type BadgeTone } from '@obiter/ui'
 import { CheckCircle, Clock, Folders, Warning, XCircle } from '@obiter/ui/icons'
 import { useAgentApproval, useDecideAgentApproval } from '../agent-approvals'
 import { isApiNotFound } from '../api'
@@ -35,6 +37,12 @@ const SETTLED_COPY = {
   invalidated:
     'This proposal is no longer valid. Nothing was written to the matter.',
 } as const
+
+const FOOTER_COPY = {
+  create_matter: 'Nothing is created until you approve.',
+  add_chronology_events: 'Nothing is added until you approve.',
+  save_sources: 'Nothing is saved until you approve.',
+} satisfies Record<MatterAction['kind'], string>
 
 export function isMatterActionApproval(approval: PendingApprovalSummary) {
   return (
@@ -114,6 +122,27 @@ function DecisionFailure({ error }: { error: Error | null }) {
   )
 }
 
+function useExpiryPassed(
+  expiresAt: string | null | undefined,
+  active: boolean,
+) {
+  const deadline = expiresAt ? Date.parse(expiresAt) : Number.NaN
+  const [expiredDeadline, setExpiredDeadline] = useState<number | null>(null)
+  useEffect(() => {
+    if (!active || !Number.isFinite(deadline) || deadline <= Date.now()) return
+    const timer = setTimeout(
+      () => setExpiredDeadline(deadline),
+      deadline - Date.now(),
+    )
+    return () => clearTimeout(timer)
+  }, [active, deadline])
+  return (
+    active &&
+    Number.isFinite(deadline) &&
+    (deadline <= Date.now() || expiredDeadline === deadline)
+  )
+}
+
 export function MatterApprovalCard({
   run,
   sessionId,
@@ -122,17 +151,20 @@ export function MatterApprovalCard({
   sessionId?: string
 }) {
   const headingId = useId()
+  const summaryExpiry = run.pendingApproval.expiresAt
   const me = useQuery(currentUserQueryOptions())
   const approvalId = run.pendingApproval.id
   const initiator = me.data ? me.data.user.id === run.createdBy : null
   const approvalQuery = useAgentApproval(run.id, approvalId, initiator === true)
+  const approval = approvalQuery.data?.approval
+  const expiresAt = approval?.expiresAt ?? summaryExpiry
+  const expiredNow = useExpiryPassed(expiresAt, approval?.status === 'pending')
   const decision = useDecideAgentApproval({
     runId: run.id,
     approvalId,
     sessionId,
     expectedPayloadSha256: run.pendingApproval.payloadSha256,
   })
-  const summaryExpiry = run.pendingApproval.expiresAt
   if (me.isError)
     return (
       <ApprovalShell
@@ -218,12 +250,20 @@ export function MatterApprovalCard({
       </ApprovalShell>
     )
   }
-  const approval = approvalQuery.data.approval
-  const expiresAt = approval.expiresAt ?? summaryExpiry
-  const expiredNow =
-    approval.status === 'pending' &&
-    expiresAt !== null &&
-    Date.parse(expiresAt) <= Date.now()
+  if (!approval)
+    return (
+      <ApprovalShell
+        headingId={headingId}
+        icon={<Folders size={16} aria-hidden />}
+        title="Matter work proposal"
+        status="pending"
+        expiresAt={summaryExpiry}
+      >
+        <p role="status" className="text-meta text-muted">
+          Loading proposal…
+        </p>
+      </ApprovalShell>
+    )
   const status: AgentApprovalStatus = expiredNow ? 'expired' : approval.status
   if (status !== 'pending')
     return (
@@ -234,6 +274,27 @@ export function MatterApprovalCard({
         status={status}
       >
         <p className="text-meta text-muted">{SETTLED_COPY[status]}</p>
+        {status === 'approved' ? (
+          approval.result ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/matters/$matterId"
+                params={{ matterId: approval.result.matterId }}
+                className={buttonClassName({
+                  variant: 'secondary',
+                  size: 'sm',
+                })}
+              >
+                Open matter
+              </Link>
+            </div>
+          ) : (
+            <p role="status" className="text-meta text-warning">
+              This proposal was approved, but the response did not include a
+              matter link.
+            </p>
+          )
+        ) : null}
         <DecisionFailure error={decision.error} />
       </ApprovalShell>
     )
@@ -262,9 +323,7 @@ export function MatterApprovalCard({
       <ProposalDetails action={action} />
       <DecisionFailure error={decision.error} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-        <p className="text-caption text-muted">
-          Nothing is written to the matter until you approve.
-        </p>
+        <p className="text-caption text-muted">{FOOTER_COPY[action.kind]}</p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"

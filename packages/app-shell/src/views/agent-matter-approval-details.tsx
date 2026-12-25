@@ -118,7 +118,7 @@ function ChronologyEvent({
 }) {
   const meta = CATEGORY_META[event.category]
   return (
-    <li className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
+    <li className="flex flex-col gap-1.5 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-caption">
         <span className="font-medium tabular-nums text-ink">
           {formatChronologyDate(event.eventDate)}
@@ -169,7 +169,7 @@ function ChronologyDetails({
       <p className="text-meta text-muted">
         Add to <span className="font-medium text-ink">{action.matterName}</span>
       </p>
-      <ul className="flex flex-col divide-y divide-line border-y border-line">
+      <ul className="flex flex-col divide-y divide-line border-t border-line">
         {action.events.map((event, index) => (
           <ChronologyEvent
             key={`${event.eventDate}:${event.title}:${index}`}
@@ -193,11 +193,11 @@ function SavedSourcesDetails({
         Save to{' '}
         <span className="font-medium text-ink">{action.matterName}</span>
       </p>
-      <ul className="flex flex-col divide-y divide-line border-y border-line">
+      <ul className="flex flex-col divide-y divide-line border-t border-line">
         {action.sources.map((source) => (
           <li
             key={`${source.kind}:${source.sourceId}`}
-            className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0"
+            className="flex flex-col gap-1 py-2.5"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral">
