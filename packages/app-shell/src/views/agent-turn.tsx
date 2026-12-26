@@ -96,6 +96,17 @@ function Deliverables({
   )
 }
 
+const INSUFFICIENT_EVIDENCE_SCOPE_CAVEAT =
+  'The searches served in this run did not support an answer within the stated corpus scope.'
+
+function visibleScopeCaveats(caveats: readonly string[]) {
+  return caveats
+    .map((caveat) =>
+      caveat.replaceAll(INSUFFICIENT_EVIDENCE_SCOPE_CAVEAT, '').trim(),
+    )
+    .filter(Boolean)
+}
+
 function InsufficientEvidenceOutcome({ run }: { run: CompletedRun }) {
   const answer = run.deliverables.filter(
     (block) =>
@@ -103,9 +114,13 @@ function InsufficientEvidenceOutcome({ run }: { run: CompletedRun }) {
       block.kind !== 'removed_claims' &&
       block.kind !== 'scope_caveats',
   )
-  const caveats = run.deliverables.filter(
-    (block) => block.kind === 'scope_caveats',
-  )
+  const caveats = run.deliverables.flatMap((block) => {
+    if (block.kind !== 'scope_caveats') return []
+    const visible = visibleScopeCaveats(block.caveats)
+    return visible.length > 0
+      ? [{ kind: 'scope_caveats' as const, caveats: visible }]
+      : []
+  })
   const supporting = run.deliverables.filter(
     (block) =>
       block.kind === 'search_record' || block.kind === 'removed_claims',
