@@ -114,6 +114,21 @@ it('returns not found for an unknown legislation type without requesting it', as
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
+it('refuses invalid legislation paths without requesting them', async () => {
+  for (const requestPath of [
+    '/ln/ukpga/2010/15/..%2f..%2fzzprobe',
+    '/ln/ukpga/2010/15/section/%3F',
+  ]) {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(Response.json(me))
+
+    const state = await loadLegislation(requestPath)
+
+    expect(state.statusCode, requestPath).toBe(404)
+    expect(fetchMock, requestPath).toHaveBeenCalledTimes(1)
+  }
+})
+
 it('adds noindex metadata when a signed-in reader opens an Act', async () => {
   fetchMock
     .mockResolvedValueOnce(Response.json(me))

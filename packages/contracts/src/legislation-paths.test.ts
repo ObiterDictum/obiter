@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   createCanonicalActPath,
   createCanonicalProvisionPath,
+  encodeLegislationPath,
   firstUkpgaYear,
   isCanonicalActYear,
   isSupportedLegislationActType,
@@ -161,6 +162,28 @@ describe('legislation provision paths', () => {
     expect(parseLegislationActPath('/ln/not-an-id')).toBeNull()
     expect(parseLegislationActPath('/ln/asp/Geo5/15-16/20')).toBeNull()
     expect(parseLegislationActPath('/ln/uksi/0204/1')).toBeNull()
+  })
+
+  it('refuses dot segments, encoded slashes and query delimiters in legislation paths', () => {
+    for (const path of [
+      '/ln/ukpga/2010/15/..%2f..%2fzzprobe',
+      '/ln/ukpga/2010/15/../..',
+      '/ln/ukpga/2010/15/./section/1',
+      '/ln/ukpga/2010/15/section/%2e%2e',
+      '/ln/asp/2024/1/section/%3F',
+      '/ln/uksi/1998/3132/rule/%2F1',
+      '/ln/nisi/1996/1919/article/%23x',
+    ]) {
+      expect(parseLegislationActPath(path), path).toBeNull()
+      expect(parseLegislationProvisionPath(path), path).toBeNull()
+    }
+  })
+
+  it('encodes every segment of a legislation request path', () => {
+    expect(
+      encodeLegislationPath('uksi/1998/3132/section/63/england+wales'),
+    ).toBe('uksi/1998/3132/section/63/england%2Bwales')
+    expect(encodeLegislationPath('ukpga/2025/1 A')).toBe('ukpga/2025/1%20A')
   })
 
   it('refuses a non-canonical Act year in a pasted path', () => {

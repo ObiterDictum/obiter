@@ -517,8 +517,12 @@ describe('LegislationProvisionView', () => {
     expect(
       screen.getAllByText(
         'Extends to Scotland only. It is not the law of England and Wales.',
-      ).length,
-    ).toBe(2)
+      ),
+    ).toHaveLength(1)
+    const warningBox = screen.getByText(
+      'Extends to Scotland only. It is not the law of England and Wales.',
+    )
+    expect(warningBox.className).toContain('bg-warning-soft')
     expect(screen.getByText('Legislation', { selector: 'dt' })).toBeTruthy()
     expect(screen.queryByText('Act', { selector: 'dt' })).toBeNull()
   })

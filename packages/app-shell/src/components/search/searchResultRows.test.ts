@@ -120,7 +120,7 @@ describe('searchResultRows', () => {
     ).toBe('1 item of legislation from stored legal sources')
   })
 
-  it('calls whole results Acts only when every one is an Act or Measure', () => {
+  it('calls whole results Acts only when every one is an Act', () => {
     const act = {
       ...provision,
       labelPath: '',
@@ -143,7 +143,10 @@ describe('searchResultRows', () => {
           groups: [{ key: 'legislation', label: 'Legislation', hits }],
         }),
       )
-    expect(summary([act, measure])).toBe('2 Acts from stored legal sources')
+    expect(summary([act, act])).toBe('2 Acts from stored legal sources')
+    expect(summary([act, measure])).toBe(
+      '2 items of legislation from stored legal sources',
+    )
     expect(summary([act, order])).toBe(
       '2 items of legislation from stored legal sources',
     )

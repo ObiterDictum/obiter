@@ -24,27 +24,42 @@ export function legislationExtent(extent: string | undefined) {
         .map((code) => code.trim())
         .filter(Boolean)
     : []
+  if (codes.length === 0)
+    return {
+      label: 'Extent not recorded',
+      recorded: false,
+      unknownCode: false,
+      hasEngland: false,
+      hasWales: false,
+      hasEnglandAndWales: false,
+    }
   const places: string[] = []
   for (const code of codes) {
     const place = extentPlaceName(code)
     if (!place)
       return {
-        label: trimmed || 'Extent not recorded',
-        recorded: trimmed.length > 0,
-        hasEnglandAndWales: codes.includes('E') || codes.includes('W'),
+        label: 'Extent not recognised',
+        recorded: true,
+        unknownCode: true,
+        hasEngland: false,
+        hasWales: false,
+        hasEnglandAndWales: false,
       }
     if (!places.includes(place)) places.push(place)
   }
   const last = places.at(-1) ?? ''
+  const hasEngland = codes.includes('E')
+  const hasWales = codes.includes('W')
   return {
     label:
-      places.length === 0
-        ? 'Extent not recorded'
-        : places.length === 1
-          ? last
-          : `${places.slice(0, -1).join(', ')} and ${last}`,
-    recorded: places.length > 0,
-    hasEnglandAndWales: codes.includes('E') || codes.includes('W'),
+      places.length === 1
+        ? last
+        : `${places.slice(0, -1).join(', ')} and ${last}`,
+    recorded: true,
+    unknownCode: false,
+    hasEngland,
+    hasWales,
+    hasEnglandAndWales: hasEngland || hasWales,
   }
 }
 
@@ -80,33 +95,44 @@ export function legislationTypeName(identityOrPath: string) {
   }
 }
 
-export function isActOrMeasureLegislation(identityOrPath: string) {
+export type LegislationKind = 'act' | 'measure' | 'instrument' | 'unknown'
+
+export function legislationKind(identityOrPath: string): LegislationKind {
   switch (legislationType(identityOrPath)) {
     case 'ukpga':
     case 'asp':
     case 'asc':
     case 'anaw':
-    case 'mwa':
     case 'nia':
-      return true
+      return 'act'
+    case 'mwa':
+      return 'measure'
+    case 'nisi':
+    case 'uksi':
+      return 'instrument'
     default:
-      return false
+      return 'unknown'
   }
-}
-
-export function isRuleOrOrderLegislation(identityOrPath: string) {
-  const type = legislationType(identityOrPath)
-  return type === 'uksi' || type === 'nisi'
 }
 
 export function legislationEnactmentLabel(
   identityOrPath: string,
   date?: string,
 ) {
-  const made = isRuleOrOrderLegislation(identityOrPath)
+  const kind = legislationKind(identityOrPath)
   if (!date)
-    return made ? 'Date made not recorded' : 'Enactment date not recorded'
-  return `${made ? 'Made' : 'Royal Assent'} ${formatDate(date)}`
+    return kind === 'instrument'
+      ? 'Date made not recorded'
+      : kind === 'measure'
+        ? 'Date approved not recorded'
+        : 'Enactment date not recorded'
+  const label =
+    kind === 'instrument'
+      ? 'Made'
+      : kind === 'measure'
+        ? 'Approved'
+        : 'Royal Assent'
+  return `${label} ${formatDate(date)}`
 }
 
 export function legislationExtentNotice(
@@ -114,8 +140,11 @@ export function legislationExtentNotice(
   extent: string | undefined,
 ) {
   const parsed = legislationExtent(extent)
+  if (parsed.unknownCode)
+    return 'Extent not recognised. Check where this applies before relying on it.'
+  const type = legislationType(identityOrPath)
   if (!parsed.recorded) {
-    switch (legislationType(identityOrPath)) {
+    switch (type) {
       case 'asp':
       case 'asc':
       case 'anaw':
@@ -127,6 +156,10 @@ export function legislationExtentNotice(
         return null
     }
   }
+  if (['asc', 'anaw', 'mwa'].includes(type) && parsed.hasEngland)
+    return 'Check whether this applies only in relation to Wales.'
+  if (!parsed.hasEngland && parsed.hasWales)
+    return `Extends to ${parsed.label} only. It is not the law of England.`
   if (!parsed.hasEnglandAndWales)
     return `Extends to ${parsed.label} only. It is not the law of England and Wales.`
   return null

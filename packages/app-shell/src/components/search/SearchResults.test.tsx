@@ -537,3 +537,52 @@ it('calls a statutory instrument made, names its type, and links to the legislat
   expect(screen.queryByText('Read the Act')).toBeNull()
   expect(screen.queryByText(/Royal Assent/)).toBeNull()
 })
+
+it('calls a Measure approved and links to the Measure', () => {
+  const actHit: LegislationSearchResultHit = {
+    ...provision,
+    id: 'mwa/2011/1',
+    documentIdentity: 'mwa/2011/1',
+    title: 'Sample Measure 2011',
+    year: 2011,
+    provisionLabel: '2011 nawm 1',
+    labelPath: '',
+    text: undefined,
+    officialUrl: 'https://www.legislation.gov.uk/mwa/2011/1',
+    sourceUrl: 'https://www.legislation.gov.uk/mwa/2011/1',
+    act: {
+      status: 'in_force',
+      enactmentDate: '2011-05-10',
+      totalCount: 2,
+      withheldCount: 0,
+      outline: [],
+    },
+  }
+  const rows = searchResultRows(
+    response({
+      hits: [],
+      groups: [{ key: 'legislation', label: 'Legislation', hits: [actHit] }],
+    }),
+  )
+  render(
+    <>
+      <SearchResultList
+        rows={rows}
+        selectedIndex={0}
+        onSelectIndex={() => {}}
+        onPreview={() => {}}
+      />
+      <SearchPreview row={rows[0]} />
+    </>,
+  )
+
+  expect(
+    screen.getByText('Measure of the National Assembly for Wales'),
+  ).toBeTruthy()
+  expect(screen.getAllByText('Approved 10 May 2011')).toHaveLength(2)
+  expect(
+    screen.getAllByRole('link', { name: 'Read the Measure' }),
+  ).toHaveLength(2)
+  expect(screen.queryByText('Read the Act')).toBeNull()
+  expect(screen.queryByText(/Royal Assent/)).toBeNull()
+})

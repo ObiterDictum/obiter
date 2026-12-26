@@ -189,7 +189,7 @@ function LegislationPreview({
             {extract ? (
               <>
                 <p
-                  className={`${notice ? 'mt-3' : 'mt-1'} flex items-center gap-1 text-caption text-subtle`}
+                  className={`${notice ? 'mt-3' : 'mt-1'} flex items-center gap-1 text-caption text-muted`}
                 >
                   <Scales aria-hidden size={12} /> Legislation extract
                 </p>

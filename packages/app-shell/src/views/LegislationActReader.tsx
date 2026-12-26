@@ -9,6 +9,8 @@ import {
   type LegislationProvisionWording,
 } from '@obiter/contracts/legislation-reader'
 import { useCallback, useEffect, useState, type ComponentProps } from 'react'
+import { encodeLegislationPath } from '@obiter/contracts/legislation-paths'
+import { legislationExtentNotice } from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
 import {
   type LegislationActContentsNode,
@@ -22,7 +24,7 @@ async function fetchLegislationActTextPage(
   signal: AbortSignal,
 ) {
   const response = await apiFetch<unknown>(
-    `/api/search/legislation/${identity}/text?offset=${offset}&limit=${legislationActTextPageSize}`,
+    `/api/search/legislation/${encodeLegislationPath(identity)}/text?offset=${offset}&limit=${legislationActTextPageSize}`,
     { signal },
   )
   return legislationActTextPageSchema.parse(response)
@@ -267,8 +269,8 @@ function ActReaderPages({
             disabled={query.isFetching}
           >
             {query.isFetchingPreviousPage
-              ? 'Loading preceding legislation text…'
-              : 'Load preceding legislation text'}
+              ? 'Loading earlier text…'
+              : 'Load earlier text'}
           </Button>
         ) : null}
         {targetMissing ? (
@@ -281,7 +283,7 @@ function ActReaderPages({
           <p role="status">Loading legislation text…</p>
         ) : null}
         <p className="sr-only" role="status">
-          {query.isFetchingNextPage ? 'Loading more legislation text…' : ''}
+          {query.isFetchingNextPage ? 'Loading more text…' : ''}
         </p>
         {query.isError ? (
           <div role="alert" className="space-y-2 text-meta">
@@ -319,6 +321,7 @@ function ActReaderPages({
                   act={act}
                   entry={entry}
                   provision={provision}
+                  opened={entry.anchor === target}
                   headingRef={entry.anchor === target ? jumpRef : undefined}
                 />
               ) : null
@@ -331,9 +334,7 @@ function ActReaderPages({
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetching}
           >
-            {query.isFetchingNextPage
-              ? 'Loading more legislation text…'
-              : 'Load more legislation text'}
+            {query.isFetchingNextPage ? 'Loading more text…' : 'Load more text'}
           </Button>
         ) : null}
       </section>
@@ -345,15 +346,21 @@ function ActTextEntry({
   act,
   entry,
   provision,
+  opened,
   headingRef,
 }: {
   act: LegislationActDocument
   entry: ContentsEntry
   provision?: LegislationProvisionWording
+  opened: boolean
   headingRef?: (heading: HTMLHeadingElement | null) => void
 }) {
   const Heading =
     (['h2', 'h3', 'h4', 'h5', 'h6'] as const)[Math.min(entry.depth, 4)] ?? 'h6'
+  const extentNotice = legislationExtentNotice(act.identity, entry.node.extent)
+  const showExtentNotice = Boolean(
+    extentNotice && (opened || entry.node.extent !== act.extent),
+  )
   return (
     <div aria-labelledby={entry.anchor} className="flex flex-col gap-3">
       <Heading
@@ -372,6 +379,7 @@ function ActTextEntry({
             provisionLabel={entry.node.label}
             title={act.title}
             heading={entry.node.heading}
+            extentNotice={showExtentNotice ? extentNotice : null}
           />
           <div className="flex flex-wrap gap-4 border-b border-line pb-4 text-caption text-paper-muted">
             <Link

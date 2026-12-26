@@ -16,7 +16,11 @@ import { PageScaffold } from '../page-scaffold'
 import { sourceNameForUrl } from '../components/search/provenance'
 import { SourceActions } from '../components/sources/SourceActions'
 import { formatDate } from '../format'
-import { legislationExtent, legislationTypeName } from '../legislation-copy'
+import {
+  legislationExtent,
+  legislationExtentNotice,
+  legislationTypeName,
+} from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
 import { LegislationNotice } from '../legislation-notice'
 import {
@@ -77,6 +81,9 @@ export function LegislationProvisionView({
   const sourceName = sourceNameForUrl(provision.sourceUrl)
   const checked = legislationCheckedLabel(provision)
   const extent = legislationExtent(provision.extent).label
+  const versionNotice =
+    provision.versionNote ??
+    legislationExtentNotice(provision.documentIdentity, provision.extent)
 
   return (
     <PageScaffold
@@ -85,12 +92,6 @@ export function LegislationProvisionView({
       description={
         <span className="flex flex-wrap items-center gap-2">
           <span>{extent}</span>
-          {provision.versionNote ? (
-            <>
-              <span aria-hidden>·</span>
-              <span>{provision.versionNote}</span>
-            </>
-          ) : null}
           <span aria-hidden>·</span>
           <StatusDot tone={status.tone}>{status.label}</StatusDot>
           <span aria-hidden>·</span>
@@ -120,8 +121,10 @@ export function LegislationProvisionView({
     >
       <div className="grid items-start gap-6 @pane-wide:grid-cols-[minmax(0,1fr)_320px]">
         <section className="flex min-w-0 flex-col gap-4">
-          {provision.versionNote ? (
-            <LegislationNotice>{provision.versionNote}</LegislationNotice>
+          {versionNotice ? (
+            <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
+              {versionNotice}
+            </LegislationNotice>
           ) : null}
           <LegislationProvisionBody
             provision={provision}

@@ -191,6 +191,17 @@ it('maps judgment canonical citations for the new types and Northern Ireland ins
   expect(external('2011 c. 5 (N.I.) s. 2')).toBe(
     'https://www.legislation.gov.uk/nia/2011/5/section/2',
   )
+  expect(external('2000 c. 1 (N.I.)')).toBe(
+    'https://www.legislation.gov.uk/nia/2000/1',
+  )
+  expect(
+    judgmentCitationTarget({
+      offset: 0,
+      length: 1,
+      type: 'legislation',
+      canonical: '1967 c. 18 (N.I.)',
+    }),
+  ).toBeUndefined()
   expect(external('2018 asc 4')).toBe(
     'https://www.legislation.gov.uk/asc/2018/4',
   )

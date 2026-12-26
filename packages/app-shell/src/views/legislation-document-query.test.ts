@@ -55,3 +55,32 @@ it('authenticates desktop requests for Acts, provisions, and the held Acts list'
     client.clear()
   }
 })
+
+it('encodes every provision path segment before requesting it', async () => {
+  const client = new QueryClient()
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ provision: {} }))
+  Object.defineProperty(window, 'obiterDesktop', {
+    configurable: true,
+    value: {
+      apiOrigin: 'https://app.obiter.si',
+      getAuthToken: async () => 'desktop-test-token',
+      clearAuthToken: async () => {},
+    },
+  })
+  try {
+    await prefetchLegislationPage(
+      client,
+      'uksi/1998/3132/section/63/england+wales',
+    )
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      'https://app.obiter.si/api/search/legislation/uksi/1998/3132/section/63/england%2Bwales',
+    )
+  } finally {
+    await clearDesktopAuthToken()
+    Reflect.deleteProperty(window, 'obiterDesktop')
+    fetchMock.mockRestore()
+    client.clear()
+  }
+})

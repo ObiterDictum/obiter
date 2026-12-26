@@ -84,6 +84,7 @@ function legislationCanonicalPath(canonical: string) {
   )
   if (northernIrelandAct) {
     const [, year, number, section] = northernIrelandAct
+    if (Number(year) < 2000) return undefined
     return `nia/${year}/${number}${section ? `/section/${section}` : ''}`
   }
   const act = trimmed.match(

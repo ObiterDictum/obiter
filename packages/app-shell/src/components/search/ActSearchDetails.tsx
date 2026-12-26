@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { buttonClassName } from '@obiter/ui'
 import {
-  isRuleOrOrderLegislation,
   legislationEnactmentLabel,
   legislationExtent,
+  legislationKind,
 } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
 import { LegislationNotice } from '../../legislation-notice'
@@ -62,15 +62,19 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
 }
 
 export function ActSearchActions({ hit }: { hit: LegislationSearchResultHit }) {
+  const action =
+    legislationKind(hit.documentIdentity) === 'act'
+      ? 'Read the Act'
+      : legislationKind(hit.documentIdentity) === 'measure'
+        ? 'Read the Measure'
+        : 'Read the legislation'
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Link
         {...provisionResultLocation(hit)}
         className={buttonClassName({ variant: 'primary', size: 'sm' })}
       >
-        {isRuleOrOrderLegislation(hit.documentIdentity)
-          ? 'Read the legislation'
-          : 'Read the Act'}
+        {action}
       </Link>
       <a
         href={hit.officialUrl}

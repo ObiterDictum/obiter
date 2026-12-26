@@ -131,9 +131,11 @@ export function CaseLawDocumentView({ caseId }: { caseId: string }) {
   const currentPages = sectionLabel(sections[index])
   const lastPage = sections.at(-1)?.pages?.last
   const unit = currentPages ? 'page' : 'section'
-  const heldLegislation = acts.data?.acts
-    ? new Set(acts.data.acts.map((act) => act.identity))
-    : undefined
+  const heldLegislation = acts.isError
+    ? new Set<string>()
+    : acts.data?.acts
+      ? new Set(acts.data.acts.map((act) => act.identity))
+      : undefined
   const owners = anchorOwners(paragraphs)
   const opinions = opinionsOf(paragraphs)
   const opinionIds = new Map(

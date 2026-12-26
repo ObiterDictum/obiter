@@ -5,16 +5,17 @@ An exact Act citation, including the title and year, opens the Act at
 Scottish Parliament, Acts of Senedd Cymru, Acts of the National Assembly for
 Wales, Measures of the National Assembly for Wales, Acts of the Northern
 Ireland Assembly, Northern Ireland Orders in Council and UK Statutory
-Instruments. Pages name the type, say an instrument or Order was made rather
-to given Royal Assent, and use neutral "legislation" wording in the reader,
-details and search preview. Whole Act results are counted as Acts only when
-every one is an Act or Measure; otherwise they are items of legislation.
+Instruments. Pages name the type; a Measure or instrument was approved or
+made rather than given Royal Assent, and the reader, details and search preview
+use neutral "legislation" wording. The main action is "Read the Act" for Acts,
+"Read the Measure" for Measures and "Read the legislation" for instruments and
+Orders. Whole Act results are counted as Acts only when every one is an Act;
+otherwise they are items of legislation.
 
 The search result and preview show the chapter, extent in
 words, enactment date, Act status, provision counts, the number that need
 checking before relying on them, and the first
-four top-level Parts when held, with “Read the Act” as the primary action for
-Acts and “Read the legislation” for instruments and Orders. An Act result also
+four top-level Parts when held. An Act result also
 shows its notice above the details. Exact provision citations still open the
 individual provision and its amendment history.
 
@@ -41,11 +42,18 @@ but never appear in a label or citation. Each version of a versioned provision
 carries a `versionNote` naming its extent, for example "Version for Scotland".
 Extent is shown in words, for example "England, Wales and Scotland". A final
 `/entry-{number}` from a repeated provision is removed from the official
-version link on a subsection. An Act page whose extent has neither England nor
-Wales says "Extends to {places} only. It is not the law of England and Wales."
-A devolved Act or Order with no recorded extent says to check where it applies
-before relying on it. A provision page also shows its `versionNote` above the
-text.
+version link on a subsection. An Act page whose extent has Wales but not
+England says "Extends to {places} only. It is not the law of England." An
+Act page whose extent has neither England nor Wales says "Extends to {places}
+only. It is not the law of England and Wales." Welsh legislature types with
+England in their extent warn to check whether the law applies only in relation
+to Wales. An unknown extent code says "Extent not recognised. Check where this
+applies before relying on it." and is never shown as a place. A devolved Act or
+Order with no recorded extent says to check where it applies before relying on
+it. A provision page shows its `versionNote` once in the same warning box as
+the Act page. In the reader, a provision whose own extent needs a warning shows
+the shared notice above its text, but a provision with the same extent as the
+whole Act does not repeat it unless it is the section opened from a link.
 
 A provision with changes recorded on legislation.gov.uk but not yet applied
 (`amended_not_held`) shows its latest stored wording under a prominent
@@ -65,5 +73,6 @@ when the text was last checked against legislation.gov.uk for outstanding
 changes (`effectsCheckedAt`; for an Act, the earliest and latest check of its
 provisions, shown as one date or a range). Where changes were never checked,
 they show the retrieval date and say so. Judgment legislation citations resolve
-Northern Ireland, Senedd, Assembly and Measure citations and use `nisi` only
-for an SI marked `(N.I.)`.
+Northern Ireland, Senedd, Assembly and Measure citations, link Northern Ireland
+Act citations to `nia` only from 2000 onwards, and use `nisi` only for an SI
+marked `(N.I.)`.
