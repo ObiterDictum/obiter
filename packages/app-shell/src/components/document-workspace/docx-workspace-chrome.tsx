@@ -53,7 +53,7 @@ type DocxWorkspaceChromeProps = {
   save: ChromeSave
   drafts: ChromeDrafts
   remoteChange: boolean
-  transientNotice: string | null
+  transientNotices: readonly string[]
   selectionNoticeVisible?: boolean
   selectionNotice: string
   onReload: () => void
@@ -70,7 +70,7 @@ function DocxWorkspaceChromeInner({
   save,
   drafts,
   remoteChange,
-  transientNotice,
+  transientNotices,
   selectionNoticeVisible,
   selectionNotice,
   onReload,
@@ -188,7 +188,7 @@ function DocxWorkspaceChromeInner({
         save={save}
         drafts={drafts}
         remoteChange={remoteChange}
-        transientNotice={transientNotice}
+        transientNotices={transientNotices}
         selectionNoticeVisible={selectionNoticeVisible}
         selectionNotice={selectionNotice}
         onReload={onReload}

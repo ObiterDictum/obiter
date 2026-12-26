@@ -13,6 +13,7 @@ import {
   openRibbonTab,
 } from './editor-test-commands'
 import {
+  fetchDocumentExport,
   mountWorkspace,
   multiParagraphModel,
   paragraph,
@@ -206,6 +207,37 @@ describe('what is said after a decision', () => {
       decided: { versionId: 'ver_1', undecidedIds: ['chg_1'] },
     })
     expect(screen.getByText('1 new change needs a decision.')).toBeTruthy()
+  })
+
+  it.each([
+    [
+      'a change still needs a decision',
+      { decided: { versionId: 'ver_1', undecidedIds: ['chg_1'] } },
+      '1 new change needs a decision.',
+    ],
+    [
+      'a decision failed',
+      { decideError: refusal('undecided-table-row') },
+      'Decide the table row after this paragraph first.',
+    ],
+  ])('says why an export was refused while %s', async (_, outcome, words) => {
+    fetchDocumentExport.mockRejectedValue(
+      new ApiError(
+        'validation_failed',
+        'This document cannot be shared safely.',
+        422,
+        'req_2',
+      ),
+    )
+    mountWorkspace({ changes: [added], ...outcome })
+    expect(screen.getByText(words)).toBeTruthy()
+    openRibbonTab('Review')
+    fireEvent.click(command('Share-safe export'))
+
+    expect(
+      await screen.findByText(/This document cannot be shared safely/u),
+    ).toBeTruthy()
+    expect(screen.getByText(words)).toBeTruthy()
   })
 
   it('drops the selection with the version it was made in, because ids are reused', () => {

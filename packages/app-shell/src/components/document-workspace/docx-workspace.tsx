@@ -293,12 +293,13 @@ export function DocxWorkspace({
     canModerate: me?.user.role === 'owner' || me?.user.role === 'admin',
     revealCommentAnchor,
   })
-  const transientBanner =
-    printBanner ??
-    save.notice ??
-    changeReview.notice ??
-    (panels.active === 'review' ? null : changeReview.error) ??
-    banner
+  const transientNotices = [
+    banner,
+    panels.active === 'review' ? null : changeReview.error,
+    changeReview.notice,
+    printBanner,
+    save.notice,
+  ].filter((notice) => notice !== null)
   const { format, outline, ruler, onView, onSelectOutline } = surface
   const pageZoom = splitScale
     ? splitScale.pageZoom
@@ -416,7 +417,7 @@ export function DocxWorkspace({
               save={chromeSave}
               drafts={chromeDrafts}
               remoteChange={remoteChange}
-              transientNotice={transientBanner}
+              transientNotices={transientNotices}
               selectionNoticeVisible={selectionNoticeVisible}
               selectionNotice={
                 selectionNotice ?? selectionAnnouncement(selectionSegments.size)
