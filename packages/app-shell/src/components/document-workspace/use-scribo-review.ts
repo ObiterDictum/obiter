@@ -166,6 +166,11 @@ export function useScriboReview({
       setChangesShown(true)
       setPanelOpen(true)
     },
+    revealInPanel: (kind: 'change' | 'comment') => {
+      setFilter((shown) => (shown === kind ? shown : 'all'))
+      setChangesShown(true)
+      setPanelOpen(true)
+    },
     closePanel: () => setPanelOpen(false),
     notices: [changes.notice, notice].filter((message) => message !== null),
     pending: decision.isPending || restore.isPending,

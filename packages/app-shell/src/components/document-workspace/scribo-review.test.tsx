@@ -1172,6 +1172,22 @@ describe('reopening the panel', () => {
       ).toBe('true')
     }
   }, 20_000)
+
+  it('shows a new comment after opening on changes', async () => {
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: '2 changes' }))
+    openReviewTab()
+    select(0, 5)
+    await waitFor(() =>
+      expect(toolbarButton('Add comment').disabled).toBe(false),
+    )
+    fireEvent.click(toolbarButton('Add comment'))
+    fireEvent.change(await panel().findByLabelText('New comment'), {
+      target: { value: 'Check this wording' },
+    })
+    fireEvent.click(panel().getByRole('button', { name: 'Post comment' }))
+    expect(await panel().findByText('Check this wording')).toBeTruthy()
+  }, 20_000)
 })
 
 describe('what a decision leaves pending', () => {

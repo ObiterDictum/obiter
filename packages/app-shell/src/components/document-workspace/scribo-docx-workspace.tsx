@@ -224,7 +224,7 @@ function ScriboSession({
   const canNextRow = navigation.canNext
 
   function selectRow(row: ScriboReviewRow) {
-    review.openPanel()
+    review.revealInPanel(row.kind)
     setComposing(false)
     if (row.kind === 'change') {
       setActiveCommentId(undefined)
@@ -255,7 +255,7 @@ function ScriboSession({
         itemChangeIds(candidate.item).includes(changeId),
     )
     if (!row || row.kind !== 'change') return
-    review.openPanel()
+    review.revealInPanel('change')
     setComposing(false)
     setActiveCommentId(undefined)
     review.changes.selectItem(row.item)
@@ -291,7 +291,7 @@ function ScriboSession({
   const bulkReason = review.changes.bulkUnavailable
   const addComment = () => {
     if (commentReason) return
-    review.openPanel()
+    review.revealInPanel('comment')
     setComposing(true)
   }
   const decideActive = (action: 'accept' | 'reject') => {
