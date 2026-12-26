@@ -26,20 +26,11 @@ export const departedMemberSchema = z.object({
   archivedPrivateCount: z.number().int().nonnegative(),
   archivedItems: z.array(archivedPrivateItemSchema),
 })
-export type DepartedMember = z.infer<typeof departedMemberSchema>
-
 export const departedMembersResponseSchema = z.object({
   departedMembers: z.array(departedMemberSchema),
 })
-export type DepartedMembersResponse = z.infer<
-  typeof departedMembersResponseSchema
->
-
 export const restoreArchivedPrivateItemRequestSchema = z
   .object({
     targetUserId: z.string().trim().min(1).max(128),
   })
   .strict()
-export type RestoreArchivedPrivateItemRequest = z.infer<
-  typeof restoreArchivedPrivateItemRequestSchema
->
