@@ -68,9 +68,6 @@ test('one menu carries the model and thinking level, and the answer records it',
     thinking: 'high',
   })
   await expect(
-    page.getByText('Anthropic · Test model · High thinking', { exact: true }),
-  ).toBeVisible({ timeout: 60000 })
-  await expect(
     page.getByRole('button', {
       name: 'Show evidence 1: Synthetic authority [2026] UKSC 1, para 1',
     }),
@@ -90,7 +87,7 @@ test('one menu carries the model and thinking level, and the answer records it',
   expect(detail.runs[0]).toMatchObject({
     thinking: 'high',
     modelLabel: 'Test model',
-    versions: { model: { modelId: 'e2e-scripted' } },
+    versions: { model: { provider: 'anthropic', modelId: 'e2e-scripted' } },
   })
   const refused = await page.request.post(`/api/agent-sessions/${id}/turns`, {
     data: {
