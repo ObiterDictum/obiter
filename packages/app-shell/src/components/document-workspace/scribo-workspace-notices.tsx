@@ -9,6 +9,7 @@ export function ScriboWorkspaceNotices({
   memoryOnly,
   isPending,
   error,
+  editingLost,
   newer,
   conflict,
   waiting,
@@ -26,6 +27,7 @@ export function ScriboWorkspaceNotices({
   memoryOnly: boolean
   isPending: boolean
   error: unknown
+  editingLost: boolean
   newer: boolean
   conflict: boolean
   waiting: boolean
@@ -46,6 +48,7 @@ export function ScriboWorkspaceNotices({
     (!isPending && (newer || conflict)) ||
     waiting ||
     error ||
+    editingLost ||
     decisionError ||
     notices.length > 0
   return (
@@ -93,6 +96,12 @@ export function ScriboWorkspaceNotices({
               tone="danger"
               role="alert"
               body={saveMessage(error)}
+            />
+          ) : editingLost ? (
+            <WorkspaceBanner
+              tone="warning"
+              role="alert"
+              body="You can no longer edit this document. Your unsaved edits are still here to copy."
             />
           ) : null}
           {decisionError ? (

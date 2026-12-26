@@ -68,6 +68,7 @@ interface MatterDocumentsResponse {
 export interface DocumentDetailResponse {
   document: MatterDocumentRecord
   versions: DocumentVersionRecord[]
+  canEdit?: boolean
 }
 
 export interface DocumentUploadResponse {

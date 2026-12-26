@@ -16,17 +16,13 @@ import {
 import type { DocumentDetailResponse } from './documents'
 import { ApiError } from './api'
 
-const docs = vi.hoisted(() => ({
-  useDocument: vi.fn(),
-  useCitationTargets: vi.fn(),
-}))
+const docs = vi.hoisted(() => ({ useDocument: vi.fn() }))
 const matters = vi.hoisted(() => ({ useMatter: vi.fn() }))
 
 const documentsModule = { ...(await import('./documents')) }
 mock.module('./documents', () => ({
   ...documentsModule,
   useDocument: docs.useDocument,
-  useCitationTargets: docs.useCitationTargets,
 }))
 
 const componentsDocumentWorkspaceWorkspaceModuleKeys = Object.fromEntries(
@@ -151,10 +147,6 @@ beforeEach(() => {
   matters.useMatter.mockReturnValue({
     data: { id: 'mtr_1', name: 'Northgate Foods v Brightwater Packaging' },
   })
-  docs.useCitationTargets.mockReturnValue({
-    isSuccess: true,
-    data: [{ documentId: 'doc_1', canEdit: true }],
-  })
 })
 
 afterEach(() => {
@@ -218,62 +210,50 @@ describe('DocumentDetailLayoutView — matter mismatch', () => {
 })
 
 describe('DocumentDetailLayoutView — access level', () => {
-  it('stays read-only until the document access level is known', async () => {
-    docs.useDocument.mockReturnValue(
-      successQuery(sampleDocumentDetail('mtr_1')),
-    )
-    docs.useCitationTargets.mockReturnValue({
-      isSuccess: false,
-      data: undefined,
+  for (const [canEdit, readOnly] of [
+    [true, 'false'],
+    [false, 'true'],
+    [undefined, 'false'],
+  ] as const)
+    it(`opens with read-only ${readOnly} when canEdit is ${String(canEdit)}`, async () => {
+      docs.useDocument.mockReturnValue(
+        successQuery({ ...sampleDocumentDetail('mtr_1'), canEdit }),
+      )
+      const { container } = render(
+        <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+      )
+      await waitFor(() => {
+        expect(
+          container
+            .querySelector('[data-workspace-stub]')
+            ?.getAttribute('data-read-only'),
+        ).toBe(readOnly)
+      })
     })
-    const { container } = render(
-      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
-    )
-    await waitFor(() => {
-      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
-    })
-    expect(
-      container
-        .querySelector('[data-workspace-stub]')
-        ?.getAttribute('data-read-only'),
-    ).toBe('true')
-  })
+})
 
-  it('takes read-only from the real access level', async () => {
-    docs.useDocument.mockReturnValue(
-      successQuery(sampleDocumentDetail('mtr_1')),
-    )
-    docs.useCitationTargets.mockReturnValue({
-      isSuccess: true,
-      data: [{ documentId: 'doc_1', canEdit: false }],
-    })
-    const { container } = render(
-      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
-    )
-    await waitFor(() => {
-      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
-    })
-    expect(
-      container
-        .querySelector('[data-workspace-stub]')
-        ?.getAttribute('data-read-only'),
-    ).toBe('true')
-  })
+describe('DocumentDetailLayoutView — redaction runs', () => {
+  afterEach(() => localStorage.clear())
 
-  it('is editable only when the target grants edit access', async () => {
-    docs.useDocument.mockReturnValue(
-      successQuery(sampleDocumentDetail('mtr_1')),
-    )
-    const { container } = render(
-      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
-    )
-    await waitFor(() => {
-      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+  for (const [editor, fileType, shown] of [
+    ['scribo', 'docx', false],
+    ['scribo', 'pdf', true],
+    ['obiter', 'docx', true],
+  ] as const)
+    it(`${shown ? 'keeps' : 'leaves out'} the section for ${fileType} with ${editor}`, async () => {
+      localStorage.setItem('obiter.preferredEditor', editor)
+      const detail = sampleDocumentDetail('mtr_1')
+      if (detail.document.currentVersion)
+        detail.document.currentVersion.fileType = fileType
+      docs.useDocument.mockReturnValue(successQuery(detail))
+      const { container } = render(
+        <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+      )
+      await waitFor(() => {
+        expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+      })
+      expect(
+        screen.queryByRole('region', { name: 'Redaction runs' }) !== null,
+      ).toBe(shown)
     })
-    expect(
-      container
-        .querySelector('[data-workspace-stub]')
-        ?.getAttribute('data-read-only'),
-    ).toBe('false')
-  })
 })

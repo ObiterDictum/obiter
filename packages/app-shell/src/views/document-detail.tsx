@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, Outlet } from '@tanstack/react-router'
 import { EmptyState, Skeleton, useToast } from '@obiter/ui'
 import { ShellQueryError } from '../shell-states'
-import { useCitationTargets, useDocument } from '../documents'
+import { useDocument } from '../documents'
 import { useMatter } from '../matters'
 import { ContentFrame } from '../content-frame'
 import {
@@ -58,11 +58,6 @@ function DocumentDetailBody({
   const queryClient = useQueryClient()
   const draft = useDocumentDraftStatus()
   const preferredEditor = usePreferredEditor()
-  const targets = useCitationTargets()
-  const accessTarget = targets.isSuccess
-    ? targets.data.find((target) => target.documentId === documentId)
-    : undefined
-  const readOnly = !(targets.isSuccess && accessTarget?.canEdit === true)
   const [restoredVersionId, setRestoredVersionId] = useState<string>()
   const { toast } = useToast()
   const restore = useMutation({
@@ -217,11 +212,11 @@ function DocumentDetailBody({
     preferredEditor === 'word' &&
     current?.documentStatus === 'ready' &&
     workspaceKind(current.fileType) === 'docx'
-  const usingScribo =
-    !viewingHistorical &&
+  const scriboDocument =
     preferredEditor === 'scribo' &&
     current?.documentStatus === 'ready' &&
     workspaceKind(current.fileType) === 'docx'
+  const usingScribo = !viewingHistorical && scriboDocument
 
   return (
     <div className="flex h-full flex-col">
@@ -266,35 +261,39 @@ function DocumentDetailBody({
             onViewVersion={setSelectedVersionId}
             onDocumentEdited={onDocumentEdited}
             headerLinks={{ matter: matterLink }}
-            readOnly={readOnly}
+            readOnly={loaded.canEdit === false}
           />
         </div>
       </div>
 
-      <ContentFrame className="flex flex-col gap-4 py-8">
-        <section
-          id={documentRedactionRunsId}
-          tabIndex={-1}
-          aria-label="Redaction runs"
-          className="flex flex-col gap-3 rounded-lg bg-surface p-6 focus:outline-2 focus:outline-offset-2 focus:outline-brand"
-        >
-          <div className="flex flex-col gap-1">
-            <h2 className="text-section text-ink">Redaction runs</h2>
-            <p className="text-meta text-muted">
-              Create a run to detect and review sensitive information before
-              this document enters AI-assisted workflows.
-            </p>
-          </div>
-          {redactionRunsRegion ?? (
-            <EmptyState
-              title="No redaction runs yet"
-              body="When a run is created it appears here for review. This region is the contract surface the Redact review UI fills in."
-            />
-          )}
-        </section>
-
+      {scriboDocument ? (
         <Outlet />
-      </ContentFrame>
+      ) : (
+        <ContentFrame className="flex flex-col gap-4 py-8">
+          <section
+            id={documentRedactionRunsId}
+            tabIndex={-1}
+            aria-label="Redaction runs"
+            className="flex flex-col gap-3 rounded-lg bg-surface p-6 focus:outline-2 focus:outline-offset-2 focus:outline-brand"
+          >
+            <div className="flex flex-col gap-1">
+              <h2 className="text-section text-ink">Redaction runs</h2>
+              <p className="text-meta text-muted">
+                Create a run to detect and review sensitive information before
+                this document enters AI-assisted workflows.
+              </p>
+            </div>
+            {redactionRunsRegion ?? (
+              <EmptyState
+                title="No redaction runs yet"
+                body="When a run is created it appears here for review. This region is the contract surface the Redact review UI fills in."
+              />
+            )}
+          </section>
+
+          <Outlet />
+        </ContentFrame>
+      )}
     </div>
   )
 }

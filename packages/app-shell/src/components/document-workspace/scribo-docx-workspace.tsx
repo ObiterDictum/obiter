@@ -339,6 +339,7 @@ function ScriboSession({
     canSave,
     saving: edit.isPending,
     ...saveState,
+    unsaved: Boolean(active),
     reviewTools,
     defaultTab: 'review' as const,
     initialView: narrowViewport ? ('web' as const) : ('print' as const),
@@ -367,6 +368,7 @@ function ScriboSession({
           memoryOnly={drafts.memoryOnly}
           isPending={edit.isPending}
           error={edit.error}
+          editingLost={!canEdit && Boolean(active)}
           newer={newer}
           conflict={conflict}
           waiting={waiting}
