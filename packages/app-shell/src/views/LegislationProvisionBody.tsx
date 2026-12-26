@@ -16,6 +16,7 @@ export function LegislationProvisionBody({
   title,
   heading,
   standalone = false,
+  extentNotice,
 }: {
   provision: {
     legislationStatus: LegislationStatus
@@ -31,6 +32,7 @@ export function LegislationProvisionBody({
   title: string
   heading?: string
   standalone?: boolean
+  extentNotice?: string | null
 }) {
   const repealed = provision.legislationStatus === 'repealed'
   const withheld = provision.legislationStatus === 'amended_not_held'
@@ -65,6 +67,13 @@ export function LegislationProvisionBody({
     </div>
   ) : (
     <>
+      {extentNotice ? (
+        <LegislationNotice
+          className={`mb-4 rounded-md bg-warning-soft px-4 py-3 ${standalone ? '' : 'text-paper-ink'}`}
+        >
+          {extentNotice}
+        </LegislationNotice>
+      ) : null}
       {caution ? (
         <div
           className="mb-4 rounded-lg bg-warning-soft px-6 py-4"

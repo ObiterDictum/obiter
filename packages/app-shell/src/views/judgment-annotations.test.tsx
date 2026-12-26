@@ -179,6 +179,57 @@ it('uses source canonical identifiers for legislation links when no usable href 
   ).toBeUndefined()
 })
 
+it('maps judgment canonical citations for the new types and Northern Ireland instruments', () => {
+  const external = (canonical: string) =>
+    judgmentCitationTarget(
+      { offset: 0, length: 1, type: 'legislation', canonical },
+      new Set(),
+    )
+  expect(external('2011 c. 5 (N.I.)')).toBe(
+    'https://www.legislation.gov.uk/nia/2011/5',
+  )
+  expect(external('2011 c. 5 (N.I.) s. 2')).toBe(
+    'https://www.legislation.gov.uk/nia/2011/5/section/2',
+  )
+  expect(external('2000 c. 1 (N.I.)')).toBe(
+    'https://www.legislation.gov.uk/nia/2000/1',
+  )
+  expect(
+    judgmentCitationTarget({
+      offset: 0,
+      length: 1,
+      type: 'legislation',
+      canonical: '1967 c. 18 (N.I.)',
+    }),
+  ).toBeUndefined()
+  expect(external('2018 asc 4')).toBe(
+    'https://www.legislation.gov.uk/asc/2018/4',
+  )
+  expect(external('2006 anaw 1')).toBe(
+    'https://www.legislation.gov.uk/anaw/2006/1',
+  )
+  expect(external('2011 nawm 1')).toBe(
+    'https://www.legislation.gov.uk/mwa/2011/1',
+  )
+  expect(external('SI 1998/3132')).toBe(
+    'https://www.legislation.gov.uk/uksi/1998/3132',
+  )
+  expect(external('SI 1998/3132 (N.I.)')).toBe(
+    'https://www.legislation.gov.uk/nisi/1998/3132',
+  )
+  expect(
+    judgmentCitationTarget(
+      {
+        offset: 0,
+        length: 1,
+        type: 'legislation',
+        canonical: 'SI 1998/3132 (N.I.)',
+      },
+      new Set(['nisi/1998/3132']),
+    ),
+  ).toBe('/ln/nisi/1998/3132')
+})
+
 it('links only held Acts internally once the directory resolves', () => {
   const held = new Set(['ukpga/2010/15'])
   const cite = (href: string) =>

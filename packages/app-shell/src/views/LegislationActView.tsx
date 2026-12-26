@@ -7,7 +7,12 @@ import { ContentFrame } from '../content-frame'
 import { PageScaffold } from '../page-scaffold'
 import { sourceNameForUrl } from '../components/search/provenance'
 import { formatDate } from '../format'
-import { legislationExtent } from '../legislation-copy'
+import {
+  legislationEnactmentLabel,
+  legislationExtent,
+  legislationExtentNotice,
+  legislationTypeName,
+} from '../legislation-copy'
 import { LegislationNotice } from '../legislation-notice'
 import {
   legislationCheckedLabel,
@@ -31,7 +36,7 @@ export function LegislationActView({
       <ContentFrame className="flex flex-col gap-6 py-14" aria-busy="true">
         <Skeleton className="h-8 w-96" />
         <Skeleton className="h-96" />
-        <span className="sr-only">Loading the Act…</span>
+        <span className="sr-only">Loading the legislation…</span>
       </ContentFrame>
     )
   }
@@ -40,11 +45,15 @@ export function LegislationActView({
     return (
       <ContentFrame className="flex flex-col items-start gap-4 py-14">
         <div>
-          <p className="mb-1 text-meta text-subtle">UK Public General Acts</p>
-          <h1 className="text-page text-ink">Act could not be loaded</h1>
+          <p className="mb-1 text-meta text-subtle">
+            {legislationTypeName(identity)}
+          </p>
+          <h1 className="text-page text-ink">
+            Legislation could not be loaded
+          </h1>
           <p className="mt-2 max-w-[68ch] text-body text-muted">
-            legislation.gov.uk or the stored Act did not answer. The text has
-            not been guessed or substituted.
+            legislation.gov.uk or the stored legislation did not answer. The
+            text has not been guessed or substituted.
           </p>
         </div>
         <Button variant="secondary" onClick={() => void query.refetch()}>
@@ -58,10 +67,14 @@ export function LegislationActView({
   const sourceName = sourceNameForUrl(act.sourceUrl)
   const repealedAct = act.status === 'repealed'
   const extent = legislationExtent(act.extent).label
+  const extentNotice = legislationExtentNotice(act.identity, act.extent)
+  const enactmentLabel = act.enactmentDate
+    ? legislationEnactmentLabel(act.identity, act.enactmentDate)
+    : null
 
   return (
     <PageScaffold
-      eyebrow="UK Public General Acts"
+      eyebrow={legislationTypeName(act.identity)}
       title={act.title}
       description={
         <span className="flex flex-wrap items-center gap-2">
@@ -110,11 +123,14 @@ export function LegislationActView({
           {act.acquiredAt
             ? `Retrieved ${formatDate(act.acquiredAt)}`
             : 'Retrieval date not recorded'}
-          {act.enactmentDate
-            ? ` · Royal Assent ${formatDate(act.enactmentDate)}`
-            : ''}
+          {enactmentLabel ? ` · ${enactmentLabel}` : ''}
         </p>
         <p>Check legislation.gov.uk before relying on the stored version.</p>
+        {extentNotice ? (
+          <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
+            {extentNotice}
+          </LegislationNotice>
+        ) : null}
         {act.withheldCount > 0 ? (
           <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
             {act.withheldCount === 1

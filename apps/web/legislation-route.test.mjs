@@ -21,13 +21,13 @@ const me = {
 const fetchMock = spyOn(globalThis, 'fetch')
 afterEach(() => fetchMock.mockReset())
 
-async function loadLegislation() {
+async function loadLegislation(requestPath = path) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history: createMemoryHistory({ initialEntries: [requestPath] }),
     context: { queryClient },
     isServer: true,
   })
@@ -73,6 +73,60 @@ it('keeps a missing Act as not found', async () => {
 
   expect(state.statusCode).toBe(404)
   expect(state.redirect).toBeUndefined()
+})
+
+it('loads every supported legislation type from its link', async () => {
+  for (const identity of [
+    'ukpga/2010/15',
+    'asp/2024/1',
+    'asc/2024/1',
+    'anaw/2006/1',
+    'mwa/2011/1',
+    'nia/2011/5',
+    'nisi/1996/1919',
+    'uksi/1998/3132',
+  ]) {
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(String(input))
+      return url.pathname === '/api/me'
+        ? Response.json(me)
+        : Response.json({ act: {} })
+    })
+
+    const state = await loadLegislation(`/ln/${identity}`)
+
+    expect(state.statusCode, identity).toBe(200)
+    expect(state.redirect, identity).toBeUndefined()
+    expect(
+      new URL(String(fetchMock.mock.calls[1]?.[0])).pathname,
+      identity,
+    ).toBe(`/api/search/legislation/${identity}`)
+  }
+})
+
+it('returns not found for an unknown legislation type without requesting it', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(me))
+
+  const state = await loadLegislation('/ln/unknown/2024/1')
+
+  expect(state.statusCode).toBe(404)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+it('refuses invalid legislation paths without requesting them', async () => {
+  for (const requestPath of [
+    '/ln/ukpga/2010/15/..%2f..%2fzzprobe',
+    '/ln/ukpga/2010/15/section/%3F',
+  ]) {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(Response.json(me))
+
+    const state = await loadLegislation(requestPath)
+
+    expect(state.statusCode, requestPath).toBe(404)
+    expect(fetchMock, requestPath).toHaveBeenCalledTimes(1)
+  }
 })
 
 it('adds noindex metadata when a signed-in reader opens an Act', async () => {

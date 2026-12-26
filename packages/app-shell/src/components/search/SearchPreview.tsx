@@ -5,7 +5,7 @@ import { Card, CardBody, CardFoot, CardHead, StatusDot } from '@obiter/ui'
 import { Scales } from '@obiter/ui/icons'
 import { caseResultLocation } from '../../case-navigation'
 import { formatDate } from '../../format'
-import { legislationExtent } from '../../legislation-copy'
+import { legislationExtent, legislationTypeName } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
 import { LegislationNotice } from '../../legislation-notice'
 import {
@@ -136,7 +136,9 @@ function LegislationPreview({
       <Card aria-label="Result preview">
         {embedded ? null : <CardHead title="Preview" />}
         <CardBody className="flex flex-col gap-4 pt-6">
-          <p className="text-meta text-subtle">Act of Parliament</p>
+          <p className="text-meta text-subtle">
+            {legislationTypeName(hit.documentIdentity)}
+          </p>
           <h2 className="text-section leading-snug">{hit.title}</h2>
           <ActSearchDetails hit={hit} />
         </CardBody>

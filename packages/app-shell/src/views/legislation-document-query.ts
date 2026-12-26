@@ -1,4 +1,5 @@
 import {
+  encodeLegislationPath,
   parseLegislationActPath,
   parseLegislationProvisionPath,
 } from '@obiter/contracts/legislation-paths'
@@ -67,7 +68,7 @@ export function legislationProvisionQueryOptions(provisionPath: string) {
     refetchOnMount: 'always',
     queryFn: () =>
       apiFetch<LegislationProvisionResponse>(
-        `/api/search/legislation/${provisionPath}`,
+        `/api/search/legislation/${encodeLegislationPath(provisionPath)}`,
       ),
   })
 }
@@ -145,15 +146,10 @@ export function legislationActQueryOptions(identity: string) {
     staleTime: 0,
     retry: (count, error) => !isApiNotFound(error) && count < 1,
     refetchOnMount: 'always',
-    queryFn: () => {
-      const encodedIdentity = identity
-        .split('/')
-        .map((segment) => encodeURIComponent(segment))
-        .join('/')
-      return apiFetch<LegislationActResponse>(
-        `/api/search/legislation/${encodedIdentity}`,
-      )
-    },
+    queryFn: () =>
+      apiFetch<LegislationActResponse>(
+        `/api/search/legislation/${encodeLegislationPath(identity)}`,
+      ),
   })
 }
 export function prefetchLegislationPage(client: QueryClient, path: string) {
@@ -163,8 +159,11 @@ export function prefetchLegislationPage(client: QueryClient, path: string) {
       client.ensureQueryData(legislationActQueryOptions(act.documentIdentity)),
     )
   }
-  if (!parseLegislationProvisionPath(path)) throw notFound()
+  const provision = parseLegislationProvisionPath(path)
+  if (!provision) throw notFound()
   return guardNotFound(() =>
-    client.ensureQueryData(legislationProvisionQueryOptions(path)),
+    client.ensureQueryData(
+      legislationProvisionQueryOptions(provision.provisionId),
+    ),
   )
 }

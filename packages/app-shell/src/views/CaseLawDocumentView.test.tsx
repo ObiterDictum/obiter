@@ -352,6 +352,56 @@ describe('CaseLawDocumentView', () => {
       ),
     ).toBeTruthy()
   })
+
+  it('sends judgment links to new legislation types to the official site when the held-law list fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/search/legislation/acts'))
+          return Response.json(
+            {
+              error: {
+                code: 'storage_unavailable',
+                message: 'Unavailable.',
+                requestId: 'req_test',
+              },
+            },
+            { status: 503 },
+          )
+        if (url.includes('/api/search/documents/'))
+          return jsonResponse({
+            ...DOCUMENT_PAYLOAD,
+            document: {
+              ...DOCUMENT_PAYLOAD.document,
+              paragraphs: [
+                {
+                  id: 'p1',
+                  paragraphNumber: 1,
+                  text: 'See the rule.',
+                  citations: [
+                    {
+                      offset: 0,
+                      length: 3,
+                      type: 'legislation',
+                      canonical: '2011 c. 5 (N.I.)',
+                    },
+                  ],
+                },
+              ],
+            },
+          })
+        return jsonResponse({ documents: [] })
+      }),
+    )
+    renderView()
+
+    await screen.findByRole('document')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'See' }).getAttribute('href'),
+      ).toBe('https://www.legislation.gov.uk/nia/2011/5')
+    })
+  })
 })
 
 it('renders a PDF page marker at the exact stored offset and explains its source', async () => {

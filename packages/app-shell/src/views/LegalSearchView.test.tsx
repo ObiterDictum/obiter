@@ -542,8 +542,12 @@ describe('LegalSearchView debounce lifecycle', () => {
     })
     await flushMicrotasks()
 
-    expect(container.textContent).toContain('More than one stored Act matches')
-    expect(container.textContent).toContain('names more than one stored Act')
+    expect(container.textContent).toContain(
+      'More than one stored item of legislation matches',
+    )
+    expect(container.textContent).toContain(
+      'Choose the one you meant by its citation.',
+    )
     expect(container.textContent).not.toContain('No sources found')
     expect(container.textContent).not.toContain('is not held')
   })

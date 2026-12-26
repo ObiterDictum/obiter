@@ -78,15 +78,27 @@ function heldLegislationTarget(
 }
 
 function legislationCanonicalPath(canonical: string) {
-  const match = canonical
-    .trim()
-    .match(
-      /^(\d{4})\s+(?:c\.\s*(\d+)|asp\s*(\d+))(?:\s+s\.\s*(\d+[A-Za-z]?)(?:\([^)]*\))?)?\s*$/,
-    )
-  if (!match) return undefined
-  const type = match[2] ? 'ukpga' : 'asp'
-  const number = match[2] ?? match[3]
-  return `${type}/${match[1]}/${number}${match[4] ? `/section/${match[4]}` : ''}`
+  const trimmed = canonical.trim()
+  const northernIrelandAct = trimmed.match(
+    /^(\d{4})\s+c\.\s*(\d+)\s+\(N\.I\.\)(?:\s+s\.\s*(\d+[A-Za-z]?)(?:\([^)]*\))?)?\s*$/,
+  )
+  if (northernIrelandAct) {
+    const [, year, number, section] = northernIrelandAct
+    if (Number(year) < 2000) return undefined
+    return `nia/${year}/${number}${section ? `/section/${section}` : ''}`
+  }
+  const act = trimmed.match(
+    /^(\d{4})\s+(c\.|asp|asc|anaw|nawm)\s*(\d+)(?:\s+s\.\s*(\d+[A-Za-z]?)(?:\([^)]*\))?)?\s*$/,
+  )
+  if (act) {
+    const [, year, marker, number, section] = act
+    const type = marker === 'c.' ? 'ukpga' : marker === 'nawm' ? 'mwa' : marker
+    return `${type}/${year}/${number}${section ? `/section/${section}` : ''}`
+  }
+  const instrument = trimmed.match(/^SI\s+(\d{4})\/(\d+)(\s+\(N\.I\.\))?\s*$/)
+  if (!instrument) return undefined
+  const [, year, number, northernIreland] = instrument
+  return `${northernIreland ? 'nisi' : 'uksi'}/${year}/${number}`
 }
 
 export function judgmentAnnotations(

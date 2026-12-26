@@ -112,6 +112,19 @@ describe('classifyAuthorityInput', () => {
     )
   })
 
+  it('accepts provision paths for the new legislation types', () => {
+    for (const path of [
+      '/ln/asp/2024/1/section/1',
+      '/ln/asc/2024/1/section/1',
+      '/ln/anaw/2006/1/section/1',
+      '/ln/mwa/2011/1/section/1',
+      '/ln/nia/2011/5/section/1',
+      '/ln/nisi/1996/1919/article/130/1',
+      '/ln/uksi/1998/3132/rule/31.16/3/a',
+    ])
+      expect(classifyAuthorityInput(path)).toBe('legislation')
+  })
+
   it.each([
     '',
     '   ',
@@ -121,6 +134,8 @@ describe('classifyAuthorityInput', () => {
     '[2024] UKSC 22 and [2023] EWCA Civ 12',
     '/ln/not-an-id',
     '/ln/ukpga/2010',
+    '/ln/unknown/2020/1',
+    '/ln/unknown/2020/1/section/1',
     'ukpga/1998/42',
     'ukpga 1998 42',
   ])('rejects %j as invalid', (value) => {

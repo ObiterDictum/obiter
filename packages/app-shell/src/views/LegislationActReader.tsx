@@ -9,6 +9,8 @@ import {
   type LegislationProvisionWording,
 } from '@obiter/contracts/legislation-reader'
 import { useCallback, useEffect, useState, type ComponentProps } from 'react'
+import { encodeLegislationPath } from '@obiter/contracts/legislation-paths'
+import { legislationExtentNotice } from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
 import {
   type LegislationActContentsNode,
@@ -22,7 +24,7 @@ async function fetchLegislationActTextPage(
   signal: AbortSignal,
 ) {
   const response = await apiFetch<unknown>(
-    `/api/search/legislation/${identity}/text?offset=${offset}&limit=${legislationActTextPageSize}`,
+    `/api/search/legislation/${encodeLegislationPath(identity)}/text?offset=${offset}&limit=${legislationActTextPageSize}`,
     { signal },
   )
   return legislationActTextPageSchema.parse(response)
@@ -205,7 +207,7 @@ function ActReaderPages({
         </button>
         <nav
           id="act-contents"
-          aria-label="Act contents"
+          aria-label="Legislation contents"
           data-open={contentsOpen}
           className="act-reader-contents p-3"
         >
@@ -256,7 +258,7 @@ function ActReaderPages({
         </nav>
       </aside>
       <section
-        aria-label="Act text"
+        aria-label="Legislation text"
         className="min-w-0 space-y-4"
         aria-busy={query.isFetching}
       >
@@ -267,23 +269,25 @@ function ActReaderPages({
             disabled={query.isFetching}
           >
             {query.isFetchingPreviousPage
-              ? 'Loading preceding Act text…'
-              : 'Load preceding Act text'}
+              ? 'Loading earlier text…'
+              : 'Load earlier text'}
           </Button>
         ) : null}
         {targetMissing ? (
           <p role="status" className="text-meta text-muted">
-            The requested heading is missing from this page. Reload the Act or
+            The requested heading is missing from this page. Reload the page or
             follow the official source.
           </p>
         ) : null}
-        {query.isPending ? <p role="status">Loading Act text…</p> : null}
+        {query.isPending ? (
+          <p role="status">Loading legislation text…</p>
+        ) : null}
         <p className="sr-only" role="status">
-          {query.isFetchingNextPage ? 'Loading more Act text…' : ''}
+          {query.isFetchingNextPage ? 'Loading more text…' : ''}
         </p>
         {query.isError ? (
           <div role="alert" className="space-y-2 text-meta">
-            <p>This part of the Act could not be loaded.</p>
+            <p>This part of the legislation could not be loaded.</p>
             <Button
               variant="secondary"
               onClick={() => {
@@ -299,7 +303,7 @@ function ActReaderPages({
         ) : null}
         {pages && pages[0]?.entries.length === 0 ? (
           <p className="text-meta text-muted">
-            No stored text is available here. Read the official Act for the
+            No stored text is available here. Read the official version for the
             wording.
           </p>
         ) : null}
@@ -317,6 +321,7 @@ function ActReaderPages({
                   act={act}
                   entry={entry}
                   provision={provision}
+                  opened={entry.anchor === target}
                   headingRef={entry.anchor === target ? jumpRef : undefined}
                 />
               ) : null
@@ -329,9 +334,7 @@ function ActReaderPages({
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetching}
           >
-            {query.isFetchingNextPage
-              ? 'Loading more Act text…'
-              : 'Load more Act text'}
+            {query.isFetchingNextPage ? 'Loading more text…' : 'Load more text'}
           </Button>
         ) : null}
       </section>
@@ -343,15 +346,21 @@ function ActTextEntry({
   act,
   entry,
   provision,
+  opened,
   headingRef,
 }: {
   act: LegislationActDocument
   entry: ContentsEntry
   provision?: LegislationProvisionWording
+  opened: boolean
   headingRef?: (heading: HTMLHeadingElement | null) => void
 }) {
   const Heading =
     (['h2', 'h3', 'h4', 'h5', 'h6'] as const)[Math.min(entry.depth, 4)] ?? 'h6'
+  const extentNotice = legislationExtentNotice(act.identity, entry.node.extent)
+  const showExtentNotice = Boolean(
+    extentNotice && (opened || entry.node.extent !== act.extent),
+  )
   return (
     <div aria-labelledby={entry.anchor} className="flex flex-col gap-3">
       <Heading
@@ -370,6 +379,7 @@ function ActTextEntry({
             provisionLabel={entry.node.label}
             title={act.title}
             heading={entry.node.heading}
+            extentNotice={showExtentNotice ? extentNotice : null}
           />
           <div className="flex flex-wrap gap-4 border-b border-line pb-4 text-caption text-paper-muted">
             <Link

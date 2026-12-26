@@ -10,8 +10,27 @@ export function createCanonicalActPath(documentIdentity: string) {
   return `/ln/${documentIdentity}`
 }
 
+export function encodeLegislationPath(path: string) {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+}
+
+const supportedLegislationActTypes = [
+  'ukpga',
+  'asp',
+  'asc',
+  'anaw',
+  'mwa',
+  'nia',
+  'nisi',
+  'uksi',
+]
+
 export function isSupportedLegislationActType(actType: string): boolean {
-  return actType === 'ukpga'
+  return supportedLegislationActTypes.includes(actType)
 }
 
 export const firstUkpgaYear = 1801
@@ -27,34 +46,65 @@ function splitDocumentIdentity(
   parts: string[],
 ): { documentIdentity: string; rest: string[] } | null {
   const [actType, first, second, third] = parts
-  if (actType !== 'ukpga' || !first || !second) return null
-  if (isCanonicalActYear(first)) {
-    if (!/^\d+$/.test(second)) return null
+  if (!actType || !isSupportedLegislationActType(actType) || !first || !second)
+    return null
+  if (actType === 'ukpga') {
+    if (isCanonicalActYear(first)) {
+      if (!/^\d+$/.test(second)) return null
+      return {
+        documentIdentity: `${actType}/${first}/${second}`,
+        rest: parts.slice(3),
+      }
+    }
+    if (!regnalReign.test(first) || !regnalSession.test(second)) return null
+    if (!third || !/^\d+$/.test(third)) return null
     return {
-      documentIdentity: `${actType}/${first}/${second}`,
-      rest: parts.slice(3),
+      documentIdentity: `${actType}/${first}/${second}/${third}`,
+      rest: parts.slice(4),
     }
   }
-  if (!regnalReign.test(first) || !regnalSession.test(second)) return null
-  if (!third || !/^\d+$/.test(third)) return null
+  if (!isCanonicalActYear(first) || !/^\d+$/.test(second)) return null
   return {
-    documentIdentity: `${actType}/${first}/${second}/${third}`,
-    rest: parts.slice(4),
+    documentIdentity: `${actType}/${first}/${second}`,
+    rest: parts.slice(3),
   }
 }
 
 function pathParts(path: string) {
-  return path
-    .replace(/^\/ln\/?/, '')
-    .replace(/^\/+/, '')
-    .split('/')
-    .filter(Boolean)
+  const raw = path.replace(/^\/?ln\/?/, '').replace(/^\/+/, '')
+  const parts: string[] = []
+  for (const segment of raw.split('/')) {
+    if (!segment) continue
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(segment)
+    } catch {
+      return null
+    }
+    if (
+      decoded === '.' ||
+      decoded === '..' ||
+      decoded.includes('/') ||
+      decoded.includes('\\') ||
+      decoded.includes('?') ||
+      decoded.includes('#') ||
+      [...decoded].some((char) => {
+        const code = char.charCodeAt(0)
+        return code < 0x20 || code === 0x7f
+      })
+    )
+      return null
+    parts.push(decoded)
+  }
+  return parts
 }
 
 export function parseLegislationActPath(path: string): {
   documentIdentity: string
 } | null {
-  const split = splitDocumentIdentity(pathParts(path))
+  const parts = pathParts(path)
+  if (!parts) return null
+  const split = splitDocumentIdentity(parts)
   if (!split || split.rest.length > 0) return null
   return { documentIdentity: split.documentIdentity }
 }
@@ -64,7 +114,9 @@ export function parseLegislationProvisionPath(path: string): {
   labelPath: string
   provisionId: string
 } | null {
-  const split = splitDocumentIdentity(pathParts(path))
+  const parts = pathParts(path)
+  if (!parts) return null
+  const split = splitDocumentIdentity(parts)
   if (!split || split.rest.length === 0) return null
   const labelPath = split.rest.join('/')
   return {

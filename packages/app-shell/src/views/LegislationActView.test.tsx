@@ -218,13 +218,13 @@ const entries = [
   }
 })
 
-function renderView(hash = '') {
+function renderView(hash = '', viewIdentity = identity) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
   return render(
     <ToastProvider>
       <QueryClientProvider client={client}>
         <Suspense fallback={<div>Loading</div>}>
-          <LegislationActView identity={identity} hash={hash} />
+          <LegislationActView identity={viewIdentity} hash={hash} />
         </Suspense>
       </QueryClientProvider>
     </ToastProvider>,
@@ -262,7 +262,9 @@ describe('LegislationActView', () => {
 
   it('reads the hierarchy and wording in order, including outdated wording and repeal', async () => {
     renderView()
-    const text = within(await screen.findByRole('region', { name: 'Act text' }))
+    const text = within(
+      await screen.findByRole('region', { name: 'Legislation text' }),
+    )
     await text.findByText('Wording of s. 1')
     expect(
       text
@@ -305,7 +307,7 @@ describe('LegislationActView', () => {
     expect(screen.getByText('England and Wales')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
     expect(
-      within(screen.getByRole('navigation', { name: 'Act contents' }))
+      within(screen.getByRole('navigation', { name: 'Legislation contents' }))
         .getByRole('link', { name: /s\. 29/ })
         .getAttribute('href'),
     ).toBe(`${canonicalUrl}#section-29`)
@@ -357,9 +359,11 @@ describe('LegislationActView', () => {
     renderView()
     await screen.findByText('Wording of s. 1')
     expect(screen.queryByText('Wording of s. 55')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Load more Act text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load more text' }))
     await screen.findByText('Wording of Sch. 1 para. 1')
-    const text = within(screen.getByRole('region', { name: 'Act text' }))
+    const text = within(
+      screen.getByRole('region', { name: 'Legislation text' }),
+    )
     expect(
       text
         .getAllByRole('heading')
@@ -383,8 +387,11 @@ describe('LegislationActView', () => {
         .filter((url) => String(url).includes('/text?')),
     ).toEqual([`/api/search/legislation/${identity}/text?offset=50&limit=50`])
     fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
+    expect(
+      screen.getByRole('button', { name: 'Load earlier text' }),
+    ).toBeTruthy()
     const active = within(
-      screen.getByRole('navigation', { name: 'Act contents' }),
+      screen.getByRole('navigation', { name: 'Legislation contents' }),
     ).getByRole('link', { name: /s\. 55/ })
     expect(active.getAttribute('aria-current')).toBe('location')
   })
@@ -415,7 +422,7 @@ describe('LegislationActView', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
   })
 
-  it('reports a failed text request while keeping Act provenance and contents', async () => {
+  it('reports a failed text request while keeping legislation provenance and contents', async () => {
     vi.stubGlobal('fetch', async (url: string) =>
       url.includes('/text?')
         ? Response.json({}, { status: 503 })
@@ -424,13 +431,239 @@ describe('LegislationActView', () => {
     renderView()
     expect(
       await screen.findByText(
-        'This part of the Act could not be loaded.',
+        'This part of the legislation could not be loaded.',
         undefined,
         { timeout: 3000 },
       ),
     ).toBeTruthy()
     expect(screen.getByRole('heading', { name: act.title })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
+  it('names a Northern Ireland Order, calls it made, and warns that it is not the law of England and Wales', async () => {
+    const orderIdentity = 'nisi/1996/1919'
+    const orderOfficial = `https://www.legislation.gov.uk/${orderIdentity}`
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/text'))
+          return Response.json({ entries: [], nextOffset: null })
+        return Response.json({
+          act: {
+            ...act,
+            identity: orderIdentity,
+            title: 'Sample Northern Ireland Order 1996',
+            chapter: '1996 No. 1919 (N.I.)',
+            extent: 'N.I.',
+            enactmentDate: '1996-07-22',
+            officialUrl: orderOfficial,
+            sourceUrl: orderOfficial,
+            canonicalUrl: `/ln/${orderIdentity}`,
+            contents: [],
+          },
+        })
+      }),
+    )
+
+    renderView('', orderIdentity)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Sample Northern Ireland Order 1996',
+      }),
+    ).toBeTruthy()
+    expect(screen.getByText('Northern Ireland Order in Council')).toBeTruthy()
+    expect(screen.getByText(/Made 22 Jul 1996/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Extends to Northern Ireland only. It is not the law of England and Wales.',
+      ),
+    ).toBeTruthy()
+    expect(
+      await screen.findByText(
+        'No stored text is available here. Read the official version for the wording.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/Royal Assent/)).toBeNull()
+  })
+
+  it('names the legislature for a devolved Act with no recorded extent and warns before reliance', async () => {
+    const scottishIdentity = 'asp/2024/1'
+    const scottishOfficial = `https://www.legislation.gov.uk/${scottishIdentity}`
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/text'))
+          return Response.json({ entries: [], nextOffset: null })
+        return Response.json({
+          act: {
+            ...act,
+            identity: scottishIdentity,
+            title: 'Sample Scottish Act 2024',
+            chapter: '2024 asp 1',
+            extent: '',
+            enactmentDate: '2024-03-12',
+            officialUrl: scottishOfficial,
+            sourceUrl: scottishOfficial,
+            canonicalUrl: `/ln/${scottishIdentity}`,
+            contents: [],
+          },
+        })
+      }),
+    )
+
+    renderView('', scottishIdentity)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Sample Scottish Act 2024' }),
+    ).toBeTruthy()
+    expect(screen.getByText('Act of the Scottish Parliament')).toBeTruthy()
+    expect(screen.getByText(/Royal Assent 12 Mar 2024/)).toBeTruthy()
+    expect(
+      screen.getAllByText(
+        'Extent not recorded. Check where this applies before relying on it.',
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('names the legislature on the error state from the page path', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }))
+    renderView('', 'uksi/2024/1')
+
+    expect(
+      await screen.findByText('Legislation could not be loaded', undefined, {
+        timeout: 3000,
+      }),
+    ).toBeTruthy()
+    expect(screen.getByText('UK Statutory Instrument')).toBeTruthy()
+  })
+
+  it("shows a linked section's own Scotland-only extent warning inside a UK Act", async () => {
+    const section = {
+      label: 's. 1',
+      labelPath: 'section/1',
+      kind: 'P1' as const,
+      docOrder: 1,
+      href: `${canonicalUrl}/section/1`,
+      extent: 'S',
+      withheld: false,
+      heading: 'Scotland-only duty',
+      children: [],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/text'))
+          return Response.json({
+            entries: [
+              {
+                labelPath: 'section/1',
+                provision: {
+                  officialUrl: `${officialUrl}/section/1`,
+                  canonicalUrl: section.href,
+                  legislationStatus: 'current',
+                  text: 'Sample Scotland-only wording.',
+                },
+              },
+            ],
+            nextOffset: null,
+          })
+        return Response.json({
+          act: {
+            ...act,
+            contents: [{ ...part, children: [section] }],
+          },
+        })
+      }),
+    )
+
+    renderView('section-1')
+
+    await screen.findByText('Sample Scotland-only wording.')
+    expect(
+      screen.getByText(
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('does not repeat an Act-wide extent warning on every section except the linked one', async () => {
+    const scottishIdentity = 'asp/2024/1'
+    const scottishUrl = `https://www.legislation.gov.uk/${scottishIdentity}`
+    const section = (number: number) => ({
+      label: `s. ${number}`,
+      labelPath: `section/${number}`,
+      kind: 'P1' as const,
+      docOrder: number,
+      href: `/ln/${scottishIdentity}/section/${number}`,
+      extent: 'S',
+      withheld: false,
+      heading: `Duty ${number}`,
+      children: [],
+    })
+    const scottishPart = {
+      ...part,
+      href: `/ln/${scottishIdentity}/part/1`,
+      extent: 'S',
+      children: [section(1), section(2)],
+    }
+    const entriesFor = (n: number) => [
+      { labelPath: 'part/1' },
+      {
+        labelPath: `section/${n}`,
+        provision: {
+          officialUrl: `${scottishUrl}/section/${n}`,
+          canonicalUrl: `/ln/${scottishIdentity}/section/${n}`,
+          legislationStatus: 'current',
+          text: `Sample wording ${n}.`,
+        },
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        const offset = Number(url.searchParams.get('offset') ?? 0)
+        if (url.pathname.endsWith('/text'))
+          return Response.json({
+            entries: entriesFor(offset === 0 ? 1 : 2),
+            nextOffset: null,
+          })
+        return Response.json({
+          act: {
+            ...act,
+            identity: scottishIdentity,
+            title: 'Sample Scottish Act 2024',
+            chapter: '2024 asp 1',
+            extent: 'S',
+            officialUrl: scottishUrl,
+            sourceUrl: scottishUrl,
+            canonicalUrl: `/ln/${scottishIdentity}`,
+            contents: [scottishPart],
+          },
+        })
+      }),
+    )
+
+    renderView('', scottishIdentity)
+    await screen.findByText('Sample wording 1.')
+    expect(
+      screen.getAllByText(
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      ),
+    ).toHaveLength(1)
+    cleanup()
+
+    renderView('section-1', scottishIdentity)
+    await screen.findByText('Sample wording 1.')
+    expect(
+      screen.getAllByText(
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      ),
+    ).toHaveLength(2)
   })
 
   it('encodes each identity segment in the request URL', async () => {

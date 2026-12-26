@@ -16,8 +16,13 @@ import { PageScaffold } from '../page-scaffold'
 import { sourceNameForUrl } from '../components/search/provenance'
 import { SourceActions } from '../components/sources/SourceActions'
 import { formatDate } from '../format'
-import { legislationExtent } from '../legislation-copy'
+import {
+  legislationExtent,
+  legislationExtentNotice,
+  legislationTypeName,
+} from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
+import { LegislationNotice } from '../legislation-notice'
 import {
   legislationCheckedLabel,
   legislationStatusDisplay,
@@ -52,7 +57,9 @@ export function LegislationProvisionView({
     return (
       <ContentFrame className="flex flex-col items-start gap-4 py-14">
         <div>
-          <p className="mb-1 text-meta text-subtle">UK Public General Acts</p>
+          <p className="mb-1 text-meta text-subtle">
+            {legislationTypeName(provisionPath)}
+          </p>
           <h1 className="text-page text-ink">Provision could not be loaded</h1>
           <p className="mt-2 max-w-[68ch] text-body text-muted">
             legislation.gov.uk or the stored provision did not answer. The text
@@ -74,20 +81,17 @@ export function LegislationProvisionView({
   const sourceName = sourceNameForUrl(provision.sourceUrl)
   const checked = legislationCheckedLabel(provision)
   const extent = legislationExtent(provision.extent).label
+  const versionNotice =
+    provision.versionNote ??
+    legislationExtentNotice(provision.documentIdentity, provision.extent)
 
   return (
     <PageScaffold
-      eyebrow="UK Public General Acts"
+      eyebrow={legislationTypeName(provision.documentIdentity)}
       title={`${provision.provisionLabel} · ${provision.title}`}
       description={
         <span className="flex flex-wrap items-center gap-2">
           <span>{extent}</span>
-          {provision.versionNote ? (
-            <>
-              <span aria-hidden>·</span>
-              <span>{provision.versionNote}</span>
-            </>
-          ) : null}
           <span aria-hidden>·</span>
           <StatusDot tone={status.tone}>{status.label}</StatusDot>
           <span aria-hidden>·</span>
@@ -117,6 +121,11 @@ export function LegislationProvisionView({
     >
       <div className="grid items-start gap-6 @pane-wide:grid-cols-[minmax(0,1fr)_320px]">
         <section className="flex min-w-0 flex-col gap-4">
+          {versionNotice ? (
+            <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
+              {versionNotice}
+            </LegislationNotice>
+          ) : null}
           <LegislationProvisionBody
             provision={provision}
             documentIdentity={provision.documentIdentity}
@@ -143,7 +152,7 @@ export function LegislationProvisionView({
             <CardHead title="Provision details" />
             <CardBody>
               <dl className="grid grid-cols-[minmax(84px,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 text-meta">
-                <dt className="text-subtle">Act</dt>
+                <dt className="text-subtle">Legislation</dt>
                 <dd className="text-ink">{provision.title}</dd>
                 <dt className="text-subtle">Provision</dt>
                 <dd className="text-ink">{provision.provisionLabel}</dd>

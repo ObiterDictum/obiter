@@ -97,6 +97,61 @@ describe('searchResultRows', () => {
     ).toBe('1 Act · 1 provision from stored legal sources')
   })
 
+  it('counts a statutory instrument as an item of legislation rather than an Act', () => {
+    const instrument = {
+      ...provision,
+      labelPath: '',
+      title: 'Sample Statutory Instrument 2024',
+      documentIdentity: 'uksi/2024/1',
+    }
+    expect(
+      formatResultSummary(
+        response({
+          hits: [],
+          groups: [
+            {
+              key: 'legislation',
+              label: 'Legislation',
+              hits: [instrument],
+            },
+          ],
+        }),
+      ),
+    ).toBe('1 item of legislation from stored legal sources')
+  })
+
+  it('calls whole results Acts only when every one is an Act', () => {
+    const act = {
+      ...provision,
+      labelPath: '',
+      documentIdentity: 'ukpga/2010/15',
+    }
+    const measure = {
+      ...provision,
+      labelPath: '',
+      documentIdentity: 'mwa/2011/1',
+    }
+    const order = {
+      ...provision,
+      labelPath: '',
+      documentIdentity: 'nisi/1996/1919',
+    }
+    const summary = (hits: LegislationSearchResultHit[]) =>
+      formatResultSummary(
+        response({
+          hits: [],
+          groups: [{ key: 'legislation', label: 'Legislation', hits }],
+        }),
+      )
+    expect(summary([act, act])).toBe('2 Acts from stored legal sources')
+    expect(summary([act, measure])).toBe(
+      '2 items of legislation from stored legal sources',
+    )
+    expect(summary([act, order])).toBe(
+      '2 items of legislation from stored legal sources',
+    )
+  })
+
   it('names a court browse from the API data', () => {
     expect(
       formatResultSummary(response(), { courtLabel: 'UK Supreme Court' }),
