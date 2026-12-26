@@ -31,7 +31,7 @@ export function legislationExtent(extent: string | undefined) {
       unknownCode: false,
       hasEngland: false,
       hasWales: false,
-      hasEnglandAndWales: false,
+      hasEnglandOrWales: false,
     }
   const places: string[] = []
   for (const code of codes) {
@@ -43,7 +43,7 @@ export function legislationExtent(extent: string | undefined) {
         unknownCode: true,
         hasEngland: false,
         hasWales: false,
-        hasEnglandAndWales: false,
+        hasEnglandOrWales: false,
       }
     if (!places.includes(place)) places.push(place)
   }
@@ -59,14 +59,14 @@ export function legislationExtent(extent: string | undefined) {
     unknownCode: false,
     hasEngland,
     hasWales,
-    hasEnglandAndWales: hasEngland || hasWales,
+    hasEnglandOrWales: hasEngland || hasWales,
   }
 }
 
 function legislationType(identityOrPath: string) {
   return (
     identityOrPath
-      .replace(/^\/?ln\/?/, '')
+      .replace(/^\/?ln\//, '')
       .replace(/^\/+/, '')
       .split('/')[0] ?? ''
   )
@@ -160,7 +160,19 @@ export function legislationExtentNotice(
     return 'Check whether this applies only in relation to Wales.'
   if (!parsed.hasEngland && parsed.hasWales)
     return `Extends to ${parsed.label} only. It is not the law of England.`
-  if (!parsed.hasEnglandAndWales)
+  if (!parsed.hasEnglandOrWales)
     return `Extends to ${parsed.label} only. It is not the law of England and Wales.`
   return null
+}
+
+export function legislationNotices(
+  identityOrPath: string,
+  extent: string | undefined,
+  notice?: string,
+) {
+  const extentNotice = legislationExtentNotice(identityOrPath, extent)
+  if (!extentNotice) return notice ? [notice] : []
+  if (!notice) return [extentNotice]
+  if (notice === extentNotice || notice.includes(extentNotice)) return [notice]
+  return [extentNotice, notice]
 }

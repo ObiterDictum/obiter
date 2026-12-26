@@ -5,6 +5,7 @@ import {
   legislationExtent,
   legislationKind,
 } from '../../legislation-copy'
+import { legislationNotices } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
 import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
@@ -16,11 +17,19 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
     hit.legislationStatus,
     hit.repealedFrom,
   )
-  const notice =
-    hit.notice ?? (status.tone === 'warning' ? status.label : undefined)
+  const notices = legislationNotices(
+    hit.documentIdentity,
+    hit.extent,
+    hit.notice,
+  )
+  if (status.tone === 'warning' && !hit.notice) notices.push(status.label)
   return (
     <div className="flex flex-col gap-3 text-meta text-muted">
-      {notice ? <LegislationNotice>{notice}</LegislationNotice> : null}
+      {notices.map((notice, index) => (
+        <LegislationNotice key={`${index}-${notice}`}>
+          {notice}
+        </LegislationNotice>
+      ))}
       <ul
         aria-label="Legislation details"
         className="flex flex-wrap gap-x-4 gap-y-1"
@@ -41,7 +50,9 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
               {act.totalCount}{' '}
               {act.totalCount === 1 ? 'provision' : 'provisions'}
               {act.withheldCount > 0
-                ? ` · ${act.withheldCount} to check before relying on them`
+                ? act.withheldCount === 1
+                  ? ' · 1 to check before relying on it'
+                  : ` · ${act.withheldCount} to check before relying on them`
                 : ''}
             </li>
           </>

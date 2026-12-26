@@ -14,10 +14,13 @@ otherwise they are items of legislation.
 
 The search result and preview show the chapter, extent in
 words, enactment date, Act status, provision counts, the number that need
-checking before relying on them, and the first
-four top-level Parts when held. An Act result also
-shows its notice above the details. Exact provision citations still open the
-individual provision and its amendment history.
+checking before relying on them (singular when one), and the first
+four top-level Parts when held. Search results, previews and Act details
+show the shared extent notice even when the response has no notice; if the
+response notice already states the same warning it is shown once. The extent
+notice appears before any other notice and before the checking status. An Act
+result also shows its response notice above the details. Exact provision
+citations still open the individual provision and its amendment history.
 
 The Act opens in document order with Parts, Chapters, cross-headings and
 provisions, followed by schedules. Its contents navigator highlights the
@@ -53,7 +56,10 @@ Order with no recorded extent says to check where it applies before relying on
 it. A provision page shows its `versionNote` once in the same warning box as
 the Act page. In the reader, a provision whose own extent needs a warning shows
 the shared notice above its text, but a provision with the same extent as the
-whole Act does not repeat it unless it is the section opened from a link.
+whole Act does not repeat it unless it is the section opened from a link. A
+linked Part heading whose extent differs from the Act shows the shared extent
+notice there. A subsection with an unrecognised status shows the same warning
+as an unrecognised provision.
 
 A provision with changes recorded on legislation.gov.uk but not yet applied
 (`amended_not_held`) shows its latest stored wording under a prominent
@@ -75,4 +81,7 @@ provisions, shown as one date or a range). Where changes were never checked,
 they show the retrieval date and say so. Judgment legislation citations resolve
 Northern Ireland, Senedd, Assembly and Measure citations, link Northern Ireland
 Act citations to `nia` only from 2000 onwards, and use `nisi` only for an SI
-marked `(N.I.)`.
+marked `(N.I.)`. While the list of held law is loading or cannot be loaded,
+judgment links to legislation stay on the official site rather than risk a
+dead in-app link. Malformed legislation paths, including `lnukpga/...` and
+encoded path escapes, are refused.

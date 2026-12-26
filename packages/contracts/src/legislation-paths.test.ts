@@ -226,3 +226,14 @@ describe('canonical Act years', () => {
     expect(isCanonicalActYear(year)).toBe(false)
   })
 })
+
+it('refuses an identity without a slash after the ln prefix', () => {
+  for (const path of [
+    'lnukpga/2010/15',
+    '/lnukpga/2010/15',
+    '/ln/lnukpga/2010/15',
+  ]) {
+    expect(parseLegislationActPath(path), path).toBeNull()
+    expect(parseLegislationProvisionPath(path), path).toBeNull()
+  }
+})

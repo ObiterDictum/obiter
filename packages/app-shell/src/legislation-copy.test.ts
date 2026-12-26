@@ -4,6 +4,7 @@ import {
   legislationExtent,
   legislationExtentNotice,
   legislationKind,
+  legislationNotices,
   legislationTypeName,
 } from './legislation-copy'
 
@@ -15,19 +16,19 @@ describe('legislationExtent', () => {
       unknownCode: false,
       hasEngland: true,
       hasWales: true,
-      hasEnglandAndWales: true,
+      hasEnglandOrWales: true,
     })
     expect(legislationExtent('E+W')).toMatchObject({
       label: 'England and Wales',
       hasEngland: true,
       hasWales: true,
-      hasEnglandAndWales: true,
+      hasEnglandOrWales: true,
     })
     expect(legislationExtent('S')).toMatchObject({
       label: 'Scotland',
       hasEngland: false,
       hasWales: false,
-      hasEnglandAndWales: false,
+      hasEnglandOrWales: false,
     })
     expect(legislationExtent('W')).toMatchObject({
       label: 'Wales',
@@ -37,11 +38,11 @@ describe('legislationExtent', () => {
     expect(legislationExtent('N.I.')).toMatchObject({
       label: 'Northern Ireland',
       hasEngland: false,
-      hasEnglandAndWales: false,
+      hasEnglandOrWales: false,
     })
     expect(legislationExtent('NI')).toMatchObject({
       label: 'Northern Ireland',
-      hasEnglandAndWales: false,
+      hasEnglandOrWales: false,
     })
   })
 
@@ -58,7 +59,7 @@ describe('legislationExtent', () => {
       label: 'Extent not recognised',
       unknownCode: true,
       hasEngland: false,
-      hasEnglandAndWales: false,
+      hasEnglandOrWales: false,
     })
   })
 })
@@ -183,5 +184,50 @@ describe('legislationExtentNotice', () => {
         'Extent not recorded. Check where this applies before relying on it.',
       )
     expect(legislationExtentNotice('ukpga/2010/15', '')).toBeNull()
+  })
+})
+
+describe('legislationNotices', () => {
+  it('adds the shared extent notice when the response carries none', () => {
+    expect(legislationNotices('asp/2024/1', 'S')).toEqual([
+      'Extends to Scotland only. It is not the law of England and Wales.',
+    ])
+    expect(legislationNotices('mwa/2011/1', 'E')).toEqual([
+      'Check whether this applies only in relation to Wales.',
+    ])
+  })
+
+  it('puts the extent notice before a different response notice', () => {
+    expect(
+      legislationNotices(
+        'asp/2024/1',
+        'S',
+        'This provision is not yet in force.',
+      ),
+    ).toEqual([
+      'Extends to Scotland only. It is not the law of England and Wales.',
+      'This provision is not yet in force.',
+    ])
+  })
+
+  it('shows the extent notice once when the response notice already says it', () => {
+    const extentNotice =
+      'Extends to Scotland only. It is not the law of England and Wales.'
+    expect(legislationNotices('asp/2024/1', 'S', extentNotice)).toEqual([
+      extentNotice,
+    ])
+    expect(
+      legislationNotices(
+        'asp/2024/1',
+        'S',
+        `${extentNotice} Check the official version.`,
+      ),
+    ).toEqual([`${extentNotice} Check the official version.`])
+  })
+
+  it('keeps a response notice when there is no extent notice', () => {
+    expect(
+      legislationNotices('ukpga/2010/15', 'E+W', 'Check the official version.'),
+    ).toEqual(['Check the official version.'])
   })
 })

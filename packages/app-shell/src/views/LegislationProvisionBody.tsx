@@ -165,6 +165,8 @@ function SubsectionNode({
     : node.label
   const withheld = node.legislationStatus === 'amended_not_held'
   const repealed = node.legislationStatus === 'repealed'
+  const unrecognised =
+    !withheld && !repealed && node.legislationStatus !== 'current'
   const officialPath = node.labelPath.replace(/\/entry-\d+$/, '')
   const versionNote = node.versionNote ? (
     <span className="mr-2 font-sans text-meta text-paper-muted">
@@ -195,6 +197,27 @@ function SubsectionNode({
             {versionNote}
             <span className="mr-2 font-sans text-meta text-paper-ink">
               Check before relying on this.
+            </span>
+            {node.text ? `${node.text} ` : null}
+            <a
+              className="font-sans text-meta text-paper-ink underline"
+              href={`https://www.legislation.gov.uk/${documentIdentity}/${officialPath}`}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Official version
+            </a>
+          </span>
+        ) : unrecognised ? (
+          <span className="whitespace-pre-wrap">
+            {versionNote}
+            <span className="mr-2 font-sans text-meta text-paper-ink">
+              {
+                legislationStatusDisplay(
+                  node.legislationStatus,
+                  node.repealedFrom,
+                ).label
+              }
             </span>
             {node.text ? `${node.text} ` : null}
             <a

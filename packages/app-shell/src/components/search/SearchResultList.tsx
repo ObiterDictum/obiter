@@ -13,7 +13,7 @@ import { FindCaseLawNotices } from './FindCaseLawNotices'
 import { isFindCaseLawSource } from './provenance'
 import type { SearchResultRow } from './searchResultRows'
 import { getReadableCourtLabel } from './searchTypes'
-import { legislationExtent } from '../../legislation-copy'
+import { legislationExtent, legislationNotices } from '../../legislation-copy'
 import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
 
@@ -155,6 +155,9 @@ function LegislationResult({
     hit.repealedFrom,
   )
   const extract = hit.snippets?.[0]?.text ?? hit.text
+  const notices = isAct
+    ? []
+    : legislationNotices(hit.documentIdentity, hit.extent, hit.notice)
   return (
     <article
       aria-current={selected ? 'true' : undefined}
@@ -189,14 +192,20 @@ function LegislationResult({
         </div>
       ) : (
         <>
+          {notices.length > 0 ? (
+            <div className="mt-2 flex flex-col gap-1">
+              {notices.map((notice, index) => (
+                <LegislationNotice key={`${index}-${notice}`}>
+                  {notice}
+                </LegislationNotice>
+              ))}
+            </div>
+          ) : null}
           <div className="mt-1 flex flex-wrap items-center gap-2 text-meta text-subtle">
             <span>{legislationExtent(hit.extent).label}</span>
             <span aria-hidden>·</span>
             <StatusDot tone={status.tone}>{status.label}</StatusDot>
           </div>
-          {hit.notice ? (
-            <LegislationNotice className="mt-3">{hit.notice}</LegislationNotice>
-          ) : null}
           {extract ? (
             <>
               <p className="mt-2 max-w-[68ch] text-meta leading-relaxed text-muted">
