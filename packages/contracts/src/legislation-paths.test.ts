@@ -4,6 +4,7 @@ import {
   createCanonicalProvisionPath,
   firstUkpgaYear,
   isCanonicalActYear,
+  isSupportedLegislationActType,
   parseLegislationActPath,
   parseLegislationProvisionPath,
 } from './legislation-paths'
@@ -57,12 +58,90 @@ describe('legislation provision paths', () => {
     })
   })
 
-  it('rejects act-only paths and non-ukpga identities', () => {
+  it('rejects act-only paths and malformed provision identities', () => {
     expect(parseLegislationProvisionPath('/ln/ukpga/2010/15')).toBeNull()
-    expect(
-      parseLegislationProvisionPath('/ln/uksi/2020/1/regulation/2'),
-    ).toBeNull()
     expect(parseLegislationProvisionPath('/ln/not-an-id')).toBeNull()
+    expect(
+      parseLegislationProvisionPath('/ln/unknown/2020/1/section/1'),
+    ).toBeNull()
+  })
+
+  it.each([
+    ['ukpga', '2010', '15'],
+    ['asp', '2024', '1'],
+    ['asc', '2024', '1'],
+    ['anaw', '2006', '1'],
+    ['mwa', '2011', '1'],
+    ['nia', '2011', '5'],
+    ['nisi', '1996', '1919'],
+    ['uksi', '1998', '3132'],
+  ] as const)('parses an Act path for %s', (type, year, number) => {
+    const identity = `${type}/${year}/${number}`
+    expect(parseLegislationActPath(`/ln/${identity}`)).toEqual({
+      documentIdentity: identity,
+    })
+    expect(parseLegislationProvisionPath(`/ln/${identity}/section/1`)).toEqual({
+      documentIdentity: identity,
+      labelPath: 'section/1',
+      provisionId: `${identity}/section/1`,
+    })
+  })
+
+  it('parses every provision path shape used by the new types', () => {
+    for (const { path, documentIdentity, labelPath } of [
+      {
+        path: '/ln/uksi/1998/3132/rule/31.16/3/a',
+        documentIdentity: 'uksi/1998/3132',
+        labelPath: 'rule/31.16/3/a',
+      },
+      {
+        path: '/ln/uksi/1998/3132/part/54/paragraph/54.1A',
+        documentIdentity: 'uksi/1998/3132',
+        labelPath: 'part/54/paragraph/54.1A',
+      },
+      {
+        path: '/ln/nisi/1996/1919/article/130/1',
+        documentIdentity: 'nisi/1996/1919',
+        labelPath: 'article/130/1',
+      },
+      {
+        path: '/ln/asp/2024/1/section/110/scotland',
+        documentIdentity: 'asp/2024/1',
+        labelPath: 'section/110/scotland',
+      },
+      {
+        path: '/ln/asc/2024/1/section/63/england+wales',
+        documentIdentity: 'asc/2024/1',
+        labelPath: 'section/63/england+wales',
+      },
+      {
+        path: '/ln/ukpga/2010/15/schedule/1/paragraph/2/entry-2',
+        documentIdentity: 'ukpga/2010/15',
+        labelPath: 'schedule/1/paragraph/2/entry-2',
+      },
+    ] as const) {
+      expect(parseLegislationProvisionPath(path)).toEqual({
+        documentIdentity,
+        labelPath,
+        provisionId: `${documentIdentity}/${labelPath}`,
+      })
+    }
+  })
+
+  it('recognises exactly the eight supported legislation types', () => {
+    for (const type of [
+      'ukpga',
+      'asp',
+      'asc',
+      'anaw',
+      'mwa',
+      'nia',
+      'nisi',
+      'uksi',
+    ])
+      expect(isSupportedLegislationActType(type)).toBe(true)
+    for (const type of ['', 'UKPGA', 'ukpga2', 'unknown', 'ssi'])
+      expect(isSupportedLegislationActType(type)).toBe(false)
   })
 
   it('builds and parses bare Act paths', () => {
@@ -75,11 +154,13 @@ describe('legislation provision paths', () => {
     })
   })
 
-  it('rejects provision paths and non-ukpga Act paths', () => {
+  it('rejects provision paths and unknown or non-canonical Act paths', () => {
     expect(parseLegislationActPath('/ln/ukpga/2010/15/section/40')).toBeNull()
-    expect(parseLegislationActPath('/ln/uksi/2020/1')).toBeNull()
+    expect(parseLegislationActPath('/ln/unknown/2020/1')).toBeNull()
     expect(parseLegislationActPath('/ln/ukpga/2010')).toBeNull()
     expect(parseLegislationActPath('/ln/not-an-id')).toBeNull()
+    expect(parseLegislationActPath('/ln/asp/Geo5/15-16/20')).toBeNull()
+    expect(parseLegislationActPath('/ln/uksi/0204/1')).toBeNull()
   })
 
   it('refuses a non-canonical Act year in a pasted path', () => {

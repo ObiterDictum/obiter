@@ -10,8 +10,19 @@ export function createCanonicalActPath(documentIdentity: string) {
   return `/ln/${documentIdentity}`
 }
 
+const supportedLegislationActTypes = [
+  'ukpga',
+  'asp',
+  'asc',
+  'anaw',
+  'mwa',
+  'nia',
+  'nisi',
+  'uksi',
+]
+
 export function isSupportedLegislationActType(actType: string): boolean {
-  return actType === 'ukpga'
+  return supportedLegislationActTypes.includes(actType)
 }
 
 export const firstUkpgaYear = 1801
@@ -27,19 +38,27 @@ function splitDocumentIdentity(
   parts: string[],
 ): { documentIdentity: string; rest: string[] } | null {
   const [actType, first, second, third] = parts
-  if (actType !== 'ukpga' || !first || !second) return null
-  if (isCanonicalActYear(first)) {
-    if (!/^\d+$/.test(second)) return null
+  if (!actType || !isSupportedLegislationActType(actType) || !first || !second)
+    return null
+  if (actType === 'ukpga') {
+    if (isCanonicalActYear(first)) {
+      if (!/^\d+$/.test(second)) return null
+      return {
+        documentIdentity: `${actType}/${first}/${second}`,
+        rest: parts.slice(3),
+      }
+    }
+    if (!regnalReign.test(first) || !regnalSession.test(second)) return null
+    if (!third || !/^\d+$/.test(third)) return null
     return {
-      documentIdentity: `${actType}/${first}/${second}`,
-      rest: parts.slice(3),
+      documentIdentity: `${actType}/${first}/${second}/${third}`,
+      rest: parts.slice(4),
     }
   }
-  if (!regnalReign.test(first) || !regnalSession.test(second)) return null
-  if (!third || !/^\d+$/.test(third)) return null
+  if (!isCanonicalActYear(first) || !/^\d+$/.test(second)) return null
   return {
-    documentIdentity: `${actType}/${first}/${second}/${third}`,
-    rest: parts.slice(4),
+    documentIdentity: `${actType}/${first}/${second}`,
+    rest: parts.slice(3),
   }
 }
 

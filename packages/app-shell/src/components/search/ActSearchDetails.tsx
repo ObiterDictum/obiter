@@ -1,7 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { buttonClassName } from '@obiter/ui'
-import { formatDate } from '../../format'
-import { legislationExtent } from '../../legislation-copy'
+import {
+  isRuleOrOrderLegislation,
+  legislationEnactmentLabel,
+  legislationExtent,
+} from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
 import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
@@ -12,13 +15,14 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
   return (
     <div className="flex flex-col gap-3 text-meta text-muted">
       {hit.notice ? <LegislationNotice>{hit.notice}</LegislationNotice> : null}
-      <ul aria-label="Act details" className="flex flex-wrap gap-x-4 gap-y-1">
+      <ul
+        aria-label="Legislation details"
+        className="flex flex-wrap gap-x-4 gap-y-1"
+      >
         <li>{hit.provisionLabel}</li>
         <li>{legislationExtent(hit.extent).label}</li>
         <li>
-          {act?.enactmentDate
-            ? `Royal Assent ${formatDate(act.enactmentDate)}`
-            : 'Enactment date not recorded'}
+          {legislationEnactmentLabel(hit.documentIdentity, act?.enactmentDate)}
         </li>
         {act ? (
           <>
@@ -37,7 +41,7 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
       </ul>
       {act?.outline.length ? (
         <ul
-          aria-label="Act outline"
+          aria-label="Legislation outline"
           className="flex flex-col gap-1 border-l border-line pl-3"
         >
           {act.outline.map((part) => (
@@ -56,7 +60,9 @@ export function ActSearchActions({ hit }: { hit: LegislationSearchResultHit }) {
         {...provisionResultLocation(hit)}
         className={buttonClassName({ variant: 'primary', size: 'sm' })}
       >
-        Read the Act
+        {isRuleOrOrderLegislation(hit.documentIdentity)
+          ? 'Read the legislation'
+          : 'Read the Act'}
       </Link>
       <a
         href={hit.officialUrl}

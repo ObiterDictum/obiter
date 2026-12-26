@@ -437,6 +437,47 @@ describe('LegislationProvisionView', () => {
     )
   })
 
+  it('shows a Scottish provision notice above the text and calls the parent legislation by its type', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            id: 'asp/2024/1/section/1',
+            documentIdentity: 'asp/2024/1',
+            title: 'Sample Scottish Act 2024',
+            year: 2024,
+            provisionLabel: 's. 1',
+            labelPath: 'section/1',
+            extent: 'S',
+            versionNote:
+              'Extends to Scotland only. It is not the law of England and Wales.',
+            text: 'Sample Scottish provision wording.',
+            officialUrl: 'https://www.legislation.gov.uk/asp/2024/1/section/1',
+            sourceUrl: 'https://www.legislation.gov.uk/asp/2024/1',
+            canonicalUrl: '/ln/asp/2024/1/section/1',
+          },
+        }),
+      ),
+    )
+
+    renderView('asp/2024/1/section/1')
+
+    expect(
+      await screen.findByText('Sample Scottish provision wording.'),
+    ).toBeTruthy()
+    expect(screen.getByText('Act of the Scottish Parliament')).toBeTruthy()
+    expect(screen.getAllByText('Scotland').length).toBeGreaterThan(1)
+    expect(
+      screen.getAllByText(
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      ).length,
+    ).toBe(2)
+    expect(screen.getByText('Legislation', { selector: 'dt' })).toBeTruthy()
+    expect(screen.queryByText('Act', { selector: 'dt' })).toBeNull()
+  })
+
   it('shows a source failure with a retry instead of empty provision text', async () => {
     const fetchMock = vi.mocked(fetch)
     fetchMock.mockRejectedValue(new Error('network down'))

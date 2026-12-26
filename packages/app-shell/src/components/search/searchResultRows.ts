@@ -4,6 +4,7 @@ import type {
   LegalSearchResult,
   LegislationSearchResultHit,
 } from './searchTypes'
+import { isActOrMeasureLegislation } from '../../legislation-copy'
 
 export type SearchResultRow =
   | { kind: 'judgment'; hit: LegalSearchResult }
@@ -92,13 +93,22 @@ function countSummaryParts(rows: SearchResultRow[]) {
   const legislationRows = rows.flatMap((row) =>
     row.kind === 'legislation' ? [row.hit] : [],
   )
-  const acts = legislationRows.filter((hit) => !hit.labelPath).length
-  const provisions = legislationRows.length - acts
+  const acts = legislationRows.filter((hit) => !hit.labelPath)
+  const provisions = legislationRows.length - acts.length
   return [
     countResults(judgments, 'judgment'),
-    countResults(acts, 'Act'),
+    countLegislationItems(
+      acts.length,
+      acts.every((hit) => isActOrMeasureLegislation(hit.documentIdentity)),
+    ),
     countResults(provisions, 'provision'),
   ].filter(Boolean)
+}
+
+function countLegislationItems(count: number, allActOrMeasure: boolean) {
+  if (count === 0) return null
+  if (allActOrMeasure) return countResults(count, 'Act')
+  return `${count} ${count === 1 ? 'item' : 'items'} of legislation`
 }
 
 function countResults(count: number, noun: string) {

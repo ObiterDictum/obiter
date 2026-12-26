@@ -257,7 +257,9 @@ describe('LegislationActReader', () => {
     renderRoute()
     await screen.findByText('Wording of s. 1')
     expect(screen.queryByText('Wording of s. 55')).toBeNull()
-    const button = screen.getByRole('button', { name: 'Load more Act text' })
+    const button = screen.getByRole('button', {
+      name: 'Load more legislation text',
+    })
     act(() => intersect(button))
     await screen.findByText('Wording of s. 55')
     expect(textRequests()).toEqual([
@@ -265,7 +267,7 @@ describe('LegislationActReader', () => {
       `/api/search/legislation/${identity}/text?offset=50&limit=50`,
     ])
     expect(
-      screen.queryByRole('button', { name: 'Load more Act text' }),
+      screen.queryByRole('button', { name: 'Load more legislation text' }),
     ).toBeNull()
   })
 })

@@ -131,15 +131,15 @@ export function getLegalSearchEmptyFeedback(input: {
     return {
       eyebrow: 'Legislation title not matched',
       title: 'No exact legislation title match',
-      body: `${input.legislationNote} Try the chapter citation (for example "2010 c. 15") or the Act's exact short title.`,
+      body: `${input.legislationNote} Try the citation (for example "2010 c. 15" or "SI 1998/3132") or the exact title.`,
     }
   }
 
   if (input.legislationAmbiguous && input.legislationNote) {
     return {
       eyebrow: 'Legislation ambiguous',
-      title: 'More than one stored Act matches',
-      body: `${input.legislationNote} Choose the Act you meant by its chapter citation.`,
+      title: 'More than one stored item of legislation matches',
+      body: `${input.legislationNote} Choose the one you meant by its citation.`,
     }
   }
 

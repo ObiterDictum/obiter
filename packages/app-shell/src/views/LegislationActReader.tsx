@@ -205,7 +205,7 @@ function ActReaderPages({
         </button>
         <nav
           id="act-contents"
-          aria-label="Act contents"
+          aria-label="Legislation contents"
           data-open={contentsOpen}
           className="act-reader-contents p-3"
         >
@@ -256,7 +256,7 @@ function ActReaderPages({
         </nav>
       </aside>
       <section
-        aria-label="Act text"
+        aria-label="Legislation text"
         className="min-w-0 space-y-4"
         aria-busy={query.isFetching}
       >
@@ -267,23 +267,25 @@ function ActReaderPages({
             disabled={query.isFetching}
           >
             {query.isFetchingPreviousPage
-              ? 'Loading preceding Act text…'
-              : 'Load preceding Act text'}
+              ? 'Loading preceding legislation text…'
+              : 'Load preceding legislation text'}
           </Button>
         ) : null}
         {targetMissing ? (
           <p role="status" className="text-meta text-muted">
-            The requested heading is missing from this page. Reload the Act or
+            The requested heading is missing from this page. Reload the page or
             follow the official source.
           </p>
         ) : null}
-        {query.isPending ? <p role="status">Loading Act text…</p> : null}
+        {query.isPending ? (
+          <p role="status">Loading legislation text…</p>
+        ) : null}
         <p className="sr-only" role="status">
-          {query.isFetchingNextPage ? 'Loading more Act text…' : ''}
+          {query.isFetchingNextPage ? 'Loading more legislation text…' : ''}
         </p>
         {query.isError ? (
           <div role="alert" className="space-y-2 text-meta">
-            <p>This part of the Act could not be loaded.</p>
+            <p>This part of the legislation could not be loaded.</p>
             <Button
               variant="secondary"
               onClick={() => {
@@ -299,7 +301,7 @@ function ActReaderPages({
         ) : null}
         {pages && pages[0]?.entries.length === 0 ? (
           <p className="text-meta text-muted">
-            No stored text is available here. Read the official Act for the
+            No stored text is available here. Read the official version for the
             wording.
           </p>
         ) : null}
@@ -330,8 +332,8 @@ function ActReaderPages({
             disabled={query.isFetching}
           >
             {query.isFetchingNextPage
-              ? 'Loading more Act text…'
-              : 'Load more Act text'}
+              ? 'Loading more legislation text…'
+              : 'Load more legislation text'}
           </Button>
         ) : null}
       </section>
