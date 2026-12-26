@@ -1,13 +1,13 @@
 import type { DocumentCommentReply } from '@obiter/contracts'
 import { Button, Input, PersonName } from '@obiter/ui'
 import { useState } from 'react'
-import { formatDateTime } from '../../format'
+import { formatShortDate } from '../../format'
 export function ReplyList({ replies }: { replies: DocumentCommentReply[] }) {
   if (replies.length === 0) return null
   return (
-    <ul className="flex flex-col gap-2 border-l-2 border-line pl-3">
+    <ul className="srp-replies">
       {replies.map((reply) => (
-        <li key={reply.id} className="flex flex-col gap-1">
+        <li key={reply.id} className="srp-reply">
           <ReplyBody reply={reply} />
         </li>
       ))}
@@ -18,8 +18,8 @@ export function ReplyList({ replies }: { replies: DocumentCommentReply[] }) {
 export function ReplyBody({ reply }: { reply: DocumentCommentReply }) {
   return (
     <>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <p className="min-w-0 break-words text-xs font-medium text-ink">
+      <div className="srp-reply-head">
+        <p className="srp-reply-author">
           {reply.imported ? (
             (reply.author.name ?? 'Unknown author')
           ) : (
@@ -27,12 +27,10 @@ export function ReplyBody({ reply }: { reply: DocumentCommentReply }) {
           )}
         </p>
         {reply.createdAt ? (
-          <p className="shrink-0 whitespace-nowrap text-caption text-subtle">
-            {formatDateTime(reply.createdAt)}
-          </p>
+          <p className="srp-reply-date">{formatShortDate(reply.createdAt)}</p>
         ) : null}
       </div>
-      <p className="whitespace-pre-wrap text-meta text-ink">{reply.body}</p>
+      <p className="srp-reply-body">{reply.body}</p>
     </>
   )
 }
@@ -51,7 +49,7 @@ export function ReplyForm({
   const [body, setBody] = useState('')
   return (
     <form
-      className="flex items-end gap-2"
+      className="srp-reply-form"
       onSubmit={async (event) => {
         event.preventDefault()
         if (body.trim() === '') return
@@ -68,13 +66,19 @@ export function ReplyForm({
         />
       </div>
       {onCancel ? (
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="srp-control"
+          onClick={onCancel}
+        >
           Cancel
         </Button>
       ) : null}
       <Button
         type="submit"
         variant="ghost"
+        className="srp-control"
         disabled={body.trim() === '' || pending}
       >
         Reply

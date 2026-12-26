@@ -566,7 +566,7 @@ describe('matching counts', () => {
     expect(panel().getByRole('button', { name: 'Comments 1' })).toBeTruthy()
     expect(
       document.querySelector('.scribo-status-item--changes')?.textContent,
-    ).toBe('2 tracked changes')
+    ).toBe('2 changes')
     expect(
       document.querySelector('.scribo-status-item--comments')?.textContent,
     ).toBe('1 comment')
@@ -590,7 +590,7 @@ describe('matching counts', () => {
     expect(panel().getByRole('button', { name: 'Comments 1' })).toBeTruthy()
     expect(
       document.querySelector('.scribo-status-item--changes')?.textContent,
-    ).toBe('1 tracked change')
+    ).toBe('1 change')
     expect(
       document.querySelector('.scribo-status-item--comments')?.textContent,
     ).toBe('1 comment')
@@ -1045,6 +1045,57 @@ describe('review controls', () => {
     fireEvent.pointerMove(separator, { pointerId: 1, clientX: 700 })
     expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('300px')
     expect(window.localStorage.getItem('obiter.reviewPanel.width')).toBe('300')
+  }, 20_000)
+})
+
+describe('empty and long content', () => {
+  it('says there is nothing to review when a document has no changes or comments', async () => {
+    versions = [
+      await createSyntheticDocx([{ text: '1. Plain clause.', paraId: 'p1' }]),
+    ]
+    await mount()
+    expect(panel().getByText('Nothing to review')).toBeTruthy()
+  }, 20_000)
+
+  it('keeps a long author name and long comment compact until selected', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id ?? ''
+    comments = [
+      {
+        ...commentOn({ paragraphId, startOffset: 3, endOffset: 16 }, 'short'),
+        author: {
+          id: 'user',
+          name: 'Alexandra-Cassandra Montgomery-Fitzwilliam the Third of Longford',
+        },
+        body: 'A very long comment body that keeps going across a compact two line preview so the panel does not grow taller than the surrounding rows or push the decision buttons away from the document list it sits beside.',
+      },
+    ]
+    await mount()
+    const card = cardFor('Alexandra-Cassandra')
+    expect(card.textContent).toContain('Alexandra-Cassandra')
+    expect(card.querySelector('.srp-compact')).not.toBeNull()
+    expect(card.textContent?.length ?? 0).toBeLessThan(250)
+  }, 20_000)
+})
+
+describe('many changes', () => {
+  it('lists many changes in one scrollable panel without losing their order', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id
+    extraChanges = Array.from({ length: 30 }, (_, index) => ({
+      id: `many-${String(index)}`,
+      kind: 'insert' as const,
+      elementName: 'ins' as const,
+      storyPartName: 'word/document.xml',
+      paragraphId,
+      inlinePosition: { beforeRunId: null },
+      text: ` extra ${String(index)}`,
+      author: 'Sam Example',
+      date: '2026-01-03T00:00:00.000Z',
+    }))
+    await mount()
+    expect(panel().getAllByRole('listitem').length).toBeGreaterThanOrEqual(30)
+    expect(panel().getByRole('button', { name: 'All 32' })).toBeTruthy()
   }, 20_000)
 })
 

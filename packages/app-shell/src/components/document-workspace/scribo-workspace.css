@@ -1,14 +1,3 @@
-#document-workspace .scribo-ribbon-tabs-row {
-  height: auto;
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
-#document-workspace .scribo-ribbon-actions {
-  flex-shrink: 0;
-  min-height: 36px;
-}
-
 .srp-active-changes {
   position: absolute;
   z-index: 20;
@@ -35,13 +24,60 @@
   min-width: 0;
   min-height: 0;
   flex: 1 1 0%;
-  background: var(--obiter-canvas);
+  background: var(--scribo-canvas);
+  --scribo-color-scheme: light;
+  --scribo-bg: var(--obiter-bg);
+  --scribo-canvas: var(--obiter-fill);
+  --scribo-surface: var(--obiter-surface);
+  --scribo-raised: var(--obiter-surface-raised);
+  --scribo-inset: var(--obiter-inset);
+  --scribo-fill: var(--obiter-fill);
+  --scribo-fill-hover: var(--obiter-fill-hover);
+  --scribo-ink: var(--obiter-text);
+  --scribo-muted: var(--obiter-text-muted);
+  --scribo-subtle: var(--obiter-text-subtle);
+  --scribo-line: var(--obiter-border);
+  --scribo-line-strong: var(--obiter-border-strong);
+  --scribo-hover: var(--obiter-hover);
+  --scribo-overlay: var(--obiter-overlay);
+  --scribo-ring: var(--obiter-ring);
   --scribo-accent: var(--obiter-brand);
   --scribo-accent-hover: var(--obiter-brand-hover);
   --scribo-accent-pressed: var(--obiter-brand-pressed);
   --scribo-accent-fg: var(--obiter-brand-fg);
   --scribo-accent-soft: var(--obiter-brand-soft);
-  --scribo-ring: var(--obiter-brand);
+  --scribo-selection: var(--obiter-brand-soft);
+  --scribo-scrollbar: var(--obiter-border-strong);
+  --scribo-scrollbar-hover: var(--obiter-text-muted);
+  --scribo-danger: var(--obiter-status-danger);
+  --scribo-danger-fg: var(--obiter-status-danger-fg);
+  --scribo-danger-soft: var(--obiter-status-danger-soft);
+  --scribo-warning: var(--obiter-status-warning);
+  --scribo-warning-soft: var(--obiter-status-warning-soft);
+  --scribo-success: var(--obiter-status-success);
+  --scribo-success-soft: var(--obiter-status-success-soft);
+  --scribo-info: var(--obiter-status-info);
+  --scribo-info-soft: var(--obiter-status-info-soft);
+  --scribo-track-insert: var(--obiter-status-success);
+  --scribo-track-insert-soft: var(--obiter-status-success-soft);
+  --scribo-track-delete: var(--obiter-status-danger);
+  --scribo-track-delete-soft: var(--obiter-status-danger-soft);
+  --scribo-track-move: var(--obiter-status-info);
+  --scribo-track-move-soft: var(--obiter-status-info-soft);
+  --scribo-track-property: var(--obiter-status-warning);
+  --scribo-track-property-soft: var(--obiter-status-warning-soft);
+  --scribo-shadow-sm: var(--obiter-shadow-sm);
+  --scribo-shadow-md: var(--obiter-shadow-md);
+  --scribo-shadow-lg: var(--obiter-shadow-lg);
+  --scribo-shadow-sheet:
+    0 0 0 1px var(--obiter-border), var(--obiter-shadow-sm);
+  --scribo-font-sans: var(--obiter-font-sans);
+  --scribo-font-mono: var(--obiter-font-mono);
+}
+
+[data-theme='dark'] .scribo-review-document {
+  --scribo-color-scheme: dark;
+  --scribo-canvas: var(--obiter-canvas);
 }
 
 .scribo-review-layout .scribo-status-item--paragraphs,
@@ -55,19 +91,72 @@
   display: inline-flex;
 }
 
+.scribo-ribbon-panel-row .srp-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--obiter-radius-md);
+  background: transparent;
+  color: var(--obiter-text-muted);
+  font-size: var(--obiter-text-meta);
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.scribo-ribbon-panel-row .srp-control:hover:not(:disabled) {
+  background: var(--obiter-hover);
+  color: var(--obiter-text);
+}
+
+.scribo-ribbon-panel-row .srp-control[aria-pressed='true'] {
+  background: var(--obiter-fill);
+  color: var(--obiter-text);
+  font-weight: 500;
+}
+
+.scribo-ribbon-panel-row .srp-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.srp-toolbar-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.srp-tool-divider {
+  display: inline-block;
+  width: 1px;
+  height: 16px;
+  flex: none;
+  margin: 0 6px;
+  background: var(--obiter-border-strong);
+}
+
 .scribo-review-panel {
+  --srp-font-size: var(--obiter-text-caption);
+  --srp-line-height: 1.5;
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
   width: 100%;
   flex: none;
-  border-top: 1px solid var(--obiter-border);
-  border-radius: var(--obiter-radius-xl) var(--obiter-radius-xl) 0 0;
+  border-top: 1px solid var(--obiter-border-strong);
+  border-radius: 0;
   background: var(--obiter-surface);
-  height: min(48dvh, 390px);
-  font-size: var(--obiter-text-meta);
-  line-height: var(--obiter-text-meta-line-height);
+  height: min(48dvh, 324px);
+  color: var(--obiter-text);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
 }
 
 .srp-resizer {
@@ -80,37 +169,91 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px 4px 12px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--obiter-border);
 }
 
 .srp-title {
   min-width: 0;
   overflow: hidden;
   color: var(--obiter-text);
-  font-size: var(--obiter-text-item);
+  font-size: var(--obiter-text-meta);
   font-weight: 600;
-  line-height: var(--obiter-text-item-line-height);
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.srp-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--obiter-radius-md);
+  background: transparent;
+  color: var(--obiter-text-muted);
+}
+
+.srp-close:hover {
+  background: var(--obiter-hover);
+  color: var(--obiter-text);
 }
 
 .scribo-review-filters {
   display: flex;
   flex: none;
-  padding: 0 6px 8px;
+  align-items: stretch;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--obiter-border);
 }
 
-.scribo-review-filters [role='group'] {
-  width: 100%;
-  gap: 2px;
-  padding: 2px;
-}
-
 .scribo-review-filters button {
+  display: inline-flex;
   flex: 1 1 0%;
   min-width: 0;
-  padding-inline: 2px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--obiter-text-muted);
+  font: inherit;
+  font-size: var(--srp-font-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.scribo-review-filters button:hover {
+  color: var(--obiter-text);
+}
+
+.scribo-review-filters button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--obiter-brand);
+  color: var(--obiter-text);
+  font-weight: 500;
+}
+
+.scribo-review-filters button:focus-visible {
+  outline: 2px solid var(--obiter-ring);
+  outline-offset: -2px;
+}
+
+.scribo-review-filters small {
+  color: var(--obiter-text-subtle);
+  font-size: inherit;
+  font-weight: 400;
 }
 
 .scribo-review-body {
@@ -118,15 +261,15 @@
   flex: 1 1 0%;
   min-height: 0;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: 0;
 }
 
 .scribo-review-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -135,21 +278,17 @@
 .srp-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
-  border: 1px solid var(--obiter-border);
-  border-radius: var(--obiter-radius-lg);
-  background: var(--obiter-surface-raised);
-  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--obiter-border);
+  border-radius: 0;
+  background: transparent;
+  padding: 9px 16px 10px;
 }
 
 .srp-card-active {
-  border-color: var(--obiter-brand);
-  box-shadow: 0 0 0 1px var(--obiter-brand);
-}
-
-.srp-card-warning {
-  background: var(--obiter-status-warning-soft);
+  background: var(--obiter-fill);
 }
 
 .srp-card-resolved .srp-author {
@@ -161,9 +300,14 @@
   min-width: 0;
   width: 100%;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
   text-align: left;
   color: var(--obiter-text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .srp-row-head {
@@ -171,15 +315,18 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  color: var(--obiter-text-subtle);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
 }
 
 .srp-author {
   min-width: 0;
   overflow: hidden;
   color: var(--obiter-text);
-  font-size: var(--obiter-text-item);
+  font-size: inherit;
   font-weight: 600;
-  line-height: var(--obiter-text-item-line-height);
+  line-height: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -188,14 +335,21 @@
 .srp-kind,
 .srp-quote,
 .srp-position {
+  color: var(--obiter-text-subtle);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
+}
+
+.srp-card-active .srp-date,
+.srp-card-active .srp-kind,
+.srp-card-active .srp-quote,
+.srp-card-active .srp-position,
+.srp-card-active .srp-reply-date {
   color: var(--obiter-text-muted);
-  font-size: var(--obiter-text-caption);
-  line-height: var(--obiter-text-caption-line-height);
 }
 
 .srp-date {
   flex: none;
-  color: var(--obiter-text-subtle);
 }
 
 .srp-quote {
@@ -208,8 +362,15 @@
 .srp-comment-body {
   color: var(--obiter-text);
   overflow-wrap: anywhere;
-  font-size: var(--obiter-text-meta);
-  line-height: var(--obiter-text-meta-line-height);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
+}
+
+.srp-sentence {
+  white-space: normal;
+}
+
+.srp-comment-body {
   white-space: pre-wrap;
 }
 
@@ -243,26 +404,66 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .srp-card .srp-actions {
-  margin-top: 8px;
-  border-top: 1px solid var(--obiter-border);
-  padding-top: 8px;
+  margin-top: 10px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.srp-card .srp-actions button {
+  height: 26px;
+  min-height: 0;
+  padding: 0 10px;
+  border: 1px solid var(--obiter-border-strong);
+  border-radius: var(--obiter-radius-md);
+  background: var(--obiter-surface-raised);
+  color: var(--obiter-text);
+  font-size: var(--srp-font-size);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.srp-card .srp-actions button:hover:not(:disabled) {
+  background: var(--obiter-fill);
+}
+
+.srp-card .srp-actions .srp-primary {
+  border-color: transparent;
+  background: var(--obiter-brand);
+  color: var(--obiter-brand-fg);
+}
+
+.srp-card .srp-actions .srp-primary:hover:not(:disabled) {
+  background: var(--obiter-brand-hover);
 }
 
 .srp-reason {
+  margin: 6px 0 0;
   color: var(--obiter-text-muted);
-  font-size: var(--obiter-text-caption);
-  line-height: var(--obiter-text-caption-line-height);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
 }
 
 .srp-error {
+  margin: 0;
   color: var(--obiter-status-danger);
-  font-size: var(--obiter-text-caption);
-  line-height: var(--obiter-text-caption-line-height);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
+}
+
+.scribo-review-body > .srp-reason,
+.scribo-review-body > .srp-error,
+.scribo-review-body > .scribo-review-orphans {
+  margin: 0;
+  padding: 10px 16px;
+}
+
+.scribo-review-body > .srp-composer {
+  margin: 10px 16px;
 }
 
 .srp-composer {
@@ -276,20 +477,73 @@
   padding: 10px;
 }
 
-.srp-toolbar-group {
+.srp-replies {
   display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.srp-tool-divider {
-  display: inline-block;
-  width: 1px;
-  height: 20px;
+.srp-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--obiter-border-strong);
+  padding-left: 12px;
+}
+
+.srp-reply-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.srp-reply-author {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--obiter-text);
+  font-size: var(--srp-font-size);
+  font-weight: 500;
+  line-height: var(--srp-line-height);
+}
+
+.srp-reply-date {
   flex: none;
-  margin: 0 8px;
-  background: var(--obiter-border-strong);
+  color: var(--obiter-text-subtle);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
+  white-space: nowrap;
+}
+
+.srp-reply-body {
+  color: var(--obiter-text);
+  font-size: var(--srp-font-size);
+  line-height: var(--srp-line-height);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.srp-reply-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.srp-reply-form > div {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.scribo-review-panel .srp-control {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--srp-font-size);
 }
 
 .scribo-review-mobile-nav {
@@ -320,7 +574,7 @@
 }
 
 .srp-empty {
-  padding: 20px;
+  padding: 20px 16px;
   background: transparent;
 }
 
@@ -339,8 +593,7 @@
     max-width: 460px;
     height: auto;
     border-top: 0;
-    border-left: 1px solid var(--obiter-border-strong);
-    border-radius: 0;
+    border-left: 1px solid var(--obiter-border);
   }
 
   .srp-resizer {
@@ -365,53 +618,56 @@
 }
 
 @media (max-width: 767px) {
-  .srp-toolbar-nav {
+  .scribo-review-layout .scribo-status-bar {
     display: none;
   }
 
-  .scribo-review-layout .scribo-ribbon-panel-row {
-    padding: 0 4px;
-    gap: 2px;
-  }
-
-  .scribo-review-layout .scribo-ribbon-panel-row .scribo-ribbon-panel {
-    gap: 2px;
-  }
-
-  .scribo-ribbon-panel .srp-control {
-    padding-left: 6px;
-    padding-right: 6px;
-    font-size: var(--obiter-text-meta);
-    gap: 2px;
-  }
-
   .scribo-review-panel {
-    height: min(48dvh, 390px);
+    --srp-font-size: var(--obiter-text-meta);
+    --srp-line-height: 1.46;
+    height: min(48dvh, 324px);
   }
 
   .scribo-review-panel-header {
-    padding: 4px 8px 2px 14px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 8px 0 16px;
+  }
+
+  .scribo-review-panel .srp-close {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .scribo-review-filters {
-    padding: 0 12px 6px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+
+  .scribo-review-filters button {
+    height: 44px;
   }
 
   .scribo-review-body {
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 0;
   }
 
   .srp-card {
-    padding: 10px;
+    padding: 10px 16px 11px;
+    border-bottom: 0;
   }
 
   .srp-actions {
-    margin-top: 6px;
+    margin-top: 8px;
   }
 
-  .srp-tool-divider {
-    margin: 0 2px;
+  .srp-card .srp-actions button {
+    height: 44px;
+    flex: 1 1 0%;
+    padding: 0 10px;
+    font-size: var(--srp-font-size);
   }
 
   .scribo-review-panel .srp-control,
@@ -419,6 +675,30 @@
   .scribo-review-panel input,
   .scribo-ribbon-panel .srp-control {
     min-height: 44px;
+  }
+
+  .scribo-ribbon-panel-row {
+    padding: 0 2px;
+    gap: 0;
+  }
+
+  .scribo-ribbon-panel-row .srp-control {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: var(--obiter-text-meta);
+  }
+
+  .scribo-ribbon-panel-row .srp-toolbar-group {
+    gap: 0;
+  }
+
+  .srp-tool-divider {
+    margin: 0;
+  }
+
+  .srp-toolbar-nav {
+    display: none;
   }
 
   .scribo-review-list .srp-card:not([data-current='true']) {
@@ -431,15 +711,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    height: 52px;
     border-top: 1px solid var(--obiter-border);
-    padding: 4px 12px;
+    padding: 0 8px;
+    color: var(--obiter-text-subtle);
+    font-size: var(--srp-font-size);
   }
 
-  .srp-actions > button {
-    flex: 1 1 0%;
-  }
-
-  .srp-control {
+  .scribo-review-mobile-nav button {
+    height: 44px;
     min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--obiter-text);
+    font-size: var(--srp-font-size);
   }
 }
