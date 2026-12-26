@@ -9,6 +9,21 @@
   min-height: 36px;
 }
 
+.srp-active-changes {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.srp-active-change-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--scribo-ring);
+  border-radius: 4px;
+}
+
 .scribo-review-layout {
   display: flex;
   flex: 1 1 0%;
