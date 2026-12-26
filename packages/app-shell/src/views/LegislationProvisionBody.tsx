@@ -34,10 +34,16 @@ export function LegislationProvisionBody({
 }) {
   const repealed = provision.legislationStatus === 'repealed'
   const withheld = provision.legislationStatus === 'amended_not_held'
+  const unrecognised =
+    !repealed && !withheld && provision.legislationStatus !== 'current'
+  const caution = withheld || unrecognised
   const status = legislationStatusDisplay(
     provision.legislationStatus,
     provision.repealedFrom,
   )
+  const noticeClass = standalone ? 'text-muted' : 'text-paper-muted'
+  const headingClass = standalone ? 'text-warning' : 'text-paper-ink'
+  const linkClass = standalone ? 'text-ink' : 'text-paper-ink'
   return repealed ? (
     <div
       className="rounded-lg bg-fill px-6 py-4"
@@ -59,25 +65,31 @@ export function LegislationProvisionBody({
     </div>
   ) : (
     <>
-      {withheld ? (
+      {caution ? (
         <div
           className="mb-4 rounded-lg bg-warning-soft px-6 py-4"
-          data-legislation-status="amended_not_held"
+          data-legislation-status={provision.legislationStatus}
         >
-          <p className="text-item text-warning">Check before relying on this</p>
-          <LegislationNotice className="mt-1 text-muted">
-            {provision.notice}{' '}
-            {provision.effectsCheckedAt
-              ? `Changes last checked against legislation.gov.uk on ${formatDate(provision.effectsCheckedAt)}.`
-              : 'Not yet checked for outstanding changes.'}
+          <p className={`text-item ${headingClass}`}>
+            {unrecognised ? status.label : 'Check before relying on this'}
+          </p>
+          <LegislationNotice className={`mt-1 ${noticeClass}`}>
+            {[
+              provision.notice,
+              provision.effectsCheckedAt
+                ? `Changes last checked against legislation.gov.uk on ${formatDate(provision.effectsCheckedAt)}.`
+                : 'Not yet checked for outstanding changes.',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </LegislationNotice>
           <a
-            className="mt-2 inline-block text-meta text-ink underline"
+            className={`mt-2 inline-block text-meta underline ${linkClass}`}
             href={provision.officialUrl}
             target="_blank"
             rel="noreferrer noopener"
           >
-            Read the official revised version
+            Read the official version
           </a>
         </div>
       ) : null}
@@ -118,7 +130,7 @@ export function LegislationProvisionBody({
             </div>
           ) : null}
         </article>
-      ) : withheld ? null : (
+      ) : withheld || unrecognised ? null : (
         <EmptyState
           title="No provision text"
           body="No wording is held for this provision."
@@ -172,7 +184,7 @@ function SubsectionNode({
         ) : withheld ? (
           <span className="whitespace-pre-wrap">
             {versionNote}
-            <span className="mr-2 font-sans text-meta text-warning">
+            <span className="mr-2 font-sans text-meta text-paper-ink">
               Check before relying on this.
             </span>
             {node.text ? `${node.text} ` : null}

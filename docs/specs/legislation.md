@@ -51,7 +51,7 @@ A provision with changes recorded on legislation.gov.uk but not yet applied
 (`amended_not_held`) shows its latest stored wording under a prominent
 "Check before relying on this" warning, with the reason in its notice, the date
 its changes were last checked (`effectsCheckedAt`) and a link to the official
-revised version, as legislation.gov.uk and commercial services do. Search
+version, as legislation.gov.uk and commercial services do. Search
 results and previews carry the same notice above any extract, including for
 current provisions, and never add a reason the notice does not give. Verify
 never reports a quotation as an exact match against such wording; it asks for a

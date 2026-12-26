@@ -12,9 +12,15 @@ import type { LegislationSearchResultHit } from './searchTypes'
 
 export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
   const act = hit.act
+  const status = legislationStatusDisplay(
+    hit.legislationStatus,
+    hit.repealedFrom,
+  )
+  const notice =
+    hit.notice ?? (status.tone === 'warning' ? status.label : undefined)
   return (
     <div className="flex flex-col gap-3 text-meta text-muted">
-      {hit.notice ? <LegislationNotice>{hit.notice}</LegislationNotice> : null}
+      {notice ? <LegislationNotice>{notice}</LegislationNotice> : null}
       <ul
         aria-label="Legislation details"
         className="flex flex-wrap gap-x-4 gap-y-1"
@@ -33,8 +39,10 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
             </li>
             <li>
               {act.totalCount}{' '}
-              {act.totalCount === 1 ? 'provision' : 'provisions'} ·{' '}
-              {act.withheldCount} to check before relying on them
+              {act.totalCount === 1 ? 'provision' : 'provisions'}
+              {act.withheldCount > 0
+                ? ` · ${act.withheldCount} to check before relying on them`
+                : ''}
             </li>
           </>
         ) : null}

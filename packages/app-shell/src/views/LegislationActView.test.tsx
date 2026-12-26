@@ -284,7 +284,7 @@ describe('LegislationActView', () => {
     ).toBeTruthy()
     expect(
       text
-        .getByRole('link', { name: 'Read the official revised version' })
+        .getByRole('link', { name: 'Read the official version' })
         .getAttribute('href'),
     ).toBe(`${officialUrl}/section/2`)
     expect(text.queryByText('Wording of s. 3')).toBeNull()
@@ -301,7 +301,7 @@ describe('LegislationActView', () => {
     ).toBeTruthy()
     expect(
       screen.getByText(
-        /1 of 61 provisions need checking before you rely on them/,
+        /1 of 61 provisions needs checking before you rely on it\. It is marked with the reason and a link to the official version\./,
       ),
     ).toBeTruthy()
     expect(screen.getByText('England and Wales')).toBeTruthy()
@@ -311,6 +311,48 @@ describe('LegislationActView', () => {
         .getByRole('link', { name: /s\. 29/ })
         .getAttribute('href'),
     ).toBe(`${canonicalUrl}#section-29`)
+  })
+
+  it('uses plural wording when more than one provision needs checking', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/text'))
+          return Response.json({
+            entries: entries.slice(0, 2),
+            nextOffset: null,
+          })
+        return Response.json({
+          act: { ...act, withheldCount: 2, totalCount: 5 },
+        })
+      }),
+    )
+    renderView()
+    expect(
+      await screen.findByText(
+        '2 of 5 provisions need checking before you rely on them. Each is marked with the reason and a link to the official version.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('uses readable paper tokens for the reader warning heading, reason and link', async () => {
+    renderView()
+    await screen.findByText('Wording of s. 1')
+    const banner = document.querySelector<HTMLElement>(
+      '[data-legislation-status="amended_not_held"]',
+    )
+    if (!banner) throw new Error('Expected a reader warning banner')
+    expect(
+      within(banner).getByText('Check before relying on this').className,
+    ).toContain('text-paper-ink')
+    expect(within(banner).getByRole('note').className).toContain(
+      'text-paper-muted',
+    )
+    expect(
+      within(banner).getByRole('link', { name: 'Read the official version' })
+        .className,
+    ).toContain('text-paper-ink')
   })
 
   it('loads text incrementally and keeps schedules after the body', async () => {

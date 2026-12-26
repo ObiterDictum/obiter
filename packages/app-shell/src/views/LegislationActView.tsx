@@ -133,10 +133,9 @@ export function LegislationActView({
         ) : null}
         {act.withheldCount > 0 ? (
           <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
-            {act.withheldCount} of {act.totalCount} provisions need checking
-            before you rely on them. Some have changes not yet applied, and some
-            are not fully in force. Each is marked, with a link to the official
-            version.
+            {act.withheldCount === 1
+              ? `1 of ${act.totalCount} provisions needs checking before you rely on it. It is marked with the reason and a link to the official version.`
+              : `${act.withheldCount} of ${act.totalCount} provisions need checking before you rely on them. Each is marked with the reason and a link to the official version.`}
           </LegislationNotice>
         ) : null}
       </div>

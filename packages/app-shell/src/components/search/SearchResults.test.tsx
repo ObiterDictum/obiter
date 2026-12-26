@@ -214,6 +214,7 @@ describe('SearchResultList provenance', () => {
     ).toBeTruthy()
     expect(screen.queryByText(/May not be up to date/)).toBeNull()
     expect(screen.queryByLabelText('Find Case Law licence notices')).toBeNull()
+    expect(screen.getByRole('note').className).toContain('wrap-anywhere')
   })
 
   it('shows a current provision notice and its text together in results and preview', () => {
@@ -415,6 +416,46 @@ it('presents an Act result and preview with a primary reader link', () => {
   ).toEqual(['/ln/ukpga/2010/15', '/ln/ukpga/2010/15'])
   expect(screen.queryByText('No unapplied amendments')).toBeNull()
   expect(screen.queryByText(/No extracted provision text/)).toBeNull()
+})
+
+it('shows a warning for an Act result marked for checking without a notice', () => {
+  const actHit: LegislationSearchResultHit = {
+    ...provision,
+    id: provision.documentIdentity,
+    labelPath: '',
+    provisionLabel: '2010 c. 15',
+    text: undefined,
+    officialUrl: provision.sourceUrl,
+    legislationStatus: 'amended_not_held',
+    notice: undefined,
+    act: {
+      status: 'in_force',
+      enactmentDate: '2010-04-08',
+      totalCount: 561,
+      withheldCount: 0,
+      outline: [],
+    },
+  }
+  const rows = searchResultRows(
+    response({
+      hits: [],
+      groups: [{ key: 'legislation', label: 'Legislation', hits: [actHit] }],
+    }),
+  )
+  render(
+    <>
+      <SearchResultList
+        rows={rows}
+        selectedIndex={0}
+        onSelectIndex={() => {}}
+        onPreview={() => {}}
+      />
+      <SearchPreview row={rows[0]} />
+    </>,
+  )
+
+  expect(screen.getAllByText('Check before relying on this')).toHaveLength(2)
+  expect(screen.queryByText(/to check before relying on them/)).toBeNull()
 })
 
 it('shows an Act notice above its details even when no Act summary is served', () => {
