@@ -1,6 +1,6 @@
 import { Button, cn } from '@obiter/ui'
-import { formatDateTime } from '../../format'
-import { itemDecidable, isParagraphMarkChange, itemLead } from './review-items'
+import { formatShortDate } from '../../format'
+import { itemDecidable, itemLead } from './review-items'
 import {
   type ChangeTextSegment,
   type ScriboReviewRow,
@@ -43,14 +43,6 @@ export function ChangeSentence({
       )}
     </>
   )
-}
-
-function detailedKind(row: Extract<ScriboReviewRow, { kind: 'change' }>) {
-  const item = row.item
-  if (item.kind === 'paragraph' || item.kind === 'move') return true
-  if (item.kind === 'change')
-    return item.change.kind === 'property' || isParagraphMarkChange(item.change)
-  return false
 }
 
 export function ChangeCard({
@@ -97,14 +89,13 @@ export function ChangeCard({
         onClick={onSelect}
       >
         <span className="srp-row-head">
-          <span className="srp-author">{row.author}</span>
+          <span className="srp-author">
+            {row.clause ? `Clause ${row.clause}` : row.label}
+          </span>
           <span className="srp-date">
-            {row.date ? formatDateTime(row.date) : 'No date'}
+            {row.author} · {row.date ? formatShortDate(row.date) : 'No date'}
           </span>
         </span>
-        {active || detailedKind(row) || undecidable ? (
-          <span className="srp-kind">{row.label}</span>
-        ) : null}
         <span className={active ? 'srp-sentence' : 'srp-sentence srp-compact'}>
           <ChangeSentence segments={active ? row.segments : short} />
         </span>
@@ -124,7 +115,7 @@ export function ChangeCard({
           <Button
             variant="primary"
             size="sm"
-            className="srp-control"
+            className="srp-control srp-primary"
             disabled={blocked}
             title={reason}
             onClick={onAccept}

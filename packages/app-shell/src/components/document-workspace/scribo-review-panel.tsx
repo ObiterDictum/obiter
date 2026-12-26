@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, Input } from '@obiter/ui'
-import { SegmentedControl } from '../../segmented-control'
+import { X } from '@obiter/ui/icons'
 import { SHELL_STORAGE_KEY } from '../../shell-preferences'
 import { DeleteCommentDialog, type DeletingComment } from './comment-deletion'
 import { ReplyBody } from './comment-replies'
@@ -170,27 +170,39 @@ export function ScriboReviewPanel({
         <Button
           variant="ghost"
           size="sm"
-          className="srp-control"
+          className="srp-control srp-close"
           aria-label="Close Changes and comments"
           onClick={onClose}
         >
-          Close
+          <X size={16} aria-hidden />
         </Button>
       </header>
-      <div className="scribo-review-filters">
-        <SegmentedControl<ScriboReviewFilter>
-          label="Filter changes and comments"
-          value={filter}
-          onChange={(next) => {
-            onFilterChange(next)
-            setShowDeleted(false)
-          }}
-          options={[
-            { value: 'all', label: `All ${String(counts.all)}` },
-            { value: 'change', label: `Changes ${String(counts.changes)}` },
-            { value: 'comment', label: `Comments ${String(counts.comments)}` },
-          ]}
-        />
+      <div
+        className="scribo-review-filters"
+        role="group"
+        aria-label="Filter changes and comments"
+      >
+        {(
+          [
+            { value: 'all', label: 'All', count: counts.all },
+            { value: 'change', label: 'Changes', count: counts.changes },
+            { value: 'comment', label: 'Comments', count: counts.comments },
+          ] as const
+        ).map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={filter === option.value}
+            aria-label={`${option.label} ${String(option.count)}`}
+            onClick={() => {
+              onFilterChange(option.value)
+              setShowDeleted(false)
+            }}
+          >
+            <span>{option.label}</span>
+            <small>{option.count}</small>
+          </button>
+        ))}
       </div>
       <div className="scribo-review-body">
         {notice ? (
@@ -262,6 +274,13 @@ export function ScriboReviewPanel({
                     current={current}
                     canEdit={canEdit}
                     comments={comments}
+                    heading={
+                      row.clause
+                        ? `Clause ${row.clause}`
+                        : row.imported
+                          ? 'Imported comment'
+                          : 'Comment'
+                    }
                     note={
                       row.lostAnchor ? 'anchor no longer resolves' : undefined
                     }

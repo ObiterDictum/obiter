@@ -41,6 +41,7 @@ export type ScriboReviewRow =
       label: string
       author: string
       date: string | null
+      clause: string | null
       segments: ChangeTextSegment[]
       short: ChangeTextSegment[]
       order: Order
@@ -365,6 +366,7 @@ export function scriboReviewRows({
       label: clause ? `${base} in clause ${clause}` : base,
       author: lead.author ?? 'Unknown author',
       date: lead.date ?? null,
+      clause: clause ?? null,
       segments,
       short: makeShort(item, segments),
       order: orderOf(lead.paragraphId, offset, sequence),
@@ -372,27 +374,37 @@ export function scriboReviewRows({
   }
   comments.forEach((comment, index) => {
     const lost = !comment.anchorResolved
+    const quote = lost ? '' : quoteOf(comment.anchor)
     rows.push(
       buildCommentRow(
         { imported: false, comment },
-        lost ? '' : quoteOf(comment.anchor),
+        quote,
         orderOf(comment.anchor.paragraphId, comment.anchor.startOffset, index),
         lost,
+        lost
+          ? null
+          : (clauseOf(comment.anchor.paragraphId, quote) ??
+              clauseOf(comment.anchor.paragraphId)),
       ),
     )
   })
   importedComments.forEach((comment, index) => {
     const lost = comment.anchor === null
+    const quote = lost ? '' : quoteOf(comment.anchor)
     rows.push(
       buildCommentRow(
         { imported: true, comment },
-        lost ? '' : quoteOf(comment.anchor),
+        quote,
         orderOf(
           comment.anchor?.paragraphId,
           comment.anchor?.startOffset ?? 0,
           comments.length + index,
         ),
         lost,
+        lost
+          ? null
+          : (clauseOf(comment.anchor?.paragraphId, quote) ??
+              clauseOf(comment.anchor?.paragraphId)),
       ),
     )
   })

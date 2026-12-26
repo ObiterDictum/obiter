@@ -24,6 +24,7 @@ export type CommentRowBase = {
   anchor: DocumentCommentAnchor | null
   lostAnchor: boolean
   replies: number
+  clause: string | null
   order: Order
 }
 
@@ -39,6 +40,7 @@ export function buildCommentRow(
   quote: string,
   order: Order,
   lostAnchor = false,
+  clause: string | null = null,
 ): CommentRow {
   if (source.imported) {
     const comment = source.comment
@@ -58,6 +60,7 @@ export function buildCommentRow(
       anchor: lostAnchor ? null : comment.anchor,
       lostAnchor,
       replies: comment.replies.length,
+      clause,
       order,
     }
   }
@@ -78,6 +81,7 @@ export function buildCommentRow(
     anchor: lostAnchor ? null : comment.anchor,
     lostAnchor,
     replies: comment.replies.length,
+    clause,
     order,
   }
 }

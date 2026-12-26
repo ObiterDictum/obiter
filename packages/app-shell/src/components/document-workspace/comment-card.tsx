@@ -9,7 +9,7 @@ import {
 } from '@obiter/ui'
 import { DotsThree } from '@obiter/ui/icons'
 import { useState, type ReactNode } from 'react'
-import { formatDateTime } from '../../format'
+import { formatDateTime, formatShortDate } from '../../format'
 import {
   commentDeleteItems,
   DeleteCommentDialog,
@@ -27,6 +27,8 @@ function clipBody(body: string) {
 function ThreadCard({
   author,
   date,
+  heading,
+  hideQuote,
   body,
   bodyTruncated,
   quote,
@@ -52,6 +54,8 @@ function ThreadCard({
 }: {
   author: ReactNode
   date?: string | null
+  heading?: string
+  hideQuote?: boolean
   body: string
   bodyTruncated?: boolean
   quote?: string
@@ -80,7 +84,7 @@ function ThreadCard({
     replies.length === 1 ? '1 reply' : `${String(replies.length)} replies`
   const labels = [
     statusLabel ?? (resolved ? 'Resolved' : null),
-    replyCount,
+    !heading || (compact && replies.length > 0) ? replyCount : null,
   ].filter((label): label is string => label !== null)
   return (
     <li
@@ -100,10 +104,20 @@ function ThreadCard({
         onClick={onSelect}
       >
         <span className="srp-row-head">
-          <span className="srp-author">{author}</span>
-          <span className="srp-date">{date ? formatDateTime(date) : ''}</span>
+          <span className="srp-author">{heading ?? author}</span>
+          <span className="srp-date">
+            {heading ? (
+              <>
+                {author} · {date ? formatShortDate(date) : ''}
+              </>
+            ) : date ? (
+              formatDateTime(date)
+            ) : (
+              ''
+            )}
+          </span>
         </span>
-        {compact ? null : quote ? (
+        {compact ? null : quote && !hideQuote ? (
           <span className="srp-quote">On “{quote}”</span>
         ) : null}
         {note ? <span className="srp-kind">{note}</span> : null}
@@ -115,10 +129,7 @@ function ThreadCard({
           {compact ? clipBody(body) : body}
           {!compact && bodyTruncated ? '…' : ''}
         </span>
-        {compact && labels.length > 0 ? (
-          <span className="srp-kind">{labels.join(' · ')}</span>
-        ) : null}
-        {!compact && labels.length > 0 ? (
+        {labels.length > 0 ? (
           <span className="srp-kind">{labels.join(' · ')}</span>
         ) : null}
       </button>
@@ -205,6 +216,7 @@ export function ReviewCommentCard({
   statusLabel,
   mainLabel,
   replyAlwaysOpen,
+  heading,
 }: {
   row: Extract<ScriboReviewRow, { kind: 'comment' }>
   active: boolean
@@ -216,6 +228,7 @@ export function ReviewCommentCard({
   statusLabel?: string
   mainLabel?: string
   replyAlwaysOpen?: boolean
+  heading?: string
 }) {
   const [deleting, setDeleting] = useState<DeletingComment | null>(null)
   const product = row.imported ? null : row.comment
@@ -239,6 +252,8 @@ export function ReviewCommentCard({
           />
         }
         date={row.date}
+        heading={heading}
+        hideQuote={heading !== undefined}
         body={row.body}
         bodyTruncated={imported?.bodyTruncated}
         quote={row.quote}

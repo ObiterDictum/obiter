@@ -311,6 +311,18 @@ describe('ScriboDocxWorkspace', () => {
     ).toBeTruthy()
   })
 
+  it('keeps rulers off until View turns them on and keeps Ctrl+K without a toolbar button', async () => {
+    mountScribo()
+    const field = await screen.findByLabelText('Paragraph text')
+    expect(document.querySelector('[data-document-ruler]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'All commands' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'View' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ruler' }))
+    expect(document.querySelector('[data-document-ruler]')).not.toBeNull()
+    fireEvent.keyDown(field, { key: 'k', ctrlKey: true })
+    expect(document.querySelector('.scribo-dialog--palette')).not.toBeNull()
+  })
+
   it('lists document comments in the changes and comments panel', async () => {
     const comment: DocumentComment = {
       id: 'cmt_1',

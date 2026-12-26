@@ -126,7 +126,7 @@ function ScriboSession({
   const { data: me } = useCurrentUser()
   const commentsQuery = useDocumentComments(documentId)
   const [zoom, setZoom] = useState(100)
-  const [showRuler, setShowRuler] = useState(true)
+  const [showRuler, setShowRuler] = useState(false)
   const [openDraftId, setOpenDraftId] = useState<string>()
   const narrowViewport = useMediaQuery('(max-width: 767px)')
   const [filter, setFilter] = useState<ScriboReviewFilter>('all')
