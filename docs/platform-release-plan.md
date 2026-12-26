@@ -221,14 +221,14 @@ All platform workstreams share one canonical module taxonomy:
   - [x] **Build Microsoft Word Task-Pane Add-in (`apps/word-addin`, Office.js `WordApi 1.6`)** _(adapting MIT-licensed MikeOSS patterns)_: Bring Obiter's Agent, Verify, Redact, and Matter artefacts into Word's sidebar with native tracked-change apply/accept/reject, same-session cookie auth, Personal/Org workspace switching, and a **mocked Office.js Playwright E2E harness** for CI.
 - **Conclusion:** Lawyers can seamlessly use Obiter's custom editor, the embedded `.docx` editor, or installed Microsoft Word with identical provenance, versioning, and AI verification.
 
-### 6.2 Zero-Trust "Safe Egress" Auto-Pseudonymise Pipeline (`redact` + `agent`)
+### 6.2 Safe Egress: Hiding Matter Names in Agent Prompts (`redact` + `agent`)
 
 - **Issue:** Firms want frontier LLM quality (Claude/GPT/Gemini) but cannot legally or ethically upload raw client identities and privileged facts to external providers.
 - **Rule:** Never silently leak client matter data; external AI calls must respect org/user privacy policy (`RULES.md` Data & Security).
 - **Application:**
-  - [x] **Auto-pseudonymise before egress:** Automatically run local CPU Litura (`@obiter/litura-inference`) detection to replace PII/client entities with deterministic tokens before sending prompts/matter text to external model providers, failing closed if the detector is unavailable.
-  - [x] **Local re-hydration & trace linkage:** Re-hydrate tokens locally in streamed responses (`StreamingPlaceholderRestorer`) and link `pseudonym_map_id` in `model_call_traces`, `ModelTraceInspector`, and the Ed25519-signed AI Provenance Certificate.
-- **Conclusion:** Lawyers get frontier model intelligence with provable, zero-PII external egress.
+  - [x] **Hide matter identifiers before egress:** inside a matter, the agent's Safe toggle (on by default) hides the matter's name, client reference and document names in what the user types before it is sent to the model. Anything else the user types is sent as written. Research chats outside a matter send text as written and show no Safe toggle.
+  - [x] **Per-turn control and organisation policy:** a matter turn carries an optional `safeEgress` flag; an organisation can require it, and the composer shows Safe as on and locked with `Required by your organisation`.
+- **Conclusion:** Matter names, client references and document names are hidden when Safe is on in a matter; Safe is not a general anonymisation guarantee.
 
 ### 6.3 Ethical Walls (Information Barriers) & Instant Conflict Checks (Core Platform)
 

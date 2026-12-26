@@ -155,6 +155,24 @@ describe('organisation agent settings response', () => {
     expect(settings.userRoutesMatterText).toBe(false)
   })
 
+  it('carries requireSafeEgress when set and leaves it missing for older servers', () => {
+    expect(
+      organisationAgentSettingsSchema.parse(stored).requireSafeEgress,
+    ).toBeUndefined()
+    expect(
+      organisationAgentSettingsSchema.parse({
+        ...stored,
+        requireSafeEgress: true,
+      }).requireSafeEgress,
+    ).toBe(true)
+    expect(
+      organisationAgentSettingsSchema.safeParse({
+        ...stored,
+        requireSafeEgress: 'yes',
+      }).success,
+    ).toBe(false)
+  })
+
   it('keeps existing Anthropic settings valid when the model has no base URL', () => {
     const settings = organisationAgentSettingsSchema.parse(stored)
     expect(settings.model?.provider).toBe('anthropic')

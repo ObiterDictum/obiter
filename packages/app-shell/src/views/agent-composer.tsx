@@ -7,9 +7,11 @@ import {
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@obiter/ui'
-import { ArrowRight, CircleNotch, ShieldCheck } from '@obiter/ui/icons'
+import { ArrowRight, CircleNotch, Lock, ShieldCheck } from '@obiter/ui/icons'
 import { agentModelsQueryOptions } from '../agent-models'
 import { AgentPanelContext } from '../agent-panel-toggle'
+import { useOrganisationAgentSettings } from '../agent-runs'
+import { currentUserQueryOptions } from '../current-user'
 import { AgentModelControls } from './agent-model-controls'
 import { ApiError } from '../api'
 import { createSession, postTurn, sessionKeys } from '../agent-sessions'
@@ -40,7 +42,18 @@ export function AgentComposer({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = useState('')
   const [safeEgress, setSafeEgress] = useState(true)
+  const resolvedMatterId = session ? session.matterId : matterId
+  const inMatter = resolvedMatterId !== null
   const catalogue = useQuery(agentModelsQueryOptions())
+  const me = useQuery({ ...currentUserQueryOptions(), enabled: inMatter })
+  const agentSettings = useOrganisationAgentSettings(
+    inMatter ? (me.data?.organisation?.id ?? null) : null,
+  )
+  const safeEgressRequired =
+    inMatter && agentSettings.data?.requireSafeEgress === true
+  const safeEgressPolicyPending =
+    inMatter &&
+    (me.isPending || (me.data?.organisation != null && agentSettings.isPending))
   const [selection, setSelection] = useState<{
     model: string
     thinking: AgentThinkingLevel
@@ -64,7 +77,7 @@ export function AgentComposer({
   const submission = useRef<{
     text: string
     choice: typeof choice
-    safeEgress: boolean
+    safeEgress?: boolean
     createKey: string
     turnKey: string
     sessionId?: string
@@ -77,7 +90,7 @@ export function AgentComposer({
         submission.current = {
           text: message,
           choice,
-          safeEgress,
+          safeEgress: inMatter ? safeEgressRequired || safeEgress : undefined,
           createKey: crypto.randomUUID(),
           turnKey: crypto.randomUUID(),
           sessionId,
@@ -87,7 +100,7 @@ export function AgentComposer({
       if (!pending.sessionId)
         pending.sessionId = (
           await createSession(
-            matterId,
+            resolvedMatterId,
             pending.text,
             pending.createKey,
             pending.choice,
@@ -98,7 +111,7 @@ export function AgentComposer({
         pending.text,
         pending.turnKey,
         pending.choice,
-        pending.safeEgress,
+        inMatter ? safeEgressRequired || pending.safeEgress : undefined,
       )
       return { id: pending.sessionId, run }
     },
@@ -131,6 +144,19 @@ export function AgentComposer({
   })
   const disabled = live || send.isPending
   const unavailable = catalogue.isPending || !model
+  const safeEgressOn = inMatter && (safeEgressRequired || safeEgress)
+  const safeControlDisabled =
+    disabled || safeEgressRequired || safeEgressPolicyPending
+  const safeControlInert = disabled || safeEgressPolicyPending
+  const descriptionId = `${id}-safe`
+  const describedBy = live ? `${id}-reason ${descriptionId}` : descriptionId
+  const safeDescription = !inMatter
+    ? 'Your message is sent to the model as written.'
+    : safeEgressRequired
+      ? "Required by your organisation. Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
+      : safeEgress
+        ? "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
+        : 'What you type is sent to the model as written.'
   const pendingPrompt = agentPanel?.pendingPrompt ?? null
   const consumePendingPrompt = agentPanel?.consumePendingPrompt
   useEffect(() => {
@@ -166,7 +192,7 @@ export function AgentComposer({
           id={id}
           rows={1}
           placeholder={
-            matterId
+            inMatter
               ? 'Ask about this matter…'
               : 'Ask about case law or legislation…'
           }
@@ -180,7 +206,7 @@ export function AgentComposer({
           maxLength={AGENT_GOAL_MAX_LENGTH}
           value={text}
           disabled={disabled}
-          aria-describedby={live ? `${id}-reason` : undefined}
+          aria-describedby={describedBy}
           onChange={(event) => {
             setText(event.target.value)
             send.reset()
@@ -205,38 +231,39 @@ export function AgentComposer({
                 model={model}
                 thinking={thinking}
                 disabled={disabled}
-                compact={matterId !== null}
+                compact={inMatter}
                 onChange={(model, thinking) => {
                   setSelection({ model, thinking })
                   submission.current = null
                 }}
               />
-              <button
-                type="button"
-                aria-pressed={safeEgress}
-                disabled={disabled}
-                title={
-                  safeEgress
-                    ? 'Safe mode on: replaces names, organisations, addresses, contacts and IDs locally before sending to the model.'
-                    : 'Safe mode off: sends text directly to the selected model without local anonymisation.'
-                }
-                onClick={() => {
-                  setSafeEgress((current) => !current)
-                  submission.current = null
-                }}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1 rounded-pill border transition-colors disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
-                  matterId !== null
-                    ? 'h-6 px-2 text-caption'
-                    : 'h-7 px-2.5 text-meta',
-                  safeEgress
-                    ? 'border-brand/30 bg-brand-soft text-brand hover:bg-brand-soft/80'
-                    : 'border-line text-muted hover:bg-hover hover:text-ink',
-                )}
-              >
-                <ShieldCheck size={12} aria-hidden className="shrink-0" />
-                <span>{safeEgress ? 'Safe' : 'Safe off'}</span>
-              </button>
+              {inMatter ? (
+                <button
+                  type="button"
+                  aria-pressed={safeEgressOn}
+                  aria-disabled={safeControlDisabled || undefined}
+                  aria-describedby={descriptionId}
+                  disabled={safeControlInert}
+                  onClick={() => {
+                    if (safeEgressRequired) return
+                    setSafeEgress((current) => !current)
+                    submission.current = null
+                  }}
+                  className={cn(
+                    'inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-caption transition-colors disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
+                    safeEgressRequired && 'cursor-not-allowed',
+                    safeEgressOn
+                      ? 'border-brand/30 bg-brand-soft text-brand hover:bg-brand-soft/80'
+                      : 'border-line text-muted hover:bg-hover hover:text-ink',
+                  )}
+                >
+                  <ShieldCheck size={12} aria-hidden className="shrink-0" />
+                  <span>{safeEgressOn ? 'Safe' : 'Safe off'}</span>
+                  {safeEgressRequired ? (
+                    <Lock size={10} aria-hidden className="shrink-0" />
+                  ) : null}
+                </button>
+              ) : null}
             </div>
           ) : (
             <p className="text-caption text-muted">
@@ -251,9 +278,7 @@ export function AgentComposer({
             {live ? (
               <p
                 id={`${id}-reason`}
-                className={
-                  matterId !== null ? 'sr-only' : 'text-caption text-muted'
-                }
+                className={inMatter ? 'sr-only' : 'text-caption text-muted'}
               >
                 Wait for the current answer before sending another message.
               </p>
@@ -276,6 +301,9 @@ export function AgentComposer({
             </button>
           </div>
         </div>
+        <p id={descriptionId} className="text-caption text-muted">
+          {safeDescription}
+        </p>
         {send.error ? (
           <p role="alert" className="text-meta text-danger">
             {send.error instanceof ApiError && send.error.status === 409
