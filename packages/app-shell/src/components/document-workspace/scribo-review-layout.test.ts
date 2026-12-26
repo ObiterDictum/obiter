@@ -65,6 +65,19 @@ describe('Scribo review panel layout CSS', () => {
     expect(resolved.slice(0, resolved.indexOf('}'))).not.toContain('opacity')
   })
 
+  it('gives the panel the same scrollbar colours as the document', () => {
+    for (const [state, token] of [
+      ['', '--scribo-scrollbar'],
+      [':hover', '--scribo-scrollbar-hover'],
+    ] as const) {
+      const colour = new RegExp(`${token}: (.+);`, 'u').exec(css)?.[1]
+      expect(colour).toBeTruthy()
+      expect(
+        block(`.scribo-review-body::-webkit-scrollbar-thumb${state} {`),
+      ).toContain(`background: ${colour};`)
+    }
+  })
+
   it('maps the editor appearance to Obiter tokens in light and dark', () => {
     const documentStyle = css.slice(css.indexOf('.scribo-review-document {'))
     expect(documentStyle).toContain('--scribo-surface: var(--obiter-surface);')

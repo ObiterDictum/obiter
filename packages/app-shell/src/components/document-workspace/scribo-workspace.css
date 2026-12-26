@@ -278,6 +278,28 @@
   padding: 0;
 }
 
+@media (pointer: fine) {
+  .scribo-review-body::-webkit-scrollbar {
+    width: 14px;
+  }
+
+  .scribo-review-body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scribo-review-body::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    border-radius: var(--obiter-radius-pill);
+    background: var(--obiter-border-strong);
+    background-clip: content-box;
+  }
+
+  .scribo-review-body::-webkit-scrollbar-thumb:hover {
+    background: var(--obiter-text-muted);
+    background-clip: content-box;
+  }
+}
+
 .scribo-review-list,
 .scribo-review-word-list {
   display: flex;
