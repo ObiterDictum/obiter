@@ -19,6 +19,7 @@ import {
 import {
   isParagraphMarkChange,
   itemChangeIds,
+  itemKindLabel,
   itemLead,
   itemMembers,
   reviewItems,
@@ -158,6 +159,16 @@ function kindText(item: ReviewItem) {
   if (lead.kind === 'insert') return 'Added text'
   if (lead.kind === 'delete') return 'Deleted text'
   return 'Formatting'
+}
+
+function subjectSegments(
+  { kind }: DocumentChangeWire,
+  text: string | undefined,
+  label: string,
+): ChangeTextSegment[] {
+  if (!text) return [{ kind: 'same', text: label }]
+  if (kind === 'insert') return [{ kind: 'added', text }]
+  return [{ kind: kind === 'delete' ? 'deleted' : 'same', text }]
 }
 
 export function scriboReviewRows({
@@ -320,7 +331,10 @@ export function scriboReviewRows({
   }
 
   const rows: ScriboReviewRow[] = []
-  const items = reviewItems(changes)
+  const subjects = new Map(
+    model.changeSubjects?.map((item) => [item.changeId, item]),
+  )
+  const items = reviewItems(changes, model.changeSubjects)
   for (const [index, item] of items.entries()) {
     const lead = itemLead(item)
     const found = lead.paragraphId
@@ -352,12 +366,16 @@ export function scriboReviewRows({
       ),
       index,
     )
-    const base = kindText(item)
-    const segments = changeSegments(item)
+    const subject = subjects.get(lead.id)
+    const base = subject ? itemKindLabel(item, subject) : kindText(item)
+    const own = subject ? [] : changeSegments(item)
     const clause = clauseOf(
       lead.paragraphId,
-      segments.map((segment) => segment.text).join(''),
+      own.map((segment) => segment.text).join(''),
     )
+    const segments = subject
+      ? subjectSegments(lead, subject.text, clause ? base : 'No text')
+      : own
     rows.push({
       kind: 'change',
       rowId: `change:${item.id}`,
@@ -368,7 +386,7 @@ export function scriboReviewRows({
       date: lead.date ?? null,
       clause: clause ?? null,
       segments,
-      short: makeShort(item, segments),
+      short: subject ? clipSegments(segments, 120) : makeShort(item, segments),
       order: orderOf(lead.paragraphId, offset, sequence),
     })
   }

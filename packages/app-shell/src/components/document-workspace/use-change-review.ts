@@ -123,7 +123,7 @@ export function useChangeReview({
         change.paragraphId === caret.selectedParagraphId,
     )
 
-  const items = reviewItems(changes)
+  const items = reviewItems(changes, model?.changeSubjects)
   const itemFor = (changeId: string | undefined) =>
     changeId
       ? items.find((item) => itemChangeIds(item).includes(changeId))
@@ -164,7 +164,7 @@ export function useChangeReview({
     supportedFor(action).length +
     leftForWord.reduce((total, { count }) => total + count, 0)
 
-  function bulkUnavailable(action: DecisionAction) {
+  function bulkUnavailable(action: DecisionAction): string | undefined {
     if (changes.length === 0) return nothingListed
     if (unavailable) return unavailable
     const supported = supportedFor(action)
@@ -378,13 +378,6 @@ export function useChangeReview({
       const index = changes.findIndex((entry) => entry.id === current.id)
       if (index >= 0) setActive({ id: current.id, index })
       decide(action, [current.id])
-    },
-    decideAll: (action: 'accept' | 'reject') => {
-      if (!model || bulkUnavailable) return
-      decide(
-        action,
-        supported.map((change) => change.id),
-      )
     },
     requestBulkDecision: (action: 'accept' | 'reject') => {
       if (!model || bulkUnavailable(action)) return

@@ -278,7 +278,8 @@
   padding: 0;
 }
 
-.scribo-review-list {
+.scribo-review-list,
+.scribo-review-word-list {
   display: flex;
   flex-direction: column;
   gap: 0;

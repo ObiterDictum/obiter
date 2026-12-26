@@ -58,7 +58,7 @@ export function reviewRows({
       : index * 10_000 + offset
   }
   const rows: ReviewRow[] = []
-  for (const item of reviewItems(changes)) {
+  for (const item of reviewItems(changes, model?.changeSubjects)) {
     const lead = itemLead(item)
     rows.push({
       kind: 'change',

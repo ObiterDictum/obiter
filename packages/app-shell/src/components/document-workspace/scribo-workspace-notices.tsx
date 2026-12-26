@@ -19,6 +19,8 @@ export function ScriboWorkspaceNotices({
   onReload,
   documentId,
   disabled,
+  decisionError,
+  notices,
 }: {
   tooLarge: boolean
   memoryOnly: boolean
@@ -34,6 +36,8 @@ export function ScriboWorkspaceNotices({
   onReload: () => void
   documentId: string
   disabled: boolean
+  decisionError: string | null
+  notices: readonly string[]
 }) {
   const recovery = drafts.recovery
   const hasNotice =
@@ -41,7 +45,9 @@ export function ScriboWorkspaceNotices({
     memoryOnly ||
     (!isPending && (newer || conflict)) ||
     waiting ||
-    error
+    error ||
+    decisionError ||
+    notices.length > 0
   return (
     <>
       {hasNotice ? (
@@ -89,6 +95,12 @@ export function ScriboWorkspaceNotices({
               body={saveMessage(error)}
             />
           ) : null}
+          {decisionError ? (
+            <WorkspaceBanner tone="danger" role="alert" body={decisionError} />
+          ) : null}
+          {notices.map((notice) => (
+            <WorkspaceBanner key={notice} tone="info" body={notice} />
+          ))}
         </div>
       ) : null}
       {recovery && recovery.items.length > 0 ? (

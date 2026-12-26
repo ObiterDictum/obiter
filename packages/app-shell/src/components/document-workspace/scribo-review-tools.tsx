@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@obiter/ui'
+import type { DecisionAction } from './change-decisions'
 
 export function scriboReviewTools({
   changesShown,
@@ -20,9 +21,9 @@ export function scriboReviewTools({
   canPrevious: boolean
   canNext: boolean
   onStep: (direction: -1 | 1) => void
-  bulkReason: string | undefined
+  bulkReason: (action: DecisionAction) => string | undefined
   pending: boolean
-  onDecideAll: (action: 'accept' | 'reject') => void
+  onDecideAll: (action: DecisionAction) => void
 }): readonly ReactNode[] {
   return [
     <Button
@@ -73,8 +74,8 @@ export function scriboReviewTools({
         size="sm"
         variant="ghost"
         className="srp-control"
-        disabled={Boolean(bulkReason) || pending}
-        title={bulkReason}
+        disabled={Boolean(bulkReason('accept')) || pending}
+        title={bulkReason('accept')}
         onClick={() => onDecideAll('accept')}
       >
         Accept all
@@ -83,8 +84,8 @@ export function scriboReviewTools({
         size="sm"
         variant="ghost"
         className="srp-control"
-        disabled={Boolean(bulkReason) || pending}
-        title={bulkReason}
+        disabled={Boolean(bulkReason('reject')) || pending}
+        title={bulkReason('reject')}
         onClick={() => onDecideAll('reject')}
       >
         Reject all

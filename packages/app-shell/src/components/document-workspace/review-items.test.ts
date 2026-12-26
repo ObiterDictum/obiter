@@ -223,6 +223,17 @@ describe('replacement grouping', () => {
     expect(itemDecidable(items[0]!)).toBe(true)
   })
 
+  it('keeps a numbering change apart from words added in the same paragraph', () => {
+    const items = reviewItems(
+      [
+        inlineChange('numbering', 'insert', { inlinePosition: null, text: '' }),
+        inlineChange('words', 'insert'),
+      ],
+      [{ changeId: 'numbering', subject: 'paragraph-numbering' }],
+    )
+    expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
+  })
+
   it('does not combine changes by different authors', () => {
     const items = reviewItems([
       inlineChange('deleted', 'delete', { author: 'Sam Example' }),

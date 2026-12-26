@@ -10,6 +10,7 @@ import {
   useRestoreDocumentVersion,
   useTrackedChangeDecision,
 } from '../../document-workspace-api'
+import type { DecisionAction } from './change-decisions'
 import { useChangeReview } from './use-change-review'
 import { itemLead, type ReviewItem } from './review-items'
 
@@ -134,13 +135,17 @@ export function useScriboReview({
     if (index >= 0) goTo(index)
   }
 
+  const unavailable = restore.isPending
+    ? 'The decision is being undone.'
+    : changes.unavailable
+
   return {
     changes: {
       ...changes,
       selectItem,
-      unavailable: restore.isPending
-        ? 'The decision is being undone.'
-        : changes.unavailable,
+      unavailable,
+      bulkUnavailable: (action: DecisionAction) =>
+        changes.bulkUnavailable(action) ?? unavailable ?? undefined,
     },
     onSelectionChange: setSelection,
     selection,
@@ -157,7 +162,7 @@ export function useScriboReview({
       setPanelOpen(true)
     },
     closePanel: () => setPanelOpen(false),
-    notice,
+    notices: [changes.notice, notice].filter((message) => message !== null),
     pending: decision.isPending || restore.isPending,
     undoFailed: restore.isError,
     undoDecision:

@@ -83,6 +83,7 @@ let deletedComments: {
 }[] = []
 let posts: { path: string; body: unknown }[] = []
 let decisionError: InstanceType<typeof api.ApiError> | undefined
+let reportsUndecided = false
 let extraChanges: DocumentChangeWire[] = []
 let orphanedReplies: DocumentCommentReply[] = []
 let modelTransform:
@@ -106,7 +107,7 @@ async function respond(path: string, init?: RequestInit) {
       model: { ...model, changes: [...model.changes, ...extraChanges] },
     }
   }
-  if (path.endsWith('/tracked-changes/decision')) {
+  if (path.includes('/tracked-changes/decision')) {
     if (decisionError) throw decisionError
     const request = documentTrackedChangeDecisionRequestSchema.parse(
       posts.at(-1)?.body,
@@ -114,7 +115,9 @@ async function respond(path: string, init?: RequestInit) {
     const document = await parseDocx(current)
     decideTrackedChanges(document, request.changeIds, request.action)
     versions.push(await serialiseDocx(document))
-    return saved()
+    return reportsUndecided
+      ? { ...saved(), undecidedIds: document.model.changes.map(({ id }) => id) }
+      : saved()
   }
   if (path.endsWith('/restore')) {
     const restored = versions[Number(/v(\d+)\/restore$/u.exec(path)?.[1]) - 1]
@@ -346,6 +349,7 @@ beforeEach(() => {
   posts = []
   scrolled = []
   decisionError = undefined
+  reportsUndecided = false
   extraChanges = []
   orphanedReplies = []
   modelTransform = undefined
@@ -689,7 +693,7 @@ describe('deciding every change', () => {
       await panel().findByText('Decision saved as a new version.')
       expect(posts).toHaveLength(1)
       expect(posts[0]).toEqual({
-        path: '/api/documents/doc/tracked-changes/decision',
+        path: '/api/documents/doc/tracked-changes/decision?everything=true',
         body: {
           baseVersionId: 'v1',
           action: name === 'Accept all' ? 'accept' : 'reject',
@@ -1137,6 +1141,135 @@ describe('focus after decisions', () => {
         )
       },
       { timeout: 5000 },
+    )
+  }, 20_000)
+})
+
+describe('what a decision leaves pending', () => {
+  const closePanel = () =>
+    fireEvent.click(
+      panel().getByRole('button', { name: 'Close Changes and comments' }),
+    )
+
+  it('says when a decision reveals a change, in the panel or above the document when it is closed', async () => {
+    reportsUndecided = true
+    await mount()
+    selectCard('Replaced text in clause 2')
+    fireEvent.click(panel().getByRole('button', { name: 'Accept' }))
+    expect(
+      await panel().findByText('1 new change needs a decision.'),
+    ).toBeTruthy()
+    closePanel()
+    expect(screen.getAllByText('1 new change needs a decision.')).toHaveLength(
+      1,
+    )
+  }, 20_000)
+
+  it('gives a refusal and another message a line each above the document', async () => {
+    decisionError = new api.ApiError(
+      'validation_failed',
+      'The tracked change request is invalid.',
+      400,
+      'request',
+      undefined,
+      'undecided-table-row',
+    )
+    extraChanges = [
+      {
+        id: 'row',
+        kind: 'insert',
+        elementName: 'ins',
+        storyPartName: 'word/document.xml',
+        inlinePosition: null,
+        text: '',
+        author: 'Carol Example',
+      },
+    ]
+    modelTransform = (model) => ({
+      ...model,
+      changeSubjects: [
+        { changeId: 'row', subject: 'table-row', text: 'Fee schedule' },
+      ],
+    })
+    await mount()
+    selectCard('Table row added')
+    fireEvent.click(panel().getByRole('button', { name: 'Accept' }))
+    const refusal = 'Decide the table row after this paragraph first.'
+    const place = 'This change has no editable text location to show.'
+    expect(await panel().findByText(refusal)).toBeTruthy()
+    expect(panel().getByText(place)).toBeTruthy()
+    closePanel()
+    expect(screen.getByText(refusal)).toBeTruthy()
+    expect(screen.getByText(place)).toBeTruthy()
+  }, 20_000)
+
+  it('offers only the decision the document allows and leaves the change out of Accept all', async () => {
+    const parsed = await parseDocx(source)
+    const [refused] = parsed.model.changes
+    if (!refused) throw new Error('Missing change')
+    modelTransform = (model) => ({
+      ...model,
+      undecidableChanges: [
+        {
+          changeId: refused.id,
+          storyPartName: refused.storyPartName,
+          elementName: refused.elementName,
+          reason: 'section-break',
+          decision: 'accept',
+        },
+      ],
+    })
+    await mount()
+    openReviewTab()
+    selectCard('Replaced text in clause 2')
+    expect(panel().getByRole('button', { name: 'Accept' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(panel().getByRole('button', { name: 'Reject' })).toHaveProperty(
+      'disabled',
+      false,
+    )
+    expect(panel().getByRole('note').textContent).toBe(
+      'This can only be accepted in Word.',
+    )
+    fireEvent.click(toolbarButton('Accept all'))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Accept all',
+      }),
+    )
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]?.body).toMatchObject({
+      changeIds: parsed.model.changes
+        .map(({ id }) => id)
+        .filter((id) => id !== refused.id),
+    })
+  }, 20_000)
+
+  it('lists changes only Word can decide instead of claiming there is nothing to review', async () => {
+    modelTransform = (model) => ({
+      ...model,
+      changes: [],
+      undecidableChanges: [
+        {
+          storyPartName: 'word/document.xml',
+          elementName: 'cellIns',
+          reason: 'table-cell',
+          author: 'Dave Example',
+        },
+      ],
+    })
+    await mount()
+    const left = panel().getByRole('list', {
+      name: 'Changes to decide in Word',
+    })
+    expect(left.textContent).toContain('Table cells')
+    expect(left.textContent).toContain('Dave Example')
+    expect(panel().queryByText('Nothing to review')).toBeNull()
+    openReviewTab()
+    expect(toolbarButton('Accept all').title).toBe(
+      'The changes left can only be decided in Word.',
     )
   }, 20_000)
 })

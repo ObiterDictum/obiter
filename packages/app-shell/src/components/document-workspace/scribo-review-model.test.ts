@@ -329,3 +329,42 @@ describe('change rows', () => {
     ])
   })
 })
+
+describe('changes that are not words in a paragraph', () => {
+  it('names a numbering change and an added row instead of calling them paragraph marks', async () => {
+    const model = await modelFrom(['1. First clause.'])
+    const paragraphId = model.stories[0]?.paragraphs[0]?.id
+    const added: DocumentChangeWire = {
+      id: 'numbering',
+      kind: 'insert',
+      elementName: 'ins',
+      storyPartName: 'word/document.xml',
+      inlinePosition: null,
+      paragraphId,
+      text: '',
+    }
+    const rows = scriboReviewRows({
+      model: {
+        ...model,
+        changeSubjects: [
+          { changeId: 'numbering', subject: 'paragraph-numbering' },
+          { changeId: 'row', subject: 'table-row', text: 'Fee schedule' },
+        ],
+      },
+      changes: [added, { ...added, id: 'row', paragraphId: undefined }],
+      comments: [],
+      importedComments: [],
+    })
+    expect(
+      rows.map((row) =>
+        row.kind === 'change' ? [row.label, row.segments] : [],
+      ),
+    ).toEqual([
+      [
+        'Paragraph numbering added in clause 1',
+        [{ kind: 'same', text: 'Paragraph numbering added' }],
+      ],
+      ['Table row added', [{ kind: 'added', text: 'Fee schedule' }]],
+    ])
+  })
+})

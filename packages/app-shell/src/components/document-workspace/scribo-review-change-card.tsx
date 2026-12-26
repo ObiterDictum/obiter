@@ -1,5 +1,6 @@
 import { Button, cn } from '@obiter/ui'
 import { formatShortDate } from '../../format'
+import type { DecisionAction, LeftForWord } from './change-decisions'
 import { itemDecidable, itemLead } from './review-items'
 import {
   type ChangeTextSegment,
@@ -51,7 +52,7 @@ export function ChangeCard({
   current,
   canEdit,
   blocked,
-  reason,
+  reasonFor,
   onSelect,
   onAccept,
   onReject,
@@ -61,13 +62,14 @@ export function ChangeCard({
   current: boolean
   canEdit: boolean
   blocked: boolean
-  reason: string | undefined
+  reasonFor: (action: DecisionAction) => string | undefined
   onSelect: () => void
   onAccept: () => void
   onReject: () => void
 }) {
   const item = row.item
   const undecidable = !itemDecidable(item)
+  const note = reasonFor('accept') ?? reasonFor('reject')
   const short = row.short.length > 0 ? row.short : row.segments
   const wording = segmentText(short) || itemLead(item).text || row.label
   const accessibleName = `${row.label} by ${row.author}: ${wording}`
@@ -106,8 +108,8 @@ export function ChangeCard({
             variant="secondary"
             size="sm"
             className="srp-control"
-            disabled={blocked}
-            title={reason}
+            disabled={blocked || Boolean(reasonFor('reject'))}
+            title={reasonFor('reject')}
             onClick={onReject}
           >
             Reject
@@ -116,19 +118,43 @@ export function ChangeCard({
             variant="primary"
             size="sm"
             className="srp-control srp-primary"
-            disabled={blocked}
-            title={reason}
+            disabled={blocked || Boolean(reasonFor('accept'))}
+            title={reasonFor('accept')}
             onClick={onAccept}
           >
             Accept
           </Button>
         </div>
       ) : null}
-      {(active || undecidable) && reason ? (
+      {(active || undecidable) && note ? (
         <p className="srp-reason" role="note">
-          {reason}
+          {note}
         </p>
       ) : null}
     </li>
+  )
+}
+
+export function WordOnlyChanges({ left }: { left: readonly LeftForWord[] }) {
+  if (left.length === 0) return null
+  return (
+    <ul
+      className="scribo-review-word-list"
+      aria-label="Changes to decide in Word"
+    >
+      {left.map(({ label, author, count }) => (
+        <li key={`${label}:${author ?? ''}`} className="srp-card">
+          <span className="srp-row-head">
+            <span className="srp-author">{label}</span>
+            <span className="srp-date">{author ?? 'Unknown author'}</span>
+          </span>
+          <span className="srp-sentence">
+            {count > 1
+              ? `${String(count)} changes that can only be decided in Word.`
+              : 'This can only be decided in Word.'}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

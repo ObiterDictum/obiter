@@ -5,8 +5,8 @@ import { SHELL_STORAGE_KEY } from '../../shell-preferences'
 import { DeleteCommentDialog, type DeletingComment } from './comment-deletion'
 import { ReplyBody } from './comment-replies'
 import { ReviewCommentCard } from './comment-card'
-import { ChangeCard } from './scribo-review-change-card'
-import { itemDecidable, itemLead } from './review-items'
+import { itemReason, type DecisionAction } from './change-decisions'
+import { ChangeCard, WordOnlyChanges } from './scribo-review-change-card'
 import {
   type ScriboReviewFilter,
   type ScriboReviewRow,
@@ -46,7 +46,7 @@ export function ScriboReviewPanel({
   composing,
   onCancelComposing,
   onClose,
-  notice,
+  notices,
   undoDecision,
   undoFailed,
   onUndoDecision,
@@ -70,7 +70,7 @@ export function ScriboReviewPanel({
   composing: boolean
   onCancelComposing: () => void
   onClose: () => void
-  notice: string | null
+  notices: readonly string[]
   undoDecision: (() => void) | undefined
   undoFailed: boolean
   onUndoDecision: () => void
@@ -85,6 +85,7 @@ export function ScriboReviewPanel({
     visible.findIndex((row) => row.rowId === currentRowId),
     0,
   )
+  const wordOnly = filter === 'comment' ? [] : review.leftForWord
   const blocked = review.pending || Boolean(review.unavailable) || !canEdit
 
   useEffect(() => {
@@ -205,11 +206,11 @@ export function ScriboReviewPanel({
         ))}
       </div>
       <div className="scribo-review-body">
-        {notice ? (
-          <p className="srp-reason" role="status">
+        {notices.map((notice) => (
+          <p key={notice} className="srp-reason" role="status">
             {notice}
           </p>
-        ) : null}
+        ))}
         {review.error ? (
           <p className="srp-error" role="alert">
             {review.error}
@@ -252,7 +253,8 @@ export function ScriboReviewPanel({
         ) : null}
         {showDeleted ? (
           <DeletedComments comments={comments} />
-        ) : rows.length === 0 ? (
+        ) : visible.length === 0 && wordOnly.length > 0 ? null : rows.length ===
+          0 ? (
           <EmptyState
             title="Nothing to review"
             body="Tracked changes and comments appear here in document order."
@@ -289,17 +291,11 @@ export function ScriboReviewPanel({
                 )
               }
               const item = row.item
-              const lead = itemLead(item)
-              const undecidable = !itemDecidable(item)
-              const reason = !canEdit
-                ? 'This document is read-only.'
-                : (review.unavailable ??
-                  (undecidable
-                    ? (review.undecidableReason(lead) ??
-                      (lead.kind === 'move'
-                        ? "This move's two halves could not be paired here, so it cannot be decided. It stays listed and unchanged in the document."
-                        : 'This change cannot be decided here; it stays listed and unchanged in the document.'))
-                    : undefined))
+              const reasonFor = (action: DecisionAction) =>
+                !canEdit
+                  ? 'This document is read-only.'
+                  : (review.unavailable ??
+                    itemReason(item, action, review.changeReason))
               return (
                 <ChangeCard
                   key={row.rowId}
@@ -308,7 +304,7 @@ export function ScriboReviewPanel({
                   current={current}
                   canEdit={canEdit}
                   blocked={blocked}
-                  reason={reason}
+                  reasonFor={reasonFor}
                   onSelect={() => onSelectRow(row)}
                   onAccept={() => review.decideItem('accept', item)}
                   onReject={() => review.decideItem('reject', item)}
@@ -317,6 +313,7 @@ export function ScriboReviewPanel({
             })}
           </ul>
         )}
+        <WordOnlyChanges left={wordOnly} />
         {filter === 'comment' &&
         (rows.length > 0 || comments.deletedComments.length > 0) ? (
           <Button

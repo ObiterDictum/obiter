@@ -27,7 +27,9 @@ export type ReviewItem =
 
 export function reviewItems(
   changes: readonly DocumentChangeWire[],
+  subjects: readonly DocumentChangeSubject[] = [],
 ): ReviewItem[] {
+  const named = new Set(subjects.map(({ changeId }) => changeId))
   const byId = new Map(changes.map((change) => [change.id, change]))
   const links = new Map<string, string[]>()
   const moved = new Map<string, DocumentChangeWire>()
@@ -72,7 +74,9 @@ export function reviewItems(
         : { kind: 'change', id: change.id, change },
     )
   }
-  return mergeUnpairedMoves(mergeParagraphMarks(mergeReplacements(items)))
+  return mergeUnpairedMoves(
+    mergeParagraphMarks(mergeReplacements(items, named), named),
+  )
 }
 
 function replacementPair(left: ReviewItem, right: ReviewItem): boolean {
@@ -113,13 +117,18 @@ function paragraphPair(left: DocumentChangeWire, right: DocumentChangeWire) {
   )
 }
 
-function mergeParagraphMarks(items: ReviewItem[]): ReviewItem[] {
+function mergeParagraphMarks(
+  items: ReviewItem[],
+  named: ReadonlySet<string>,
+): ReviewItem[] {
   const merged: ReviewItem[] = []
   for (const item of items) {
     const previous = merged.at(-1)
     if (
       previous?.kind === 'change' &&
       item.kind === 'change' &&
+      !named.has(previous.id) &&
+      !named.has(item.id) &&
       (previous.change.kind === 'insert' ||
         previous.change.kind === 'delete') &&
       paragraphPair(previous.change, item.change)
@@ -142,11 +151,20 @@ function mergeParagraphMarks(items: ReviewItem[]): ReviewItem[] {
   return merged
 }
 
-function mergeReplacements(items: ReviewItem[]): ReviewItem[] {
+function mergeReplacements(
+  items: ReviewItem[],
+  named: ReadonlySet<string>,
+): ReviewItem[] {
   const merged: ReviewItem[] = []
   for (const item of items) {
     const previous = merged.at(-1)
-    if (previous && replacementPair(previous, item) && item.kind === 'change') {
+    if (
+      previous &&
+      item.kind === 'change' &&
+      !named.has(previous.id) &&
+      !named.has(item.id) &&
+      replacementPair(previous, item)
+    ) {
       const first = previous.kind === 'change' ? previous : undefined
       if (!first) {
         merged.push(item)

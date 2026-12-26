@@ -4,6 +4,12 @@ import type {
   DocumentTrackedChangeDecisionRequest,
 } from '@obiter/contracts'
 import { ApiError } from '../../api'
+import {
+  itemDecidable,
+  itemLead,
+  itemMembers,
+  type ReviewItem,
+} from './review-items'
 
 export type DecisionAction = DocumentTrackedChangeDecisionRequest['action']
 
@@ -64,6 +70,27 @@ export function undecidableReason(change: DocumentChangeWire) {
     return 'This formatting change does not record the properties it replaced, so it cannot be decided.'
   }
   return undefined
+}
+
+export function itemReason(
+  item: ReviewItem,
+  action: DecisionAction,
+  changeReason: (
+    change: DocumentChangeWire,
+    action: DecisionAction,
+  ) => string | undefined,
+) {
+  if (itemDecidable(item))
+    return itemMembers(item)
+      .map((change) => changeReason(change, action))
+      .find((reason) => reason !== undefined)
+  const lead = itemLead(item)
+  return (
+    undecidableReason(lead) ??
+    (lead.kind === 'move'
+      ? "This move's two halves could not be paired here, so it cannot be decided. It stays listed and unchanged in the document."
+      : 'This change cannot be decided here; it stays listed and unchanged in the document.')
+  )
 }
 
 export function refusedActions(model: DocumentModelWire | undefined) {

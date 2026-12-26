@@ -290,11 +290,7 @@ function ScriboSession({
     edited: Boolean(review.selection?.edited),
     hasTarget: Boolean(review.commentTarget),
   })
-  const bulkReason = !canEdit
-    ? 'This document is read-only.'
-    : (review.changes.bulkUnavailable ??
-      review.changes.unavailable ??
-      undefined)
+  const bulkReason = review.changes.bulkUnavailable
   const addComment = () => {
     if (commentReason) return
     review.openPanel()
@@ -316,7 +312,7 @@ function ScriboSession({
     bulkReason,
     pending: review.pending,
     onDecideAll: (action) => {
-      if (bulkReason) return
+      if (bulkReason(action)) return
       review.openPanel()
       review.changes.requestBulkDecision(action)
     },
@@ -387,6 +383,8 @@ function ScriboSession({
           onReload={reload}
           documentId={documentId}
           disabled={blocked}
+          decisionError={review.panelOpen ? null : review.changes.error}
+          notices={review.panelOpen ? [] : review.notices}
         />
         <ScriboHiddenChangesWarning
           show={!review.changesShown && Boolean(clean?.incomplete)}
@@ -478,7 +476,7 @@ function ScriboSession({
                   review.closePanel()
                   setComposing(false)
                 }}
-                notice={review.notice}
+                notices={review.notices}
                 undoDecision={review.undoDecision}
                 undoFailed={Boolean(review.undoFailed)}
                 onUndoDecision={() => review.undoDecision?.()}
