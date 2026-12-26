@@ -205,9 +205,9 @@ export function AgentComposer({
   const safeDescription = !inMatter
     ? 'Your message is sent to the model as written.'
     : safeEgressRequired
-      ? "Required by your organisation. Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
+      ? 'Required by your organisation. Hides this matter\'s name, client reference and document names when it recognises them, but misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.'
       : safeEgressOn
-        ? "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
+        ? 'Hides this matter\'s name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.'
         : safeEgressKnownFalse
           ? 'What you type is sent to the model as written.'
           : "Safe is off. Your organisation's settings may still hide some names."

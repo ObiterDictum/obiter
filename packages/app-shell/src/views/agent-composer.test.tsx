@@ -370,7 +370,7 @@ it('describes the matter Safe on and off states when the organisation does not r
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
   const onDescription = screen.getByText(
-    "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+    'Hides this matter\'s name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.',
   )
   expect(toggle.getAttribute('aria-describedby')).toBe(onDescription.id)
   expect(
@@ -408,7 +408,7 @@ it('defaults Safe to on inside a matter and sends the safe flag', async () => {
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
   expect(
     screen.getByText(
-      "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+      'Hides this matter\'s name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.',
     ),
   ).toBeTruthy()
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
@@ -439,7 +439,7 @@ it('uses cautious Safe off wording when the organisation requirement is missing 
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
     expect(
       screen.getByText(
-        "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+        'Hides this matter\'s name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/Required by your organisation/)).toBeNull()
@@ -534,7 +534,7 @@ it('locks Safe on when the organisation requires it and sends true', async () =>
   expect(toggle.hasAttribute('disabled')).toBe(false)
   expect(
     screen.getByText(
-      "Required by your organisation. Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+      'Required by your organisation. Hides this matter\'s name, client reference and document names when it recognises them, but misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.',
     ),
   ).toBeTruthy()
   toggle.focus()
@@ -848,7 +848,7 @@ it('lets a keyboard user reach Safe, hear its description and toggle it with Ent
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
   expect(
     screen.getByText(
-      "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+      'Hides this matter\'s name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document\'s name and general names like "Lease" may still be sent.',
     ),
   ).toBeTruthy()
 })
