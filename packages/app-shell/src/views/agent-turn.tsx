@@ -103,6 +103,9 @@ function InsufficientEvidenceOutcome({ run }: { run: CompletedRun }) {
       block.kind !== 'removed_claims' &&
       block.kind !== 'scope_caveats',
   )
+  const caveats = run.deliverables.filter(
+    (block) => block.kind === 'scope_caveats',
+  )
   const supporting = run.deliverables.filter(
     (block) =>
       block.kind === 'search_record' || block.kind === 'removed_claims',
@@ -111,6 +114,7 @@ function InsufficientEvidenceOutcome({ run }: { run: CompletedRun }) {
   return (
     <>
       <Deliverables run={run} blocks={answer} showGeneralLabel={false} />
+      {caveats.length > 0 ? <Deliverables run={run} blocks={caveats} /> : null}
       <InsufficientEvidenceNotice
         hasGeneralExplanation={hasGeneralExplanation}
       />

@@ -52,14 +52,16 @@ function follows(earlier: Element, later: Element) {
 function insufficientRun({
   searches,
   paragraphs = [],
+  caveats = [scopeCaveat],
 }: {
   searches: Array<Record<string, unknown>>
   paragraphs?: string[]
+  caveats?: string[]
 }) {
   return completedRun({
     stopReason: 'insufficient_evidence',
     deliverables: [
-      { kind: 'scope_caveats', caveats: [scopeCaveat] },
+      ...(caveats.length > 0 ? [{ kind: 'scope_caveats', caveats }] : []),
       { ...searchRecord, searches },
       ...(paragraphs.length > 0
         ? [
@@ -156,15 +158,17 @@ describe('successful outcomes', () => {
       }),
     )
     const answer = await screen.findByText(/A notice period should/u)
+    const caveat = screen.getByText(scopeCaveat)
     const label = screen.getByText(generalExplanationLabel)
     const note = screen.getByText(insufficientEvidenceNote)
     const searched = screen.getByText('Searched')
     expect(screen.getAllByText(generalExplanationLabel)).toHaveLength(1)
     expect(screen.getAllByText(insufficientEvidenceNote)).toHaveLength(1)
-    expect(screen.queryByText(scopeCaveat)).toBeNull()
+    expect(screen.getAllByText(scopeCaveat)).toHaveLength(1)
     expect(screen.queryByText('No sources found')).toBeNull()
     expect(answer.textContent).toBe(`${first}\n\n${second}`)
-    expect(follows(answer, label)).toBe(true)
+    expect(follows(answer, caveat)).toBe(true)
+    expect(follows(caveat, label)).toBe(true)
     expect(follows(label, note)).toBe(true)
     expect(follows(note, searched)).toBe(true)
     const prose =
@@ -179,7 +183,7 @@ describe('successful outcomes', () => {
     expect(article?.textContent?.split(generalExplanationLabel)).toHaveLength(2)
   })
 
-  it('shows only the note and search record when there is no general explanation', async () => {
+  it('shows the carried note, insufficient-evidence note and search record when there is no general explanation', async () => {
     renderRun(
       insufficientRun({
         searches: [
@@ -192,11 +196,13 @@ describe('successful outcomes', () => {
         ],
       }),
     )
-    const note = await screen.findByText(insufficientEvidenceNote)
+    const caveat = await screen.findByText(scopeCaveat)
+    const note = screen.getByText(insufficientEvidenceNote)
     expect(screen.getAllByText(insufficientEvidenceNote)).toHaveLength(1)
     expect(screen.queryByText(generalExplanationLabel)).toBeNull()
-    expect(screen.queryByText(scopeCaveat)).toBeNull()
-    expect(note.previousElementSibling?.textContent).toBe('Heilbron')
+    expect(screen.getAllByText(scopeCaveat)).toHaveLength(1)
+    expect(follows(caveat, note)).toBe(true)
+    expect(note.previousElementSibling?.textContent).toBe(scopeCaveat)
     expect(note.nextElementSibling?.tagName).toBe('SECTION')
     expect(follows(note, screen.getByText('Searched'))).toBe(true)
     expect(screen.getByText('0 hits')).toBeTruthy()
@@ -241,6 +247,54 @@ describe('successful outcomes', () => {
     expect(screen.queryByText('No sources found')).toBeNull()
     expect(screen.queryByText(/matching primary legal source/u)).toBeNull()
     expect(screen.queryByText(generalExplanationLabel)).toBeNull()
+  })
+
+  it('shows a research-stop note in the same style as an ordinary answer note', async () => {
+    const stopNote =
+      'Research stopped early because it reached its limit, so this answer may be incomplete.'
+    const answerText =
+      'The searches did not settle whether the notice period is reasonable.'
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'reasonable notice period',
+            hitCount: 2,
+            failed: false,
+          },
+        ],
+        paragraphs: [answerText],
+        caveats: [stopNote],
+      }),
+    )
+    const answer = await screen.findByText(answerText)
+    const note = screen.getByText(stopNote)
+    expect(note.tagName).toBe('P')
+    expect(note.className).toContain('text-meta')
+    expect(note.className).toContain('text-muted')
+    expect(follows(answer, note)).toBe(true)
+    expect(follows(note, screen.getByText(generalExplanationLabel))).toBe(true)
+  })
+
+  it('shows no carried note when the response has none', async () => {
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'reasonable notice period',
+            hitCount: 0,
+            failed: false,
+          },
+        ],
+        caveats: [],
+      }),
+    )
+    const note = await screen.findByText(insufficientEvidenceNote)
+    expect(screen.queryByText(scopeCaveat)).toBeNull()
+    expect(screen.queryByText(/Research stopped early/u)).toBeNull()
+    expect(note.previousElementSibling?.textContent).toBe('Heilbron')
   })
 
   it('keeps grounded answers and citations unchanged without the no-source notice', async () => {
