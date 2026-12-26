@@ -10,6 +10,66 @@ async function readBody(request: IncomingMessage) {
   for await (const chunk of request) chunks.push(Buffer.from(chunk))
   return Buffer.concat(chunks).toString('utf8')
 }
+interface ProviderRequest {
+  model: string
+  reasoning_effort?: string
+  stream?: boolean
+  tools?: { function: { name: string } }[]
+  messages: { role: string; content?: string | null }[]
+}
+interface ProviderReply {
+  thinking: string
+  step: 'echo' | 'search' | 'answer' | 'check'
+}
+const usage = {
+  prompt_tokens: 120,
+  completion_tokens: 30,
+  completion_tokens_details: { reasoning_tokens: 10 },
+}
+const replies: ProviderReply[] = []
+function toolCallFor(body: ProviderRequest) {
+  const text = body.messages.map((message) => message.content ?? '').join('\n')
+  const names = body.tools?.map((tool) => tool.function.name) ?? []
+  if (names.length === 1)
+    return {
+      step: 'echo' as const,
+      name: names[0],
+      input: { text: /"text":"([^"]+)"/.exec(text)?.[1] ?? '' },
+    }
+  const evidenceId = /evidence\s+([^\s|]+)\s*\|/.exec(
+    body.messages
+      .filter((message) => message.role === 'tool')
+      .map((message) => message.content ?? '')
+      .join('\n'),
+  )?.[1]
+  if (!evidenceId)
+    return {
+      step: 'search' as const,
+      name: 'search_corpus',
+      input: { query: 'synthetic research question' },
+    }
+  return {
+    step: 'answer' as const,
+    name: 'submit_deliverable',
+    input: {
+      kind: 'answer',
+      blocks: [
+        {
+          kind: 'prose',
+          claims: [
+            {
+              claimId: 'synthetic-claim',
+              kind: 'paraphrase',
+              evidenceIds: [evidenceId],
+              text: 'Synthetic research answer.',
+            },
+          ],
+        },
+      ],
+      removed: [],
+    },
+  }
+}
 const provider = createServer(async (request, response) => {
   const path = request.url ?? ''
   const reply = (status: number, body: unknown) => {
@@ -25,20 +85,64 @@ const provider = createServer(async (request, response) => {
         { id: 'unused-model', name: 'Unused Model' },
       ],
     })
-  const body: {
-    model: string
-    reasoning_effort?: string
-    messages: { content: string }[]
-  } = JSON.parse(await readBody(request))
+  const body: ProviderRequest = JSON.parse(await readBody(request))
   if (body.model !== body.model.toLowerCase())
     return reply(404, {
       error: { type: 'ModelNotFound', message: 'Model not found' },
     })
   if (body.model === 'fallback-model' && body.reasoning_effort)
     return reply(400, { error: 'reasoning_effort unsupported' })
+  const answered = (step: ProviderReply['step']) =>
+    replies.push({ thinking: body.reasoning_effort ?? 'off', step })
+  if (body.stream) {
+    const call = toolCallFor(body)
+    answered(call.step)
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    for (const event of [
+      {
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `synthetic-${replies.length}`,
+                  function: {
+                    name: call.name,
+                    arguments: JSON.stringify(call.input),
+                  },
+                },
+              ],
+            },
+            finish_reason: null,
+          },
+        ],
+      },
+      { choices: [{ delta: {}, finish_reason: 'tool_calls' }], usage },
+    ])
+      response.write(`data: ${JSON.stringify(event)}\n\n`)
+    return response.end('data: [DONE]\n\n')
+  }
+  if (body.messages.some((message) => message.content?.includes('"verdict"'))) {
+    answered('check')
+    return reply(200, {
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              verdict: 'supported',
+              reason: 'Synthetic support.',
+            }),
+          },
+        },
+      ],
+      usage,
+    })
+  }
   const searched = body.messages.some((message) =>
-    message.content.includes('e2e-authority:1'),
+    message.content?.includes('e2e-authority:1'),
   )
+  answered(searched ? 'answer' : 'search')
   return reply(200, {
     choices: [
       {
@@ -64,11 +168,7 @@ const provider = createServer(async (request, response) => {
         },
       },
     ],
-    usage: {
-      prompt_tokens: 120,
-      completion_tokens: 30,
-      completion_tokens_details: { reasoning_tokens: 10 },
-    },
+    usage,
   })
 })
 let base = ''
@@ -215,12 +315,12 @@ test('compatible connections list models to toggle, retry unsupported thinking a
     await page
       .getByRole('textbox', { name: 'Message' })
       .fill(`Explain a synthetic legal question using ${rawModel}`)
+    replies.length = 0
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(
-      page.getByText(
-        `OpenCode Go · ${label} · ${rawModel === 'fallback-model' ? 'No thinking' : 'Medium thinking'}`,
-        { exact: true },
-      ),
+      page.getByRole('button', {
+        name: 'Show evidence 1: Synthetic authority [2026] UKSC 1, para 1',
+      }),
     ).toBeVisible({ timeout: 60000 })
     const id = new URL(page.url()).pathname.split('/').at(-1)
     await expect
@@ -239,24 +339,45 @@ test('compatible connections list models to toggle, retry unsupported thinking a
     ).json()
     const run = detail.runs.at(-1)
     expect(run.status).toBe('completed')
-    expect(run.usage).toHaveLength(2)
-    expect(run.usage[0]).toMatchObject({
-      promptTokens: 120,
-      completionTokens: 30,
-      reasoningTokens: 10,
-      provider: 'openai_compatible',
-      connectionId: models[0].connectionId,
-      modelId: rawModel,
+    const thinking = rawModel === 'fallback-model' ? 'off' : 'medium'
+    expect(run).toMatchObject({
+      thinking,
+      modelLabel: label,
+      versions: {
+        model: { provider: 'openai_compatible', modelId: rawModel },
+      },
     })
+    const checks = replies.filter((sent) => sent.step === 'check')
+    const answering = replies.filter((sent) => sent.step !== 'check')
+    expect(
+      answering.map((sent) => sent.step).filter((step) => step !== 'echo'),
+    ).toEqual(['search', 'answer'])
+    expect(run.usage).toMatchObject([
+      ...answering.map((sent) => ({
+        promptTokens: 120,
+        completionTokens: 30,
+        reasoningTokens: 10,
+        provider: 'openai_compatible',
+        connectionId: models[0].connectionId,
+        connectionName: 'OpenCode Go',
+        modelId: rawModel,
+        thinking: sent.thinking,
+      })),
+      ...checks.map((sent) => ({
+        promptTokens: 120,
+        completionTokens: 30,
+        provider: 'openai_compatible',
+        connectionId: models[0].connectionId,
+        modelId: rawModel,
+        thinking: sent.thinking,
+      })),
+    ])
+    expect(answering.at(-1)?.thinking).toBe(thinking)
     expect(Date.parse(run.usage[0].completedAt)).toBeGreaterThanOrEqual(
       Date.parse(run.usage[0].startedAt),
     )
     expect(run.usage[0].firstTokenAt).toBeTruthy()
-    await expect(
-      page.getByRole('button', {
-        name: 'Show evidence 1: Synthetic authority [2026] UKSC 1, para 1',
-      }),
-    ).toBeVisible()
+    await expect(page.getByText('Synthetic research answer.')).toBeVisible()
     await shot(`answer-footer-${rawModel}`)
     if (rawModel === 'reasoning-model') {
       await page.goto('/agent')
