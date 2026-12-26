@@ -275,7 +275,8 @@ describe('ScriboDocxWorkspace', () => {
       ],
     })
 
-    expect(await screen.findByText('v2')).toBeTruthy()
+    expect(await screen.findByText('Saved · v2')).toBeTruthy()
+    expect(screen.queryByText('All changes saved')).toBeNull()
     await waitFor(() => expect(paragraphEditor().value).toBe('Hello world'))
   })
 

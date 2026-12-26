@@ -143,25 +143,35 @@ export function ScriboHiddenChangesWarning({ show }: { show: boolean }) {
   )
 }
 
-export function scriboStatusBarText({
+export function scriboEditorSaveState({
   saving,
-  waiting,
   newer,
   active,
-  drafts,
+  failed,
+  versionNumber,
 }: {
   saving: boolean
-  waiting: boolean
   newer: boolean
   active: boolean
-  drafts: number
+  failed: boolean
+  versionNumber: number
 }) {
-  if (saving) return 'Saving…'
-  if (waiting) return 'Saved. Loading the saved version…'
-  if (newer) return 'Unsaved changes on an earlier version'
-  if (active) return 'Unsaved changes'
-  if (drafts > 0) return 'Unsaved drafts available'
-  return 'All changes saved'
+  const version = `v${String(versionNumber)}`
+  if (saving)
+    return { versionLabel: `Saving… · ${version}`, statusBarText: undefined }
+  if (newer)
+    return {
+      versionLabel: `Unsaved · ${version}`,
+      statusBarText: 'Unsaved changes on an earlier version',
+    }
+  if (!active)
+    return { versionLabel: `Saved · ${version}`, statusBarText: undefined }
+  if (failed)
+    return {
+      versionLabel: `Save failed · ${version}`,
+      statusBarText: 'The last save failed. Your edits are still here.',
+    }
+  return { versionLabel: `Unsaved · ${version}`, statusBarText: undefined }
 }
 
 export function scriboCommentReason({

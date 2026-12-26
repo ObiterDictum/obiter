@@ -76,7 +76,26 @@ describe('Scribo review panel layout CSS', () => {
     )
     expect(css).toContain("[data-theme='dark'] .scribo-review-document")
     expect(css).toContain('--scribo-canvas: var(--obiter-canvas);')
-    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/iu)
+    expect(css).toContain('--scribo-track-insert: #2c6240;')
+    expect(css).toContain('--scribo-track-delete-soft: #f6e6de;')
+    expect(css).toContain('--scribo-track-insert-soft: #e4eee5;')
+    expect(css).toContain('--scribo-track-delete: #98452e;')
+  })
+
+  it('keeps desktop filters together on the left and stretches them on phones', () => {
+    expect(block('.scribo-review-filters button')).toContain('flex: none;')
+    const mobile = css.slice(css.indexOf('@media (max-width: 767px)'))
+    expect(mobile).toContain('flex: 1 1 0%;')
+  })
+
+  it('keeps the panel close button at the normal icon size and the outline thin', () => {
+    const close = block('.scribo-review-panel .srp-close')
+    expect(close).toContain('width: 28px;')
+    expect(close).toContain('padding: 0;')
+    expect(block('.srp-close svg')).toContain('flex: none;')
+    expect(block('.srp-active-change-outline')).toContain(
+      'border: 1.5px solid var(--scribo-ring);',
+    )
   })
 
   it('sizes the review toolbar controls at 13px and 44px on phones', () => {
@@ -84,6 +103,7 @@ describe('Scribo review panel layout CSS', () => {
     expect(control).toContain('font-size: var(--obiter-text-meta);')
     expect(control).toContain('height: 28px;')
     expect(control).toContain('font-weight: 400;')
+    expect(control).toContain('color: var(--obiter-text);')
     const mobile = css.slice(css.indexOf('@media (max-width: 767px)'))
     expect(mobile).toContain('height: 44px;')
   })

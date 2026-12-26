@@ -621,7 +621,7 @@ describe('accepting and rejecting tracked changes', () => {
       'Save or discard unsaved edits before deciding changes.',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('v2')
+    await screen.findByText('Saved · v2')
     await waitFor(() =>
       expect(
         panel()

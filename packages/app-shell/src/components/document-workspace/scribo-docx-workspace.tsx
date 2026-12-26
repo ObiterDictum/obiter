@@ -49,7 +49,7 @@ import {
   ScriboHiddenChangesWarning,
   ScriboWorkspaceNotices,
   scriboCommentReason,
-  scriboStatusBarText,
+  scriboEditorSaveState,
 } from './scribo-workspace-notices'
 import { scriboReviewTools } from './scribo-review-tools'
 
@@ -327,12 +327,12 @@ function ScriboSession({
     if (!active || !canSave) return
     edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
-  const statusBarText = scriboStatusBarText({
-    saving: edit.isPending,
-    waiting,
+  const saveState = scriboEditorSaveState({
+    saving: edit.isPending || waiting,
     newer: newer || conflict,
     active: Boolean(active),
-    drafts: recovery?.items.length ?? 0,
+    failed: edit.isError,
+    versionNumber,
   })
   const editorProps = {
     title: filename,
@@ -344,10 +344,10 @@ function ScriboSession({
     onSave: save,
     canSave,
     saving: edit.isPending,
-    versionLabel: `v${String(versionNumber)}`,
-    statusBarText,
+    ...saveState,
     reviewTools,
     defaultTab: 'review' as const,
+    initialView: narrowViewport ? ('web' as const) : ('print' as const),
     zoomMode: narrowViewport ? ('fixed' as const) : undefined,
     externalComments: editorComments,
     activeCommentId,

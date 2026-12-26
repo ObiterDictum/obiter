@@ -84,10 +84,10 @@ export function ActiveChangeOutline({
           ...mergeActiveChangeRects(rects).map((box) => {
             const outline = document.createElement('div')
             outline.className = 'srp-active-change-outline'
-            outline.style.left = `${String(box.left - 3)}px`
-            outline.style.top = `${String(box.top - 3)}px`
-            outline.style.width = `${String(box.right - box.left + 6)}px`
-            outline.style.height = `${String(box.bottom - box.top + 6)}px`
+            outline.style.left = `${String(box.left - 2)}px`
+            outline.style.top = `${String(box.top - 2)}px`
+            outline.style.width = `${String(box.right - box.left + 4)}px`
+            outline.style.height = `${String(box.bottom - box.top + 4)}px`
             return outline
           }),
         )

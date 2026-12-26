@@ -142,6 +142,7 @@ const { MatterTabsPane } = await import('./matter-split')
 const { MatterPreviewProvider } = await import('./matter-preview')
 const { matterTabStorageKey } = await import('./matter-tabs')
 const { useMatterTabs } = await import('./matter-tabs-state')
+const { setPreferredEditor } = await import('./preferred-editor')
 
 function PromotionControl() {
   const tabs = useMatterTabs()
@@ -236,6 +237,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setPreferredEditor('obiter')
   window.localStorage.clear()
 })
 
@@ -265,6 +267,20 @@ describe('matter tab strip', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe(
       'Smith v Jones Lettings Ltd',
     )
+  })
+
+  it('sits flush under the tab row for a Scribo document workspace', async () => {
+    setPreferredEditor('scribo')
+    renderPane('/matters/mtr_1/documents/doc_1')
+    await waitFor(() => expect(openTabs()).toHaveLength(2))
+    const wrapper = document.querySelector<HTMLElement>('[data-flush="true"]')
+    expect(wrapper).not.toBeNull()
+    expect(wrapper?.className).not.toContain('rounded-lg')
+    expect(wrapper?.className).not.toContain('border')
+    const strip = document
+      .querySelector<HTMLElement>('[aria-label="Open in this matter"]')
+      ?.closest('.flex.h-11')
+    expect(strip?.className).toContain('border-b')
   })
 
   it('opens a tab for the route and marks it as the current one', async () => {
