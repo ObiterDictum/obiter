@@ -95,6 +95,39 @@ describe('entitlements contracts', () => {
       },
     })
     expect(legacyMe.entitlements).toBeUndefined()
+    expect(legacyMe.organisation?.requireSafeEgress).toBeUndefined()
+    expect(
+      meResponseSchema.parse({
+        user: {
+          id: 'u_1',
+          email: 'lawyer@example.co.uk',
+          name: 'A. Lawyer',
+          role: 'owner',
+        },
+        organisation: {
+          id: 'org_1',
+          name: 'Example LLP',
+          plan: 'private_beta',
+          requireSafeEgress: true,
+        },
+      }).organisation?.requireSafeEgress,
+    ).toBe(true)
+    expect(
+      meResponseSchema.safeParse({
+        user: {
+          id: 'u_1',
+          email: 'lawyer@example.co.uk',
+          name: 'A. Lawyer',
+          role: 'owner',
+        },
+        organisation: {
+          id: 'org_1',
+          name: 'Example LLP',
+          plan: 'private_beta',
+          requireSafeEgress: 'yes',
+        },
+      }).success,
+    ).toBe(false)
 
     const modularMe = meResponseSchema.parse({
       user: {

@@ -20,8 +20,8 @@ All platform workstreams share one canonical module taxonomy:
 | Legal Intelligence | `case_law`       | Find Case Law search, judgment reader, agent case-law tools                                                                | Yes             | **Yes (strict server-side)**    |
 | Legal Intelligence | `authority_map`  | Citation & concept graph explorer, agent graph tools                                                                       | Yes             | **Yes (strict server-side)**    |
 | Legal Intelligence | `verify`         | Citation, quotation, and proposition verification against stored sources                                                   | Yes             | **Yes (strict server-side)**    |
-| AI & Privacy       | `redact`         | Local ONNX + hosted PII detection, review, finalisation, audit schedule, safe-egress pseudonymisation                      | Yes             | No                              |
-| AI & Privacy       | `agent`          | Matter-scoped & standalone agent runtime, BYOK/Managed EU routing, sandboxed `run_script`                                  | Yes             | Case-law/graph tools only       |
+| AI & Privacy       | `redact`         | Local ONNX + hosted PII detection, review, finalisation, audit schedule                                                    | Yes             | No                              |
+| AI & Privacy       | `agent`          | Matter-scoped & standalone agent runtime, BYOK/Managed EU routing, sandboxed `run_script`, safe-egress pseudonymisation    | Yes             | Case-law/graph tools only       |
 | AI & Privacy       | `playbooks`      | Compiled Word/PDF negotiation guides with source-grounded review rules                                                     | Yes             | No                              |
 | AI & Privacy       | `tabular_review` | Multi-document matrix extraction with cell-level source citations                                                          | Yes             | No                              |
 
@@ -228,7 +228,9 @@ All platform workstreams share one canonical module taxonomy:
 - **Application:**
   - [x] **Auto-pseudonymise before egress:** Automatically run local CPU Litura (`@obiter/litura-inference`) detection to replace PII/client entities with deterministic tokens before sending prompts/matter text to external model providers, failing closed if the detector is unavailable.
   - [x] **Local re-hydration & trace linkage:** Re-hydrate tokens locally in streamed responses (`StreamingPlaceholderRestorer`) and link `pseudonym_map_id` in `model_call_traces`, `ModelTraceInspector`, and the Ed25519-signed AI Provenance Certificate.
-- **Conclusion:** Lawyers get frontier model intelligence with provable, zero-PII external egress.
+  - [x] **Agent Safe toggle:** inside a matter, Safe (on by default) shows: `Hides this matter's name, client reference and document names when it recognises them. Misspellings, nicknames, initials, parts of a document's name and general names like "Lease" may still be sent.` Research chats show no Safe toggle and omit the safe flag.
+  - [ ] **Organisation-required Safe:** a matter turn carries an optional `safeEgress` flag and `/api/me` carries optional `requireSafeEgress` on the current organisation. The composer shows and locks Safe on when the response includes `true`; the organisation lock remains unticked until that field is provided.
+- **Conclusion:** Lawyers get frontier model intelligence with local pseudonymisation before external egress and a clear per-turn control over matter identifiers; this lowers exposure and is not a general anonymisation guarantee.
 
 ### 6.3 Ethical Walls (Information Barriers) & Instant Conflict Checks (Core Platform)
 
