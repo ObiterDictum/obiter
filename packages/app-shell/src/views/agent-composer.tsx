@@ -3,6 +3,7 @@ import {
   type AgentSessionDetailResponse,
   type AgentSession,
   type AgentThinkingLevel,
+  type MeResponse,
 } from '@obiter/contracts'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -10,8 +11,8 @@ import { cn } from '@obiter/ui'
 import { ArrowRight, CircleNotch, Lock, ShieldCheck } from '@obiter/ui/icons'
 import { agentModelsQueryOptions } from '../agent-models'
 import { AgentPanelContext } from '../agent-panel-toggle'
-import { useOrganisationAgentSettings } from '../agent-runs'
 import { currentUserQueryOptions } from '../current-user'
+import { matterQueryOptions, mattersKeys, type MatterRecord } from '../matters'
 import { AgentModelControls } from './agent-model-controls'
 import { ApiError } from '../api'
 import { createSession, postTurn, sessionKeys } from '../agent-sessions'
@@ -46,14 +47,20 @@ export function AgentComposer({
   const inMatter = resolvedMatterId !== null
   const catalogue = useQuery(agentModelsQueryOptions())
   const me = useQuery({ ...currentUserQueryOptions(), enabled: inMatter })
-  const agentSettings = useOrganisationAgentSettings(
-    inMatter ? (me.data?.organisation?.id ?? null) : null,
-  )
-  const safeEgressRequired =
-    inMatter && agentSettings.data?.requireSafeEgress === true
-  const safeEgressPolicyPending =
+  const matter = useQuery({
+    ...matterQueryOptions(resolvedMatterId ?? ''),
+    enabled: inMatter,
+  })
+  const safeEgressPolicyPending = inMatter && (me.isPending || matter.isPending)
+  const safeEgressOrganisation =
     inMatter &&
-    (me.isPending || (me.data?.organisation != null && agentSettings.isPending))
+    me.data?.organisation != null &&
+    matter.data?.organisationId === me.data.organisation.id
+      ? me.data.organisation
+      : null
+  const safeEgressRequired = safeEgressOrganisation?.requireSafeEgress === true
+  const safeEgressKnownFalse =
+    safeEgressOrganisation?.requireSafeEgress === false
   const [selection, setSelection] = useState<{
     model: string
     thinking: AgentThinkingLevel
@@ -83,20 +90,46 @@ export function AgentComposer({
     sessionId?: string
   } | null>(null)
   const client = useQueryClient()
+  function safeEgressForRequest() {
+    if (!inMatter) return undefined
+    const meState = client.getQueryState<MeResponse>(
+      currentUserQueryOptions().queryKey,
+    )
+    const matterState = client.getQueryState<MatterRecord>(
+      mattersKeys.detail(resolvedMatterId ?? ''),
+    )
+    const pending =
+      !meState ||
+      meState.status === 'pending' ||
+      !matterState ||
+      matterState.status === 'pending'
+    if (pending) return true
+    const organisation = meState.data?.organisation ?? null
+    const known =
+      organisation !== null &&
+      matterState.data?.organisationId === organisation.id
+    if (known && organisation.requireSafeEgress === true) return true
+    return safeEgress
+  }
   const send = useMutation({
     mutationFn: async () => {
       const message = text.trim()
+      const requestedSafeEgress = safeEgressForRequest()
       if (!submission.current || submission.current.text !== message) {
         submission.current = {
           text: message,
           choice,
-          safeEgress: inMatter ? safeEgressRequired || safeEgress : undefined,
+          safeEgress: requestedSafeEgress,
           createKey: crypto.randomUUID(),
           turnKey: crypto.randomUUID(),
           sessionId,
         }
       }
       const pending = submission.current
+      if (pending.safeEgress !== requestedSafeEgress) {
+        pending.safeEgress = requestedSafeEgress
+        pending.turnKey = crypto.randomUUID()
+      }
       if (!pending.sessionId)
         pending.sessionId = (
           await createSession(
@@ -106,12 +139,17 @@ export function AgentComposer({
             pending.choice,
           )
         ).id
+      const currentSafeEgress = safeEgressForRequest()
+      if (pending.safeEgress !== currentSafeEgress) {
+        pending.safeEgress = currentSafeEgress
+        pending.turnKey = crypto.randomUUID()
+      }
       const { run } = await postTurn(
         pending.sessionId,
         pending.text,
         pending.turnKey,
         pending.choice,
-        inMatter ? safeEgressRequired || pending.safeEgress : undefined,
+        pending.safeEgress,
       )
       return { id: pending.sessionId, run }
     },
@@ -144,19 +182,26 @@ export function AgentComposer({
   })
   const disabled = live || send.isPending
   const unavailable = catalogue.isPending || !model
-  const safeEgressOn = inMatter && (safeEgressRequired || safeEgress)
+  const safeEgressOn =
+    inMatter && (safeEgressRequired || safeEgressPolicyPending || safeEgress)
   const safeControlDisabled =
     disabled || safeEgressRequired || safeEgressPolicyPending
   const safeControlInert = disabled || safeEgressPolicyPending
   const descriptionId = `${id}-safe`
   const describedBy = live ? `${id}-reason ${descriptionId}` : descriptionId
   const safeDescription = !inMatter
-    ? 'Your message is sent to the model as written.'
+    ? session?.continuedFromSharedAnswer === true
+      ? 'Names from the shared answer are hidden. Anything else you type is sent as written.'
+      : session === undefined || session.continuedFromSharedAnswer === false
+        ? 'Your message is sent to the model as written.'
+        : 'Your message is sent to the model. Obiter does not hide names in research chats, except those from a shared answer.'
     : safeEgressRequired
       ? "Required by your organisation. Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
-      : safeEgress
+      : safeEgressOn
         ? "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
-        : 'What you type is sent to the model as written.'
+        : safeEgressKnownFalse
+          ? 'What you type is sent to the model as written.'
+          : "Safe is off. Your organisation's settings may still hide some names."
   const pendingPrompt = agentPanel?.pendingPrompt ?? null
   const consumePendingPrompt = agentPanel?.consumePendingPrompt
   useEffect(() => {
@@ -245,7 +290,7 @@ export function AgentComposer({
                   aria-describedby={descriptionId}
                   disabled={safeControlInert}
                   onClick={() => {
-                    if (safeEgressRequired) return
+                    if (safeEgressRequired || safeEgressPolicyPending) return
                     setSafeEgress((current) => !current)
                     submission.current = null
                   }}
@@ -253,7 +298,7 @@ export function AgentComposer({
                     'inline-flex h-6 shrink-0 items-center gap-1 rounded-pill border px-2 text-caption transition-colors disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-ring',
                     safeEgressRequired && 'cursor-not-allowed',
                     safeEgressOn
-                      ? 'border-brand/30 bg-brand-soft text-brand hover:bg-brand-soft/80'
+                      ? 'border-brand/30 bg-brand-soft text-ink hover:bg-brand-soft/80'
                       : 'border-line text-muted hover:bg-hover hover:text-ink',
                   )}
                 >

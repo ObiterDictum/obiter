@@ -65,6 +65,24 @@ describe('session, deliverable, and approval contracts', () => {
     ).toBe(true)
   })
 
+  it('keeps continuedFromSharedAnswer optional for older servers', () => {
+    expect(
+      agentSessionSchema.parse(session).continuedFromSharedAnswer,
+    ).toBeUndefined()
+    expect(
+      agentSessionSchema.parse({
+        ...session,
+        continuedFromSharedAnswer: true,
+      }).continuedFromSharedAnswer,
+    ).toBe(true)
+    expect(
+      agentSessionSchema.safeParse({
+        ...session,
+        continuedFromSharedAnswer: 'yes',
+      }).success,
+    ).toBe(false)
+  })
+
   it('keeps new tool identifiers additive to all persisted tool identifiers', () => {
     for (const tool of [
       'search_corpus',

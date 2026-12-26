@@ -29,6 +29,7 @@ export const currentOrganisationSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   plan: organisationPlanSchema,
+  requireSafeEgress: z.boolean().optional(),
 })
 export type CurrentOrganisation = z.infer<typeof currentOrganisationSchema>
 

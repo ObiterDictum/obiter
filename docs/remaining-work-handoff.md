@@ -21,7 +21,7 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
    - Every external/local AI call logs to `model_call_traces` (discreetly collapsed by default in matter UI) and exports in Ed25519-signed manifests.
    - Find Case Law professional licensing is strictly server-enforced and non-overridable by org admins.
    - Ethical Walls supersede role/org defaults across every read, search, agent, and channel boundary.
-   - The agent's Safe toggle hides the matter's name, client reference and document names in what the user types inside a matter before sending; other text is sent as written, and research chats send text as written.
+   - Safe Egress pseudonymises matter text locally via CPU Litura before external LLM calls (fail-closed; no Hugging Face token in Boxd); the Agent Safe toggle hides the matter's name, client reference and document names in what the user types inside a matter, and research chats are sent as written except names from a shared answer.
    - External connectors default to **read-only (`readOnlyOverride: true`)**, encrypt credentials with AES-256-GCM (`SecretsKeyring`), and wipe personal credentials automatically on member departure.
 5. **Provider-neutral AI:** Managed EU, BYOK (Anthropic, OpenAI, Gemini, OpenAI-compatible), and zero-egress Local Ollama all share the same compaction, prompt-caching, and provenance layers.
 6. **Licence hygiene:** Obiter is Elastic-2.0. Never copy code from AGPL-3.0 projects (such as Mike OSS); adopt architectural mechanisms and governance policies only.
@@ -41,7 +41,7 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
 
 - **Waves 1–4 & 5.2:** Tenant isolation, DB-backed rate limits, modular 4-layer entitlement PDP/PEP, Find Case Law licence gating, universal SHA-256 edit audit ledger, Ed25519 manifests, `model_call_traces`, org offboarding/30-day archive/break-glass.
 - **Wave 6.1:** Embedded in-app `.docx` Word editor (`#655`), Desktop Word round-trip, Word task-pane add-in (`#654`, `backend#239`).
-- **Wave 6.2:** Agent `Safe` toggle hides the matter's name, client reference and document names in typed matter messages (`#657`, `#659`).
+- **Wave 6.2:** Safe Egress local CPU Litura auto-pseudonymisation + Agent `Safe` toggle hides the matter's name, client reference and document names in typed matter messages (`#657`, `#659`).
 - **Wave 6.3:** Matter-level Ethical Walls & org-wide Conflict Check (`#658`, `backend#242`, migration `0100`).
 - **Wave 6.4:** Living Chronology & Dramatis Personae (`#660`, `backend#244`, migration `0101`) + opt-in Passive Time Trail & Client/Court Export Pack (`#661`, `backend#245`).
 - **Wave 6.5:**
@@ -69,7 +69,7 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
   1. Verify Slack `X-Slack-Signature` (HMAC-SHA256) / Teams Bot Framework JWT.
   2. Ignore foreign Slack Connect / external tenant users fail-closed.
   3. Resolve verified Obiter actor via `resolveVerifiedChannelActor` (`channel_identities`, migration `0106`) — never fall back to an arbitrary org admin; enforce `requireModule` + **Ethical Walls**.
-  4. Run `createAgentSession` → `startAgentSessionTurn` (respecting the Safe toggle) and format deliverables as Slack Block Kit / Teams Adaptive Cards.
+  4. Run `createAgentSession` → `startAgentSessionTurn` (respecting Safe Egress) and format deliverables as Slack Block Kit / Teams Adaptive Cards.
   5. Mirror `@obiter` mentions into `inbox_threads` for lawyer triage/approval (never auto-send substantive legal advice without lawyer approval).
 - **Frontend:** Self-serve Slack & Teams setup flows in `Settings → Integrations`.
 

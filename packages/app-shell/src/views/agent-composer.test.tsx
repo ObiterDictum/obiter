@@ -1,6 +1,7 @@
 import '@obiter/test-dom'
 import { afterEach, expect, it, mock, spyOn } from 'bun:test'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,8 +9,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { AgentSession } from '@obiter/contracts'
+import type { AgentSession, MeResponse } from '@obiter/contracts'
 import { AgentComposer } from './agent-composer'
 import { conversationTitle } from '../agent-sessions'
 
@@ -41,6 +43,7 @@ const localLlama = {
   defaultThinking: 'off',
 } as const
 let models: Array<typeof sonnet | typeof opus | typeof localLlama> = [sonnet]
+let client: QueryClient
 const researchSession: AgentSession = {
   id: 's1',
   model: 'claude-sonnet-5-5',
@@ -51,8 +54,38 @@ const researchSession: AgentSession = {
   taint: 'clean',
   turnCount: 1,
   activeRunId: null,
+  continuedFromSharedAnswer: false,
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
+}
+const unknownResearchSession: AgentSession = (() => {
+  const { continuedFromSharedAnswer: _marker, ...session } = researchSession
+  return session
+})()
+const sharedAnswerSession: AgentSession = {
+  ...researchSession,
+  continuedFromSharedAnswer: true,
+}
+function meResponse(requireSafeEgress?: boolean): MeResponse {
+  return {
+    user: {
+      id: 'usr_1',
+      email: 'lawyer@example.test',
+      name: 'A. Lawyer',
+      role: 'member',
+    },
+    organisation: {
+      id: 'org_1',
+      name: 'Example LLP',
+      plan: 'private_beta',
+      ...(requireSafeEgress === undefined ? {} : { requireSafeEgress }),
+    },
+  }
+}
+function setRequirement(requireSafeEgress?: boolean) {
+  act(() => {
+    client.setQueryData(['current-user'], meResponse(requireSafeEgress))
+  })
 }
 function setup(
   matterId: string | null = null,
@@ -60,6 +93,11 @@ function setup(
   options: {
     requireSafeEgress?: boolean | 'missing'
     session?: AgentSession
+    meError?: boolean
+    deferMe?: Promise<void>
+    matterError?: boolean
+    matterOrganisationId?: string
+    deferCreateSession?: Promise<void>
   } = {},
 ) {
   calls = []
@@ -75,29 +113,48 @@ function setup(
             default: 'claude-sonnet-5-5',
             defaultThinking: 'medium',
           })
-        if (url.endsWith('/api/me'))
+        if (url.endsWith('/api/me')) {
+          if (options.deferMe) await options.deferMe
+          if (options.meError)
+            return Response.json(
+              {
+                error: {
+                  code: 'internal_error',
+                  message: 'No.',
+                  requestId: 'req_test',
+                },
+              },
+              { status: 500 },
+            )
+          const me = meResponse(
+            typeof requireSafeEgress === 'boolean'
+              ? requireSafeEgress
+              : undefined,
+          )
           return Response.json({
-            user: {
-              id: 'usr_1',
-              email: 'lawyer@example.test',
-              name: 'A. Lawyer',
-              role: 'member',
+            ...me,
+            organisation: sessionMatterId === null ? null : me.organisation,
+          })
+        }
+        if (url.endsWith('/api/matters/mtr_1')) {
+          if (options.matterError)
+            return Response.json(
+              {
+                error: {
+                  code: 'internal_error',
+                  message: 'No.',
+                  requestId: 'req_test',
+                },
+              },
+              { status: 500 },
+            )
+          return Response.json({
+            matter: {
+              id: 'mtr_1',
+              organisationId: options.matterOrganisationId ?? 'org_1',
             },
-            organisation:
-              sessionMatterId === null
-                ? null
-                : { id: 'org_1', name: 'Example LLP', plan: 'private_beta' },
           })
-        if (url.endsWith('/api/organisations/org_1/agent-settings'))
-          return Response.json({
-            matterTextToModel: false,
-            model: null,
-            keyLastFour: null,
-            keySetAt: null,
-            ...(typeof requireSafeEgress === 'boolean'
-              ? { requireSafeEgress }
-              : {}),
-          })
+        }
         calls.push({
           url,
           body: init?.body ? JSON.parse(String(init.body)) : null,
@@ -115,14 +172,21 @@ function setup(
               : { run: {} },
             { status: conflict ? 409 : 202 },
           )
+        if (url.endsWith('/api/agent-sessions')) {
+          if (options.deferCreateSession) await options.deferCreateSession
+          return Response.json({ session: { id: 's1' } })
+        }
         return Response.json({ session: { id: 's1' } })
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
   )
   const sent = mock()
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <AgentComposer
         matterId={matterId}
         session={options.session}
@@ -308,8 +372,8 @@ it('invites questions about the matter inside a matter and about the law elsewhe
   ).toBe('Ask about case law or legislation…')
 })
 
-it('describes the Safe on and off states in visible text and sends the chosen state', async () => {
-  const sent = setup('mtr_1')
+it('describes the matter Safe on and off states when the organisation does not require it and sends the chosen state', async () => {
+  const sent = setup('mtr_1', false, { requireSafeEgress: false })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
@@ -331,6 +395,11 @@ it('describes the Safe on and off states in visible text and sends the chosen st
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Summarise the supplier dispute' },
   })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls[1]?.body).toMatchObject({
@@ -341,7 +410,7 @@ it('describes the Safe on and off states in visible text and sends the chosen st
 })
 
 it('defaults Safe to on inside a matter and sends the safe flag', async () => {
-  const sent = setup('mtr_1')
+  const sent = setup('mtr_1', false, { requireSafeEgress: false })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
   expect(toggle.getAttribute('aria-pressed')).toBe('true')
@@ -353,6 +422,11 @@ it('defaults Safe to on inside a matter and sends the safe flag', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Summarise the supplier dispute' },
   })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls[1]?.body).toMatchObject({
@@ -362,9 +436,12 @@ it('defaults Safe to on inside a matter and sends the safe flag', async () => {
   })
 })
 
-it('treats a missing or false organisation Safe requirement as unlocked', async () => {
-  for (const requireSafeEgress of ['missing', false] as const) {
-    setup('mtr_1', false, { requireSafeEgress })
+it('uses cautious Safe off wording when the organisation requirement is missing or its settings fail to load', async () => {
+  for (const options of [
+    { requireSafeEgress: 'missing' as const },
+    { meError: true },
+  ]) {
+    const sent = setup('mtr_1', false, options)
     const toggle = await screen.findByRole('button', { name: 'Safe' })
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
@@ -377,14 +454,69 @@ it('treats a missing or false organisation Safe requirement as unlocked', async 
     fireEvent.click(toggle)
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     expect(
-      screen.getByText('What you type is sent to the model as written.'),
+      screen.getByText(
+        "Safe is off. Your organisation's settings may still hide some names.",
+      ),
     ).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'Summarise the supplier dispute' },
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+      ).toBe(false),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+    expect(calls[1]?.body).toMatchObject({
+      kind: 'follow_up',
+      safeEgress: false,
+    })
     cleanup()
     mock.restore()
   }
 })
 
-it('locks Safe on when the organisation requires it and sends it', async () => {
+it('uses cautious Safe off wording when the matter belongs to another organisation', async () => {
+  setup('mtr_1', false, {
+    requireSafeEgress: false,
+    matterOrganisationId: 'org_other',
+  })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  expect(
+    screen.getByText(
+      "Safe is off. Your organisation's settings may still hide some names.",
+    ),
+  ).toBeTruthy()
+})
+
+it('keeps Safe on and disabled while the organisation requirement loads, then allows turning it off', async () => {
+  let releaseMe: () => void = () => {}
+  const deferredMe = new Promise<void>((resolve) => {
+    releaseMe = resolve
+  })
+  setup('mtr_1', false, {
+    requireSafeEgress: false,
+    deferMe: deferredMe,
+  })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(toggle.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  releaseMe()
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  expect(
+    screen.getByText('What you type is sent to the model as written.'),
+  ).toBeTruthy()
+})
+
+it('locks Safe on when the organisation requires it and sends true', async () => {
   const sent = setup('mtr_1', false, { requireSafeEgress: true })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
   await screen.findByText(/Required by your organisation/)
@@ -398,11 +530,14 @@ it('locks Safe on when the organisation requires it and sends it', async () => {
   ).toBeTruthy()
   toggle.focus()
   expect(document.activeElement).toBe(toggle)
-  fireEvent.click(toggle)
-  expect(toggle.getAttribute('aria-pressed')).toBe('true')
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Summarise the supplier dispute' },
   })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls[1]?.body).toMatchObject({
@@ -412,15 +547,143 @@ it('locks Safe on when the organisation requires it and sends it', async () => {
   })
 })
 
-it('removes Safe in research chats, states the text is sent as written and omits the safe flag', async () => {
+it('ignores clicks on the locked Safe control and keeps the retry key unchanged', async () => {
+  conflict = true
+  const sent = setup('mtr_1', false, { requireSafeEgress: true })
+  await screen.findByText(/Required by your organisation/)
+  const toggle = screen.getByRole('button', { name: 'Safe' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'An answer is already in progress',
+  )
+  const first = calls[1]?.body
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  conflict = false
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls).toHaveLength(3)
+  expect(calls[2]?.body).toEqual(first)
+  expect(calls[2]?.body).toMatchObject({ safeEgress: true })
+})
+
+it('locks Safe on and sends true when the requirement arrives after Safe was turned off', async () => {
+  const sent = setup('mtr_1', false, { requireSafeEgress: false })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  setRequirement(true)
+  await screen.findByText(/Required by your organisation/)
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(toggle.getAttribute('aria-disabled')).toBe('true')
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls[1]?.body).toMatchObject({
+    kind: 'follow_up',
+    safeEgress: true,
+    text: 'Summarise the supplier dispute',
+  })
+})
+
+it('sends true with a new retry key when the requirement arrives before a retry', async () => {
+  conflict = true
+  const sent = setup('mtr_1', false, { requireSafeEgress: false })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'An answer is already in progress',
+  )
+  const first = calls[1]?.body as {
+    idempotencyKey?: string
+    safeEgress?: boolean
+  }
+  expect(first.safeEgress).toBe(false)
+  conflict = false
+  setRequirement(true)
+  await screen.findByText(/Required by your organisation/)
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  const retry = calls[2]?.body as {
+    idempotencyKey?: string
+    safeEgress?: boolean
+  }
+  expect(retry.safeEgress).toBe(true)
+  expect(retry.idempotencyKey).not.toBe(first.idempotencyKey)
+})
+
+it('sends true when the requirement arrives while the session is being created', async () => {
+  let releaseCreate: () => void = () => {}
+  const deferredCreate = new Promise<void>((resolve) => {
+    releaseCreate = resolve
+  })
+  const sent = setup('mtr_1', false, {
+    requireSafeEgress: false,
+    deferCreateSession: deferredCreate,
+  })
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(calls).toHaveLength(1))
+  setRequirement(true)
+  await screen.findByText(/Required by your organisation/)
+  releaseCreate()
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls[1]?.body).toMatchObject({
+    kind: 'follow_up',
+    safeEgress: true,
+    text: 'Summarise the supplier dispute',
+  })
+})
+
+it('removes Safe in research chats once Send is ready, states the text is sent as written and omits the safe flag', async () => {
   const sent = setup()
-  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
-  const line = screen.getByText('Your message is sent to the model as written.')
-  expect(
-    screen
-      .getByRole('textbox', { name: 'Message' })
-      .getAttribute('aria-describedby'),
-  ).toBe(line.id)
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Explain negligence' },
   })
@@ -429,17 +692,20 @@ it('removes Safe in research chats, states the text is sent as written and omits
       screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
     ).toBe(false),
   )
+  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
+  const line = screen.getByText('Your message is sent to the model as written.')
+  expect(
+    screen
+      .getByRole('textbox', { name: 'Message' })
+      .getAttribute('aria-describedby'),
+  ).toBe(line.id)
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls[1]?.body).not.toHaveProperty('safeEgress')
 })
 
-it('omits the safe flag from follow-up messages in a research conversation', async () => {
-  const sent = setup(null, false, { session: researchSession })
-  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
-  expect(
-    screen.getByText('Your message is sent to the model as written.'),
-  ).toBeTruthy()
+it('shows the cautious research line for an existing session without the shared-answer marker', async () => {
+  const sent = setup(null, false, { session: unknownResearchSession })
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Continue the question' },
   })
@@ -448,21 +714,40 @@ it('omits the safe flag from follow-up messages in a research conversation', asy
       screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
     ).toBe(false),
   )
+  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
+  expect(
+    screen.getByText(
+      'Your message is sent to the model. Obiter does not hide names in research chats, except those from a shared answer.',
+    ),
+  ).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls).toHaveLength(1)
   expect(calls[0]?.body).not.toHaveProperty('safeEgress')
 })
 
-it('treats a matterless session continued from a shared answer as research and omits the safe flag', async () => {
-  const sent = setup('mtr_1', false, {
-    session: researchSession,
-    requireSafeEgress: true,
+it('omits the safe flag from follow-up messages in a known research conversation', async () => {
+  const sent = setup(null, false, { session: researchSession })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Continue the question' },
   })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
   expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
   expect(
     screen.getByText('Your message is sent to the model as written.'),
   ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.body).not.toHaveProperty('safeEgress')
+})
+
+it('says names from a shared answer are hidden in a continued shared-answer session and omits the safe flag', async () => {
+  const sent = setup(null, false, { session: sharedAnswerSession })
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Continue the shared answer' },
   })
@@ -471,27 +756,64 @@ it('treats a matterless session continued from a shared answer as research and o
       screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
     ).toBe(false),
   )
+  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
+  expect(
+    screen.getByText(
+      'Names from the shared answer are hidden. Anything else you type is sent as written.',
+    ),
+  ).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
   expect(calls).toHaveLength(1)
   expect(calls[0]?.body).not.toHaveProperty('safeEgress')
 })
 
-it('lets a keyboard user reach Safe, hear its description and toggle it', async () => {
-  setup('mtr_1')
+it('treats a matterless session continued from a shared answer under a matter route as research and omits the safe flag', async () => {
+  const sent = setup('mtr_1', false, {
+    session: sharedAnswerSession,
+    requireSafeEgress: true,
+  })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Continue the shared answer' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
+  expect(
+    screen.getByText(
+      'Names from the shared answer are hidden. Anything else you type is sent as written.',
+    ),
+  ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.body).not.toHaveProperty('safeEgress')
+})
+
+it('lets a keyboard user reach Safe, hear its description and toggle it with Enter and Space', async () => {
+  setup('mtr_1', false, { requireSafeEgress: false })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  const user = userEvent.setup()
   toggle.focus()
   expect(document.activeElement).toBe(toggle)
   expect(toggle.tabIndex).toBe(0)
   const description = screen.getByText(/Hides this matter's name/)
   expect(toggle.getAttribute('aria-describedby')).toBe(description.id)
-  fireEvent.keyDown(toggle, { key: 'Enter', code: 'Enter' })
-  fireEvent.keyUp(toggle, { key: 'Enter', code: 'Enter' })
-  fireEvent.click(toggle)
+  await user.keyboard('{Enter}')
   expect(toggle.getAttribute('aria-pressed')).toBe('false')
   expect(
     screen.getByText('What you type is sent to the model as written.'),
+  ).toBeTruthy()
+  await user.keyboard(' ')
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(
+    screen.getByText(
+      "Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written.",
+    ),
   ).toBeTruthy()
 })
 

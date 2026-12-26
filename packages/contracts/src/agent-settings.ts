@@ -139,7 +139,6 @@ export const organisationAgentSettingsSchema = z
     keySetAt: z.string().datetime({ offset: true }).nullable(),
     allowUserRoutes: z.boolean().default(false),
     userRoutesMatterText: z.boolean().default(false),
-    requireSafeEgress: z.boolean().optional(),
   })
   .strict()
   .refine(
