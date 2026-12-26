@@ -43,6 +43,7 @@ import {
   type ScriboReviewFilter,
   type ScriboReviewRow,
 } from './scribo-review-model'
+import { ActiveChangeOutline } from './active-change-outline'
 import { ScriboReviewPanel } from './scribo-review-panel'
 import { ScriboWorkspaceNotices } from './scribo-workspace-notices'
 import { scriboReviewTools } from './scribo-review-tools'
@@ -443,6 +444,7 @@ function ScriboSession({
                   />
                 </div>
               ) : null}
+              <ActiveChangeOutline activeChangeIds={activeChangeIds} />
             </div>
             {review.panelOpen ? (
               <ScriboReviewPanel
