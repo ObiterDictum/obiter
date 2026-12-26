@@ -69,7 +69,7 @@ export function LegislationExtractProvenance({
   hit: LegislationSearchResultHit
 }) {
   return (
-    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-subtle">
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
       <Scales aria-hidden size={12} />
       <span>{legislationExtractLabel(hit)}</span>
       <span aria-hidden>·</span>

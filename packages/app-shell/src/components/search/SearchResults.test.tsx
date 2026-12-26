@@ -188,7 +188,7 @@ describe('SearchResultList provenance', () => {
     expect(screen.queryByText(/Obiter summary/)).toBeNull()
   })
 
-  it('marks stored legislation wording that may not be up to date', () => {
+  it('shows the notice beside stored wording that needs checking', () => {
     render(
       <SearchResultList
         rows={searchResultRows(
@@ -205,12 +205,92 @@ describe('SearchResultList provenance', () => {
       />,
     )
 
-    expect(screen.getByText('May not be up to date')).toBeTruthy()
-    expect(screen.getByText(/May not be up to date:/)).toBeTruthy()
+    expect(screen.getByText('Check before relying on this')).toBeTruthy()
+    expect(
+      screen.getByText('Changes are recorded but not yet applied.'),
+    ).toBeTruthy()
     expect(
       screen.getByText(/in the provision of a service, discriminate/),
     ).toBeTruthy()
+    expect(screen.queryByText(/May not be up to date/)).toBeNull()
     expect(screen.queryByLabelText('Find Case Law licence notices')).toBeNull()
+    expect(screen.getByRole('note').className).toContain('wrap-anywhere')
+  })
+
+  it('shows a current provision notice and its text together in results and preview', () => {
+    const currentNotice: LegislationSearchResultHit = {
+      ...provision,
+      notice:
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      text: 'Provision wording for a Scottish-only rule.',
+    }
+    const rows = searchResultRows(
+      response({
+        hits: [],
+        groups: [
+          {
+            key: 'legislation',
+            label: 'Legislation',
+            hits: [currentNotice],
+          },
+        ],
+      }),
+    )
+    render(
+      <>
+        <SearchResultList
+          rows={rows}
+          selectedIndex={0}
+          onSelectIndex={() => {}}
+          onPreview={() => {}}
+        />
+        <SearchPreview row={rows[0]} />
+      </>,
+    )
+
+    expect(screen.getAllByText(currentNotice.notice ?? '')).toHaveLength(2)
+    expect(
+      screen.getAllByText('Provision wording for a Scottish-only rule.'),
+    ).toHaveLength(2)
+    expect(screen.getAllByText('England, Wales and Scotland')).toHaveLength(2)
+  })
+
+  it('shows the API notice without adding a reason when a provision is not yet in force', () => {
+    const notYetInForce: LegislationSearchResultHit = {
+      ...withheld,
+      notice: 'This provision is not yet in force.',
+    }
+    const rows = searchResultRows(
+      response({
+        hits: [],
+        groups: [
+          {
+            key: 'legislation',
+            label: 'Legislation',
+            hits: [notYetInForce],
+          },
+        ],
+      }),
+    )
+    render(
+      <>
+        <SearchResultList
+          rows={rows}
+          selectedIndex={0}
+          onSelectIndex={() => {}}
+          onPreview={() => {}}
+        />
+        <SearchPreview row={rows[0]} />
+      </>,
+    )
+
+    expect(
+      screen.getAllByText('This provision is not yet in force.'),
+    ).toHaveLength(2)
+    expect(
+      screen.getAllByText(/in the provision of a service, discriminate/),
+    ).toHaveLength(2)
+    expect(document.body.textContent).not.toContain('changes not yet applied')
   })
 })
 
@@ -280,6 +360,9 @@ describe('SearchPreview provenance', () => {
 
     expect(screen.getByText('Legislation extract · s. 13')).toBeTruthy()
     expect(
+      screen.getByText('Legislation extract · s. 13').parentElement?.className,
+    ).toContain('text-muted')
+    expect(
       screen.getByText(/Checked against legislation.gov.uk on 12 Nov 2026/),
     ).toBeTruthy()
     expect(screen.queryByLabelText('Find Case Law licence notices')).toBeNull()
@@ -323,7 +406,7 @@ it('presents an Act result and preview with a primary reader link', () => {
     </>,
   )
   expect(
-    screen.getAllByText('561 provisions · 116 may not be up to date'),
+    screen.getAllByText('561 provisions · 116 to check before relying on them'),
   ).toHaveLength(2)
   expect(
     screen.getAllByText('Part 1 · Socio-economic inequalities'),
@@ -336,4 +419,77 @@ it('presents an Act result and preview with a primary reader link', () => {
   ).toEqual(['/ln/ukpga/2010/15', '/ln/ukpga/2010/15'])
   expect(screen.queryByText('No unapplied amendments')).toBeNull()
   expect(screen.queryByText(/No extracted provision text/)).toBeNull()
+})
+
+it('shows a warning for an Act result marked for checking without a notice', () => {
+  const actHit: LegislationSearchResultHit = {
+    ...provision,
+    id: provision.documentIdentity,
+    labelPath: '',
+    provisionLabel: '2010 c. 15',
+    text: undefined,
+    officialUrl: provision.sourceUrl,
+    legislationStatus: 'amended_not_held',
+    notice: undefined,
+    act: {
+      status: 'in_force',
+      enactmentDate: '2010-04-08',
+      totalCount: 561,
+      withheldCount: 0,
+      outline: [],
+    },
+  }
+  const rows = searchResultRows(
+    response({
+      hits: [],
+      groups: [{ key: 'legislation', label: 'Legislation', hits: [actHit] }],
+    }),
+  )
+  render(
+    <>
+      <SearchResultList
+        rows={rows}
+        selectedIndex={0}
+        onSelectIndex={() => {}}
+        onPreview={() => {}}
+      />
+      <SearchPreview row={rows[0]} />
+    </>,
+  )
+
+  expect(screen.getAllByText('Check before relying on this')).toHaveLength(2)
+  expect(screen.queryByText(/to check before relying on them/)).toBeNull()
+})
+
+it('shows an Act notice above its details even when no Act summary is served', () => {
+  const actHit: LegislationSearchResultHit = {
+    ...provision,
+    id: provision.documentIdentity,
+    labelPath: '',
+    provisionLabel: '2010 c. 15',
+    text: undefined,
+    officialUrl: provision.sourceUrl,
+    notice: 'None of this Act is in force yet',
+  }
+  const rows = searchResultRows(
+    response({
+      hits: [],
+      groups: [{ key: 'legislation', label: 'Legislation', hits: [actHit] }],
+    }),
+  )
+  render(
+    <>
+      <SearchResultList
+        rows={rows}
+        selectedIndex={0}
+        onSelectIndex={() => {}}
+        onPreview={() => {}}
+      />
+      <SearchPreview row={rows[0]} />
+    </>,
+  )
+
+  expect(screen.getAllByText('None of this Act is in force yet')).toHaveLength(
+    2,
+  )
 })

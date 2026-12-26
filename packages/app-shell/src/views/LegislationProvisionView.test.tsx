@@ -176,7 +176,9 @@ describe('LegislationProvisionView', () => {
       await screen.findByText('Direct discrimination applies here.'),
     ).toBeTruthy()
     expect(screen.getAllByText('Equality Act 2010').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('E+W+S').length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText('England, Wales and Scotland').length,
+    ).toBeGreaterThan(0)
     expect(
       screen.getAllByText('No unapplied amendments').length,
     ).toBeGreaterThan(0)
@@ -194,7 +196,13 @@ describe('LegislationProvisionView', () => {
   it('shows stored wording under a warning when changes are not yet applied', async () => {
     renderView('ukpga/2010/15/section/80')
     expect(
-      await screen.findByText('May not be up to date: changes not yet applied'),
+      await screen.findByText(
+        'This provision is affected by amendments that have been recorded but not yet applied.',
+        { exact: false },
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Check before relying on this', { selector: 'p' }),
     ).toBeTruthy()
     expect(screen.getByText(/amendments that have been recorded/)).toBeTruthy()
     expect(
@@ -207,9 +215,91 @@ describe('LegislationProvisionView', () => {
     ).toBeTruthy()
     expect(
       screen
-        .getByRole('link', { name: 'Read the official revised version' })
+        .getByRole('link', { name: 'Read the official version' })
         .getAttribute('href'),
     ).toBe('https://www.legislation.gov.uk/ukpga/2010/15/section/80')
+    const banner = document.querySelector(
+      '[data-legislation-status="amended_not_held"]',
+    )
+    if (!banner) throw new Error('Expected a warning banner')
+    expect(
+      screen.getByText('Check before relying on this', { selector: 'p' })
+        .className,
+    ).toContain('text-warning')
+    expect(screen.getByRole('note').className).toContain('text-muted')
+    expect(
+      screen.getByRole('link', { name: 'Read the official version' }).className,
+    ).toContain('text-ink')
+    expect(document.body.textContent).not.toContain('changes not yet applied')
+  })
+
+  it('never shows green or an assumed reason for an unrecognised status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            id: 'ukpga/2010/15/section/91',
+            provisionLabel: 's. 91',
+            labelPath: 'section/91',
+            legislationStatus: 'unrecognised',
+            text: 'Wording under an unrecognised status.',
+            notice: undefined,
+            officialUrl:
+              'https://www.legislation.gov.uk/ukpga/2010/15/section/91',
+            canonicalUrl: '/ln/ukpga/2010/15/section/91',
+          },
+        }),
+      ),
+    )
+    renderView('ukpga/2010/15/section/91')
+
+    expect(
+      await screen.findAllByText(
+        'Status not recognised. Check before relying on this.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('No unapplied amendments')).toBeNull()
+    expect(
+      document.querySelector('[data-legislation-status="unrecognised"]'),
+    ).toBeTruthy()
+  })
+
+  it('never says changes not yet applied when a provision is not yet in force', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            id: 'ukpga/2010/15/section/90',
+            provisionLabel: 's. 90',
+            labelPath: 'section/90',
+            legislationStatus: 'amended_not_held',
+            text: 'Wording stored for a provision not yet in force.',
+            notice: 'This provision is not yet in force.',
+            effectsCheckedAt: '2026-11-12T09:00:00.000Z',
+            officialUrl:
+              'https://www.legislation.gov.uk/ukpga/2010/15/section/90',
+            canonicalUrl: '/ln/ukpga/2010/15/section/90',
+          },
+        }),
+      ),
+    )
+
+    renderView('ukpga/2010/15/section/90')
+
+    expect(
+      await screen.findByText(/This provision is not yet in force\./),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Check before relying on this', { selector: 'p' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Wording stored for a provision not yet in force.'),
+    ).toBeTruthy()
+    expect(document.body.textContent).not.toContain('changes not yet applied')
   })
 
   it('marks a repealed provision and lists what changed it', async () => {
@@ -219,7 +309,7 @@ describe('LegislationProvisionView', () => {
         screen.getAllByText('Repealed from 1 Oct 2013').length,
       ).toBeGreaterThan(0)
     })
-    expect(screen.queryByText(/May not be up to date/)).toBeNull()
+    expect(screen.queryByText(/Check before relying on this/)).toBeNull()
     expect(screen.getByText('2 changes recorded')).toBeTruthy()
     const held = screen.getByRole('link', {
       name: 'Enterprise and Regulatory Reform Act 2013 s. 65',
@@ -294,7 +384,7 @@ describe('LegislationProvisionView', () => {
     expect(
       screen.getByText('A person (A) discriminates against another (B).'),
     ).toBeTruthy()
-    expect(screen.getByText('May not be up to date.')).toBeTruthy()
+    expect(screen.getByText('Check before relying on this.')).toBeTruthy()
     expect(
       screen.getByText(/The protected characteristic of marriage/),
     ).toBeTruthy()
@@ -353,6 +443,43 @@ describe('LegislationProvisionView', () => {
     expect(screen.getAllByText('(3)')).toHaveLength(2)
     expect(screen.getAllByText('(a)')).toHaveLength(2)
     expect(screen.queryByText(/n1/)).toBeNull()
+  })
+
+  it('removes a repeated entry suffix from an official subsection link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            text: '',
+            subsections: [
+              {
+                label: 'Sch. 1 para. 2(2)',
+                labelPath: 'schedule/1/paragraph/2/entry-2',
+                href: '/ln/ukpga/2010/15/schedule/1/paragraph/2/entry-2',
+                legislationStatus: 'amended_not_held',
+                text: 'Subsection wording after a recorded change.',
+                children: [],
+              },
+            ],
+          },
+        }),
+      ),
+    )
+
+    renderView('ukpga/2010/15/schedule/1')
+
+    expect(
+      await screen.findByText('Check before relying on this.'),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'Official version' })
+        .getAttribute('href'),
+    ).toBe(
+      'https://www.legislation.gov.uk/ukpga/2010/15/schedule/1/paragraph/2',
+    )
   })
 
   it('shows a source failure with a retry instead of empty provision text', async () => {

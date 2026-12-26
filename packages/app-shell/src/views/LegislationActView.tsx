@@ -7,6 +7,8 @@ import { ContentFrame } from '../content-frame'
 import { PageScaffold } from '../page-scaffold'
 import { sourceNameForUrl } from '../components/search/provenance'
 import { formatDate } from '../format'
+import { legislationExtent } from '../legislation-copy'
+import { LegislationNotice } from '../legislation-notice'
 import {
   legislationCheckedLabel,
   legislationStatusDisplay,
@@ -55,6 +57,7 @@ export function LegislationActView({
   const act = query.data.act
   const sourceName = sourceNameForUrl(act.sourceUrl)
   const repealedAct = act.status === 'repealed'
+  const extent = legislationExtent(act.extent).label
 
   return (
     <PageScaffold
@@ -64,7 +67,7 @@ export function LegislationActView({
         <span className="flex flex-wrap items-center gap-2">
           <span>{act.chapter}</span>
           <span aria-hidden>·</span>
-          <span>{act.extent ? act.extent : 'Extent not recorded'}</span>
+          <span>{extent}</span>
           <span aria-hidden>·</span>
           {repealedAct ? (
             <StatusDot tone="neutral">
@@ -113,12 +116,11 @@ export function LegislationActView({
         </p>
         <p>Check legislation.gov.uk before relying on the stored version.</p>
         {act.withheldCount > 0 ? (
-          <p className="rounded-md bg-warning-soft px-4 py-3 text-ink">
-            {act.withheldCount} of {act.totalCount} provisions may not be up to
-            date: changes are recorded on legislation.gov.uk but not yet
-            applied. Their stored wording is marked, with a link to the official
-            revised version.
-          </p>
+          <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
+            {act.withheldCount === 1
+              ? `1 of ${act.totalCount} provisions needs checking before you rely on it. It is marked with the reason and a link to the official version.`
+              : `${act.withheldCount} of ${act.totalCount} provisions need checking before you rely on them. Each is marked with the reason and a link to the official version.`}
+          </LegislationNotice>
         ) : null}
       </div>
       <LegislationActReader key={act.identity} act={act} hash={hash} />

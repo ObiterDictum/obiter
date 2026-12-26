@@ -5,7 +5,9 @@ import { Card, CardBody, CardFoot, CardHead, StatusDot } from '@obiter/ui'
 import { Scales } from '@obiter/ui/icons'
 import { caseResultLocation } from '../../case-navigation'
 import { formatDate } from '../../format'
+import { legislationExtent } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
+import { LegislationNotice } from '../../legislation-notice'
 import {
   JudgmentExtractProvenance,
   LegislationExtractProvenance,
@@ -157,6 +159,7 @@ function LegislationPreview({
     hit.repealedFrom,
   )
   const extract = hit.snippets?.[0]?.text ?? hit.text
+  const notice = hit.notice
   return (
     <Card aria-label="Result preview">
       {embedded ? null : <CardHead title="Preview" />}
@@ -168,40 +171,34 @@ function LegislationPreview({
           {hit.provisionLabel} · {hit.title}
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-meta text-subtle">
-          <span>{hit.extent ? hit.extent : 'Extent not recorded'}</span>
+          <span>{legislationExtent(hit.extent).label}</span>
           <span aria-hidden>·</span>
           <StatusDot tone={status.tone}>{status.label}</StatusDot>
         </div>
-        {hit.legislationStatus === 'repealed' || (outdated && !extract) ? (
+        {notice || extract ? (
           <div
             className={
-              outdated
-                ? 'rounded-md bg-warning-soft p-4 text-meta text-ink'
-                : 'rounded-md bg-fill p-4 text-meta text-ink'
-            }
-          >
-            {hit.notice}
-          </div>
-        ) : extract ? (
-          <div
-            className={
-              outdated
+              outdated || (hit.legislationStatus === 'current' && notice)
                 ? 'rounded-md bg-warning-soft p-4'
                 : 'rounded-md bg-fill p-4'
             }
           >
-            <p className="flex items-center gap-1 text-caption text-subtle">
-              <Scales aria-hidden size={12} /> Legislation extract
-            </p>
-            {outdated ? (
-              <p className="mt-1 text-meta text-warning">
-                May not be up to date: changes not yet applied.
-              </p>
+            {notice ? <LegislationNotice>{notice}</LegislationNotice> : null}
+            {extract ? (
+              <>
+                <p
+                  className={`${notice ? 'mt-3' : 'mt-1'} flex items-center gap-1 text-caption text-muted`}
+                >
+                  <Scales aria-hidden size={12} /> Legislation extract
+                </p>
+                <p className="mt-1 text-meta leading-relaxed text-ink">
+                  {extract}
+                </p>
+                <LegislationExtractProvenance hit={hit} />
+              </>
             ) : null}
-            <p className="mt-1 text-meta leading-relaxed text-ink">{extract}</p>
-            <LegislationExtractProvenance hit={hit} />
           </div>
-        ) : (
+        ) : hit.legislationStatus === 'repealed' ? null : (
           <p className="text-meta text-muted">
             No extracted provision text for this result.
           </p>

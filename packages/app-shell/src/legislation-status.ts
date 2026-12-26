@@ -10,7 +10,7 @@ export interface LegislationStatusDisplay {
 }
 
 export function legislationStatusDisplay(
-  status: LegislationStatus,
+  status: string,
   repealedFrom?: string,
 ): LegislationStatusDisplay {
   if (status === 'repealed')
@@ -21,8 +21,13 @@ export function legislationStatusDisplay(
         : 'Repealed',
     }
   if (status === 'amended_not_held')
-    return { tone: 'warning', label: 'May not be up to date' }
-  return { tone: 'success', label: 'No unapplied amendments' }
+    return { tone: 'warning', label: 'Check before relying on this' }
+  if (status === 'current')
+    return { tone: 'success', label: 'No unapplied amendments' }
+  return {
+    tone: 'warning',
+    label: 'Status not recognised. Check before relying on this.',
+  }
 }
 
 export function legislationCheckedLabel({
