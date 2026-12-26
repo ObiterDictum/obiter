@@ -1,9 +1,11 @@
 import '@obiter/test-dom'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import type { DocumentChangeWire, DocumentModelWire } from '@obiter/contracts'
 import { ApiError } from '../../api'
+import { DocumentReviewPanel } from './changes-panel'
+import type { ChangeReview } from './use-change-review'
 import {
   command,
   commandDisabled,
@@ -168,6 +170,7 @@ describe('changes that only Word can decide', () => {
     const panel = openPanel()
 
     expect(rowBy(panel, 'Dave').getByText('Table cells')).toBeTruthy()
+    expect(panel.textContent).toContain('0 changes · 1 to decide in Word')
     expect(panel.textContent).not.toContain('Nothing to review')
     openRibbonTab('Review')
     const acceptAll = command('Accept all supported changes')
@@ -203,6 +206,33 @@ describe('what is said after a decision', () => {
       decided: { versionId: 'ver_1', undecidedIds: ['chg_1'] },
     })
     expect(screen.getByText('1 new change needs a decision.')).toBeTruthy()
+  })
+
+  it('drops the selection with the version it was made in, because ids are reused', () => {
+    const shared = {
+      review: {
+        changes: [added],
+        unavailable: null,
+        error: null,
+        leftForWord: [],
+        subjectOf: () => undefined,
+        changeReason: () => undefined,
+      } as unknown as ChangeReview,
+      comments: [],
+      importedComments: [],
+      onRevealComment: vi.fn(),
+      onClose: vi.fn(),
+    }
+    const { rerender } = render(
+      <DocumentReviewPanel {...shared} currentVersionNumber={1} />,
+    )
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getByText('1 change selected')).toBeTruthy()
+
+    rerender(<DocumentReviewPanel {...shared} currentVersionNumber={2} />)
+
+    expect(screen.getByRole('checkbox')).toHaveProperty('checked', false)
+    expect(screen.queryByText('1 change selected')).toBeNull()
   })
 
   it('says nothing when the API does not report what is left', () => {

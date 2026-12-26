@@ -58,7 +58,16 @@ export function DocumentReviewPanel({
   popout?: PanelPopout
 }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [selection, setSelection] = useState<{
+    versionNumber?: number
+    ids: ReadonlySet<string>
+  }>({ ids: new Set() })
+  const selected =
+    selection.versionNumber === currentVersionNumber
+      ? selection.ids
+      : new Set<string>()
+  const setSelected = (ids: ReadonlySet<string>) =>
+    setSelection({ versionNumber: currentVersionNumber, ids })
   const rows = reviewRows({
     model,
     changes: review.changes,
@@ -67,6 +76,10 @@ export function DocumentReviewPanel({
   })
   const counts = reviewCounts(
     rows.filter((row) => row.kind === 'change').map((row) => row.item),
+  )
+  const leftCount = review.leftForWord.reduce(
+    (sum, item) => sum + item.count,
+    0,
   )
   const commentCount = rows.filter((row) => row.kind === 'comment').length
   const visible = rows.filter((row) => rowMatchesFilter(row, filter))
@@ -100,12 +113,10 @@ export function DocumentReviewPanel({
   }
 
   function toggle(row: ReviewRow) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(row.id)) next.delete(row.id)
-      else next.add(row.id)
-      return next
-    })
+    const next = new Set(selected)
+    if (next.has(row.id)) next.delete(row.id)
+    else next.add(row.id)
+    setSelected(next)
   }
 
   function goToRow(row: ReviewRow) {
@@ -205,6 +216,7 @@ export function DocumentReviewPanel({
             {commentCount > 0
               ? ` · ${commentCount === 1 ? '1 comment' : `${String(commentCount)} comments`}`
               : ''}
+            {leftCount > 0 ? ` · ${String(leftCount)} to decide in Word` : ''}
           </p>
           {rows.length > 0 ? (
             <SegmentedControl<ReviewFilter>
