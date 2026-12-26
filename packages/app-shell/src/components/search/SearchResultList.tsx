@@ -13,6 +13,8 @@ import { FindCaseLawNotices } from './FindCaseLawNotices'
 import { isFindCaseLawSource } from './provenance'
 import type { SearchResultRow } from './searchResultRows'
 import { getReadableCourtLabel } from './searchTypes'
+import { legislationExtent } from '../../legislation-copy'
+import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
 
 export function SearchResultList({
@@ -188,23 +190,21 @@ function LegislationResult({
       ) : (
         <>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-meta text-subtle">
-            <span>{hit.extent ? hit.extent : 'Extent not recorded'}</span>
+            <span>{legislationExtent(hit.extent).label}</span>
             <span aria-hidden>·</span>
             <StatusDot tone={status.tone}>{status.label}</StatusDot>
           </div>
+          {hit.notice ? (
+            <LegislationNotice className="mt-3">{hit.notice}</LegislationNotice>
+          ) : null}
           {extract ? (
             <>
-              <p className="mt-3 max-w-[68ch] text-meta leading-relaxed text-muted">
-                {hit.legislationStatus === 'amended_not_held' ? (
-                  <span className="text-warning">May not be up to date: </span>
-                ) : null}
+              <p className="mt-2 max-w-[68ch] text-meta leading-relaxed text-muted">
                 {extract}
               </p>
               <LegislationExtractProvenance hit={hit} />
             </>
-          ) : (
-            <p className="mt-3 text-meta text-muted">{hit.notice}</p>
-          )}
+          ) : null}
         </>
       )}
     </article>

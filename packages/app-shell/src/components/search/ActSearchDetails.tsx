@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { buttonClassName } from '@obiter/ui'
 import { formatDate } from '../../format'
+import { legislationExtent } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
+import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
 import type { LegislationSearchResultHit } from './searchTypes'
 
@@ -9,9 +11,10 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
   const act = hit.act
   return (
     <div className="flex flex-col gap-3 text-meta text-muted">
+      {hit.notice ? <LegislationNotice>{hit.notice}</LegislationNotice> : null}
       <ul aria-label="Act details" className="flex flex-wrap gap-x-4 gap-y-1">
         <li>{hit.provisionLabel}</li>
-        <li>{hit.extent || 'Extent not recorded'}</li>
+        <li>{legislationExtent(hit.extent).label}</li>
         <li>
           {act?.enactmentDate
             ? `Royal Assent ${formatDate(act.enactmentDate)}`
@@ -27,7 +30,7 @@ export function ActSearchDetails({ hit }: { hit: LegislationSearchResultHit }) {
             <li>
               {act.totalCount}{' '}
               {act.totalCount === 1 ? 'provision' : 'provisions'} ·{' '}
-              {act.withheldCount} may not be up to date
+              {act.withheldCount} to check before relying on them
             </li>
           </>
         ) : null}

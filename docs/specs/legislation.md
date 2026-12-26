@@ -1,12 +1,12 @@
 # Legislation search and reading
 
 An exact Act citation, including the title and year, opens the Act at
-`/ln/<identity>`. The search result and preview show the chapter, extent,
-enactment date, Act status, provision counts, the number that may not be up
-to date, and the first
-four top-level Parts when held, with “Read the Act” as the primary action.
-Exact provision citations still open the
-individual provision and its amendment history.
+`/ln/<identity>`. The search result and preview show the chapter, extent in
+words, enactment date, Act status, provision counts, the number that need
+checking before relying on them, and the first
+four top-level Parts when held, with “Read the Act” as the primary action. An
+Act result also shows its notice above the details. Exact provision citations
+still open the individual provision and its amendment history.
 
 The Act opens in document order with Parts, Chapters, cross-headings and
 provisions, followed by schedules. Its contents navigator highlights the
@@ -29,17 +29,22 @@ Scotland, keep their statutory number. legislation.gov.uk's version suffixes
 (`3n1`) stay in label paths, URLs and anchors so each version is addressable,
 but never appear in a label or citation. Each version of a versioned provision
 carries a `versionNote` naming its extent, for example "Version for Scotland".
+Extent is shown in words, for example "England, Wales and Scotland". A final
+`/entry-{number}` from a repeated provision is removed from the official
+version link on a subsection.
 
 A provision with changes recorded on legislation.gov.uk but not yet applied
 (`amended_not_held`) shows its latest stored wording under a prominent
-"May not be up to date: changes not yet applied" warning, with the date its
-changes were last checked (`effectsCheckedAt`) and a link to the official
+"Check before relying on this" warning, with the reason in its notice, the date
+its changes were last checked (`effectsCheckedAt`) and a link to the official
 revised version, as legislation.gov.uk and commercial services do. Search
-results and previews carry the same marker. Verify never reports a quotation as
-an exact match against such wording; it asks for a check against the official
-version. Repealed provisions keep their place with the repeal notice and
-official link, and their stored wording is excluded from the response. These
-rules apply to the provision reader and the Act reader alike.
+results and previews carry the same notice above any extract, including for
+current provisions, and never add a reason the notice does not give. Verify
+never reports a quotation as an exact match against such wording; it asks for a
+check against the official version. Repealed provisions keep their place with
+the repeal notice and official link, and their stored wording is excluded from
+the response. These rules apply to the provision reader and the Act reader
+alike.
 Obiter stores the latest revised text, not point-in-time versions. Instead of
 a point-in-time date, the Act header, provision page and search preview say
 when the text was last checked against legislation.gov.uk for outstanding

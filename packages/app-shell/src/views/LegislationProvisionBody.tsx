@@ -5,6 +5,7 @@ import type {
   LegislationStatus,
 } from '@obiter/contracts/legislation-reader'
 import { provisionResultLocation } from '../legislation-navigation'
+import { LegislationNotice } from '../legislation-notice'
 import { legislationStatusDisplay } from '../legislation-status'
 import { formatDate } from '../format'
 
@@ -44,7 +45,9 @@ export function LegislationProvisionBody({
       data-legislation-status="repealed"
     >
       <p className="text-item text-ink">{status.label}</p>
-      <p className="mt-1 text-meta text-muted">{provision.notice}</p>
+      <LegislationNotice className="mt-1 text-muted">
+        {provision.notice}
+      </LegislationNotice>
       <a
         className="mt-2 inline-block text-meta text-ink underline"
         href={provision.officialUrl}
@@ -59,18 +62,15 @@ export function LegislationProvisionBody({
       {withheld ? (
         <div
           className="mb-4 rounded-lg bg-warning-soft px-6 py-4"
-          role="note"
           data-legislation-status="amended_not_held"
         >
-          <p className="text-item text-warning">
-            May not be up to date: changes not yet applied
-          </p>
-          <p className="mt-1 text-meta text-muted">
+          <p className="text-item text-warning">Check before relying on this</p>
+          <LegislationNotice className="mt-1 text-muted">
             {provision.notice}{' '}
             {provision.effectsCheckedAt
               ? `Changes last checked against legislation.gov.uk on ${formatDate(provision.effectsCheckedAt)}.`
               : 'Not yet checked for outstanding changes.'}
-          </p>
+          </LegislationNotice>
           <a
             className="mt-2 inline-block text-meta text-ink underline"
             href={provision.officialUrl}
@@ -144,6 +144,7 @@ function SubsectionNode({
     : node.label
   const withheld = node.legislationStatus === 'amended_not_held'
   const repealed = node.legislationStatus === 'repealed'
+  const officialPath = node.labelPath.replace(/\/entry-\d+$/, '')
   const versionNote = node.versionNote ? (
     <span className="mr-2 font-sans text-meta text-paper-muted">
       {node.versionNote}.
@@ -172,12 +173,12 @@ function SubsectionNode({
           <span className="whitespace-pre-wrap">
             {versionNote}
             <span className="mr-2 font-sans text-meta text-warning">
-              May not be up to date.
+              Check before relying on this.
             </span>
             {node.text ? `${node.text} ` : null}
             <a
               className="font-sans text-meta text-paper-ink underline"
-              href={`https://www.legislation.gov.uk/${documentIdentity}/${node.labelPath}`}
+              href={`https://www.legislation.gov.uk/${documentIdentity}/${officialPath}`}
               target="_blank"
               rel="noreferrer noopener"
             >

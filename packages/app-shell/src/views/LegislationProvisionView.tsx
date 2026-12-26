@@ -16,6 +16,7 @@ import { PageScaffold } from '../page-scaffold'
 import { sourceNameForUrl } from '../components/search/provenance'
 import { SourceActions } from '../components/sources/SourceActions'
 import { formatDate } from '../format'
+import { legislationExtent } from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
 import {
   legislationCheckedLabel,
@@ -72,6 +73,7 @@ export function LegislationProvisionView({
   )
   const sourceName = sourceNameForUrl(provision.sourceUrl)
   const checked = legislationCheckedLabel(provision)
+  const extent = legislationExtent(provision.extent).label
 
   return (
     <PageScaffold
@@ -79,9 +81,7 @@ export function LegislationProvisionView({
       title={`${provision.provisionLabel} · ${provision.title}`}
       description={
         <span className="flex flex-wrap items-center gap-2">
-          <span>
-            {provision.extent ? provision.extent : 'Extent not recorded'}
-          </span>
+          <span>{extent}</span>
           {provision.versionNote ? (
             <>
               <span aria-hidden>·</span>
@@ -148,9 +148,7 @@ export function LegislationProvisionView({
                 <dt className="text-subtle">Provision</dt>
                 <dd className="text-ink">{provision.provisionLabel}</dd>
                 <dt className="text-subtle">Extent</dt>
-                <dd className="text-ink">
-                  {provision.extent ? provision.extent : 'Extent not recorded'}
-                </dd>
+                <dd className="text-ink">{extent}</dd>
                 <dt className="text-subtle">Status</dt>
                 <dd className="text-ink">
                   <StatusDot tone={status.tone} className="whitespace-nowrap">

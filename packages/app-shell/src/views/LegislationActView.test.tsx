@@ -298,8 +298,11 @@ describe('LegislationActView', () => {
       ),
     ).toBeTruthy()
     expect(
-      screen.getByText(/1 of 61 provisions may not be up to\s+date/),
+      screen.getByText(
+        /1 of 61 provisions need checking before you rely on them/,
+      ),
     ).toBeTruthy()
+    expect(screen.getByText('England and Wales')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Contents' }))
     expect(
       within(screen.getByRole('navigation', { name: 'Act contents' }))
