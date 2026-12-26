@@ -4,6 +4,10 @@ import { formatRunProgressLabel, useRunLiveStream } from '../agent-presence'
 import { ClaimList, claimNumbers, runClaims } from './agent-claims'
 import { AgentDiagram } from './agent-diagram'
 import {
+  isMatterActionApproval,
+  MatterApprovalCard,
+} from './agent-matter-approval'
+import {
   DocumentChangeSet,
   FailureNotice,
   InsufficientEvidenceNotice,
@@ -156,7 +160,11 @@ export function AgentTurn({
           ) : run.status === 'cancelled' ? (
             <p>This turn was cancelled.</p>
           ) : run.status === 'waiting_for_approval' ? (
-            <PendingApprovalNotice approval={run.pendingApproval} />
+            isMatterActionApproval(run.pendingApproval) ? (
+              <MatterApprovalCard run={run} sessionId={sessionId} />
+            ) : (
+              <PendingApprovalNotice approval={run.pendingApproval} />
+            )
           ) : (
             <div className="flex flex-col gap-2">
               <p aria-live="polite" className="text-meta text-muted">

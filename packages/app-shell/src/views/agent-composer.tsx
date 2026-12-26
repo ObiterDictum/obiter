@@ -25,6 +25,7 @@ export function AgentComposer({
   session,
   matterId,
   live = false,
+  waitingForApproval = false,
   onSent,
   showStarters = false,
 }: {
@@ -32,6 +33,7 @@ export function AgentComposer({
   session?: AgentSession
   matterId: string | null
   live?: boolean
+  waitingForApproval?: boolean
   onSent: (id: string) => void
   showStarters?: boolean
 }) {
@@ -255,7 +257,9 @@ export function AgentComposer({
                   matterId !== null ? 'sr-only' : 'text-caption text-muted'
                 }
               >
-                Wait for the current answer before sending another message.
+                {waitingForApproval
+                  ? 'Approve or decline the proposal to continue.'
+                  : 'Wait for the current answer before sending another message.'}
               </p>
             ) : null}
             <button

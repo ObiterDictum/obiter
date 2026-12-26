@@ -82,6 +82,9 @@ export function AgentConversation({
   const device = useQuery(deviceSessionQueryOptions(store, sessionId ?? ''))
   const bottom = useRef<HTMLDivElement>(null)
   const sessionDetail = detail.data
+  const activeRun = sessionDetail?.runs.find(
+    (run) => run.id === sessionDetail.session.activeRunId,
+  )
   const storedTurns = device.data?.turns ?? []
   const remainingRuns = detail.data?.runs.slice(storedTurns.length) ?? []
   useEffect(() => {
@@ -145,6 +148,7 @@ export function AgentConversation({
           session={detail.data?.session}
           matterId={detail.data?.session.matterId ?? matterId}
           live={Boolean(detail.data?.session.activeRunId)}
+          waitingForApproval={activeRun?.status === 'waiting_for_approval'}
           showStarters={!sessionId && matterId === null}
           onSent={(id) => {
             onSent(id)
