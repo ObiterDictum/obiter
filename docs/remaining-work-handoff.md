@@ -21,7 +21,7 @@ Obiter is a **modular, traceable legal operating system**, not a monolithic chat
    - Every external/local AI call logs to `model_call_traces` (discreetly collapsed by default in matter UI) and exports in Ed25519-signed manifests.
    - Find Case Law professional licensing is strictly server-enforced and non-overridable by org admins.
    - Ethical Walls supersede role/org defaults across every read, search, agent, and channel boundary.
-   - Safe Egress pseudonymises matter text locally via CPU Litura before external LLM calls (fail-closed; no Hugging Face token in Boxd); the Agent Safe toggle hides the matter's name, client reference and document names in what the user types inside a matter, and research chats are sent as written except names from a shared answer.
+   - Safe Egress pseudonymises matter text locally via CPU Litura before external LLM calls (fail-closed; no Hugging Face token in Boxd); the Agent Safe toggle hides the matter's name, client reference and document names in what the user types inside a matter, and research chats are sent as written.
    - External connectors default to **read-only (`readOnlyOverride: true`)**, encrypt credentials with AES-256-GCM (`SecretsKeyring`), and wipe personal credentials automatically on member departure.
 5. **Provider-neutral AI:** Managed EU, BYOK (Anthropic, OpenAI, Gemini, OpenAI-compatible), and zero-egress Local Ollama all share the same compaction, prompt-caching, and provenance layers.
 6. **Licence hygiene:** Obiter is Elastic-2.0. Never copy code from AGPL-3.0 projects (such as Mike OSS); adopt architectural mechanisms and governance policies only.

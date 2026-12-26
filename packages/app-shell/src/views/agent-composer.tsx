@@ -87,6 +87,7 @@ export function AgentComposer({
     safeEgress?: boolean
     createKey: string
     turnKey: string
+    turnSent: boolean
     sessionId?: string
   } | null>(null)
   const client = useQueryClient()
@@ -122,13 +123,14 @@ export function AgentComposer({
           safeEgress: requestedSafeEgress,
           createKey: crypto.randomUUID(),
           turnKey: crypto.randomUUID(),
+          turnSent: false,
           sessionId,
         }
       }
       const pending = submission.current
       if (pending.safeEgress !== requestedSafeEgress) {
         pending.safeEgress = requestedSafeEgress
-        pending.turnKey = crypto.randomUUID()
+        if (!pending.turnSent) pending.turnKey = crypto.randomUUID()
       }
       if (!pending.sessionId)
         pending.sessionId = (
@@ -142,8 +144,9 @@ export function AgentComposer({
       const currentSafeEgress = safeEgressForRequest()
       if (pending.safeEgress !== currentSafeEgress) {
         pending.safeEgress = currentSafeEgress
-        pending.turnKey = crypto.randomUUID()
+        if (!pending.turnSent) pending.turnKey = crypto.randomUUID()
       }
+      pending.turnSent = true
       const { run } = await postTurn(
         pending.sessionId,
         pending.text,
@@ -173,11 +176,21 @@ export function AgentComposer({
       void client.invalidateQueries({ queryKey: sessionKeys.detail(nextId) })
       onSent(nextId)
     },
-    onError: () => {
-      if (sessionId)
+    onError: (error) => {
+      const idempotencyConflict =
+        error instanceof ApiError && error.code === 'idempotency_conflict'
+      const failedSessionId = idempotencyConflict
+        ? (submission.current?.sessionId ?? sessionId)
+        : sessionId
+      if (failedSessionId)
         void client.invalidateQueries({
-          queryKey: sessionKeys.detail(sessionId),
+          queryKey: sessionKeys.detail(failedSessionId),
         })
+      if (!idempotencyConflict) return
+      void client.invalidateQueries({ queryKey: sessionKeys.lists })
+      setText('')
+      submission.current = null
+      if (failedSessionId && !sessionId) onSent(failedSessionId)
     },
   })
   const disabled = live || send.isPending
@@ -190,11 +203,7 @@ export function AgentComposer({
   const descriptionId = `${id}-safe`
   const describedBy = live ? `${id}-reason ${descriptionId}` : descriptionId
   const safeDescription = !inMatter
-    ? session?.continuedFromSharedAnswer === true
-      ? 'Names from the shared answer are hidden. Anything else you type is sent as written.'
-      : session === undefined || session.continuedFromSharedAnswer === false
-        ? 'Your message is sent to the model as written.'
-        : 'Your message is sent to the model. Obiter does not hide names in research chats, except those from a shared answer.'
+    ? 'Your message is sent to the model as written.'
     : safeEgressRequired
       ? "Required by your organisation. Hides this matter's name, client reference and document names in what you type. Anything else you type is sent as written."
       : safeEgressOn
@@ -351,9 +360,14 @@ export function AgentComposer({
         </p>
         {send.error ? (
           <p role="alert" className="text-meta text-danger">
-            {send.error instanceof ApiError && send.error.status === 409
-              ? 'An answer is already in progress. Wait for it to finish, then try again.'
-              : send.error.message}
+            {send.error instanceof ApiError &&
+            send.error.code === 'idempotency_conflict'
+              ? 'Your first message was already received.'
+              : send.error instanceof ApiError &&
+                  (send.error.code === 'agent_session_busy' ||
+                    send.error.status === 409)
+                ? 'An answer is already in progress. Wait for it to finish, then try again.'
+                : send.error.message}
           </p>
         ) : null}
       </form>

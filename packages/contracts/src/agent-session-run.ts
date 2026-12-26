@@ -58,7 +58,6 @@ export const agentSessionSchema = z
     taint: agentSessionTaintSchema,
     turnCount: z.number().int().nonnegative(),
     activeRunId: idSchema.nullable(),
-    continuedFromSharedAnswer: z.boolean().optional(),
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
   })

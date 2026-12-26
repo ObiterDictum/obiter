@@ -56,6 +56,7 @@ export const API_ERROR_CODES = [
   'agent_run_not_found',
   'agent_session_not_found',
   'agent_session_busy',
+  'idempotency_conflict',
   'agent_unavailable',
   'agent_key_rejected',
   'agent_model_unknown',

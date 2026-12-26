@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AgentSession, MeResponse } from '@obiter/contracts'
 import { AgentComposer } from './agent-composer'
-import { conversationTitle } from '../agent-sessions'
+import { conversationTitle, sessionKeys } from '../agent-sessions'
 
 let calls: Array<{ url: string; body: unknown }> = []
 let conflict = false
@@ -54,17 +54,8 @@ const researchSession: AgentSession = {
   taint: 'clean',
   turnCount: 1,
   activeRunId: null,
-  continuedFromSharedAnswer: false,
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
-}
-const unknownResearchSession: AgentSession = (() => {
-  const { continuedFromSharedAnswer: _marker, ...session } = researchSession
-  return session
-})()
-const sharedAnswerSession: AgentSession = {
-  ...researchSession,
-  continuedFromSharedAnswer: true,
 }
 function meResponse(requireSafeEgress?: boolean): MeResponse {
   return {
@@ -98,6 +89,7 @@ function setup(
     matterError?: boolean
     matterOrganisationId?: string
     deferCreateSession?: Promise<void>
+    turnResponder?: (body: unknown) => Response | Promise<Response>
   } = {},
 ) {
   calls = []
@@ -155,16 +147,15 @@ function setup(
             },
           })
         }
-        calls.push({
-          url,
-          body: init?.body ? JSON.parse(String(init.body)) : null,
-        })
-        if (url.endsWith('/turns'))
+        const body = init?.body ? JSON.parse(String(init.body)) : null
+        calls.push({ url, body })
+        if (url.endsWith('/turns')) {
+          if (options.turnResponder) return await options.turnResponder(body)
           return Response.json(
             conflict
               ? {
                   error: {
-                    code: 'conflict',
+                    code: 'agent_session_busy',
                     message: 'Busy',
                     requestId: 'req_test',
                   },
@@ -172,6 +163,7 @@ function setup(
               : { run: {} },
             { status: conflict ? 409 : 202 },
           )
+        }
         if (url.endsWith('/api/agent-sessions')) {
           if (options.deferCreateSession) await options.deferCreateSession
           return Response.json({ session: { id: 's1' } })
@@ -477,13 +469,15 @@ it('uses cautious Safe off wording when the organisation requirement is missing 
   }
 })
 
-it('uses cautious Safe off wording when the matter belongs to another organisation', async () => {
-  setup('mtr_1', false, {
-    requireSafeEgress: false,
+it('does not apply the current organisation requirement to a matter from another organisation and sends the chosen state', async () => {
+  const sent = setup('mtr_1', false, {
+    requireSafeEgress: true,
     matterOrganisationId: 'org_other',
   })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByText(/Required by your organisation/)).toBeNull()
   fireEvent.click(toggle)
   expect(toggle.getAttribute('aria-pressed')).toBe('false')
   expect(
@@ -491,6 +485,21 @@ it('uses cautious Safe off wording when the matter belongs to another organisati
       "Safe is off. Your organisation's settings may still hide some names.",
     ),
   ).toBeTruthy()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
+  expect(calls[1]?.body).toMatchObject({
+    kind: 'follow_up',
+    safeEgress: false,
+    text: 'Summarise the supplier dispute',
+  })
 })
 
 it('keeps Safe on and disabled while the organisation requirement loads, then allows turning it off', async () => {
@@ -607,7 +616,7 @@ it('locks Safe on and sends true when the requirement arrives after Safe was tur
   })
 })
 
-it('sends true with a new retry key when the requirement arrives before a retry', async () => {
+it('keeps the turn key when the requirement arrives before a retry and sends true', async () => {
   conflict = true
   const sent = setup('mtr_1', false, { requireSafeEgress: false })
   const toggle = await screen.findByRole('button', { name: 'Safe' })
@@ -645,7 +654,80 @@ it('sends true with a new retry key when the requirement arrives before a retry'
     safeEgress?: boolean
   }
   expect(retry.safeEgress).toBe(true)
-  expect(retry.idempotencyKey).not.toBe(first.idempotencyKey)
+  expect(retry.idempotencyKey).toBe(first.idempotencyKey)
+})
+
+it('keeps one answer and reloads when a lost reply is retried after the requirement changes', async () => {
+  const accepted = new Map<
+    string,
+    { idempotencyKey: string; safeEgress?: boolean }
+  >()
+  const sent = setup('mtr_1', false, {
+    requireSafeEgress: false,
+    turnResponder: (body) => {
+      const request = body as { idempotencyKey: string; safeEgress?: boolean }
+      const existing = accepted.get(request.idempotencyKey)
+      if (!existing) {
+        accepted.set(request.idempotencyKey, request)
+        throw new TypeError('Failed to fetch')
+      }
+      if (existing.safeEgress !== request.safeEgress)
+        return Response.json(
+          {
+            error: {
+              code: 'idempotency_conflict',
+              message: 'Conflict.',
+              requestId: 'req_test',
+            },
+          },
+          { status: 409 },
+        )
+      return Response.json({ run: {} })
+    },
+  })
+  const invalidate = spyOn(client, 'invalidateQueries')
+  const toggle = await screen.findByRole('button', { name: 'Safe' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Summarise the supplier dispute' },
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByRole('alert')
+  setRequirement(true)
+  await screen.findByText(/Required by your organisation/)
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
+    ).toBe(false),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Your first message was already received.',
+  )
+  const turnCalls = calls.filter((call) => call.url.endsWith('/turns'))
+  expect(turnCalls).toHaveLength(2)
+  const first = turnCalls[0]?.body as {
+    idempotencyKey: string
+    safeEgress?: boolean
+  }
+  const retry = turnCalls[1]?.body as {
+    idempotencyKey: string
+    safeEgress?: boolean
+  }
+  expect(first.safeEgress).toBe(false)
+  expect(retry.safeEgress).toBe(true)
+  expect(retry.idempotencyKey).toBe(first.idempotencyKey)
+  expect(accepted.size).toBe(1)
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: sessionKeys.detail('s1'),
+  })
+  expect(sent).toHaveBeenCalledWith('s1')
 })
 
 it('sends true when the requirement arrives while the session is being created', async () => {
@@ -704,29 +786,7 @@ it('removes Safe in research chats once Send is ready, states the text is sent a
   expect(calls[1]?.body).not.toHaveProperty('safeEgress')
 })
 
-it('shows the cautious research line for an existing session without the shared-answer marker', async () => {
-  const sent = setup(null, false, { session: unknownResearchSession })
-  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
-    target: { value: 'Continue the question' },
-  })
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
-    ).toBe(false),
-  )
-  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
-  expect(
-    screen.getByText(
-      'Your message is sent to the model. Obiter does not hide names in research chats, except those from a shared answer.',
-    ),
-  ).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
-  expect(calls).toHaveLength(1)
-  expect(calls[0]?.body).not.toHaveProperty('safeEgress')
-})
-
-it('omits the safe flag from follow-up messages in a known research conversation', async () => {
+it('omits the safe flag from follow-up messages in a research conversation', async () => {
   const sent = setup(null, false, { session: researchSession })
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: 'Continue the question' },
@@ -746,35 +806,13 @@ it('omits the safe flag from follow-up messages in a known research conversation
   expect(calls[0]?.body).not.toHaveProperty('safeEgress')
 })
 
-it('says names from a shared answer are hidden in a continued shared-answer session and omits the safe flag', async () => {
-  const sent = setup(null, false, { session: sharedAnswerSession })
-  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
-    target: { value: 'Continue the shared answer' },
-  })
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
-    ).toBe(false),
-  )
-  expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
-  expect(
-    screen.getByText(
-      'Names from the shared answer are hidden. Anything else you type is sent as written.',
-    ),
-  ).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
-  expect(calls).toHaveLength(1)
-  expect(calls[0]?.body).not.toHaveProperty('safeEgress')
-})
-
-it('treats a matterless session continued from a shared answer under a matter route as research and omits the safe flag', async () => {
+it('treats a matterless session under a matter route as research and omits the safe flag', async () => {
   const sent = setup('mtr_1', false, {
-    session: sharedAnswerSession,
+    session: researchSession,
     requireSafeEgress: true,
   })
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
-    target: { value: 'Continue the shared answer' },
+    target: { value: 'Continue the question' },
   })
   await waitFor(() =>
     expect(
@@ -783,9 +821,7 @@ it('treats a matterless session continued from a shared answer under a matter ro
   )
   expect(screen.queryByRole('button', { name: /Safe/ })).toBeNull()
   expect(
-    screen.getByText(
-      'Names from the shared answer are hidden. Anything else you type is sent as written.',
-    ),
+    screen.getByText('Your message is sent to the model as written.'),
   ).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   await waitFor(() => expect(sent).toHaveBeenCalledWith('s1'))
