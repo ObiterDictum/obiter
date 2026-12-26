@@ -360,6 +360,9 @@ describe('SearchPreview provenance', () => {
 
     expect(screen.getByText('Legislation extract · s. 13')).toBeTruthy()
     expect(
+      screen.getByText('Legislation extract · s. 13').parentElement?.className,
+    ).toContain('text-muted')
+    expect(
       screen.getByText(/Checked against legislation.gov.uk on 12 Nov 2026/),
     ).toBeTruthy()
     expect(screen.queryByLabelText('Find Case Law licence notices')).toBeNull()
