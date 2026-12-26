@@ -348,7 +348,6 @@ function ScriboSession({
     reviewTools,
     defaultTab: 'review' as const,
     initialView: narrowViewport ? ('web' as const) : ('print' as const),
-    zoomMode: narrowViewport ? ('fixed' as const) : undefined,
     externalComments: editorComments,
     activeCommentId,
     activeChangeIds,
