@@ -8,12 +8,13 @@ import type {
   DocumentCommentReplyCreateRequest,
   DocumentCommentReplyCreateResponse,
   DocumentCommentResolveResponse,
+  DocumentDecision,
+  DocumentDecisionResponse,
   DocumentEditRequest,
   DocumentEditResponse,
   DocumentMarkingsRequest,
   DocumentMarkingsResponse,
   DocumentPresenceUpdateRequest,
-  DocumentTrackedChangeDecisionRequest,
 } from '@obiter/contracts'
 import { apiFetch } from './api'
 import { documentsKeys } from './documents'
@@ -144,9 +145,9 @@ export function useUpdateDocumentMarkings(
 export function useTrackedChangeDecision(documentId: string, matterId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: DocumentTrackedChangeDecisionRequest) =>
-      apiFetch<DocumentEditResponse>(
-        `/api/documents/${documentId}/tracked-changes/decision`,
+    mutationFn: ({ everything, ...input }: DocumentDecision) =>
+      apiFetch<DocumentDecisionResponse>(
+        `/api/documents/${documentId}/tracked-changes/decision${everything ? '?everything=true' : ''}`,
         { method: 'POST', body: JSON.stringify(input) },
       ),
     onSuccess: () => invalidateWorkspace(queryClient, documentId, matterId),

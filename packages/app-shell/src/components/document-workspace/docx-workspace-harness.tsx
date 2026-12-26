@@ -285,6 +285,7 @@ export function mountWorkspace(
     mergeAsync?: ReturnType<typeof vi.fn>
     decideAsync?: ReturnType<typeof vi.fn>
     decideError?: Error | null
+    decided?: { versionId: string; undecidedIds?: string[] }
     markingsAsync?: ReturnType<typeof vi.fn>
     changes?: import('@obiter/contracts').DocumentChangeWire[]
     modelError?: () => boolean
@@ -418,6 +419,7 @@ export function mountWorkspace(
   hooks.useTrackedChangeDecision.mockReturnValue(
     idleMutation({
       error: options.decideError ?? null,
+      data: options.decided,
       mutate: (input: unknown, callbacks?: unknown) =>
         options.decideAsync?.(input, callbacks),
       mutateAsync: options.decideAsync ?? vi.fn(),

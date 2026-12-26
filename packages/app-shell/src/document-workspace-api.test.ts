@@ -28,6 +28,7 @@ const {
   fetchDocumentDownload,
   fetchDocumentExport,
   useDocumentImageUrls,
+  useTrackedChangeDecision,
 } = await import('./document-workspace-api')
 
 function wrapper({ children }: PropsWithChildren) {
@@ -99,6 +100,31 @@ describe('document workspace query options', () => {
     expect(api.apiFetchBlob).toHaveBeenCalledWith(
       '/api/documents/doc_1/download',
     )
+  })
+})
+
+describe('useTrackedChangeDecision', () => {
+  it('asks for everything outside the body, which an earlier API refuses to extend', async () => {
+    api.apiFetch.mockResolvedValue({ versionId: 'ver_2', versionNumber: 2 })
+    const { result } = renderHook(
+      () => useTrackedChangeDecision('doc_1', 'mtr_1'),
+      { wrapper },
+    )
+    const decision = {
+      baseVersionId: 'ver_1',
+      action: 'accept' as const,
+      changeIds: ['chg_1'],
+    }
+
+    await result.current.mutateAsync({ ...decision, everything: true })
+    await result.current.mutateAsync(decision)
+
+    const url = '/api/documents/doc_1/tracked-changes/decision'
+    const request = { method: 'POST', body: JSON.stringify(decision) }
+    expect(api.apiFetch.mock.calls).toEqual([
+      [`${url}?everything=true`, request],
+      [url, request],
+    ])
   })
 })
 

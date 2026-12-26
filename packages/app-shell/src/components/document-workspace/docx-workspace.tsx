@@ -293,7 +293,12 @@ export function DocxWorkspace({
     canModerate: me?.user.role === 'owner' || me?.user.role === 'admin',
     revealCommentAnchor,
   })
-  const transientBanner = printBanner ?? save.notice ?? banner
+  const transientBanner =
+    printBanner ??
+    save.notice ??
+    changeReview.notice ??
+    (panels.active === 'review' ? null : changeReview.error) ??
+    banner
   const { format, outline, ruler, onView, onSelectOutline } = surface
   const pageZoom = splitScale
     ? splitScale.pageZoom

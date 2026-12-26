@@ -1,4 +1,7 @@
-import type { DocumentChangeWire } from '@obiter/contracts'
+import type {
+  DocumentChangeSubject,
+  DocumentChangeWire,
+} from '@obiter/contracts'
 
 export type ReviewItem =
   | { kind: 'change'; id: string; change: DocumentChangeWire }
@@ -143,7 +146,27 @@ export function reviewCountsLabel(counts: ReviewCounts, comments: number) {
   return parts.join(' · ')
 }
 
-export function itemKindLabel(item: ReviewItem) {
+const SUBJECT_LABELS = {
+  'table-row': 'Table row',
+  'paragraph-numbering': 'Paragraph numbering',
+  equation: 'Equation',
+  properties: 'Formatting',
+} satisfies Record<DocumentChangeSubject['subject'], string>
+
+function subjectLabel(
+  { kind }: DocumentChangeWire,
+  { subject }: DocumentChangeSubject,
+) {
+  const label = SUBJECT_LABELS[subject]
+  if (kind === 'insert') return `${label} added`
+  return kind === 'delete' ? `${label} deleted` : label
+}
+
+export function itemKindLabel(
+  item: ReviewItem,
+  subject?: DocumentChangeSubject,
+) {
+  if (subject) return subjectLabel(itemLead(item), subject)
   if (item.kind === 'move') {
     const { lead } = item
     if (itemUnpairable(item)) return "Move · can't be paired"

@@ -18,6 +18,7 @@ export * from './api-error'
 export * from './authority-map'
 export * from './document-collaboration'
 export * from './document-compare'
+export type * from './document-decision'
 export {
   DOCUMENT_EDIT_OPERATION_MAX_COUNT,
   documentEditRequestSchema,

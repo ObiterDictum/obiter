@@ -1,3 +1,4 @@
+import { refusalReason } from './change-decisions'
 import { ApiError } from '../../api'
 import {
   slotLabel,
@@ -19,7 +20,7 @@ export function blockedHistoryMessage(reason: BaselineBlockReason | null) {
 
 export function messageFor(error: unknown) {
   if (error instanceof ApiError) {
-    return `Your changes have not been saved. ${error.message}`
+    return `Your changes have not been saved. ${refusalReason(error) ?? error.message}`
   }
   return 'Your changes have not been saved. The request failed before the server committed anything.'
 }

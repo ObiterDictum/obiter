@@ -12,6 +12,15 @@ import {
   paragraphRunStart,
 } from '../../document-model-text'
 import type { useTrackedChangeDecision } from '../../document-workspace-api'
+import {
+  changesLeftForWord,
+  decisionFailure,
+  newChangesNotice,
+  onlyInWord,
+  refusedActions,
+  undecidableReason,
+  type DecisionAction,
+} from './change-decisions'
 import { refocusCaretBeforeFlight } from './document-actions'
 import type { useDocumentSave } from './use-document-save'
 import type { useEditingStory } from './use-editing-story'
@@ -19,20 +28,10 @@ import type { WorkspaceDrafts } from './use-workspace-drafts'
 
 type DecisionMutation = Pick<
   ReturnType<typeof useTrackedChangeDecision>,
-  'isPending' | 'error' | 'mutate'
+  'isPending' | 'error' | 'data' | 'variables' | 'mutate'
 >
 
 export type ChangeReview = ReturnType<typeof useChangeReview>
-
-function undecidableReason(change: DocumentChangeWire) {
-  if (change.undecidable === 'unsupported-move') {
-    return 'This move cannot be decided here; it stays listed and unchanged in the document.'
-  }
-  if (change.undecidable === 'missing-property-snapshot') {
-    return 'This formatting change does not record the properties it replaced, so it cannot be decided.'
-  }
-  return undefined
-}
 
 export function useChangeReview({
   documentId,
@@ -112,24 +111,50 @@ export function useChangeReview({
             : save.editsPending
               ? 'Save or discard unsaved edits before deciding changes.'
               : null
-  const supported = changes.filter((change) => change.undecidable === undefined)
-  const undecidableCount = changes.length - supported.length
-  const bulkUnavailable =
-    changes.length === 0
-      ? 'There are no tracked changes.'
-      : (unavailable ??
-        (supported.length > TRACKED_DECISION_MAX_IDS
-          ? `More than ${TRACKED_DECISION_MAX_IDS} supported changes must be decided in smaller groups.`
-          : supported.length === 0
-            ? 'None of the listed changes can be decided here; they stay listed and unchanged in the document.'
-            : undefined))
-  const targetUnavailable =
-    unavailable ??
-    (changes.length === 0
-      ? 'There are no tracked changes.'
-      : current
-        ? undecidableReason(current)
-        : 'Go to a change first — use Previous, Next or the Changes list.')
+  const refused = refusedActions(model)
+  const leftForWord = changesLeftForWord(model)
+  const nothingListed =
+    leftForWord.length > 0
+      ? 'The changes left can only be decided in Word.'
+      : 'There are no tracked changes.'
+
+  function changeReason(change: DocumentChangeWire, action: DecisionAction) {
+    return (
+      undecidableReason(change) ??
+      (refused.get(change.id) === action ? onlyInWord(action) : undefined)
+    )
+  }
+  const supportedFor = (action: DecisionAction) =>
+    changes.filter((change) => !changeReason(change, action))
+  const undecidableCount = (action: DecisionAction) =>
+    changes.length -
+    supportedFor(action).length +
+    leftForWord.reduce((total, { count }) => total + count, 0)
+
+  function bulkUnavailable(action: DecisionAction) {
+    if (changes.length === 0) return nothingListed
+    if (unavailable) return unavailable
+    const supported = supportedFor(action)
+    if (supported.length > TRACKED_DECISION_MAX_IDS)
+      return `More than ${TRACKED_DECISION_MAX_IDS} supported changes must be decided in smaller groups.`
+    return supported.length === 0
+      ? 'None of the listed changes can be decided here; they stay listed and unchanged in the document.'
+      : undefined
+  }
+
+  function targetUnavailable(action: DecisionAction) {
+    if (unavailable) return unavailable
+    if (changes.length === 0) return nothingListed
+    return current
+      ? changeReason(current, action)
+      : 'Go to a change first — use Previous, Next or the Changes list.'
+  }
+
+  const listedIds = new Set(changes.map(({ id }) => id))
+  const revealed =
+    decision.data?.versionId === baseVersionId
+      ? (decision.data.undecidedIds ?? []).filter((id) => listedIds.has(id))
+      : []
 
   function reveal(change: DocumentChangeWire) {
     const story =
@@ -174,18 +199,18 @@ export function useChangeReview({
     reveal(change)
   }
 
-  function decide(action: 'accept' | 'reject', changeIds: string[]) {
-    const undecidableIds = new Set(
-      changes
-        .filter((change) => change.undecidable !== undefined)
-        .map((change) => change.id),
-    )
+  function decide(
+    action: DecisionAction,
+    changeIds: string[],
+    everything = false,
+  ) {
+    const supported = new Set(supportedFor(action).map(({ id }) => id))
     if (
       unavailable ||
       !model ||
       changeIds.length === 0 ||
       changeIds.length > TRACKED_DECISION_MAX_IDS ||
-      changeIds.some((id) => undecidableIds.has(id))
+      changeIds.some((id) => !supported.has(id))
     ) {
       return
     }
@@ -199,6 +224,7 @@ export function useChangeReview({
         baseVersionId,
         action,
         changeIds,
+        ...(everything ? { everything } : {}),
         ...(removeParagraphIds.length > 0 ? { removeParagraphIds } : {}),
         ...(trackChanges !== model.trackRevisions
           ? { trackRevisions: trackChanges }
@@ -226,12 +252,22 @@ export function useChangeReview({
     )?.id,
     activeIndex,
     pending: decision.isPending,
-    error: decision.error ? "Your decision wasn't saved. Try again." : null,
+    error: decision.error
+      ? decisionFailure(
+          decision.error,
+          changes,
+          decision.variables?.changeIds ?? [],
+        )
+      : null,
+    notice: revealed.length > 0 ? newChangesNotice(revealed.length) : null,
+    leftForWord,
+    changeReason,
+    subjectOf: (changeId: string) =>
+      model?.changeSubjects?.find((item) => item.changeId === changeId),
     unavailable,
     bulkUnavailable,
     targetUnavailable,
     undecidableCount,
-    undecidableReason,
     canPrevious: activeIndex > 0,
     canNext: changes.length > 0 && activeIndex < changes.length - 1,
     goTo,
@@ -264,16 +300,16 @@ export function useChangeReview({
       decide(action, [current.id])
     },
     requestBulkDecision: (action: 'accept' | 'reject') => {
-      if (!model || bulkUnavailable) return
+      if (!model || bulkUnavailable(action)) return
       setBulkConfirm({
         action,
-        changeIds: supported.map((change) => change.id),
+        changeIds: supportedFor(action).map((change) => change.id),
       })
     },
     confirmBulkDecision: () => {
       const pending = bulkConfirm
       setBulkConfirm(null)
-      if (pending) decide(pending.action, pending.changeIds)
+      if (pending) decide(pending.action, pending.changeIds, true)
     },
     cancelBulkDecision: () => setBulkConfirm(null),
     bulkConfirm,
@@ -281,7 +317,7 @@ export function useChangeReview({
       const chosen = new Set(changeIds)
       decide(
         action,
-        supported
+        supportedFor(action)
           .filter((change) => chosen.has(change.id))
           .map((change) => change.id),
       )
