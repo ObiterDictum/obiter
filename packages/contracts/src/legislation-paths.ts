@@ -71,7 +71,7 @@ function splitDocumentIdentity(
 }
 
 function pathParts(path: string) {
-  const raw = path.replace(/^\/?ln\/?/, '').replace(/^\/+/, '')
+  const raw = path.replace(/^\/?ln\//, '').replace(/^\/+/, '')
   const parts: string[] = []
   for (const segment of raw.split('/')) {
     if (!segment) continue

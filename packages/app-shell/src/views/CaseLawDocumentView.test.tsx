@@ -26,16 +26,29 @@ mock.module('@tanstack/react-router', () =>
       Link: ({
         children,
         to,
+        params,
+        hash,
         ...props
       }: {
         children: ReactNode
         to: string
+        params?: Record<string, string>
+        hash?: string
         [key: string]: unknown
-      }) => (
-        <a href={to} {...props}>
-          {children}
-        </a>
-      ),
+      }) => {
+        let href = to
+        if (params) {
+          for (const [key, value] of Object.entries(params)) {
+            href = href.replace(key === '_splat' ? /\$$/ : `$${key}`, value)
+          }
+        }
+        if (hash) href += `#${hash}`
+        return (
+          <a href={href} {...props}>
+            {children}
+          </a>
+        )
+      },
       useNavigate: () => () => undefined,
     }))(),
   ),
@@ -400,6 +413,53 @@ describe('CaseLawDocumentView', () => {
       expect(
         screen.getByRole('link', { name: 'See' }).getAttribute('href'),
       ).toBe('https://www.legislation.gov.uk/nia/2011/5')
+    })
+  })
+  it('keeps new-type judgment links on the official site while the held-law list is loading', async () => {
+    let resolveActs: ((response: Response) => void) | undefined
+    const actsPromise = new Promise<Response>((resolve) => {
+      resolveActs = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/search/legislation/acts')) return actsPromise
+        if (url.includes('/api/search/documents/'))
+          return jsonResponse({
+            ...DOCUMENT_PAYLOAD,
+            document: {
+              ...DOCUMENT_PAYLOAD.document,
+              paragraphs: [
+                {
+                  id: 'p1',
+                  paragraphNumber: 1,
+                  text: 'See the rule.',
+                  citations: [
+                    {
+                      offset: 0,
+                      length: 3,
+                      type: 'legislation',
+                      canonical: '2011 c. 5 (N.I.)',
+                    },
+                  ],
+                },
+              ],
+            },
+          })
+        return jsonResponse({ documents: [] })
+      }),
+    )
+    renderView()
+    await screen.findByRole('document')
+    expect(screen.getByRole('link', { name: 'See' }).getAttribute('href')).toBe(
+      'https://www.legislation.gov.uk/nia/2011/5',
+    )
+
+    resolveActs?.(Response.json({ acts: [{ identity: 'nia/2011/5' }] }))
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'See' }).getAttribute('href'),
+      ).toBe('/ln/nia/2011/5')
     })
   })
 })

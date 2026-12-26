@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState, type ComponentProps } from 'react'
 import { encodeLegislationPath } from '@obiter/contracts/legislation-paths'
 import { legislationExtentNotice } from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
+import { LegislationNotice } from '../legislation-notice'
 import {
   type LegislationActContentsNode,
   type LegislationActDocument,
@@ -371,6 +372,11 @@ function ActTextEntry({
       >
         {entryLabel(entry)}
       </Heading>
+      {!provision && showExtentNotice ? (
+        <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3 text-paper-ink">
+          {extentNotice}
+        </LegislationNotice>
+      ) : null}
       {provision ? (
         <>
           <LegislationProvisionBody

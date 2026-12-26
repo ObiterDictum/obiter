@@ -666,6 +666,35 @@ describe('LegislationActView', () => {
     ).toHaveLength(2)
   })
 
+  it('shows the extent notice at a linked Part heading with a different extent', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/text'))
+          return Response.json({
+            entries: [{ labelPath: 'part/1' }],
+            nextOffset: null,
+          })
+        return Response.json({
+          act: {
+            ...act,
+            contents: [{ ...part, extent: 'S', children: [] }],
+          },
+        })
+      }),
+    )
+    renderView('part-1')
+    expect(
+      await screen.findByText(
+        'Extends to Scotland only. It is not the law of England and Wales.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { name: 'Part 1 · General provisions' }),
+    ).toBeTruthy()
+  })
+
   it('encodes each identity segment in the request URL', async () => {
     const options = legislationActQueryOptions('ukpga/2025/1 A')
     if (typeof options.queryFn !== 'function')

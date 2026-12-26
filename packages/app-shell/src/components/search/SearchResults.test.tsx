@@ -589,3 +589,147 @@ it('calls a Measure approved and links to the Measure', () => {
   expect(screen.queryByText('Read the Act')).toBeNull()
   expect(screen.queryByText(/Royal Assent/)).toBeNull()
 })
+
+function renderedAfter(first: Element, second: Element) {
+  return Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+}
+
+describe('legislation extent notices in search', () => {
+  const scottishNotice =
+    'Extends to Scotland only. It is not the law of England and Wales.'
+  const scottishProvision: LegislationSearchResultHit = {
+    ...provision,
+    id: 'asp/2024/1/section/1',
+    documentIdentity: 'asp/2024/1',
+    title: 'Sample Scottish Act 2024',
+    provisionLabel: 's. 1',
+    labelPath: 'section/1',
+    extent: 'S',
+    notice: undefined,
+    text: 'Sample Scottish provision wording.',
+  }
+
+  function renderLegislation(hit: LegislationSearchResultHit) {
+    const rows = searchResultRows(
+      response({
+        hits: [],
+        groups: [{ key: 'legislation', label: 'Legislation', hits: [hit] }],
+      }),
+    )
+    render(
+      <>
+        <SearchResultList
+          rows={rows}
+          selectedIndex={0}
+          onSelectIndex={() => {}}
+          onPreview={() => {}}
+        />
+        <SearchPreview row={rows[0]} />
+      </>,
+    )
+  }
+
+  it('shows the shared extent warning in results and preview even without a response notice', () => {
+    renderLegislation(scottishProvision)
+    expect(screen.getAllByText(scottishNotice)).toHaveLength(2)
+
+    const article = screen.getByRole('article')
+    expect(
+      renderedAfter(
+        within(article).getByText(scottishNotice),
+        within(article).getByText('No unapplied amendments'),
+      ),
+    ).toBe(true)
+    const preview = screen.getByRole('region', { name: 'Result preview' })
+    expect(
+      renderedAfter(
+        within(preview).getByText(scottishNotice),
+        within(preview).getByText('No unapplied amendments'),
+      ),
+    ).toBe(true)
+  })
+
+  it('warns for a Welsh Act or Measure whose extent includes England', () => {
+    renderLegislation({
+      ...scottishProvision,
+      id: 'mwa/2011/1/section/1',
+      documentIdentity: 'mwa/2011/1',
+      title: 'Sample Measure 2011',
+      extent: 'E',
+    })
+    expect(
+      screen.getAllByText(
+        'Check whether this applies only in relation to Wales.',
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('shows the extent notice once when the response notice already says the same thing', () => {
+    renderLegislation({ ...scottishProvision, notice: scottishNotice })
+    expect(screen.getAllByText(scottishNotice)).toHaveLength(2)
+  })
+
+  it('shows the extent notice before a different response notice', () => {
+    const responseNotice = 'This provision is not yet in force.'
+    renderLegislation({ ...scottishProvision, notice: responseNotice })
+    expect(screen.getAllByText(scottishNotice)).toHaveLength(2)
+    expect(screen.getAllByText(responseNotice)).toHaveLength(2)
+    const article = screen.getByRole('article')
+    expect(
+      renderedAfter(
+        within(article).getByText(scottishNotice),
+        within(article).getByText(responseNotice),
+      ),
+    ).toBe(true)
+    const preview = screen.getByRole('region', { name: 'Result preview' })
+    expect(
+      renderedAfter(
+        within(preview).getByText(scottishNotice),
+        within(preview).getByText(responseNotice),
+      ),
+    ).toBe(true)
+  })
+
+  it('shows an extent warning for an Act result with no response notice', () => {
+    renderLegislation({
+      ...provision,
+      id: 'mwa/2011/1',
+      documentIdentity: 'mwa/2011/1',
+      title: 'Sample Measure 2011',
+      provisionLabel: '2011 nawm 1',
+      labelPath: '',
+      extent: 'E',
+      notice: undefined,
+      text: undefined,
+    })
+    expect(
+      screen.getAllByText(
+        'Check whether this applies only in relation to Wales.',
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('uses a singular checking label when one provision needs checking', () => {
+    renderLegislation({
+      ...provision,
+      id: 'ukpga/2010/15',
+      provisionLabel: '2010 c. 15',
+      labelPath: '',
+      text: undefined,
+      notice: undefined,
+      act: {
+        status: 'in_force',
+        enactmentDate: '2010-04-08',
+        totalCount: 1,
+        withheldCount: 1,
+        outline: [],
+      },
+    })
+    expect(
+      screen.getAllByText('1 provision · 1 to check before relying on it'),
+    ).toHaveLength(2)
+    expect(screen.queryByText(/to check before relying on them/)).toBeNull()
+  })
+})

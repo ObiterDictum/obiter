@@ -527,6 +527,39 @@ describe('LegislationProvisionView', () => {
     expect(screen.queryByText('Act', { selector: 'dt' })).toBeNull()
   })
 
+  it('warns when a subsection has an unrecognised status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            text: '',
+            subsections: [
+              {
+                label: 's. 13(8)',
+                labelPath: 'section/13/8',
+                href: '/ln/ukpga/2010/15/section/13/8',
+                legislationStatus: 'unrecognised',
+                text: 'Wording under an unrecognised subsection status.',
+                children: [],
+              },
+            ],
+          },
+        }),
+      ),
+    )
+    renderView('ukpga/2010/15/section/13')
+    expect(
+      await screen.findByText(
+        'Status not recognised. Check before relying on this.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Wording under an unrecognised subsection status.'),
+    ).toBeTruthy()
+  })
+
   it('shows a source failure with a retry instead of empty provision text', async () => {
     const fetchMock = vi.mocked(fetch)
     fetchMock.mockRejectedValue(new Error('network down'))
