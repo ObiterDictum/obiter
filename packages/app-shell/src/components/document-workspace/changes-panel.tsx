@@ -17,7 +17,8 @@ import {
 import { formatDateTime } from '../../format'
 import { SegmentedControl } from '../../segmented-control'
 import type { ChangeReview } from './use-change-review'
-import { labelledBreaks } from './inline-change-review'
+import { ChangeText, LeftForWordList } from './review-change-text'
+import { undecidableReason, type DecisionAction } from './change-decisions'
 import {
   itemChangeIds,
   itemDecidable,
@@ -57,7 +58,16 @@ export function DocumentReviewPanel({
   popout?: PanelPopout
 }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [selection, setSelection] = useState<{
+    versionNumber?: number
+    ids: ReadonlySet<string>
+  }>({ ids: new Set() })
+  const selected =
+    selection.versionNumber === currentVersionNumber
+      ? selection.ids
+      : new Set<string>()
+  const setSelected = (ids: ReadonlySet<string>) =>
+    setSelection({ versionNumber: currentVersionNumber, ids })
   const rows = reviewRows({
     model,
     changes: review.changes,
@@ -66,6 +76,10 @@ export function DocumentReviewPanel({
   })
   const counts = reviewCounts(
     rows.filter((row) => row.kind === 'change').map((row) => row.item),
+  )
+  const leftCount = review.leftForWord.reduce(
+    (sum, item) => sum + item.count,
+    0,
   )
   const commentCount = rows.filter((row) => row.kind === 'comment').length
   const visible = rows.filter((row) => rowMatchesFilter(row, filter))
@@ -76,30 +90,33 @@ export function DocumentReviewPanel({
   )
   const active = activeIndex >= 0 ? rows[activeIndex] : undefined
   const selectedItems = rows.filter(
-    (row) =>
-      row.kind === 'change' &&
-      row.item &&
-      selected.has(row.id) &&
-      itemDecidable(row.item),
+    (row): row is Extract<ReviewRow, { kind: 'change' }> =>
+      row.kind === 'change' && selected.has(row.id) && itemDecidable(row.item),
   )
-  const selectedIds = selectedItems.flatMap((row) =>
-    row.kind === 'change' ? itemChangeIds(row.item) : [],
-  )
+  const selectedFor = (action: DecisionAction) =>
+    selectedItems.filter((row) => !itemReason(row.item, action))
+  const idsOf = (items: typeof selectedItems) =>
+    items.flatMap((row) => itemChangeIds(row.item))
   const selectionReason =
     review.unavailable ??
-    (selectedIds.length > TRACKED_DECISION_MAX_IDS
+    (idsOf(selectedItems).length > TRACKED_DECISION_MAX_IDS
       ? `More than ${String(TRACKED_DECISION_MAX_IDS)} changes must be decided in smaller groups.`
       : null)
   const decideBlocked = review.pending || Boolean(review.unavailable)
   const bulkActive = selectedItems.length > 0
 
+  function itemReason(item: ReviewItem, action: DecisionAction) {
+    const members = item.kind === 'move' ? item.members : [item.change]
+    return members
+      .map((change) => review.changeReason(change, action))
+      .find((reason) => reason !== undefined)
+  }
+
   function toggle(row: ReviewRow) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(row.id)) next.delete(row.id)
-      else next.add(row.id)
-      return next
-    })
+    const next = new Set(selected)
+    if (next.has(row.id)) next.delete(row.id)
+    else next.add(row.id)
+    setSelected(next)
   }
 
   function goToRow(row: ReviewRow) {
@@ -131,7 +148,9 @@ export function DocumentReviewPanel({
     }
   }
 
-  function decide(action: 'accept' | 'reject') {
+  const subjectOf = (item: ReviewItem) => review.subjectOf(itemLead(item).id)
+
+  function decide(action: DecisionAction) {
     if (!active || active.kind !== 'change') return
     review.decideChange(action, itemLead(active.item))
   }
@@ -145,10 +164,16 @@ export function DocumentReviewPanel({
         bulkActive ? (
           <ReviewBulkBar
             count={selectedItems.length}
+            acceptCount={selectedFor('accept').length}
+            rejectCount={selectedFor('reject').length}
             versionNumber={currentVersionNumber}
             reason={selectionReason}
-            onAccept={() => review.decideSelected('accept', selectedIds)}
-            onReject={() => review.decideSelected('reject', selectedIds)}
+            onAccept={() =>
+              review.decideSelected('accept', idsOf(selectedFor('accept')))
+            }
+            onReject={() =>
+              review.decideSelected('reject', idsOf(selectedFor('reject')))
+            }
             onClear={() => setSelected(new Set())}
           />
         ) : (
@@ -157,9 +182,14 @@ export function DocumentReviewPanel({
             location={active?.location}
             position={activeIndex + 1}
             total={rows.length}
-            reason={
+            subject={
+              active?.kind === 'change' ? subjectOf(active.item) : undefined
+            }
+            reasonFor={(action) =>
               review.unavailable ??
-              (active?.kind === 'change' ? review.targetUnavailable : undefined)
+              (active?.kind === 'change'
+                ? itemReason(active.item, action)
+                : undefined)
             }
             pending={review.pending}
             canPrevious={activeIndex > 0}
@@ -186,6 +216,7 @@ export function DocumentReviewPanel({
             {commentCount > 0
               ? ` · ${commentCount === 1 ? '1 comment' : `${String(commentCount)} comments`}`
               : ''}
+            {leftCount > 0 ? ` · ${String(leftCount)} to decide in Word` : ''}
           </p>
           {rows.length > 0 ? (
             <SegmentedControl<ReviewFilter>
@@ -230,7 +261,8 @@ export function DocumentReviewPanel({
             {review.error}
           </p>
         ) : null}
-        {rows.length === 0 ? (
+        {rows.length === 0 &&
+        review.leftForWord.length > 0 ? null : rows.length === 0 ? (
           <EmptyState
             title="Nothing to review"
             body="Tracked changes and comments appear here in document order."
@@ -256,11 +288,15 @@ export function DocumentReviewPanel({
               const unpairable = itemUnpairable(row.item)
               const leadChange = itemLead(row.item)
               const reason = undecidable
-                ? (review.undecidableReason(leadChange) ??
+                ? (undecidableReason(leadChange) ??
                   (leadChange.kind === 'move'
                     ? "This move's two halves could not be paired here, so it cannot be decided. It stays listed and unchanged in the document."
                     : 'This change cannot be decided here; it stays listed and unchanged in the document.'))
                 : undefined
+              const reasonFor = (action: DecisionAction) =>
+                reason ?? itemReason(row.item, action)
+              const note =
+                reasonFor('accept') ?? reasonFor('reject') ?? undefined
               const barrierReason =
                 (decideBlocked ? review.unavailable : null) ?? undefined
               const lead = itemLead(row.item)
@@ -281,7 +317,7 @@ export function DocumentReviewPanel({
                         type="checkbox"
                         className="size-3.5 accent-brand"
                         checked={selected.has(row.id)}
-                        aria-label={`Select the ${itemKindLabel(row.item).toLowerCase()} by ${lead.author ?? 'an unknown author'}`}
+                        aria-label={`Select the ${itemKindLabel(row.item, subjectOf(row.item)).toLowerCase()} by ${lead.author ?? 'an unknown author'}`}
                         onChange={() => toggle(row)}
                       />
                     )}
@@ -316,23 +352,26 @@ export function DocumentReviewPanel({
                       </span>
                       <span className="text-caption text-subtle">
                         {unpairable
-                          ? itemKindLabel(row.item)
-                          : `${row.location} · ${itemKindLabel(row.item)}`}
+                          ? itemKindLabel(row.item, subjectOf(row.item))
+                          : `${row.location} · ${itemKindLabel(row.item, subjectOf(row.item))}`}
                       </span>
-                      <ChangeText item={row.item} />
+                      <ChangeText
+                        item={row.item}
+                        subject={subjectOf(row.item)}
+                      />
                       {row.context && !unpairable ? (
                         <span className="truncate text-caption text-muted">
                           {row.context}
                         </span>
                       ) : null}
                     </button>
-                    {reason ? (
+                    {note ? (
                       <p
                         id={noteId}
                         className="text-caption text-muted"
                         role="note"
                       >
-                        {reason}
+                        {note}
                       </p>
                     ) : null}
                     {unpairable ? null : (
@@ -340,8 +379,10 @@ export function DocumentReviewPanel({
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={decideBlocked || Boolean(reason)}
-                          title={reason ?? barrierReason}
+                          disabled={
+                            decideBlocked || Boolean(reasonFor('reject'))
+                          }
+                          title={reasonFor('reject') ?? barrierReason}
                           onClick={() => review.decideChange('reject', lead)}
                           iconStart={<X size={12} aria-hidden />}
                         >
@@ -350,8 +391,10 @@ export function DocumentReviewPanel({
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={decideBlocked || Boolean(reason)}
-                          title={reason ?? barrierReason}
+                          disabled={
+                            decideBlocked || Boolean(reasonFor('accept'))
+                          }
+                          title={reasonFor('accept') ?? barrierReason}
                           onClick={() => review.decideChange('accept', lead)}
                           iconStart={<Check size={12} aria-hidden />}
                         >
@@ -365,6 +408,9 @@ export function DocumentReviewPanel({
             })}
           </ul>
         )}
+        {filter === 'all' || filter === 'change' ? (
+          <LeftForWordList left={review.leftForWord} />
+        ) : null}
       </div>
     </DockedPanel>
   )
@@ -440,28 +486,5 @@ function CommentRow({
         ) : null}
       </button>
     </li>
-  )
-}
-
-function ChangeText({ item }: { item: ReviewItem }) {
-  const lead = itemLead(item)
-  if (!lead.text) {
-    return <span className="text-body text-muted">Formatting</span>
-  }
-  const deleted =
-    lead.kind === 'delete' ||
-    (lead.kind === 'move' && lead.direction === 'from')
-  const style = reviewerStyle(lead.author)
-  return (
-    <span
-      data-reviewer={style.slot}
-      className={cn(
-        'text-body break-words whitespace-pre-wrap',
-        style.text,
-        deleted ? 'line-through' : 'underline',
-      )}
-    >
-      {labelledBreaks(changedWords(lead.text))}
-    </span>
   )
 }

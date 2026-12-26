@@ -5,12 +5,24 @@ export type { ApiErrorCode }
 
 const API_ERROR_CODE_SET = new Set<string>(API_ERROR_CODES)
 
+const DECISION_REFUSALS = [
+  'content-control-boundary',
+  'no-next-paragraph',
+  'section-break',
+  'table-cell',
+  'undecided-cell-break',
+  'undecided-cell-move',
+  'undecided-table-row',
+] as const
+export type DecisionRefusal = (typeof DECISION_REFUSALS)[number]
+
 export interface ApiErrorResponse {
   error: {
     code: ApiErrorCode
     message: string
     requestId: string
     uncoveredMatters?: OwnedMatter[]
+    reason?: DecisionRefusal
   }
 }
 
@@ -34,12 +46,17 @@ export function parseApiErrorResponse(value: unknown): ApiErrorResponse | null {
     code === 'conflict_detected'
       ? parseUncoveredMatters(error.uncoveredMatters)
       : undefined
+  const reason =
+    code === 'validation_failed'
+      ? DECISION_REFUSALS.find((refusal) => refusal === error.reason)
+      : undefined
   return {
     error: {
       code,
       message,
       requestId,
       ...(uncoveredMatters ? { uncoveredMatters } : {}),
+      ...(reason ? { reason } : {}),
     },
   }
 }

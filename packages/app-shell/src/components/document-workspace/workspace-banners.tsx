@@ -7,7 +7,7 @@ export function WorkspaceBanners({
   save,
   drafts,
   remoteChange,
-  transientNotice,
+  transientNotices,
   selectionNoticeVisible,
   selectionNotice,
   onReload,
@@ -15,7 +15,7 @@ export function WorkspaceBanners({
   save: ChromeSave
   drafts: ChromeDrafts
   remoteChange: boolean
-  transientNotice: string | null
+  transientNotices: readonly string[]
   selectionNoticeVisible?: boolean
   selectionNotice: string
   onReload: () => void
@@ -41,11 +41,11 @@ export function WorkspaceBanners({
           />
         </div>
       ) : null}
-      {transientNotice ? (
-        <p className="px-3 pb-2 text-sm text-ink" role="status">
-          {transientNotice}
+      {transientNotices.map((notice) => (
+        <p key={notice} className="px-3 pb-2 text-sm text-ink" role="status">
+          {notice}
         </p>
-      ) : null}
+      ))}
 
       <p
         className={

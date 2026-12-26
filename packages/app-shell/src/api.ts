@@ -2,6 +2,7 @@ import { reportError } from './error-reporting'
 import {
   parseApiErrorResponse,
   type ApiErrorCode,
+  type DecisionRefusal,
 } from '@obiter/contracts/api-error-response'
 import type { OwnedMatter } from '@obiter/contracts'
 import { apiUrl } from './lib/api-url'
@@ -20,6 +21,7 @@ export class ApiError extends Error {
     status: number,
     requestId: string,
     readonly uncoveredMatters?: OwnedMatter[],
+    readonly reason?: DecisionRefusal,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -56,6 +58,7 @@ async function throwApiError(response: Response): Promise<never> {
       response.status,
       result.error.requestId,
       response.status === 409 ? result.error.uncoveredMatters : undefined,
+      result.error.reason,
     )
   }
 

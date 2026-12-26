@@ -23,10 +23,11 @@ export function BulkDecisionDialog({
   const accepting = pending?.action === 'accept'
   const count = pending?.changeIds.length ?? 0
   const noun = count === 1 ? 'change' : 'changes'
-  const supportedOnly = review.undecidableCount > 0
+  const undecidableCount = pending ? review.undecidableCount(pending.action) : 0
+  const supportedOnly = undecidableCount > 0
   const undecidable = supportedOnly
-    ? ` ${review.undecidableCount} ${
-        review.undecidableCount === 1 ? 'change' : 'changes'
+    ? ` ${undecidableCount} ${
+        undecidableCount === 1 ? 'change' : 'changes'
       } cannot be decided here and will stay listed and unchanged.`
     : ''
   return (

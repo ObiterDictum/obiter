@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Button, KeyboardHint } from '@obiter/ui'
 import { Check, X } from '@obiter/ui/icons'
+import type { DocumentChangeSubject } from '@obiter/contracts'
+import type { DecisionAction } from './change-decisions'
 import { labelledBreaks } from './inline-change-review'
+import { changeText } from './review-change-text'
 import type { ReviewItem } from './review-items'
 import { itemKindLabel, itemLead } from './review-items'
 import { reviewerStyle } from './reviewer-identity'
@@ -11,7 +14,8 @@ export function ReviewDecisionBar({
   location,
   position,
   total,
-  reason,
+  subject,
+  reasonFor,
   pending,
   canPrevious,
   canNext,
@@ -24,7 +28,8 @@ export function ReviewDecisionBar({
   location?: string
   position: number
   total: number
-  reason: string | null | undefined
+  subject?: DocumentChangeSubject
+  reasonFor: (action: DecisionAction) => string | null | undefined
   pending: boolean
   canPrevious: boolean
   canNext: boolean
@@ -34,7 +39,9 @@ export function ReviewDecisionBar({
   onReject: () => void
 }) {
   const lead = item ? itemLead(item) : undefined
-  const disabled = pending || !item || Boolean(reason)
+  const text = item ? changeText(item, subject) : undefined
+  const blocked = (action: DecisionAction) =>
+    pending || !item || Boolean(reasonFor(action))
   const style = reviewerStyle(lead?.author)
   return (
     <div className="flex flex-col gap-2" aria-label="Decision bar">
@@ -53,7 +60,7 @@ export function ReviewDecisionBar({
                 {lead.author ?? 'Unknown author'}
               </span>
               <span className="shrink-0 text-caption text-subtle">
-                {itemKindLabel(item!)}
+                {itemKindLabel(item!, subject)}
               </span>
             </>
           ) : (
@@ -71,11 +78,11 @@ export function ReviewDecisionBar({
       ) : null}
 
       <p className="text-caption break-words whitespace-pre-wrap text-muted">
-        {lead?.text
-          ? labelledBreaks(lead.text)
-          : lead
-            ? 'Formatting change'
-            : 'Choose a change in the list, or use Next.'}
+        {text
+          ? text.words
+            ? labelledBreaks(text.words)
+            : text.label
+          : 'Choose a change in the list, or use Next.'}
       </p>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -107,8 +114,8 @@ export function ReviewDecisionBar({
             <Button
               variant="secondary"
               size="sm"
-              disabled={disabled}
-              title={reason ?? undefined}
+              disabled={blocked('reject')}
+              title={reasonFor('reject') ?? undefined}
               onClick={onReject}
               iconStart={<X size={12} aria-hidden />}
             >
@@ -120,8 +127,8 @@ export function ReviewDecisionBar({
             <Button
               variant="primary"
               size="sm"
-              disabled={disabled}
-              title={reason ?? undefined}
+              disabled={blocked('accept')}
+              title={reasonFor('accept') ?? undefined}
               onClick={onAccept}
               iconStart={<Check size={12} aria-hidden />}
             >
@@ -139,6 +146,8 @@ export function ReviewDecisionBar({
 
 export function ReviewBulkBar({
   count,
+  acceptCount,
+  rejectCount,
   versionNumber,
   reason,
   onAccept,
@@ -146,6 +155,8 @@ export function ReviewBulkBar({
   onClear,
 }: {
   count: number
+  acceptCount: number
+  rejectCount: number
   versionNumber?: number
   reason: string | null
   onAccept: () => void
@@ -153,14 +164,16 @@ export function ReviewBulkBar({
   onClear: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
-  const label = count === 1 ? '1 change' : `${String(count)} changes`
+  const label = changeCount(count)
+  const accepting = changeCount(acceptCount)
+  const rejecting = changeCount(rejectCount)
   if (confirming) {
     const next = (versionNumber ?? 1) + 1
     return (
       <div className="flex flex-col gap-2" aria-label="Confirm rejection">
         <p className="text-caption text-ink" role="alert">
-          Reject {label}? This saves version {next}. Version {next - 1} stays
-          available.
+          Reject {rejecting}? This saves version {next}. Version {next - 1}{' '}
+          stays available.
         </p>
         <div className="flex justify-end gap-2">
           <Button
@@ -180,7 +193,7 @@ export function ReviewBulkBar({
             }}
             iconStart={<X size={12} aria-hidden />}
           >
-            Reject {label}
+            Reject {rejecting}
           </Button>
         </div>
       </div>
@@ -208,22 +221,26 @@ export function ReviewBulkBar({
         <Button
           variant="secondary"
           size="sm"
-          disabled={Boolean(reason)}
+          disabled={Boolean(reason) || rejectCount === 0}
           onClick={() => setConfirming(true)}
           iconStart={<X size={12} aria-hidden />}
         >
-          Reject {label}
+          Reject {rejecting}
         </Button>
         <Button
           variant="secondary"
           size="sm"
-          disabled={Boolean(reason)}
+          disabled={Boolean(reason) || acceptCount === 0}
           onClick={onAccept}
           iconStart={<Check size={12} aria-hidden />}
         >
-          Accept {label}
+          Accept {accepting}
         </Button>
       </div>
     </div>
   )
+}
+
+function changeCount(count: number) {
+  return count === 1 ? '1 change' : `${String(count)} changes`
 }

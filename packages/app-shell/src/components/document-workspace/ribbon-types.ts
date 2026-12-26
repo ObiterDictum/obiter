@@ -129,11 +129,16 @@ export type DocumentStructureToolbar = {
   picturePicker?: ReactNode
 }
 
-export type DocumentReviewToolbar = {
-  unavailable?: string
+type ReviewActionState = {
   bulkUnavailable?: string
   targetUnavailable?: string
-  undecidableCount: number
+  supportedOnly: boolean
+}
+
+export type DocumentReviewToolbar = {
+  unavailable?: string
+  accept: ReviewActionState
+  reject: ReviewActionState
   canPrevious: boolean
   canNext: boolean
   onPreviousChange: () => void

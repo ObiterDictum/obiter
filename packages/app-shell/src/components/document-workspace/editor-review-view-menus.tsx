@@ -58,8 +58,8 @@ export function buildReviewMenu(props: EditorChromeProps): EditorMenu {
             label: 'Accept change',
             icon: <Check size={16} aria-hidden />,
             shortcut: ['A'],
-            disabled: !review || Boolean(review.targetUnavailable),
-            disabledReason: review?.targetUnavailable ?? REVIEW_ABSENT,
+            disabled: !review || Boolean(review.accept.targetUnavailable),
+            disabledReason: review?.accept.targetUnavailable ?? REVIEW_ABSENT,
             run: review?.onAcceptChange,
           },
           {
@@ -67,24 +67,24 @@ export function buildReviewMenu(props: EditorChromeProps): EditorMenu {
             label: 'Reject change',
             icon: <X size={16} aria-hidden />,
             shortcut: ['R'],
-            disabled: !review || Boolean(review.targetUnavailable),
-            disabledReason: review?.targetUnavailable ?? REVIEW_ABSENT,
+            disabled: !review || Boolean(review.reject.targetUnavailable),
+            disabledReason: review?.reject.targetUnavailable ?? REVIEW_ABSENT,
             run: review?.onRejectChange,
           },
           {
             id: 'accept-all',
             label: reviewAllLabel('Accept', review),
             icon: <CheckCircle size={16} aria-hidden />,
-            disabled: !review || Boolean(review.bulkUnavailable),
-            disabledReason: review?.bulkUnavailable ?? REVIEW_ABSENT,
+            disabled: !review || Boolean(review.accept.bulkUnavailable),
+            disabledReason: review?.accept.bulkUnavailable ?? REVIEW_ABSENT,
             run: review?.onAcceptAll,
           },
           {
             id: 'reject-all',
             label: reviewAllLabel('Reject', review),
             icon: <XCircle size={16} aria-hidden />,
-            disabled: !review || Boolean(review.bulkUnavailable),
-            disabledReason: review?.bulkUnavailable ?? REVIEW_ABSENT,
+            disabled: !review || Boolean(review.reject.bulkUnavailable),
+            disabledReason: review?.reject.bulkUnavailable ?? REVIEW_ABSENT,
             run: review?.onRejectAll,
           },
         ],
@@ -339,7 +339,7 @@ function reviewAllLabel(
   verb: 'Accept' | 'Reject',
   review?: DocumentReviewToolbar,
 ) {
-  return review && review.undecidableCount > 0
+  return review?.[verb === 'Accept' ? 'accept' : 'reject'].supportedOnly
     ? `${verb} all supported changes`
     : `${verb} all changes`
 }

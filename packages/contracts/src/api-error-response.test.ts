@@ -91,6 +91,18 @@ describe('parseApiErrorResponse — the light parser matches the zod contract', 
     ).toBeUndefined()
   })
 
+  it('says why a tracked change was refused, and drops a reason it does not know', () => {
+    const refusal = (code: string, reason: unknown) =>
+      parseApiErrorResponse({
+        error: { code, message: 'Refused.', requestId: 'req_1', reason },
+      })?.error.reason
+    expect(refusal('validation_failed', 'undecided-table-row')).toBe(
+      'undecided-table-row',
+    )
+    expect(refusal('validation_failed', 'a later reason')).toBeUndefined()
+    expect(refusal('forbidden', 'undecided-table-row')).toBeUndefined()
+  })
+
   it('rejects a body that is not an error envelope', () => {
     expectAgreement(null)
     expectAgreement([])
