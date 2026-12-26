@@ -12,7 +12,10 @@ export function LegislationNotice({
   return (
     <p
       role="note"
-      className={cn('text-meta leading-relaxed text-ink', className)}
+      className={cn(
+        'text-meta leading-relaxed text-ink break-words wrap-anywhere',
+        className,
+      )}
     >
       {children}
     </p>

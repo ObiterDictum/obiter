@@ -215,10 +215,55 @@ describe('LegislationProvisionView', () => {
     ).toBeTruthy()
     expect(
       screen
-        .getByRole('link', { name: 'Read the official revised version' })
+        .getByRole('link', { name: 'Read the official version' })
         .getAttribute('href'),
     ).toBe('https://www.legislation.gov.uk/ukpga/2010/15/section/80')
+    const banner = document.querySelector(
+      '[data-legislation-status="amended_not_held"]',
+    )
+    if (!banner) throw new Error('Expected a warning banner')
+    expect(
+      screen.getByText('Check before relying on this', { selector: 'p' })
+        .className,
+    ).toContain('text-warning')
+    expect(screen.getByRole('note').className).toContain('text-muted')
+    expect(
+      screen.getByRole('link', { name: 'Read the official version' }).className,
+    ).toContain('text-ink')
     expect(document.body.textContent).not.toContain('changes not yet applied')
+  })
+
+  it('never shows green or an assumed reason for an unrecognised status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          provision: {
+            ...CURRENT_PAYLOAD.provision,
+            id: 'ukpga/2010/15/section/91',
+            provisionLabel: 's. 91',
+            labelPath: 'section/91',
+            legislationStatus: 'unrecognised',
+            text: 'Wording under an unrecognised status.',
+            notice: undefined,
+            officialUrl:
+              'https://www.legislation.gov.uk/ukpga/2010/15/section/91',
+            canonicalUrl: '/ln/ukpga/2010/15/section/91',
+          },
+        }),
+      ),
+    )
+    renderView('ukpga/2010/15/section/91')
+
+    expect(
+      await screen.findAllByText(
+        'Status not recognised. Check before relying on this.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('No unapplied amendments')).toBeNull()
+    expect(
+      document.querySelector('[data-legislation-status="unrecognised"]'),
+    ).toBeTruthy()
   })
 
   it('never says changes not yet applied when a provision is not yet in force', async () => {

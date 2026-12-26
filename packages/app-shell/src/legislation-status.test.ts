@@ -22,6 +22,13 @@ describe('legislationStatusDisplay', () => {
       label: 'Check before relying on this',
     })
   })
+
+  it('never shows green for an unrecognised status', () => {
+    expect(legislationStatusDisplay('unrecognised')).toEqual({
+      tone: 'warning',
+      label: 'Status not recognised. Check before relying on this.',
+    })
+  })
 })
 
 describe('legislationCheckedLabel', () => {
