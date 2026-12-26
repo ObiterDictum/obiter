@@ -129,3 +129,55 @@ function saveMessage(error: unknown) {
   }
   return 'The save could not be confirmed. Check your connection and save again. Your edits are still here.'
 }
+
+export function ScriboHiddenChangesWarning({ show }: { show: boolean }) {
+  if (!show) return null
+  return (
+    <div className="shrink-0 px-3 py-2">
+      <WorkspaceBanner
+        tone="warning"
+        role="status"
+        body="Some deleted content is still shown because its change cannot be hidden here."
+      />
+    </div>
+  )
+}
+
+export function scriboStatusBarText({
+  saving,
+  waiting,
+  newer,
+  active,
+  drafts,
+}: {
+  saving: boolean
+  waiting: boolean
+  newer: boolean
+  active: boolean
+  drafts: number
+}) {
+  if (saving) return 'Saving…'
+  if (waiting) return 'Saved. Loading the saved version…'
+  if (newer) return 'Unsaved changes on an earlier version'
+  if (active) return 'Unsaved changes'
+  if (drafts > 0) return 'Unsaved drafts available'
+  return 'All changes saved'
+}
+
+export function scriboCommentReason({
+  canEdit,
+  changesShown,
+  edited,
+  hasTarget,
+}: {
+  canEdit: boolean
+  changesShown: boolean
+  edited: boolean
+  hasTarget: boolean
+}) {
+  if (!canEdit) return 'This document is read-only.'
+  if (!changesShown) return 'Show changes to add a comment.'
+  if (edited) return 'Save your edits before commenting on this text.'
+  if (!hasTarget) return 'Select text or place the caret in a paragraph first.'
+  return undefined
+}

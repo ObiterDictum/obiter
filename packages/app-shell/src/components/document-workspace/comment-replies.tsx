@@ -18,8 +18,8 @@ export function ReplyList({ replies }: { replies: DocumentCommentReply[] }) {
 export function ReplyBody({ reply }: { reply: DocumentCommentReply }) {
   return (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-xs font-medium text-ink">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <p className="min-w-0 break-words text-xs font-medium text-ink">
           {reply.imported ? (
             (reply.author.name ?? 'Unknown author')
           ) : (
@@ -27,14 +27,12 @@ export function ReplyBody({ reply }: { reply: DocumentCommentReply }) {
           )}
         </p>
         {reply.createdAt ? (
-          <p className="text-caption text-subtle">
+          <p className="shrink-0 whitespace-nowrap text-caption text-subtle">
             {formatDateTime(reply.createdAt)}
           </p>
         ) : null}
       </div>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
-        {reply.body}
-      </p>
+      <p className="whitespace-pre-wrap text-meta text-ink">{reply.body}</p>
     </>
   )
 }

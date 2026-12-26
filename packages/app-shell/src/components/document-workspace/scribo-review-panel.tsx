@@ -1,21 +1,30 @@
-import { useState } from 'react'
-import { Button, EmptyState, Input, cn } from '@obiter/ui'
-import { formatDateTime } from '../../format'
+import { useEffect, useRef, useState } from 'react'
+import { Button, EmptyState, Input } from '@obiter/ui'
 import { SegmentedControl } from '../../segmented-control'
+import { SHELL_STORAGE_KEY } from '../../shell-preferences'
+import { DeleteCommentDialog, type DeletingComment } from './comment-deletion'
+import { ReplyBody } from './comment-replies'
+import { ReviewCommentCard } from './comment-card'
+import { ChangeCard } from './scribo-review-change-card'
 import { itemDecidable, itemLead } from './review-items'
 import {
-  type ChangeTextSegment,
   type ScriboReviewFilter,
   type ScriboReviewRow,
 } from './scribo-review-model'
-import { ReviewCommentCard } from './comment-card'
 import type { ChangeReview } from './use-change-review'
 import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
 
-const REMOVED =
-  'mx-0.5 rounded-sm bg-danger-soft px-0.5 text-danger line-through'
-const ADDED =
-  'mx-0.5 rounded-sm bg-success-soft px-0.5 text-success no-underline'
+const PANEL_MIN = 240
+const PANEL_MAX = 460
+const PANEL_DEFAULT = 288
+
+function clampWidth(value: number, layoutWidth = 0) {
+  const max =
+    layoutWidth > 0
+      ? Math.max(PANEL_MIN, Math.min(PANEL_MAX, layoutWidth - 360))
+      : PANEL_MAX
+  return Math.max(PANEL_MIN, Math.min(max, Math.round(value)))
+}
 
 export function ScriboReviewPanel({
   review,
@@ -67,19 +76,97 @@ export function ScriboReviewPanel({
   onUndoDecision: () => void
 }) {
   const [showDeleted, setShowDeleted] = useState(false)
+  const [deletingOrphan, setDeletingOrphan] = useState<DeletingComment | null>(
+    null,
+  )
+  const panelRef = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState(PANEL_DEFAULT)
   const currentPosition = Math.max(
     visible.findIndex((row) => row.rowId === currentRowId),
     0,
   )
   const blocked = review.pending || Boolean(review.unavailable) || !canEdit
 
+  useEffect(() => {
+    try {
+      const stored = Number(
+        window.localStorage.getItem(SHELL_STORAGE_KEY.reviewPanelWidth),
+      )
+      if (Number.isFinite(stored) && stored > 0) setWidth(clampWidth(stored))
+    } catch {
+      return
+    }
+  }, [])
+
+  useEffect(() => {
+    panelRef.current?.style.setProperty(
+      '--srp-panel-width',
+      `${String(width)}px`,
+    )
+  }, [width])
+
+  const applyWidth = (value: number) => {
+    const layout = panelRef.current?.parentElement
+    const layoutWidth = layout?.getBoundingClientRect().width ?? 0
+    const next = clampWidth(value, layoutWidth)
+    setWidth(next)
+    try {
+      window.localStorage.setItem(
+        SHELL_STORAGE_KEY.reviewPanelWidth,
+        String(next),
+      )
+    } catch {
+      return
+    }
+  }
+
+  const layout = () => panelRef.current?.parentElement
+
   return (
     <aside
+      ref={panelRef}
       className="scribo-review-panel flex min-h-0 shrink-0 flex-col bg-surface text-ink"
       aria-label="Changes and comments"
+      data-review-panel
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize changes and comments panel"
+        aria-valuenow={width}
+        aria-valuemin={PANEL_MIN}
+        aria-valuemax={PANEL_MAX}
+        tabIndex={0}
+        className="srp-resizer"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onDoubleClick={() => applyWidth(PANEL_DEFAULT)}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+          const parent = layout()
+          if (!parent) return
+          const rect = parent.getBoundingClientRect()
+          applyWidth(rect.right - event.clientX)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault()
+            applyWidth(width + 16)
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault()
+            applyWidth(width - 16)
+          } else if (event.key === 'Home') {
+            event.preventDefault()
+            applyWidth(PANEL_MIN)
+          } else if (event.key === 'End') {
+            event.preventDefault()
+            applyWidth(PANEL_MAX)
+          }
+        }}
+      />
       <header className="scribo-review-panel-header">
-        <h2 className="text-item text-ink">Changes and comments</h2>
+        <h2 className="srp-title">Changes and comments</h2>
         <Button
           variant="ghost"
           size="sm"
@@ -112,7 +199,7 @@ export function ScriboReviewPanel({
           </p>
         ) : null}
         {review.error ? (
-          <p className="text-caption text-danger" role="alert">
+          <p className="srp-error" role="alert">
             {review.error}
           </p>
         ) : null}
@@ -142,12 +229,12 @@ export function ScriboReviewPanel({
           />
         ) : null}
         {comments.commentsError ? (
-          <p className="text-caption text-danger" role="alert">
+          <p className="srp-error" role="alert">
             {comments.commentsError}
           </p>
         ) : null}
         {commentsLoadError ? (
-          <p className="text-caption text-danger" role="alert">
+          <p className="srp-error" role="alert">
             {commentsLoadError}
           </p>
         ) : null}
@@ -160,7 +247,7 @@ export function ScriboReviewPanel({
             className="srp-empty"
           />
         ) : visible.length === 0 ? (
-          <p className="text-caption text-muted">No items match this filter.</p>
+          <p className="srp-reason">No items match this filter.</p>
         ) : (
           <ul className="scribo-review-list" aria-label="Changes and comments">
             {visible.map((row) => {
@@ -175,6 +262,9 @@ export function ScriboReviewPanel({
                     current={current}
                     canEdit={canEdit}
                     comments={comments}
+                    note={
+                      row.lostAnchor ? 'anchor no longer resolves' : undefined
+                    }
                     onSelect={() => onSelectRow(row)}
                   />
                 )
@@ -219,6 +309,37 @@ export function ScriboReviewPanel({
             {showDeleted ? 'Active comments' : 'Deleted comments'}
           </Button>
         ) : null}
+        {comments.orphanedReplies.length > 0 && filter !== 'change' ? (
+          <section className="scribo-review-orphans">
+            <h3 className="srp-kind">
+              Replies to comments no longer in this file
+            </h3>
+            <ul className="scribo-review-orphan-list">
+              {comments.orphanedReplies.map((reply) => (
+                <li key={reply.id} className="srp-orphan">
+                  <ReplyBody reply={reply} />
+                  {comments.deletableCommentIds.includes(reply.id) ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="srp-control self-start"
+                      disabled={comments.commentsPending}
+                      onClick={() =>
+                        setDeletingOrphan({
+                          id: reply.id,
+                          body: reply.body,
+                          thread: false,
+                        })
+                      }
+                    >
+                      Delete reply
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
       <div className="scribo-review-mobile-nav">
         <Button
@@ -230,7 +351,7 @@ export function ScriboReviewPanel({
         >
           Previous
         </Button>
-        <span className="text-caption text-subtle">
+        <span className="srp-position">
           {visible.length === 0
             ? '0 of 0'
             : `${String(currentPosition + 1)} of ${String(visible.length)}`}
@@ -245,112 +366,13 @@ export function ScriboReviewPanel({
           Next
         </Button>
       </div>
+      <DeleteCommentDialog
+        deleting={deletingOrphan}
+        pending={comments.commentsPending}
+        onCancel={() => setDeletingOrphan(null)}
+        onConfirm={(id) => comments.onDeleteComment(id)}
+      />
     </aside>
-  )
-}
-
-function ChangeSentence({ segments }: { segments: ChangeTextSegment[] }) {
-  if (segments.length === 0)
-    return <span className="text-muted">Paragraph break</span>
-  return (
-    <>
-      {segments.map((segment, index) =>
-        segment.kind === 'same' ? (
-          <span key={index}>{segment.text}</span>
-        ) : segment.kind === 'deleted' ? (
-          <del key={index} className={REMOVED}>
-            {segment.text}
-          </del>
-        ) : (
-          <ins key={index} className={ADDED}>
-            {segment.text}
-          </ins>
-        ),
-      )}
-    </>
-  )
-}
-
-function ChangeCard({
-  row,
-  active,
-  current,
-  canEdit,
-  blocked,
-  reason,
-  onSelect,
-  onAccept,
-  onReject,
-}: {
-  row: Extract<ScriboReviewRow, { kind: 'change' }>
-  active: boolean
-  current: boolean
-  canEdit: boolean
-  blocked: boolean
-  reason: string | undefined
-  onSelect: () => void
-  onAccept: () => void
-  onReject: () => void
-}) {
-  const item = row.item
-  const undecidable = !itemDecidable(item)
-  return (
-    <li
-      className={cn(
-        'srp-card',
-        active && 'srp-card-active',
-        undecidable && 'srp-card-warning',
-      )}
-      aria-current={active ? 'true' : undefined}
-      data-current={current ? 'true' : undefined}
-    >
-      <button
-        type="button"
-        className="srp-card-main"
-        aria-label={active ? 'Current change' : 'Show this change'}
-        onClick={onSelect}
-      >
-        <span className="srp-row-head">
-          <span className="srp-author">{row.author}</span>
-          <span className="srp-date">
-            {row.date ? formatDateTime(row.date) : 'No date'}
-          </span>
-        </span>
-        <span className="srp-kind">{row.label}</span>
-        <span className="srp-sentence">
-          <ChangeSentence segments={row.segments} />
-        </span>
-      </button>
-      {active && canEdit && !undecidable ? (
-        <div className="srp-actions">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="srp-control"
-            disabled={blocked}
-            title={reason}
-            onClick={onReject}
-          >
-            Reject
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            className="srp-control"
-            disabled={blocked}
-            title={reason}
-            onClick={onAccept}
-          >
-            Accept
-          </Button>
-        </div>
-      ) : null}
-      {(active || undecidable) && reason ? (
-        <p className="srp-reason" role="note">
-          {reason}
-        </p>
-      ) : null}
-    </li>
   )
 }
 
@@ -419,13 +441,9 @@ export function DeletedComments({
   comments: WorkspaceCommentsPanelProps
 }) {
   if (comments.deletedComments.length === 0)
-    return (
-      <p className="text-caption text-muted">
-        No deleted comments you can restore.
-      </p>
-    )
+    return <p className="srp-reason">No deleted comments you can restore.</p>
   return (
-    <div className="flex flex-col gap-3">
+    <div className="scribo-review-list">
       {comments.deletedComments.map((entry) => (
         <div key={entry.id} className="srp-card">
           <p className="srp-author">{entry.authorName}</p>

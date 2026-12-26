@@ -18,6 +18,7 @@ import { ApiError } from './api'
 
 const docs = vi.hoisted(() => ({
   useDocument: vi.fn(),
+  useCitationTargets: vi.fn(),
 }))
 const matters = vi.hoisted(() => ({ useMatter: vi.fn() }))
 
@@ -25,6 +26,7 @@ const documentsModule = { ...(await import('./documents')) }
 mock.module('./documents', () => ({
   ...documentsModule,
   useDocument: docs.useDocument,
+  useCitationTargets: docs.useCitationTargets,
 }))
 
 const componentsDocumentWorkspaceWorkspaceModuleKeys = Object.fromEntries(
@@ -39,8 +41,13 @@ mock.module('./components/document-workspace/workspace', () =>
       DocumentWorkspace: (props: {
         version?: { filename?: string } | null
         document?: { id?: string }
+        readOnly?: boolean
       }) => (
-        <div data-workspace-stub data-document={props.document?.id}>
+        <div
+          data-workspace-stub
+          data-document={props.document?.id}
+          data-read-only={String(props.readOnly)}
+        >
           {props.version?.filename}
         </div>
       ),
@@ -144,6 +151,10 @@ beforeEach(() => {
   matters.useMatter.mockReturnValue({
     data: { id: 'mtr_1', name: 'Northgate Foods v Brightwater Packaging' },
   })
+  docs.useCitationTargets.mockReturnValue({
+    isSuccess: true,
+    data: [{ documentId: 'doc_1', canEdit: true }],
+  })
 })
 
 afterEach(() => {
@@ -203,5 +214,66 @@ describe('DocumentDetailLayoutView — matter mismatch', () => {
     await waitFor(() => {
       expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
     })
+  })
+})
+
+describe('DocumentDetailLayoutView — access level', () => {
+  it('stays read-only until the document access level is known', async () => {
+    docs.useDocument.mockReturnValue(
+      successQuery(sampleDocumentDetail('mtr_1')),
+    )
+    docs.useCitationTargets.mockReturnValue({
+      isSuccess: false,
+      data: undefined,
+    })
+    const { container } = render(
+      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+    )
+    await waitFor(() => {
+      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+    })
+    expect(
+      container
+        .querySelector('[data-workspace-stub]')
+        ?.getAttribute('data-read-only'),
+    ).toBe('true')
+  })
+
+  it('takes read-only from the real access level', async () => {
+    docs.useDocument.mockReturnValue(
+      successQuery(sampleDocumentDetail('mtr_1')),
+    )
+    docs.useCitationTargets.mockReturnValue({
+      isSuccess: true,
+      data: [{ documentId: 'doc_1', canEdit: false }],
+    })
+    const { container } = render(
+      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+    )
+    await waitFor(() => {
+      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+    })
+    expect(
+      container
+        .querySelector('[data-workspace-stub]')
+        ?.getAttribute('data-read-only'),
+    ).toBe('true')
+  })
+
+  it('is editable only when the target grants edit access', async () => {
+    docs.useDocument.mockReturnValue(
+      successQuery(sampleDocumentDetail('mtr_1')),
+    )
+    const { container } = render(
+      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+    )
+    await waitFor(() => {
+      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+    })
+    expect(
+      container
+        .querySelector('[data-workspace-stub]')
+        ?.getAttribute('data-read-only'),
+    ).toBe('false')
   })
 })

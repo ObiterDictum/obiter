@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TRACKED_DECISION_MAX_IDS,
   type DocumentChangeWire,
@@ -12,7 +12,6 @@ import {
   paragraphRunStart,
 } from '../../document-model-text'
 import type { useTrackedChangeDecision } from '../../document-workspace-api'
-import { refocusCaretBeforeFlight } from './document-actions'
 import {
   itemChangeIds,
   itemDecisionIds,
@@ -38,6 +37,28 @@ function undecidableReason(change: DocumentChangeWire) {
     return 'This formatting change does not record the properties it replaced, so it cannot be decided.'
   }
   return undefined
+}
+
+function changeSignature(changes: readonly DocumentChangeWire[]) {
+  return changes
+    .map((change) => `${change.id}:${change.kind}:${change.text}`)
+    .join('|')
+}
+
+function decisionError(error: unknown) {
+  if (!(error instanceof ApiError))
+    return "We couldn't confirm whether the decision was saved. Reload before deciding again."
+  if (error.status === 401)
+    return 'Your session expired. Sign in again before deciding changes.'
+  if (error.status === 403 || error.status === 404)
+    return 'You no longer have access to decide changes in this document.'
+  if (error.status === 409)
+    return 'The document changed before this decision was saved. Reload and review it again.'
+  if (error.status === 429)
+    return 'Too many decision requests. Wait a moment and try again.'
+  if (error.status === 400 || error.status === 422)
+    return 'This decision could not be applied, so nothing was changed.'
+  return "We couldn't confirm whether the decision was saved. Reload before deciding again."
 }
 
 export function useChangeReview({
@@ -94,6 +115,8 @@ export function useChangeReview({
     action: 'accept' | 'reject'
     changeIds: string[]
   } | null>(null)
+  const focusAfterDecision = useRef(false)
+  const focusSnapshot = useRef<string | null>(null)
   const documentRef = useRef(documentId)
   if (documentRef.current !== documentId) {
     documentRef.current = documentId
@@ -220,7 +243,6 @@ export function useChangeReview({
       action === 'reject'
         ? rejectedShellParagraphIds(model, changes, new Set(changeIds))
         : []
-    refocusCaretBeforeFlight()
     decision.mutate(
       {
         baseVersionId,
@@ -233,6 +255,8 @@ export function useChangeReview({
       },
       {
         onSuccess: (data) => {
+          focusAfterDecision.current = true
+          focusSnapshot.current = changeSignature(changes)
           drafts.resetHistoryAfterDecision(data.versionId, data.versionNumber)
           onSaved(data.versionId)
         },
@@ -251,6 +275,29 @@ export function useChangeReview({
     decide(action, itemDecisionIds(item))
   }
 
+  const activeItemId = activeItem?.id
+  useEffect(() => {
+    if (!focusAfterDecision.current || decision.isPending) return undefined
+    if (changeSignature(changes) === focusSnapshot.current) return undefined
+    let frame = requestAnimationFrame(() => {
+      focusAfterDecision.current = false
+      focusSnapshot.current = null
+      const card = document.querySelector<HTMLElement>(
+        '[data-review-card-id][aria-current="true"]',
+      )
+      const panel = document.querySelector<HTMLElement>('[data-review-panel]')
+      const target =
+        card?.querySelector<HTMLElement>('button:not([disabled])') ??
+        card?.querySelector<HTMLElement>(
+          'input:not([disabled]), [tabindex="0"]',
+        ) ??
+        card ??
+        panel
+      target?.focus({ preventScroll: false })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [changes, activeItemId, decision.isPending])
+
   return {
     changes,
     activeChangeId: activeChange?.id,
@@ -262,7 +309,7 @@ export function useChangeReview({
     )?.id,
     activeIndex,
     pending: decision.isPending,
-    error: decision.error ? "Your decision wasn't saved. Try again." : null,
+    error: decision.error ? decisionError(decision.error) : null,
     unavailable,
     bulkUnavailable,
     targetUnavailable,

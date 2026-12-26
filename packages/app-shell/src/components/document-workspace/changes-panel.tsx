@@ -268,6 +268,7 @@ export function DocumentReviewPanel({
               return (
                 <li
                   key={row.id}
+                  data-review-card-id={`change:${row.id}`}
                   aria-current={isActive ? 'true' : undefined}
                   className={cn(
                     'flex gap-2 border-t border-line py-3 first:border-t-0',
@@ -391,10 +392,11 @@ function CommentRow({
   const body = 'body' in comment ? comment.body : ''
   return (
     <li
+      data-review-card-id={`comment:${row.id}`}
       aria-current={active ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-1 border-t border-line py-3 first:border-t-0',
-        resolved && 'opacity-70',
+        resolved && 'text-muted',
       )}
     >
       <button

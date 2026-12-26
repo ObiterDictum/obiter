@@ -3,9 +3,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import type { DocumentChangeWire, DocumentComment } from '@obiter/contracts'
+import { ApiError } from '../../api'
 import { commandDisabled, openRibbonTab } from './editor-test-commands'
 import {
   mountWorkspace,
+  rerenderWorkspace,
   selectBodyParagraph,
   staleConflict,
   command,
@@ -110,6 +112,45 @@ function decided() {
 }
 
 describe('review panel', () => {
+  it('moves focus to the next card after a decision instead of the document', async () => {
+    const changes = [inserted, deleted]
+    let view: ReturnType<typeof mountWorkspace> | undefined
+    const decide = vi.fn(
+      (
+        _input: unknown,
+        callbacks?: {
+          onSuccess?: (data: {
+            versionId: string
+            versionNumber: number
+          }) => void
+        },
+      ) => {
+        callbacks?.onSuccess?.({ versionId: 'ver_2', versionNumber: 2 })
+        changes.splice(0, 1)
+        if (view) rerenderWorkspace(view, 'doc_1')
+        return Promise.resolve({ versionId: 'ver_2', versionNumber: 2 })
+      },
+    )
+    view = mountWorkspace({ changes, decideAsync: decide })
+    const panel = openReviewPanel()
+    fireEvent.click(
+      within(row(panel, 'added words')).getByRole('button', {
+        name: 'Show this change',
+      }),
+    )
+    fireEvent.click(
+      within(row(panel, 'added words')).getByRole('button', {
+        name: 'Accept',
+      }),
+    )
+    await waitFor(() => {
+      expect(document.activeElement?.tagName).not.toBe('TEXTAREA')
+      expect(document.activeElement?.closest('[data-review-card-id]')).toBe(
+        row(panel, 'removed words'),
+      )
+    })
+  })
+
   it('counts changes, comments and moves apart and never offers a comment a decision', () => {
     mountWorkspace({
       changes: [inserted, deleted, strayMove],
@@ -259,7 +300,23 @@ describe('review panel', () => {
     const panel = openReviewPanel()
 
     expect(within(panel).getByRole('alert').textContent).toContain(
-      "Your decision wasn't saved. Try again.",
+      "We couldn't confirm whether the decision was saved. Reload before deciding again.",
+    )
+  })
+
+  it('reports lost access instead of an unknown save outcome', () => {
+    mountWorkspace({
+      changes: [inserted],
+      decideError: new ApiError(
+        'document_not_found',
+        'Document not found.',
+        404,
+        'request',
+      ),
+    })
+    const panel = openReviewPanel()
+    expect(within(panel).getByRole('alert').textContent).toContain(
+      'You no longer have access to decide changes in this document.',
     )
   })
 

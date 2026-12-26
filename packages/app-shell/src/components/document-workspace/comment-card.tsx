@@ -19,6 +19,11 @@ import { ReplyList, ReplyForm } from './comment-replies'
 import type { ScriboReviewRow } from './scribo-review-model'
 import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
 
+function clipBody(body: string) {
+  const trimmed = body.trim()
+  return trimmed.length > 120 ? `${trimmed.slice(0, 120)}…` : trimmed
+}
+
 function ThreadCard({
   author,
   date,
@@ -34,6 +39,7 @@ function ThreadCard({
   pending,
   active,
   current,
+  compact,
   mainLabel,
   onSelect,
   onResolve,
@@ -58,8 +64,9 @@ function ThreadCard({
   pending: boolean
   active: boolean
   current: boolean
-  mainLabel?: string
-  onSelect?: () => void
+  compact: boolean
+  mainLabel: string
+  onSelect: () => void
   onResolve: () => void
   onReopen: () => void
   onReply: (input: { parentId: string; body: string }) => Promise<boolean>
@@ -69,6 +76,12 @@ function ThreadCard({
   replyAlwaysOpen?: boolean
 }) {
   const [replying, setReplying] = useState(false)
+  const replyCount =
+    replies.length === 1 ? '1 reply' : `${String(replies.length)} replies`
+  const labels = [
+    statusLabel ?? (resolved ? 'Resolved' : null),
+    replyCount,
+  ].filter((label): label is string => label !== null)
   return (
     <li
       className={cn(
@@ -78,6 +91,7 @@ function ThreadCard({
       )}
       aria-current={active ? 'true' : undefined}
       data-current={current ? 'true' : undefined}
+      data-review-card-id={`comment:${parentId}`}
     >
       <button
         type="button"
@@ -89,82 +103,93 @@ function ThreadCard({
           <span className="srp-author">{author}</span>
           <span className="srp-date">{date ? formatDateTime(date) : ''}</span>
         </span>
-        {quote ? <span className="srp-quote">On “{quote}”</span> : null}
-        <span className="srp-comment-body">
-          {body}
-          {bodyTruncated ? '…' : ''}
-        </span>
+        {compact ? null : quote ? (
+          <span className="srp-quote">On “{quote}”</span>
+        ) : null}
         {note ? <span className="srp-kind">{note}</span> : null}
-        {(statusLabel ?? (resolved ? 'Resolved' : null)) ? (
-          <span className="srp-kind">
-            {statusLabel ?? (resolved ? 'Resolved' : null)}
-          </span>
+        <span
+          className={
+            compact ? 'srp-comment-body srp-compact' : 'srp-comment-body'
+          }
+        >
+          {compact ? clipBody(body) : body}
+          {!compact && bodyTruncated ? '…' : ''}
+        </span>
+        {compact && labels.length > 0 ? (
+          <span className="srp-kind">{labels.join(' · ')}</span>
+        ) : null}
+        {!compact && labels.length > 0 ? (
+          <span className="srp-kind">{labels.join(' · ')}</span>
         ) : null}
       </button>
-      {canEdit && (!resolved || mayResolve || menu) ? (
-        <div className="srp-actions">
-          {!replyAlwaysOpen && !resolved && canReply && !replying ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="srp-control"
-              onClick={() => setReplying(true)}
-            >
-              Reply
-            </Button>
+      {compact ? null : (
+        <>
+          <ReplyList replies={replies} />
+          {canEdit && (!resolved || mayResolve || menu) ? (
+            <div className="srp-actions">
+              {!replyAlwaysOpen && !resolved && canReply && !replying ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="srp-control"
+                  onClick={() => setReplying(true)}
+                >
+                  Reply
+                </Button>
+              ) : null}
+              {mayResolve && !resolved ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="srp-control"
+                  disabled={pending}
+                  onClick={onResolve}
+                >
+                  Resolve
+                </Button>
+              ) : null}
+              {mayResolve && resolved ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="srp-control"
+                  disabled={pending}
+                  onClick={onReopen}
+                >
+                  Reopen
+                </Button>
+              ) : null}
+              {menu ? (
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="srp-control"
+                        aria-label="More actions"
+                      >
+                        <DotsThree size={18} aria-hidden />
+                      </Button>
+                    }
+                  />
+                  <MenuContent aria-label="Comment actions" className="w-56">
+                    {menu}
+                  </MenuContent>
+                </Menu>
+              ) : null}
+            </div>
           ) : null}
-          {mayResolve && !resolved ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="srp-control"
-              disabled={pending}
-              onClick={onResolve}
-            >
-              Resolve
-            </Button>
+          {canEdit && canReply && (replyAlwaysOpen || replying) ? (
+            <ReplyForm
+              parentId={parentId}
+              pending={pending}
+              onReply={onReply}
+              onCancel={replyAlwaysOpen ? undefined : () => setReplying(false)}
+            />
           ) : null}
-          {mayResolve && resolved ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="srp-control"
-              disabled={pending}
-              onClick={onReopen}
-            >
-              Reopen
-            </Button>
-          ) : null}
-          {menu ? (
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="srp-control"
-                    aria-label="More actions"
-                  >
-                    <DotsThree size={18} aria-hidden />
-                  </Button>
-                }
-              />
-              <MenuContent aria-label="Comment actions" className="w-56">
-                {menu}
-              </MenuContent>
-            </Menu>
-          ) : null}
-        </div>
-      ) : null}
-      <ReplyList replies={replies} />
-      {canEdit && canReply && (replyAlwaysOpen || replying) ? (
-        <ReplyForm
-          parentId={parentId}
-          pending={pending}
-          onReply={onReply}
-          onCancel={replyAlwaysOpen ? undefined : () => setReplying(false)}
-        />
-      ) : null}
+        </>
+      )}
     </li>
   )
 }
@@ -226,9 +251,10 @@ export function ReviewCommentCard({
         pending={comments.commentsPending}
         active={active}
         current={current}
+        compact={!active && !replyAlwaysOpen}
         mainLabel={
           mainLabel ??
-          (row.imported ? 'Comment from the Word file' : 'Show this comment')
+          `${row.imported ? 'Comment from the Word file' : 'Comment'} by ${row.author}: ${row.body}`
         }
         onSelect={onSelect}
         onResolve={() => comments.onResolveComment(row.id)}

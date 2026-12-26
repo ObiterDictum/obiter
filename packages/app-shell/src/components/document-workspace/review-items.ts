@@ -14,6 +14,13 @@ export type ReviewItem =
       members: DocumentChangeWire[]
       lead: DocumentChangeWire
     }
+  | {
+      kind: 'paragraph'
+      id: string
+      members: DocumentChangeWire[]
+      lead: DocumentChangeWire
+      direction: 'insert' | 'delete'
+    }
 
 export function reviewItems(
   changes: readonly DocumentChangeWire[],
@@ -62,7 +69,7 @@ export function reviewItems(
         : { kind: 'change', id: change.id, change },
     )
   }
-  return mergeUnpairedMoves(mergeReplacements(items))
+  return mergeUnpairedMoves(mergeParagraphMarks(mergeReplacements(items)))
 }
 
 function replacementPair(left: ReviewItem, right: ReviewItem): boolean {
@@ -80,6 +87,56 @@ function replacementPair(left: ReviewItem, right: ReviewItem): boolean {
   if (a.paragraphId !== b.paragraphId) return false
   if (!a.inlinePosition || !b.inlinePosition) return false
   return a.inlinePosition.beforeRunId === b.inlinePosition.beforeRunId
+}
+
+export function isParagraphMarkChange(change: DocumentChangeWire) {
+  return (
+    (change.kind === 'insert' || change.kind === 'delete') &&
+    change.inlinePosition === null
+  )
+}
+
+function paragraphPair(left: DocumentChangeWire, right: DocumentChangeWire) {
+  if (left.kind !== 'insert' && left.kind !== 'delete') return false
+  if (right.kind !== left.kind) return false
+  if (left.author !== right.author) return false
+  if (left.storyPartName !== right.storyPartName) return false
+  if (!left.paragraphId || left.paragraphId !== right.paragraphId) return false
+  if (left.undecidable !== undefined || right.undecidable !== undefined)
+    return false
+  return (
+    (isParagraphMarkChange(left) && !isParagraphMarkChange(right)) ||
+    (!isParagraphMarkChange(left) && isParagraphMarkChange(right))
+  )
+}
+
+function mergeParagraphMarks(items: ReviewItem[]): ReviewItem[] {
+  const merged: ReviewItem[] = []
+  for (const item of items) {
+    const previous = merged.at(-1)
+    if (
+      previous?.kind === 'change' &&
+      item.kind === 'change' &&
+      (previous.change.kind === 'insert' ||
+        previous.change.kind === 'delete') &&
+      paragraphPair(previous.change, item.change)
+    ) {
+      const members = [previous.change, item.change]
+      const direction = previous.change.kind
+      merged[merged.length - 1] = {
+        kind: 'paragraph',
+        id: previous.id,
+        members,
+        lead:
+          members.find((member) => !isParagraphMarkChange(member)) ??
+          previous.change,
+        direction,
+      }
+      continue
+    }
+    merged.push(item)
+  }
+  return merged
 }
 
 function mergeReplacements(items: ReviewItem[]): ReviewItem[] {
@@ -153,14 +210,15 @@ export function itemUnpairable(item: ReviewItem) {
 
 export function itemDecidable(item: ReviewItem) {
   if (item.kind === 'change') return item.change.undecidable === undefined
-  if (item.kind === 'replacement')
+  if (item.kind === 'replacement' || item.kind === 'paragraph')
     return item.members.every((member) => member.undecidable === undefined)
   if (item.members.length > 1 && item.members.every(unpaired)) return false
   return item.members.every((member) => member.undecidable === undefined)
 }
 
 export function itemDecisionIds(item: ReviewItem) {
-  if (item.kind === 'replacement') return itemChangeIds(item)
+  if (item.kind === 'replacement' || item.kind === 'paragraph')
+    return itemChangeIds(item)
   return [itemLead(item).id]
 }
 
@@ -207,6 +265,8 @@ export function reviewCountsLabel(counts: ReviewCounts, comments: number) {
 
 export function itemKindLabel(item: ReviewItem) {
   if (item.kind === 'replacement') return 'Replacement'
+  if (item.kind === 'paragraph')
+    return item.direction === 'delete' ? 'Deleted paragraph' : 'Added paragraph'
   if (item.kind === 'move') {
     const { lead } = item
     if (itemUnpairable(item)) return "Move · can't be paired"
