@@ -1145,6 +1145,35 @@ describe('focus after decisions', () => {
   }, 20_000)
 })
 
+describe('reopening the panel', () => {
+  it('opens on the matching filter from the status-bar counts', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id ?? ''
+    comments = [
+      commentOn({ paragraphId, startOffset: 3, endOffset: 16 }, 'Check this'),
+    ]
+    await mount()
+    await screen.findByRole('button', { name: '1 comment' })
+    for (const [count, filter] of [
+      ['1 comment', 'Comments 1'],
+      ['2 changes', 'Changes 2'],
+    ] as const) {
+      fireEvent.click(
+        panel().getByRole('button', { name: 'Close Changes and comments' }),
+      )
+      expect(
+        screen.queryByRole('complementary', { name: 'Changes and comments' }),
+      ).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: count }))
+      expect(
+        panel()
+          .getByRole('button', { name: filter })
+          .getAttribute('aria-pressed'),
+      ).toBe('true')
+    }
+  }, 20_000)
+})
+
 describe('what a decision leaves pending', () => {
   const closePanel = () =>
     fireEvent.click(

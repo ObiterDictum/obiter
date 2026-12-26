@@ -39,7 +39,6 @@ import {
   reviewNavigation,
   scriboReviewCounts,
   scriboReviewRows,
-  type ScriboReviewFilter,
   type ScriboReviewRow,
 } from './scribo-review-model'
 import { ActiveChangeOutline } from './active-change-outline'
@@ -129,7 +128,6 @@ function ScriboSession({
   const [showRuler, setShowRuler] = useState(false)
   const [openDraftId, setOpenDraftId] = useState<string>()
   const narrowViewport = useMediaQuery('(max-width: 767px)')
-  const [filter, setFilter] = useState<ScriboReviewFilter>('all')
   const [activeCommentId, setActiveCommentId] = useState<string>()
   const [composing, setComposing] = useState(false)
   const drafts = useScriboDrafts({ documentId, userId, organisationId }, latest)
@@ -219,7 +217,7 @@ function ScriboSession({
       ? itemChangeIds(row.item).some((id) => activeChangeIds.includes(id))
       : row.id === activeCommentId,
   )
-  const navigation = reviewNavigation(rows, filter, activeRow?.rowId)
+  const navigation = reviewNavigation(rows, review.filter, activeRow?.rowId)
   const visibleRows = navigation.visible
   const currentRow = navigation.current
   const canPreviousRow = navigation.canPrevious
@@ -351,6 +349,7 @@ function ScriboSession({
     onMoveChange: moveInlineChange,
     onSelectComment: selectInlineComment,
     reviewCounts: { changes: counts.changes, comments: counts.comments },
+    onOpenReview: review.openPanel,
   }
 
   return (
@@ -451,8 +450,8 @@ function ScriboSession({
                 review={review.changes}
                 rows={rows}
                 counts={counts}
-                filter={filter}
-                onFilterChange={setFilter}
+                filter={review.filter}
+                onFilterChange={review.setFilter}
                 activeRowId={activeRow?.rowId}
                 currentRowId={currentRow?.rowId}
                 visible={visibleRows}

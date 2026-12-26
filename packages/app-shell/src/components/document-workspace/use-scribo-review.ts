@@ -13,6 +13,7 @@ import {
 import type { DecisionAction } from './change-decisions'
 import { useChangeReview } from './use-change-review'
 import { itemLead, type ReviewItem } from './review-items'
+import type { ScriboReviewFilter } from './scribo-review-model'
 
 export function selectionAnchor(
   selection: EditorSelection | null,
@@ -60,6 +61,7 @@ export function useScriboReview({
   const [selection, setSelection] = useState<EditorSelection | null>(null)
   const [changesShown, setChangesShown] = useState(true)
   const [panelOpen, setPanelOpen] = useState(true)
+  const [filter, setFilter] = useState<ScriboReviewFilter>('all')
   const [notice, setNotice] = useState<string | null>(null)
   const [decided, setDecided] = useState<{ from: string; saved: number }>()
   const decision = useTrackedChangeDecision(documentId, matterId)
@@ -157,7 +159,10 @@ export function useScriboReview({
     changesShown,
     toggleChanges: () => setChangesShown((shown) => !shown),
     panelOpen,
-    openPanel: () => {
+    filter,
+    setFilter,
+    openPanel: (show?: ScriboReviewFilter) => {
+      if (show) setFilter(show)
       setChangesShown(true)
       setPanelOpen(true)
     },
