@@ -59,6 +59,10 @@ function DocumentDetailBody({
   const draft = useDocumentDraftStatus()
   const preferredEditor = usePreferredEditor()
   const targets = useCitationTargets()
+  const accessTarget = targets.isSuccess
+    ? targets.data.find((target) => target.documentId === documentId)
+    : undefined
+  const readOnly = !(targets.isSuccess && accessTarget?.canEdit === true)
   const [restoredVersionId, setRestoredVersionId] = useState<string>()
   const { toast } = useToast()
   const restore = useMutation({
@@ -257,11 +261,7 @@ function DocumentDetailBody({
             onViewVersion={setSelectedVersionId}
             onDocumentEdited={onDocumentEdited}
             headerLinks={{ matter: matterLink }}
-            readOnly={
-              targets.data?.some(
-                (target) => target.documentId === documentId && !target.canEdit,
-              ) ?? false
-            }
+            readOnly={readOnly}
           />
         </div>
       </div>

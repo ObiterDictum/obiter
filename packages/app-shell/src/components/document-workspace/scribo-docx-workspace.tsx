@@ -18,8 +18,7 @@ import {
   useDocumentModel,
   useEditDocument,
 } from '../../document-workspace-api'
-import { useRightSlotTarget } from '../../right-slot-portal'
-import { RightSlotHiddenTab } from '../../right-slot-portal'
+import { RightSlotHiddenTab, useRightSlotTarget } from '../../right-slot-portal'
 import { useMediaQuery } from '../../use-media-query'
 import { usePublishDocumentDirty } from './document-draft-status'
 import {
@@ -44,8 +43,14 @@ import {
   type ScriboReviewRow,
 } from './scribo-review-model'
 import { ActiveChangeOutline } from './active-change-outline'
+import { BulkDecisionDialog } from './bulk-decision-dialog'
 import { ScriboReviewPanel } from './scribo-review-panel'
-import { ScriboWorkspaceNotices } from './scribo-workspace-notices'
+import {
+  ScriboHiddenChangesWarning,
+  ScriboWorkspaceNotices,
+  scriboCommentReason,
+  scriboStatusBarText,
+} from './scribo-workspace-notices'
 import { scriboReviewTools } from './scribo-review-tools'
 
 export function ScriboDocxWorkspace({
@@ -132,7 +137,7 @@ function ScriboSession({
   const { model, versionId, versionNumber } = base
   const pendingDrafts = active?.state.drafts ?? {}
   const [committed, setCommitted] = useState<number>()
-  const canEdit = !readOnly && me?.user.role !== null
+  const canEdit = !readOnly
   const edit = useEditDocument(documentId, matterId, (input, saved) => {
     if (active?.operations !== input.operations) return
     setCommitted(saved.versionNumber)
@@ -279,15 +284,12 @@ function ScriboSession({
     selectRow(row)
   }
 
-  const commentReason = !canEdit
-    ? 'This document is read-only.'
-    : !review.changesShown
-      ? 'Show changes to add a comment.'
-      : review.selection?.edited
-        ? 'Save your edits before commenting on this text.'
-        : review.commentTarget
-          ? undefined
-          : 'Select text or place the caret in a paragraph first.'
+  const commentReason = scriboCommentReason({
+    canEdit,
+    changesShown: review.changesShown,
+    edited: Boolean(review.selection?.edited),
+    hasTarget: Boolean(review.commentTarget),
+  })
   const bulkReason = !canEdit
     ? 'This document is read-only.'
     : (review.changes.bulkUnavailable ??
@@ -316,7 +318,7 @@ function ScriboSession({
     onDecideAll: (action) => {
       if (bulkReason) return
       review.openPanel()
-      review.changes.decideAll(action)
+      review.changes.requestBulkDecision(action)
     },
   })
 
@@ -325,17 +327,13 @@ function ScriboSession({
     if (!active || !canSave) return
     edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
-  const statusBarText = edit.isPending
-    ? 'Saving…'
-    : waiting
-      ? 'Saved. Loading the saved version…'
-      : newer || conflict
-        ? 'Unsaved changes on an earlier version'
-        : active
-          ? 'Unsaved changes'
-          : recovery?.items.length
-            ? 'Unsaved drafts available'
-            : 'All changes saved'
+  const statusBarText = scriboStatusBarText({
+    saving: edit.isPending,
+    waiting,
+    newer: newer || conflict,
+    active: Boolean(active),
+    drafts: recovery?.items.length ?? 0,
+  })
   const editorProps = {
     title: filename,
     showTitle: false,
@@ -391,6 +389,9 @@ function ScriboSession({
           documentId={documentId}
           disabled={blocked}
         />
+        <ScriboHiddenChangesWarning
+          show={!review.changesShown && Boolean(clean?.incomplete)}
+        />
         {recovery ? (
           <div
             className="scribo-review-layout"
@@ -444,7 +445,9 @@ function ScriboSession({
                   />
                 </div>
               ) : null}
-              <ActiveChangeOutline activeChangeIds={activeChangeIds} />
+              <ActiveChangeOutline
+                activeChangeIds={review.changesShown ? activeChangeIds : []}
+              />
             </div>
             {review.panelOpen ? (
               <ScriboReviewPanel
@@ -487,6 +490,10 @@ function ScriboSession({
           <LoadingBlock label="Checking for unsaved changes" />
         )}
       </div>
+      <BulkDecisionDialog
+        review={review.changes}
+        versionNumber={versionNumber}
+      />
     </>
   )
 }

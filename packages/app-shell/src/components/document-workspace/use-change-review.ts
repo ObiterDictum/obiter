@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TRACKED_DECISION_MAX_IDS,
   type DocumentChangeWire,
@@ -21,7 +21,6 @@ import {
   undecidableReason,
   type DecisionAction,
 } from './change-decisions'
-import { refocusCaretBeforeFlight } from './document-actions'
 import {
   itemChangeIds,
   itemDecisionIds,
@@ -38,6 +37,12 @@ type DecisionMutation = Pick<
 >
 
 export type ChangeReview = ReturnType<typeof useChangeReview>
+
+function changeSignature(changes: readonly DocumentChangeWire[]) {
+  return changes
+    .map((change) => `${change.id}:${change.kind}:${change.text}`)
+    .join('|')
+}
 
 export function useChangeReview({
   documentId,
@@ -93,6 +98,8 @@ export function useChangeReview({
     action: 'accept' | 'reject'
     changeIds: string[]
   } | null>(null)
+  const focusAfterDecision = useRef(false)
+  const focusSnapshot = useRef<string | null>(null)
   const documentRef = useRef(documentId)
   if (documentRef.current !== documentId) {
     documentRef.current = documentId
@@ -245,7 +252,6 @@ export function useChangeReview({
       action === 'reject'
         ? rejectedShellParagraphIds(model, changes, new Set(changeIds))
         : []
-    refocusCaretBeforeFlight()
     decision.mutate(
       {
         baseVersionId,
@@ -259,6 +265,8 @@ export function useChangeReview({
       },
       {
         onSuccess: (data) => {
+          focusAfterDecision.current = true
+          focusSnapshot.current = changeSignature(changes)
           drafts.resetHistoryAfterDecision(data.versionId, data.versionNumber)
           onSaved(data.versionId)
         },
@@ -276,6 +284,29 @@ export function useChangeReview({
     if (index >= 0) setActive({ id: lead.id, index })
     decide(action, itemDecisionIds(item))
   }
+
+  const activeItemId = activeItem?.id
+  useEffect(() => {
+    if (!focusAfterDecision.current || decision.isPending) return undefined
+    if (changeSignature(changes) === focusSnapshot.current) return undefined
+    let frame = requestAnimationFrame(() => {
+      focusAfterDecision.current = false
+      focusSnapshot.current = null
+      const card = document.querySelector<HTMLElement>(
+        '[data-review-card-id][aria-current="true"]',
+      )
+      const panel = document.querySelector<HTMLElement>('[data-review-panel]')
+      const target =
+        card?.querySelector<HTMLElement>('button:not([disabled])') ??
+        card?.querySelector<HTMLElement>(
+          'input:not([disabled]), [tabindex="0"]',
+        ) ??
+        card ??
+        panel
+      target?.focus({ preventScroll: false })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [changes, activeItemId, decision.isPending])
 
   return {
     changes,

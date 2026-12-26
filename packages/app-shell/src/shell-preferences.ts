@@ -7,6 +7,7 @@ export const SHELL_STORAGE_KEY = {
   rightSlotTab: 'obiter.rightSlot.tab',
   layout: 'obiter.layout',
   preferredEditor: 'obiter.preferredEditor',
+  reviewPanelWidth: 'obiter.reviewPanel.width',
   passiveTimeTrail: 'obiter.matterTools.passiveTimeTrail',
   clientExportPack: 'obiter.matterTools.clientExportPack',
 } as const

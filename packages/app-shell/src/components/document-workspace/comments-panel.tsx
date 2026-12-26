@@ -8,7 +8,8 @@ import type {
 import { Button, EmptyState, Input } from '@obiter/ui'
 import { ReplyBody } from './comment-replies'
 import { ReviewCommentCard } from './comment-card'
-import type { ScriboReviewRow } from './scribo-review-model'
+import { buildCommentRow, type ScriboReviewRow } from './scribo-review-model'
+import { DeleteCommentDialog, type DeletingComment } from './comment-deletion'
 import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
 
 type ProductCommentCard = {
@@ -65,6 +66,7 @@ export function DocumentCommentsPanel({
   onRevealAnchor: (anchor: DocumentCommentAnchor) => void
 }) {
   const [showDeleted, setShowDeleted] = useState(false)
+  const [deleting, setDeleting] = useState<DeletingComment | null>(null)
   const [body, setBody] = useState('')
   const open = comments.filter((comment) => comment.resolvedAt === null)
   const resolved = comments.filter((comment) => comment.resolvedAt !== null)
@@ -89,48 +91,24 @@ export function DocumentCommentsPanel({
   }
   const productCards = [...open, ...resolved].map(
     (comment): ProductCommentCard => ({
-      row: {
-        kind: 'comment',
-        rowId: `comment:${comment.id}`,
-        id: comment.id,
-        comment,
-        imported: false,
-        author: comment.author.name,
-        authorId: comment.author.id,
-        formerMember: comment.author.formerMember === true,
-        date: comment.createdAt,
-        body: comment.body,
-        quote: '',
-        resolved: comment.resolvedAt !== null,
-        anchor: comment.anchor,
-        order: 0,
-      },
+      row: buildCommentRow(
+        { imported: false, comment },
+        '',
+        [0, 0, 0],
+        !comment.anchorResolved,
+      ),
       note: comment.anchorResolved ? undefined : 'anchor no longer resolves',
       mainLabel: comment.anchorResolved ? 'Show in document' : undefined,
     }),
   )
   const importedCards = importedComments.map((comment): ImportedCommentCard => {
+    const lost = comment.anchor === null
     const note = [
       comment.resolved ? 'resolved in file' : null,
-      comment.anchor === null ? 'anchor no longer resolves' : null,
+      lost ? 'anchor no longer resolves' : null,
     ].filter((part) => part !== null)
     return {
-      row: {
-        kind: 'comment',
-        rowId: `comment:${comment.id}`,
-        id: comment.id,
-        comment,
-        imported: true,
-        author: comment.author ?? 'Unknown author',
-        authorId: null,
-        formerMember: false,
-        date: comment.createdAt,
-        body: comment.body,
-        quote: '',
-        resolved: comment.resolved,
-        anchor: comment.anchor,
-        order: 0,
-      },
+      row: buildCommentRow({ imported: true, comment }, '', [0, 0, 0], lost),
       note: note.length > 0 ? note.join(' · ') : undefined,
       mainLabel: comment.anchor ? 'Show in document' : undefined,
       statusLabel: comment.resolved ? 'Resolved' : 'Imported',
@@ -333,7 +311,13 @@ export function DocumentCommentsPanel({
                             size="sm"
                             className="-ml-2 self-start"
                             disabled={pending}
-                            onClick={() => onDelete?.(reply.id)}
+                            onClick={() =>
+                              setDeleting({
+                                id: reply.id,
+                                body: reply.body,
+                                thread: false,
+                              })
+                            }
                           >
                             Delete reply
                           </Button>
@@ -347,6 +331,12 @@ export function DocumentCommentsPanel({
           )}
         </>
       )}
+      <DeleteCommentDialog
+        deleting={deleting}
+        pending={pending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={(id) => onDelete?.(id)}
+      />
     </div>
   )
 }

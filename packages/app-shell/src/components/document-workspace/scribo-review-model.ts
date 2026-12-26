@@ -2,7 +2,6 @@ import type {
   DocumentChangeWire,
   DocumentComment,
   DocumentCommentAnchor,
-  DocumentImportedComment,
   DocumentImportedCommentThread,
   DocumentModelWire,
 } from '@obiter/contracts'
@@ -13,6 +12,12 @@ import {
   paragraphRunStart,
 } from '../../document-model-text'
 import {
+  buildCommentRow,
+  type CommentRowBase,
+  type Order,
+} from './scribo-review-comments'
+import {
+  isParagraphMarkChange,
   itemChangeIds,
   itemLead,
   itemMembers,
@@ -23,23 +28,8 @@ import {
 export type ScriboReviewFilter = 'all' | 'change' | 'comment'
 
 export type ChangeTextSegment = {
-  kind: 'same' | 'deleted' | 'added'
+  kind: 'same' | 'deleted' | 'added' | 'other'
   text: string
-}
-
-type CommentRowBase = {
-  kind: 'comment'
-  rowId: string
-  id: string
-  author: string
-  authorId: string | null
-  formerMember: boolean
-  date: string | null
-  body: string
-  quote: string
-  resolved: boolean
-  anchor: DocumentCommentAnchor | null
-  order: number
 }
 
 export type ScriboReviewRow =
@@ -52,7 +42,8 @@ export type ScriboReviewRow =
       author: string
       date: string | null
       segments: ChangeTextSegment[]
-      order: number
+      short: ChangeTextSegment[]
+      order: Order
     }
   | (CommentRowBase & { comment: DocumentComment; imported: false })
   | (CommentRowBase & {
@@ -81,27 +72,91 @@ function segmentsFor(
     from: number
     to: number
     deleted: boolean
+    change: DocumentChangeWire
   }[],
-  { from, to }: { from: number; to: number },
+  range: { from: number; to: number },
+  ownIds: ReadonlySet<string>,
 ): ChangeTextSegment[] {
   const segments: ChangeTextSegment[] = []
-  let cursor = from
-  for (const span of spans
-    .filter((span) => span.to > from && span.from < to)
-    .sort((a, b) => a.from - b.from)) {
-    const start = Math.max(span.from, from)
-    const end = Math.min(span.to, to)
+  const push = (kind: ChangeTextSegment['kind'], value: string) => {
+    if (!value) return
+    const previous = segments.at(-1)
+    if (previous?.kind === kind) {
+      previous.text += value
+      return
+    }
+    segments.push({ kind, text: value })
+  }
+  const inside = spans
+    .filter((span) => span.to > range.from && span.from < range.to)
+    .sort((a, b) => a.from - b.from)
+  if (inside.length === 0) {
+    push('same', text.slice(range.from, range.to))
+    return segments
+  }
+  let cursor = range.from
+  for (const span of inside) {
+    const start = Math.max(span.from, range.from)
+    const end = Math.min(span.to, range.to)
     if (start < cursor || end <= start) continue
-    if (start > cursor)
-      segments.push({ kind: 'same', text: text.slice(cursor, start) })
-    segments.push({
-      kind: span.deleted ? 'deleted' : 'added',
-      text: text.slice(start, end),
-    })
+    if (start > cursor) push('same', text.slice(cursor, start))
+    push(
+      ownIds.has(span.change.id)
+        ? span.deleted
+          ? 'deleted'
+          : 'added'
+        : ownIds.size > 0
+          ? 'other'
+          : 'same',
+      text.slice(start, end),
+    )
     cursor = end
   }
-  if (cursor < to) segments.push({ kind: 'same', text: text.slice(cursor, to) })
+  if (cursor < range.to) push('same', text.slice(cursor, range.to))
   return segments
+}
+
+function clipText(text: string, limit: number) {
+  return text.length > limit ? `${text.slice(0, limit)}…` : text
+}
+
+function clipSegments(segments: ChangeTextSegment[], limit: number) {
+  let remaining = limit
+  const clipped: ChangeTextSegment[] = []
+  for (const segment of segments) {
+    if (remaining <= 0) {
+      const last = clipped.at(-1)
+      if (last && !last.text.endsWith('…')) last.text += '…'
+      break
+    }
+    if (segment.text.length <= remaining) {
+      clipped.push({ ...segment })
+      remaining -= segment.text.length
+    } else {
+      clipped.push({ ...segment, text: `${segment.text.slice(0, remaining)}…` })
+      remaining = 0
+    }
+  }
+  return clipped
+}
+
+function kindText(item: ReviewItem) {
+  if (item.kind === 'replacement') return 'Replaced text'
+  if (item.kind === 'paragraph')
+    return item.direction === 'delete' ? 'Deleted paragraph' : 'Added paragraph'
+  const lead = itemLead(item)
+  if (item.kind === 'move') return 'Moved text'
+  if (lead.kind === 'property')
+    return lead.elementName === 'pPrChange'
+      ? 'Paragraph formatting'
+      : 'Character formatting'
+  if (isParagraphMarkChange(lead))
+    return lead.kind === 'insert'
+      ? 'Added paragraph mark'
+      : 'Deleted paragraph mark'
+  if (lead.kind === 'insert') return 'Added text'
+  if (lead.kind === 'delete') return 'Deleted text'
+  return 'Formatting'
 }
 
 export function scriboReviewRows({
@@ -126,33 +181,40 @@ export function scriboReviewRows({
       order: number
     }
   >()
-  let order = 0
+  let paragraphOrder = 0
   for (const story of model.stories)
     for (const paragraph of story.paragraphs) {
       paragraphs.set(paragraph.id, {
         paragraph,
         partName: story.partName,
-        order,
+        order: paragraphOrder,
       })
-      order += 1
+      paragraphOrder += 1
     }
+  const changeSequence = new Map(
+    model.changes.map((change, index) => [change.id, index]),
+  )
   const textOf = (id: string | undefined) => {
     const found = id ? paragraphs.get(id) : undefined
     return found
       ? paragraphPlainText(effectiveParagraph(found.paragraph, drafts))
       : ''
   }
-  const orderOf = (id: string | undefined, offset: number) => {
+  const orderOf = (
+    id: string | undefined,
+    offset: number,
+    sequence: number,
+  ): Order => {
     const found = id ? paragraphs.get(id) : undefined
-    return found ? found.order * 100_000 + offset : Number.MAX_SAFE_INTEGER
+    return found
+      ? [found.order, offset, sequence]
+      : [Number.MAX_SAFE_INTEGER, 0, sequence]
   }
-  const clauseOf = (id: string | undefined) => {
-    const text = textOf(id)
-    return (
-      /^\s*((?:\d+\.)*\d+)(?:\.\s+|\.$|\)\s+)/u.exec(text)?.[1] ??
-      /^\s*(\d+(?:\.\d+)+)\s+/u.exec(text)?.[1]
-    )
-  }
+  const clauseNumber = (text: string) =>
+    /^\s*((?:\d+\.)*\d+)(?:\.\s+|\.$|\)\s+)/u.exec(text)?.[1] ??
+    /^\s*(\d+(?:\.\d+)+)\s+/u.exec(text)?.[1]
+  const clauseOf = (id: string | undefined, fallback = '') =>
+    clauseNumber(textOf(id)) ?? clauseNumber(fallback)
   const quoteOf = (anchor: DocumentCommentAnchor | null) => {
     if (!anchor) return ''
     const start = textOf(anchor.paragraphId)
@@ -160,20 +222,21 @@ export function scriboReviewRows({
       ? `${start.slice(anchor.startOffset)} … ${textOf(anchor.endParagraphId).slice(0, anchor.endOffset)}`
       : start.slice(anchor.startOffset, anchor.endOffset)
     const trimmed = raw.trim().replace(/\s+/gu, ' ')
-    return trimmed.length > 80 ? `${trimmed.slice(0, 80)}…` : trimmed
+    return clipText(trimmed, 80)
   }
   const changeSegments = (item: ReviewItem): ChangeTextSegment[] => {
     const ids = new Set(itemChangeIds(item))
+    const members = itemMembers(item)
     const lead = itemLead(item)
-    const idsOfParagraphs = [
+    const paragraphIds = [
       ...new Set(
-        itemMembers(item)
+        members
           .map((member) => member.paragraphId)
           .filter((id): id is string => id !== undefined),
       ),
     ]
     let fallback: ReturnType<typeof inlineChanges> | undefined
-    for (const id of idsOfParagraphs) {
+    for (const id of paragraphIds) {
       const found = paragraphs.get(id)
       if (!found) continue
       const projection = inlineChanges(
@@ -182,62 +245,118 @@ export function scriboReviewRows({
         found.partName,
       )
       fallback ??= projection
-      const spans = projection.spans.filter((span) => ids.has(span.change.id))
-      if (spans.length === 0) continue
-      const start = Math.min(...spans.map((span) => span.from))
-      const end = Math.max(...spans.map((span) => span.to))
-      return segmentsFor(
+      const own = projection.spans.filter((span) => ids.has(span.change.id))
+      if (own.length === 0) continue
+      const range = sentenceRange(
+        projection.text,
+        Math.min(...own.map((span) => span.from)),
+        Math.max(...own.map((span) => span.to)),
+      )
+      const segments = segmentsFor(
         projection.text,
         projection.spans,
-        sentenceRange(projection.text, start, end),
+        range,
+        ids,
       )
+      return appendMark(segments, members)
     }
-    if (!fallback) {
-      if (!lead.text) return []
+    let segments: ChangeTextSegment[] = []
+    if (fallback) {
+      const text = fallback.text.trim()
+      if (text) {
+        const run = lead.runId
+        const found = lead.paragraphId
+          ? paragraphs.get(lead.paragraphId)
+          : undefined
+        const offset =
+          found && run && found.paragraph.runs.some((item) => item.id === run)
+            ? paragraphRunStart(
+                effectiveParagraph(found.paragraph, drafts),
+                run,
+              )
+            : 0
+        const range =
+          text.length <= 180 && !lead.inlinePosition
+            ? sentenceRange(fallback.text, offset, offset + 1)
+            : { from: 0, to: Math.min(fallback.text.length, 180) }
+        segments = segmentsFor(fallback.text, fallback.spans, range, ids)
+      }
+    } else if (lead.text) {
       const deleted =
         lead.kind === 'delete' ||
         (lead.kind === 'move' && lead.direction === 'from')
-      return [{ kind: deleted ? 'deleted' : 'added', text: lead.text }]
+      segments = [{ kind: deleted ? 'deleted' : 'added', text: lead.text }]
     }
-    const text = fallback.text.trim()
-    if (!text) return []
-    if (fallback.spans.length > 0) {
-      const first = fallback.spans[0]!
-      return segmentsFor(
-        fallback.text,
-        fallback.spans,
-        sentenceRange(fallback.text, first.from, first.to),
-      )
-    }
-    return [
-      {
-        kind: 'same',
-        text: text.length > 180 ? `${text.slice(0, 180)}…` : text,
-      },
-    ]
+    return appendMark(segments, members)
   }
+
+  const appendMark = (
+    segments: ChangeTextSegment[],
+    members: readonly DocumentChangeWire[],
+  ) => {
+    const mark = members.find(isParagraphMarkChange)
+    if (!mark) return segments
+    const kind = mark.kind === 'delete' ? 'deleted' : 'added'
+    const last = segments.at(-1)
+    if (last?.kind === kind) last.text += '¶'
+    else segments.push({ kind, text: '¶' })
+    return segments
+  }
+
+  const makeShort = (
+    item: ReviewItem,
+    segments: ChangeTextSegment[],
+  ): ChangeTextSegment[] => {
+    const own = segments.filter(
+      (segment) => segment.kind === 'deleted' || segment.kind === 'added',
+    )
+    if (own.length > 0) return clipSegments(own, 120)
+    if (item.kind === 'change' && item.change.kind === 'property')
+      return [{ kind: 'same', text: kindText(item) }]
+    const lead = itemLead(item)
+    const wording = lead.text ? clipText(lead.text, 90) : kindText(item)
+    return [{ kind: 'same', text: wording }]
+  }
+
   const rows: ScriboReviewRow[] = []
-  reviewItems(changes).forEach((item, index) => {
+  const items = reviewItems(changes)
+  for (const [index, item] of items.entries()) {
     const lead = itemLead(item)
     const found = lead.paragraphId
       ? paragraphs.get(lead.paragraphId)
       : undefined
-    const runId = lead.inlinePosition?.beforeRunId ?? undefined
-    const offset =
-      found && runId
-        ? paragraphRunStart(effectiveParagraph(found.paragraph, drafts), runId)
-        : 0
-    const base =
-      item.kind === 'replacement'
-        ? 'Replaced text'
-        : item.kind === 'move'
-          ? 'Moved text'
-          : lead.kind === 'insert'
-            ? 'Added text'
-            : lead.kind === 'delete'
-              ? 'Deleted text'
-              : 'Formatting'
-    const clause = clauseOf(lead.paragraphId)
+    const paragraph = found
+      ? effectiveParagraph(found.paragraph, drafts)
+      : undefined
+    let offset = 0
+    if (paragraph) {
+      if (lead.inlinePosition !== null) {
+        const before = lead.inlinePosition.beforeRunId
+        offset =
+          before && paragraph.runs.some((run) => run.id === before)
+            ? paragraphRunStart(paragraph, before, drafts)
+            : paragraphPlainText(paragraph).length
+      } else if (
+        lead.runId &&
+        paragraph.runs.some((run) => run.id === lead.runId)
+      ) {
+        offset = paragraphRunStart(paragraph, lead.runId, drafts)
+      } else {
+        offset = paragraphPlainText(paragraph).length
+      }
+    }
+    const sequence = Math.min(
+      ...itemChangeIds(item).map(
+        (id) => changeSequence.get(id) ?? Number.MAX_SAFE_INTEGER,
+      ),
+      index,
+    )
+    const base = kindText(item)
+    const segments = changeSegments(item)
+    const clause = clauseOf(
+      lead.paragraphId,
+      segments.map((segment) => segment.text).join(''),
+    )
     rows.push({
       kind: 'change',
       rowId: `change:${item.id}`,
@@ -246,53 +365,43 @@ export function scriboReviewRows({
       label: clause ? `${base} in clause ${clause}` : base,
       author: lead.author ?? 'Unknown author',
       date: lead.date ?? null,
-      segments: changeSegments(item),
-      order: orderOf(lead.paragraphId, offset || index),
+      segments,
+      short: makeShort(item, segments),
+      order: orderOf(lead.paragraphId, offset, sequence),
     })
-  })
+  }
   comments.forEach((comment, index) => {
-    rows.push({
-      kind: 'comment',
-      rowId: `comment:${comment.id}`,
-      id: comment.id,
-      comment,
-      imported: false,
-      author: comment.author.name,
-      authorId: comment.author.id,
-      formerMember: comment.author.formerMember === true,
-      date: comment.createdAt,
-      body: comment.body,
-      quote: quoteOf(comment.anchor),
-      resolved: comment.resolvedAt !== null,
-      anchor: comment.anchor,
-      order: orderOf(
-        comment.anchor.paragraphId,
-        comment.anchor.startOffset || index,
+    const lost = !comment.anchorResolved
+    rows.push(
+      buildCommentRow(
+        { imported: false, comment },
+        lost ? '' : quoteOf(comment.anchor),
+        orderOf(comment.anchor.paragraphId, comment.anchor.startOffset, index),
+        lost,
       ),
-    })
+    )
   })
   importedComments.forEach((comment, index) => {
-    rows.push({
-      kind: 'comment',
-      rowId: `comment:${comment.id}`,
-      id: comment.id,
-      comment,
-      imported: true,
-      author: comment.author ?? 'Unknown author',
-      authorId: null,
-      formerMember: false,
-      date: comment.createdAt,
-      body: comment.body,
-      quote: quoteOf(comment.anchor),
-      resolved: comment.resolved,
-      anchor: comment.anchor,
-      order: orderOf(
-        comment.anchor?.paragraphId,
-        comment.anchor?.startOffset ?? comments.length + index,
+    const lost = comment.anchor === null
+    rows.push(
+      buildCommentRow(
+        { imported: true, comment },
+        lost ? '' : quoteOf(comment.anchor),
+        orderOf(
+          comment.anchor?.paragraphId,
+          comment.anchor?.startOffset ?? 0,
+          comments.length + index,
+        ),
+        lost,
       ),
-    })
+    )
   })
-  return rows.sort((left, right) => left.order - right.order)
+  return rows.sort(
+    (left, right) =>
+      left.order[0] - right.order[0] ||
+      left.order[1] - right.order[1] ||
+      left.order[2] - right.order[2],
+  )
 }
 
 export function scriboReviewCounts(rows: readonly ScriboReviewRow[]) {
@@ -303,38 +412,6 @@ export function scriboReviewCounts(rows: readonly ScriboReviewRow[]) {
     else comments += 1
   }
   return { all: rows.length, changes, comments }
-}
-
-export function reviewCommentMarks(
-  comments: readonly DocumentComment[],
-  importedComments: readonly DocumentImportedCommentThread[],
-): DocumentImportedComment[] {
-  return [
-    ...comments.map((comment) => ({
-      id: comment.id,
-      ooxmlId: null,
-      author: comment.author.name,
-      createdAt: comment.createdAt,
-      body: comment.body,
-      bodyTruncated: false,
-      paraId: comment.anchor.paragraphId,
-      anchor: comment.anchor,
-      resolved: comment.resolvedAt !== null,
-      parentId: null,
-    })),
-    ...importedComments.map((comment) => ({
-      id: comment.id,
-      ooxmlId: comment.ooxmlId,
-      author: comment.author,
-      createdAt: comment.createdAt,
-      body: comment.body,
-      bodyTruncated: comment.bodyTruncated,
-      paraId: comment.paraId,
-      anchor: comment.anchor,
-      resolved: comment.resolved,
-      parentId: comment.parentId,
-    })),
-  ]
 }
 
 export function reviewNavigation(
@@ -369,3 +446,5 @@ export function rowMatchesFilter(
       ? row.kind === 'comment'
       : row.kind === 'change'
 }
+
+export { buildCommentRow, reviewCommentMarks } from './scribo-review-comments'

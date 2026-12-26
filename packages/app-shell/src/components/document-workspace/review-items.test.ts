@@ -124,6 +124,25 @@ describe('reviewItems', () => {
   })
 })
 
+describe('paragraph marks', () => {
+  it('groups a deleted paragraph with its mark and decides both together', () => {
+    const items = reviewItems([
+      inlineChange('mark', 'delete', {
+        inlinePosition: null,
+        text: '',
+      }),
+      inlineChange('words', 'delete', {
+        inlinePosition: { beforeRunId: null },
+        text: 'Whole clause.',
+      }),
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0]?.kind).toBe('paragraph')
+    expect(itemDecisionIds(items[0]!)).toEqual(['mark', 'words'])
+    expect(itemKindLabel(items[0]!)).toBe('Deleted paragraph')
+  })
+})
+
 describe('reviewCounts', () => {
   it('counts changes, comments and moves apart', () => {
     const items = reviewItems([

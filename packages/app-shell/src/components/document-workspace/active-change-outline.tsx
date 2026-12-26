@@ -41,12 +41,23 @@ export function ActiveChangeOutline({
   useEffect(() => {
     const node = layer.current
     const host = node?.parentElement
-    const editor = host?.querySelector('[data-scribo-editor]')
-    if (!node || !host || !editor) return undefined
+    if (!node || !host || key === '') return undefined
     let frame = 0
+    let observer: MutationObserver | undefined
+    let resizeObserver: ResizeObserver | undefined
     const draw = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
+        const hostRect = host.getBoundingClientRect()
+        const desk =
+          host.querySelector<HTMLElement>('[data-document-desk]') ??
+          host.querySelector<HTMLElement>('[data-scribo-editor]') ??
+          host
+        const deskRect = desk.getBoundingClientRect()
+        node.style.left = `${String(deskRect.left - hostRect.left)}px`
+        node.style.top = `${String(deskRect.top - hostRect.top)}px`
+        node.style.width = `${String(deskRect.width)}px`
+        node.style.height = `${String(deskRect.height)}px`
         const base = node.getBoundingClientRect()
         const rects = [
           ...host.querySelectorAll<HTMLElement>(
@@ -54,7 +65,15 @@ export function ActiveChangeOutline({
           ),
         ]
           .flatMap((element) => [...element.getClientRects()])
-          .filter((rect) => rect.width > 0 && rect.height > 0)
+          .filter(
+            (rect) =>
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.right > deskRect.left &&
+              rect.left < deskRect.right &&
+              rect.bottom > deskRect.top &&
+              rect.top < deskRect.bottom,
+          )
           .map((rect) => ({
             left: rect.left - base.left,
             top: rect.top - base.top,
@@ -74,22 +93,39 @@ export function ActiveChangeOutline({
         )
       })
     }
-    draw()
-    const onScrollOrResize = () => draw()
-    document.addEventListener('scroll', onScrollOrResize, true)
-    window.addEventListener('resize', onScrollOrResize)
-    const observer = new MutationObserver(draw)
-    observer.observe(editor, {
+    const schedule = () => draw()
+    document.addEventListener('scroll', schedule, true)
+    window.addEventListener('resize', schedule)
+    observer = new MutationObserver((records) => {
+      if (
+        records.every(
+          (record) =>
+            node.contains(record.target) ||
+            (record.target instanceof Node && node.contains(record.target)),
+        )
+      )
+        return
+      draw()
+    })
+    observer.observe(host, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ['aria-current', 'style', 'class'],
     })
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(draw)
+      resizeObserver.observe(host)
+      const desk = host.querySelector('[data-document-desk]')
+      if (desk) resizeObserver.observe(desk)
+    }
+    draw()
     return () => {
       cancelAnimationFrame(frame)
-      document.removeEventListener('scroll', onScrollOrResize, true)
-      window.removeEventListener('resize', onScrollOrResize)
-      observer.disconnect()
+      document.removeEventListener('scroll', schedule, true)
+      window.removeEventListener('resize', schedule)
+      observer?.disconnect()
+      resizeObserver?.disconnect()
       node.replaceChildren()
     }
   }, [key])

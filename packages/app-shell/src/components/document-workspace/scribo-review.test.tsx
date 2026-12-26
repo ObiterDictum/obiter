@@ -21,7 +21,10 @@ import {
   documentCommentCreateRequestSchema,
   documentEditRequestSchema,
   documentTrackedChangeDecisionRequestSchema,
+  type DocumentChangeWire,
   type DocumentComment,
+  type DocumentCommentReply,
+  type DocumentModelWire,
 } from '@obiter/contracts'
 import {
   documentDraftTabId,
@@ -80,6 +83,10 @@ let deletedComments: {
 }[] = []
 let posts: { path: string; body: unknown }[] = []
 let decisionError: InstanceType<typeof api.ApiError> | undefined
+let extraChanges: DocumentChangeWire[] = []
+let orphanedReplies: DocumentCommentReply[] = []
+let modelTransform:
+  ((model: DocumentModelWire) => DocumentModelWire) | undefined
 const saved = () => ({
   documentId: 'doc',
   versionId: `v${String(versions.length)}`,
@@ -91,8 +98,14 @@ async function respond(path: string, init?: RequestInit) {
   if (!current) throw new Error('Missing version')
   if (init?.method === 'POST' || init?.method === 'PATCH')
     posts.push({ path, body: JSON.parse(String(init.body)) })
-  if (path.includes('/model'))
-    return { ...saved(), model: (await parseDocx(current)).model }
+  if (path.includes('/model')) {
+    const parsed = (await parseDocx(current)).model
+    const model = modelTransform ? modelTransform(parsed) : parsed
+    return {
+      ...saved(),
+      model: { ...model, changes: [...model.changes, ...extraChanges] },
+    }
+  }
   if (path.endsWith('/tracked-changes/decision')) {
     if (decisionError) throw decisionError
     const request = documentTrackedChangeDecisionRequestSchema.parse(
@@ -185,13 +198,16 @@ async function respond(path: string, init?: RequestInit) {
     return {
       comments,
       importedComments: [],
-      orphanedReplies: [],
-      deletableCommentIds: comments.flatMap((comment) => [
-        comment.id,
-        ...comment.replies
-          .filter((reply) => !reply.imported)
-          .map((reply) => reply.id),
-      ]),
+      orphanedReplies,
+      deletableCommentIds: [
+        ...orphanedReplies.map((reply) => reply.id),
+        ...comments.flatMap((comment) => [
+          comment.id,
+          ...comment.replies
+            .filter((reply) => !reply.imported)
+            .map((reply) => reply.id),
+        ]),
+      ],
       deletedComments,
     }
   }
@@ -302,9 +318,23 @@ const pageText = () =>
 function cardFor(text: string) {
   const item = panel()
     .getAllByRole('listitem')
-    .find((entry) => entry.textContent?.includes(text))
+    .find(
+      (entry) =>
+        entry.textContent?.includes(text) ||
+        entry
+          .querySelector('button')
+          ?.getAttribute('aria-label')
+          ?.includes(text),
+    )
   if (!item) throw new Error(`No card for ${text}`)
   return item
+}
+function selectCard(text: string) {
+  const card = cardFor(text)
+  const button = within(card).getAllByRole('button')[0]
+  if (!button) throw new Error(`No card button for ${text}`)
+  fireEvent.click(button)
+  return card
 }
 const originalScroll = Element.prototype.scrollIntoView
 let scrolled: Element[] = []
@@ -316,6 +346,9 @@ beforeEach(() => {
   posts = []
   scrolled = []
   decisionError = undefined
+  extraChanges = []
+  orphanedReplies = []
+  modelTransform = undefined
   Element.prototype.scrollIntoView = function () {
     scrolled.push(this)
   }
@@ -379,6 +412,7 @@ describe('the changes and comments panel', () => {
       ),
     ]
     await mount()
+    selectCard('Check this wording')
     fireEvent.click(panel().getByRole('button', { name: 'Reply' }))
     const reply = await panel().findByLabelText('Reply')
     fireEvent.change(reply, { target: { value: 'Second voice' } })
@@ -388,7 +422,7 @@ describe('the changes and comments panel', () => {
       '/api/documents/doc/comments/comment-0/replies',
     )
     fireEvent.click(panel().getByRole('button', { name: 'Resolve' }))
-    await waitFor(() => expect(panel().getByText('Resolved')).toBeTruthy())
+    await waitFor(() => expect(panel().getByText(/Resolved/u)).toBeTruthy())
     expect(panel().getByRole('button', { name: 'Reopen' })).toBeTruthy()
   }, 20_000)
 })
@@ -402,7 +436,7 @@ describe('show in document', () => {
     ]
     await mount()
     fireEvent.change(field(), { target: { value: 'The 1. First clause.' } })
-    fireEvent.click(panel().getByRole('button', { name: 'Show this comment' }))
+    selectCard('Which?')
     await waitFor(() =>
       expect(
         scrolled.some(
@@ -422,11 +456,7 @@ describe('show in document', () => {
     const ids = parsed.model.changes
       .filter((change) => change.paragraphId === second)
       .map((change) => change.id)
-    fireEvent.click(
-      within(cardFor('Replaced text in clause 2')).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
+    const card = selectCard('Replaced text in clause 2')
     await waitFor(() =>
       expect(
         scrolled.some((node) =>
@@ -441,7 +471,7 @@ describe('show in document', () => {
         .filter((node) => node.hasAttribute('data-inline-change'))
         .map((node) => node.getAttribute('data-inline-change')),
     ).toEqual(ids)
-    expect(panel().getByRole('button', { name: 'Current change' })).toBeTruthy()
+    expect(card.getAttribute('aria-current')).toBe('true')
     expect(panel().getByRole('button', { name: 'Accept' })).toBeTruthy()
     expect(panel().getByRole('button', { name: 'Reject' })).toBeTruthy()
   }, 20_000)
@@ -461,8 +491,8 @@ describe('show in document', () => {
     fireEvent.click(span)
     await waitFor(() =>
       expect(
-        panel().getByRole('button', { name: 'Current change' }),
-      ).toBeTruthy(),
+        cardFor('Replaced text in clause 2').getAttribute('aria-current'),
+      ).toBe('true'),
     )
     expect(panel().getByRole('button', { name: 'Accept' })).toBeTruthy()
     expect(
@@ -488,13 +518,8 @@ describe('replacement grouping and decisions', () => {
         )
         .map((change) => change.id)
       expect(ids).toHaveLength(2)
-      expect(panel().getByText('Replaced text in clause 2')).toBeTruthy()
       expect(panel().getAllByRole('listitem').length).toBe(2)
-      fireEvent.click(
-        within(cardFor('Replaced text in clause 2')).getByRole('button', {
-          name: 'Show this change',
-        }),
-      )
+      selectCard('Replaced text in clause 2')
       fireEvent.click(
         within(cardFor('Replaced text in clause 2')).getByRole('button', {
           name,
@@ -515,7 +540,9 @@ describe('replacement grouping and decisions', () => {
         path: '/api/documents/doc/versions/v1/restore',
         body: { expectedCurrentVersionId: 'v2' },
       })
-      expect(await panel().findByText('Replaced text in clause 2')).toBeTruthy()
+      await waitFor(() =>
+        expect(cardFor('Replaced text in clause 2')).toBeTruthy(),
+      )
     },
     20_000,
   )
@@ -550,11 +577,7 @@ describe('matching counts', () => {
     expect(panel().getAllByRole('listitem')).toHaveLength(1)
     fireEvent.click(panel().getByRole('button', { name: 'All 3' }))
 
-    fireEvent.click(
-      within(cardFor('Replaced text in clause 2')).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
+    selectCard('Replaced text in clause 2')
     fireEvent.click(
       within(cardFor('Replaced text in clause 2')).getByRole('button', {
         name: 'Accept',
@@ -582,11 +605,7 @@ describe('accepting and rejecting tracked changes', () => {
     })
     fireEvent.keyDown(region, { key: 'a' })
     expect(posts).toHaveLength(0)
-    fireEvent.click(
-      within(panel().getAllByRole('listitem')[0]!).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
+    selectCard('Replaced text in clause 2')
     fireEvent.keyDown(region, { key: 'a' })
     await panel().findByText('Decision saved as a new version.')
     expect(posts).toHaveLength(1)
@@ -595,11 +614,7 @@ describe('accepting and rejecting tracked changes', () => {
   it('blocks decisions until unsaved edits are saved, and keeps those edits', async () => {
     await mount()
     fireEvent.change(field(), { target: { value: 'First, edited.' } })
-    fireEvent.click(
-      within(panel().getAllByRole('listitem')[0]!).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
+    selectCard('Replaced text in clause 2')
     const accept = panel().getByRole('button', { name: 'Accept' })
     expect(accept.hasAttribute('disabled')).toBe(true)
     expect(accept.title).toBe(
@@ -628,18 +643,16 @@ describe('accepting and rejecting tracked changes', () => {
     const before = panel().getByRole('button', {
       name: 'Changes 2',
     }).textContent
+    selectCard('Replaced text in clause 2')
     fireEvent.click(
-      within(panel().getAllByRole('listitem')[0]!).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
-    fireEvent.click(
-      within(panel().getAllByRole('listitem')[0]!).getByRole('button', {
+      within(cardFor('Replaced text in clause 2')).getByRole('button', {
         name: 'Accept',
       }),
     )
     expect(
-      await panel().findByText("Your decision wasn't saved. Try again."),
+      await panel().findByText(
+        "We couldn't confirm whether the decision was saved. Reload before deciding again.",
+      ),
     ).toBeTruthy()
     expect(panel().getByRole('button', { name: 'Changes 2' }).textContent).toBe(
       before,
@@ -650,11 +663,7 @@ describe('accepting and rejecting tracked changes', () => {
   it('hides decisions and disables deciding all for read-only users', async () => {
     await mount({ readOnly: true })
     openReviewTab()
-    fireEvent.click(
-      within(panel().getAllByRole('listitem')[0]!).getByRole('button', {
-        name: 'Show this change',
-      }),
-    )
+    selectCard('Replaced text in clause 2')
     expect(panel().queryByRole('button', { name: 'Accept' })).toBeNull()
     expect(panel().queryByRole('button', { name: 'Reject' })).toBeNull()
     expect(toolbarButton('Accept all').disabled).toBe(true)
@@ -672,6 +681,11 @@ describe('deciding every change', () => {
       const parsed = await parseDocx(source)
       const ids = parsed.model.changes.map((change) => change.id)
       fireEvent.click(toolbarButton(name))
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name,
+        }),
+      )
       await panel().findByText('Decision saved as a new version.')
       expect(posts).toHaveLength(1)
       expect(posts[0]).toEqual({
@@ -688,7 +702,9 @@ describe('deciding every change', () => {
         path: '/api/documents/doc/versions/v1/restore',
         body: { expectedCurrentVersionId: 'v2' },
       })
-      expect(await panel().findByText('Replaced text in clause 2')).toBeTruthy()
+      await waitFor(() =>
+        expect(cardFor('Replaced text in clause 2')).toBeTruthy(),
+      )
     },
     20_000,
   )
@@ -705,6 +721,7 @@ describe('comment deletion', () => {
       ),
     ]
     await mount()
+    selectCard('Check this wording')
     fireEvent.click(panel().getByRole('button', { name: 'More actions' }))
     fireEvent.click(
       await screen.findByRole('menuitem', { name: 'Delete thread' }),
@@ -771,5 +788,304 @@ describe('Show changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(field().value).toBe('1. First clause.'))
     expect(posts).toHaveLength(0)
+  }, 20_000)
+})
+
+async function singleEdit(initial: string, from: string, to: string) {
+  const document = await parseDocx(
+    await createSyntheticDocx([{ text: initial, paraId: '00000001' }]),
+  )
+  const run = document.model.stories[0]?.paragraphs[0]?.runs[0]
+  if (!run) throw new Error('Missing run')
+  applyDocumentEdits(
+    document,
+    [
+      {
+        type: 'replace_run_text',
+        runId: run.id,
+        text: initial.replace(from, to),
+      },
+    ],
+    reviewer,
+  )
+  return serialiseDocx(document)
+}
+
+describe('compact cards and accessible names', () => {
+  it('shows just the change before selection and opens the sentence with actions after selection', async () => {
+    await mount()
+    expect(
+      screen
+        .getByRole('complementary', { name: 'Changes and comments' })
+        .style.getPropertyValue('--srp-panel-width'),
+    ).toBe('288px')
+    const card = cardFor('Replaced text in clause 2')
+    expect(card.textContent).not.toContain('The Client shall pay')
+    expect(card.textContent).toContain('30')
+    expect(card.textContent).toContain('60')
+    const button = card.querySelector('button')
+    expect(button?.getAttribute('aria-label')).toContain('Sam Example')
+    expect(button?.getAttribute('aria-label')).toContain('Replaced text')
+    expect(button?.getAttribute('aria-label')).toContain('30')
+    expect(button?.getAttribute('aria-label')).toContain('60')
+    expect(panel().queryByRole('button', { name: 'Accept' })).toBeNull()
+    selectCard('Replaced text in clause 2')
+    expect(cardFor('Replaced text in clause 2').textContent).toContain(
+      'The Client shall pay',
+    )
+    expect(panel().getByRole('button', { name: 'Accept' })).toBeTruthy()
+  }, 20_000)
+
+  it('keeps document spacing around an edited word with no stray gap', async () => {
+    versions = [await singleEdit('1. Send by writing.', 'writing', 'email')]
+    await mount()
+    selectCard('Replaced text in clause 1')
+    const card = cardFor('Replaced text in clause 1')
+    expect(card.textContent).toContain('email.')
+    expect(card.textContent).not.toContain('email .')
+    expect(card.textContent).toContain('Send by writing.email.')
+  }, 20_000)
+
+  it('shortens unselected comments and puts actions after the whole conversation', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id ?? ''
+    const long =
+      'Should this wording match the main contract and the schedule attached to it?'
+    comments = [
+      {
+        ...commentOn({ paragraphId, startOffset: 3, endOffset: 16 }, long),
+        replies: [
+          {
+            imported: false,
+            id: 'reply-1',
+            body: 'First reply',
+            author: { id: 'other', name: 'Sam Example' },
+            createdAt: '2026-01-02T00:00:00Z',
+          },
+          {
+            imported: false,
+            id: 'reply-2',
+            body: 'Second reply',
+            author: { id: 'other', name: 'Sam Example' },
+            createdAt: '2026-01-03T00:00:00Z',
+          },
+        ],
+      },
+    ]
+    await mount()
+    const compact = cardFor('Should this wording')
+    expect(
+      within(compact)
+        .getByRole('button', { name: /^Comment by Alex Example: Should this/u })
+        .getAttribute('aria-label'),
+    ).toContain('Comment by Alex Example:')
+    expect(compact.textContent).toContain('2 replies')
+    expect(compact.textContent?.length ?? 0).toBeLessThan(long.length + 120)
+    expect(compact.textContent).not.toContain('Second reply')
+    expect(within(compact).queryByRole('button', { name: 'Reply' })).toBeNull()
+    selectCard('Should this wording')
+    const active = cardFor('Should this wording')
+    expect(active.textContent).toContain('Second reply')
+    const replies = active.querySelector('ul')
+    const actions = active.querySelector('.srp-actions')
+    if (!replies || !actions) throw new Error('Missing replies or actions')
+    expect(
+      replies.compareDocumentPosition(actions) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }, 20_000)
+})
+
+describe('review controls', () => {
+  it('asks before Accept all, reports the numbers and excludes undecidable changes under a filter', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id
+    extraChanges = [
+      {
+        id: 'undecidable-1',
+        kind: 'move',
+        elementName: 'moveFrom',
+        direction: 'from',
+        storyPartName: 'word/document.xml',
+        paragraphId,
+        inlinePosition: null,
+        text: 'Moved words',
+        author: 'Sam Example',
+        undecidable: 'unsupported-move',
+      },
+    ]
+    await mount()
+    fireEvent.click(panel().getByRole('button', { name: /Comments/u }))
+    expect(panel().queryAllByRole('listitem')).toHaveLength(0)
+    fireEvent.click(toolbarButton('Accept all'))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('changes will be accepted')
+    expect(dialog.textContent).toContain(
+      '1 change cannot be decided here and will stay listed and unchanged.',
+    )
+    expect(posts).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Accept all' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    const request = documentTrackedChangeDecisionRequestSchema.parse(
+      posts[0]?.body,
+    )
+    expect(request.changeIds).not.toContain('undecidable-1')
+    expect(request.changeIds.length).toBe(parsed.model.changes.length)
+  }, 20_000)
+
+  it('shows orphaned replies and asks before deleting one', async () => {
+    orphanedReplies = [
+      {
+        imported: false,
+        id: 'orphan-1',
+        body: 'Reply whose thread is gone',
+        author: { id: 'user', name: 'Alex Example' },
+        createdAt: '2026-01-03T00:00:00Z',
+      },
+    ]
+    await mount()
+    expect(panel().getByText('Reply whose thread is gone')).toBeTruthy()
+    fireEvent.click(panel().getByRole('button', { name: 'Delete reply' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('Delete reply?')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(posts.some((post) => post.path.includes('/delete'))).toBe(false)
+    fireEvent.click(panel().getByRole('button', { name: 'Delete reply' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Delete reply',
+      }),
+    )
+    await waitFor(() =>
+      expect(posts.some((post) => post.path.endsWith('/orphan-1/delete'))).toBe(
+        true,
+      ),
+    )
+  }, 20_000)
+
+  it('says when a comment anchor no longer resolves and does not quote words', async () => {
+    const parsed = await parseDocx(source)
+    const paragraphId = parsed.model.stories[0]?.paragraphs[0]?.id ?? ''
+    comments = [
+      {
+        ...commentOn({ paragraphId, startOffset: 3, endOffset: 9 }, 'Lost?'),
+        anchorResolved: false,
+      },
+    ]
+    await mount()
+    const card = cardFor('Lost?')
+    expect(card.textContent).toContain('anchor no longer resolves')
+    expect(card.textContent).not.toContain('On “')
+  }, 20_000)
+
+  it('warns when hiding changes still leaves deleted content visible', async () => {
+    modelTransform = (model) => ({
+      ...model,
+      stories: model.stories.map((story, index) =>
+        index === 0
+          ? {
+              ...story,
+              preservedXmlFragments: [
+                ...story.preservedXmlFragments,
+                '<w:tr><w:trPr><w:del w:id="1"/></w:trPr></w:tr>',
+              ],
+            }
+          : story,
+      ),
+    })
+    await mount()
+    openReviewTab()
+    fireEvent.click(toolbarButton('Show changes'))
+    expect(
+      await screen.findByText(
+        'Some deleted content is still shown because its change cannot be hidden here.',
+      ),
+    ).toBeTruthy()
+  }, 20_000)
+
+  it('resizes the panel with the keyboard and remembers its width', async () => {
+    window.localStorage.setItem('obiter.reviewPanel.width', '320')
+    await mount()
+    const separator = panel().getByRole('separator', {
+      name: 'Resize changes and comments panel',
+    })
+    const aside = screen.getByRole('complementary', {
+      name: 'Changes and comments',
+    })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('320px')
+    expect(separator.getAttribute('aria-valuenow')).toBe('320')
+    fireEvent.keyDown(separator, { key: 'ArrowLeft' })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('336px')
+    expect(window.localStorage.getItem('obiter.reviewPanel.width')).toBe('336')
+    fireEvent.keyDown(separator, { key: 'Home' })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('240px')
+    fireEvent.keyDown(separator, { key: 'End' })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('460px')
+    fireEvent.keyDown(separator, { key: 'ArrowRight' })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('444px')
+    const layout = aside.parentElement
+    if (!layout) throw new Error('Missing layout')
+    layout.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 1000,
+        bottom: 700,
+        width: 1000,
+        height: 700,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+    Object.assign(separator, {
+      setPointerCapture: () => undefined,
+      hasPointerCapture: () => true,
+    })
+    fireEvent.pointerDown(separator, { pointerId: 1, clientX: 1000 })
+    fireEvent.pointerMove(separator, { pointerId: 1, clientX: 700 })
+    expect(aside.style.getPropertyValue('--srp-panel-width')).toBe('300px')
+    expect(window.localStorage.getItem('obiter.reviewPanel.width')).toBe('300')
+  }, 20_000)
+})
+
+describe('focus after decisions', () => {
+  it('moves focus to the next card after a keyboard accept and never types into the text', async () => {
+    await mount()
+    const first = selectCard('Replaced text in clause 2')
+    const firstButton = within(first).getAllByRole('button')[0]!
+    firstButton.focus()
+    fireEvent.keyDown(firstButton, { key: 'a' })
+    await waitFor(() => expect(posts).toHaveLength(1))
+    await waitFor(
+      () => {
+        const next = panel().getAllByRole('listitem')[0]
+        expect(next).toBeTruthy()
+        expect(document.activeElement).toBe(
+          within(next!).getAllByRole('button')[0],
+        )
+      },
+      { timeout: 5000 },
+    )
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'a' })
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1]?.body).toMatchObject({ action: 'accept' })
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  }, 20_000)
+
+  it('moves focus to the next card after clicking Accept', async () => {
+    await mount()
+    selectCard('Replaced text in clause 2')
+    fireEvent.click(panel().getByRole('button', { name: 'Accept' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    await waitFor(
+      () => {
+        const next = panel().getAllByRole('listitem')[0]
+        expect(next).toBeTruthy()
+        expect(document.activeElement).toBe(
+          within(next!).getAllByRole('button')[0],
+        )
+      },
+      { timeout: 5000 },
+    )
   }, 20_000)
 })
