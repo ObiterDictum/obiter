@@ -70,7 +70,11 @@ export function SaveToMatterDialog({
         variant="secondary"
         size={size}
         onClick={() => setOpen(true)}
-        iconStart={<FolderOpen size={16} aria-hidden="true" />}
+        iconStart={
+          size === 'sm' ? undefined : (
+            <FolderOpen size={16} aria-hidden="true" />
+          )
+        }
       >
         Save to matter
       </Button>

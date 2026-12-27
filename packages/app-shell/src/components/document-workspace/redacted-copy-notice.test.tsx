@@ -165,7 +165,7 @@ describe('a pseudonymised copy', () => {
     expect(screen.getByText('Reversible, not disclosure-safe')).toBeTruthy()
     expect(
       screen.getByText(
-        'Reversible: the token map puts every name back, so never send this copy out.',
+        'The token map puts every name back, so never send this copy out.',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/redacted/iu)).toBeNull()

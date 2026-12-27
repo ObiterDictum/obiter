@@ -21,7 +21,7 @@ export function RedactedCopyNotice({
   const pseudonymised = copy.kind === 'pseudonymised'
   const title = pseudonymised ? 'Pseudonymised copy' : 'Redacted copy'
   const warning = pseudonymised
-    ? 'Reversible: the token map puts every name back, so never send this copy out.'
+    ? 'The token map puts every name back, so never send this copy out.'
     : copy.disclosureSafe
       ? null
       : workspaceKind(fileType) === 'docx'
