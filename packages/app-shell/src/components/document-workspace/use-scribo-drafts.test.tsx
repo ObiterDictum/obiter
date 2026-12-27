@@ -14,8 +14,7 @@ import {
   suspendDocumentDraftWrites,
 } from '../../document-draft-identity'
 import { emptyDraftState } from '../../document-draft-state'
-import { hasDraftState } from '../../document-save-slots'
-import { useScriboDrafts } from './use-scribo-drafts'
+import { SAVE_UNCONFIRMED, useScriboDrafts } from './use-scribo-drafts'
 
 const identity = { organisationId: 'org', userId: 'user', documentId: 'doc' }
 const { model } = await parseDocx(
@@ -149,8 +148,149 @@ describe('Scribo recovery', () => {
     })
     expect(session.result.current.dirty).toBe(false)
     session.rerender(savedAs('Unsaved'))
-    expect(hasDraftState(session.result.current.active!.state)).toBe(false)
+    expect(session.result.current.active).toBeUndefined()
+    expect(session.result.current.base.versionId).toBe('v2')
   })
+  const empty = { editor: emptyDraftState(), format: emptyDraftState().format }
+  const added = {
+    ...draft,
+    editor: {
+      ...emptyDraftState(),
+      inserts: [
+        {
+          clientId: 'new',
+          afterParagraphId: model.stories[0]?.paragraphs[0]?.id ?? '',
+          text: 'Added',
+        },
+      ],
+    },
+  }
+  function savedWithAdded() {
+    const saved = savedAs('First')
+    const paragraphs = saved.model.stories[0]?.paragraphs
+    const copy = structuredClone(paragraphs?.[0])
+    if (!paragraphs || !copy) throw new Error('Missing paragraph')
+    copy.id = 'added'
+    copy.runs = copy.runs.map((run) => ({ ...run, id: 'a', text: 'Added' }))
+    paragraphs.push(copy)
+    return saved
+  }
+  it.each([
+    ['words', 'the save is confirmed', draft],
+    ['words', 'the saved version loads', draft],
+    ['a new paragraph', 'the save is confirmed', added],
+    ['a new paragraph', 'the saved version loads', added],
+  ] as const)('keeps an undo of %s made before %s', (what, stage, typed) => {
+    const session = mount()
+    const { current } = session.result
+    act(() => {
+      current.change([operation], typed)
+    })
+    act(() => session.result.current.sending())
+    if (stage === 'the saved version loads')
+      act(() => session.result.current.committed('v2'))
+    act(() => {
+      session.result.current.change([], empty)
+    })
+    expect(session.result.current.dirty).toBe(true)
+    if (stage === 'the save is confirmed')
+      act(() => session.result.current.committed('v2'))
+    session.rerender(what === 'words' ? savedAs('Unsaved') : savedWithAdded())
+    expect(session.result.current.base.versionId).toBe('v2')
+    expect(session.result.current.active?.state).toMatchObject(
+      what === 'words'
+        ? { drafts: { saved: 'First' } }
+        : { deletedParagraphIds: ['added'] },
+    )
+  })
+  it('keeps what is typed after undoing everything during a save', () => {
+    const session = mount()
+    act(() => {
+      session.result.current.change([operation], draft)
+    })
+    act(() => session.result.current.sending())
+    act(() => {
+      session.result.current.change([], empty)
+    })
+    act(() => {
+      session.result.current.change([operation], {
+        ...draft,
+        editor: { ...state, drafts: { [runId]: 'First again' } },
+      })
+    })
+    act(() => session.result.current.committed('v2'))
+    session.rerender(savedAs('Unsaved'))
+    expect(session.result.current.active?.state.drafts).toEqual({
+      saved: 'First again',
+    })
+  })
+  it.each([
+    ['is refused', true],
+    ['is cut off', false],
+  ])(
+    'has nothing left to save after undoing everything when the save %s',
+    (_how, refused) => {
+      const session = mount()
+      act(() => {
+        session.result.current.change([operation], draft)
+      })
+      act(() => session.result.current.sending())
+      const { failed } = session.result.current
+      act(() => {
+        session.result.current.change([], empty)
+      })
+      act(() => failed(refused))
+      expect(session.result.current.active).toBeUndefined()
+      session.unmount()
+      expect(mount().result.current.active).toBeUndefined()
+    },
+  )
+  it('raises no warning when someone else saves before the saved version loads', () => {
+    const session = mount()
+    act(() => {
+      session.result.current.change([operation], draft)
+    })
+    act(() => session.result.current.sending())
+    act(() => session.result.current.committed('v2'))
+    session.rerender({
+      ...savedAs('Theirs'),
+      versionId: 'v3',
+      versionNumber: 3,
+    })
+    expect(session.result.current.base.versionId).toBe('v3')
+    expect(session.result.current.dirty).toBe(false)
+    expect(session.result.current.memoryOnly).toBe(false)
+  })
+  it.each([
+    ['confirmed', 'v2'],
+    ['still unconfirmed', SAVE_UNCONFIRMED],
+  ])(
+    'remembers which edits went with a save when the page closes with it %s',
+    (stage, id) => {
+      const session = mount()
+      act(() => {
+        session.result.current.change([operation], draft)
+      })
+      act(() => session.result.current.sending())
+      act(() => {
+        session.result.current.change([operation], {
+          ...draft,
+          editor: { ...state, drafts: { [runId]: 'Unsaved later' } },
+        })
+      })
+      if (stage === 'confirmed')
+        act(() => session.result.current.committed('v2'))
+      session.unmount()
+      const reopened = renderHook(() =>
+        useScriboDrafts(identity, savedAs('Unsaved')),
+      )
+      const parked = reopened.result.current.recovery?.items[0]?.draftId ?? ''
+      expect(reopened.result.current.read(parked)).toMatchObject({
+        state: { drafts: { [runId]: 'Unsaved later' } },
+        held: [{ id, state: { drafts: state.drafts } }],
+      })
+    },
+  )
   it('isolates identities and prevents a late editor callback from rewriting drafts after sign-out', () => {
     const first = mount()
     act(() => {
@@ -188,7 +328,7 @@ describe('Scribo recovery', () => {
     expect(session.result.current.base.versionId).toBe('v2')
     expect(session.result.current.active).toBeUndefined()
     const id = session.result.current.recovery?.items[0]?.draftId ?? ''
-    expect(session.result.current.read(id)?.drafts).toEqual(state.drafts)
+    expect(session.result.current.read(id)?.state.drafts).toEqual(state.drafts)
     act(() => session.result.current.restore(state, id, true))
     expect(session.result.current.active?.base.versionId).toBe('v2')
     expect(session.result.current.active?.state.drafts).toEqual(state.drafts)

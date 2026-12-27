@@ -317,7 +317,13 @@ function ScriboSession({
   const save = () => {
     if (!active || !canSave) return
     drafts.sending()
-    edit.mutate({ baseVersionId: versionId, operations: active.operations })
+    edit.mutate(
+      { baseVersionId: versionId, operations: active.operations },
+      {
+        onError: (error) =>
+          drafts.failed(error instanceof ApiError && error.status < 500),
+      },
+    )
   }
   const saveState = scriboEditorSaveState({
     saving: edit.isPending || waiting,

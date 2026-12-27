@@ -76,3 +76,27 @@ for (const failsFirst of [false, true])
     await expect(body(page)).toContainText(`${BODY} one ghost has gone`)
     await expect(page.getByText('Unsaved draft')).toHaveCount(0)
   })
+
+test('Scribo keeps an undo made while its first edit is being saved', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000)
+  const { email, password } = await createAccount(request)
+  await openInScribo(page, email, password)
+  await page.keyboard.type('oops')
+  const model = await holdResponse(page, MODEL_URL)
+  await page.keyboard.press('Control+s')
+  await page.keyboard.press('Control+z')
+  await model.waiting
+  await expect(field(page)).toHaveValue(BODY)
+  model.release()
+
+  await expect(version(page)).toContainText('Unsaved')
+  await expect(field(page)).toHaveValue(BODY)
+  await page.keyboard.press('Control+s')
+  await expect(version(page)).toContainText('Saved')
+  await page.reload()
+  await expect(body(page)).toBeVisible()
+  await expect(body(page)).not.toContainText('oops')
+})

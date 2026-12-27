@@ -77,7 +77,7 @@ export function ScriboWorkspaceNotices({
               role="alert"
               body={
                 unplaced
-                  ? 'Your save worked. What you typed during it is still here, but needs review before it can be saved.'
+                  ? 'Your save worked. What you changed during it is still here, but needs review before it can be saved.'
                   : 'Someone saved a newer version. Your edits are still here. Review them before reapplying.'
               }
             >
