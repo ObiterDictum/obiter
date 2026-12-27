@@ -19,9 +19,10 @@ export function ReadOnlyCopyEditor({
   const model = modelQuery.data?.model
   const narrow = useMediaQuery('(max-width: 767px)')
   const [zoom, setZoom] = useState(100)
-  const [zoomMode, setZoomMode] = useState<'fit-width' | 'fixed'>(
-    narrow ? 'fit-width' : 'fixed',
-  )
+  const [chosenZoomMode, setChosenZoomMode] = useState<
+    'fit-width' | 'fixed' | null
+  >(null)
+  const zoomMode = chosenZoomMode ?? (narrow ? 'fit-width' : 'fixed')
   const { downloadError, download } = useDownloadOriginal(documentId, filename)
 
   if (modelQuery.isLoading) return <LoadingBlock label="Loading copy" />
@@ -49,7 +50,7 @@ export function ReadOnlyCopyEditor({
         zoom={zoom}
         onZoomChange={setZoom}
         zoomMode={zoomMode}
-        onZoomModeChange={setZoomMode}
+        onZoomModeChange={setChosenZoomMode}
         onDownload={download}
       />
     </div>
