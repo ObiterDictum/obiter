@@ -31,6 +31,7 @@ const original = { documentId: 'doc', versionId: 'v1', versionNumber: 1, model }
 const run = model.stories[0]?.paragraphs[0]?.runs[0]?.id ?? ''
 let latest: DocumentModelResponse = original
 const saves: string[] = []
+let earlierRefused = false
 mock.module('../../api', () => ({
   ...api,
   apiFetch: (path: string, init?: RequestInit) => {
@@ -47,6 +48,13 @@ mock.module('../../api', () => ({
         throw new api.ApiError('conflict_detected', 'Conflict', 409, 'request')
       return { versionNumber: 3, versionId: 'v3', documentId: 'doc' }
     }
+    if (earlierRefused && path.includes('versionId=v1'))
+      throw new api.ApiError(
+        'document_not_found',
+        'Document not found.',
+        404,
+        'request',
+      )
     if (path.includes('/model'))
       return path.includes('versionId=v1') ? original : latest
     if (path.endsWith('/comments'))
@@ -79,6 +87,7 @@ afterEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
   latest = original
+  earlierRefused = false
   saves.length = 0
 })
 describe('embedded Scribo preview', () => {
@@ -179,6 +188,64 @@ describe('embedded Scribo preview', () => {
         screen.getByText('Their revision', { selector: 'span' }),
       ).toBeTruthy()
       expect(saves).toHaveLength(0)
+    },
+    20_000,
+  )
+  it.each(['a newer version is opened', 'the page reloads'])(
+    'shows only the text of the draft when %s and the earlier version is refused',
+    async (route) => {
+      const state = emptyDraftState()
+      state.drafts[run] = 'My revision'
+      state.inserts.push({
+        clientId: 'new',
+        afterParagraphId: '00000002',
+        text: 'My new paragraph',
+      })
+      state.deletedParagraphIds.push(model.stories[0]?.paragraphs[1]?.id ?? '')
+      writeDocumentDraft(
+        window.localStorage,
+        {
+          userId: 'user',
+          organisationId: 'org',
+          documentId: 'scribo:doc',
+          tabId: documentDraftTabId(window.sessionStorage),
+        },
+        { baseVersionId: 'v1', state, held: [] },
+      )
+      const newer = structuredClone(model)
+      for (const paragraph of newer.stories[0]?.paragraphs ?? [])
+        for (const item of paragraph.runs) item.text = 'Their revision'
+      const current = {
+        ...original,
+        model: newer,
+        versionNumber: 2,
+        versionId: 'v2',
+      }
+      if (route === 'the page reloads') latest = current
+      mount()
+      if (route === 'a newer version is opened') {
+        fireEvent.keyDown(
+          await screen.findByText('My revision', { selector: 'span' }),
+          { key: 's', ctrlKey: true },
+        )
+        const load = await screen.findByText('Load newer version')
+        latest = current
+        fireEvent.click(load)
+        fireEvent.click(await screen.findByText('Open newer version to review'))
+      }
+      earlierRefused = true
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review draft' }),
+      )
+      const text = await screen.findByRole('region', {
+        name: 'Text from your draft',
+      })
+      expect(text.textContent).toBe('My revision\n\nMy new paragraph')
+      expect(screen.getByRole('button', { name: 'Copy text' })).toHaveProperty(
+        'disabled',
+        false,
+      )
+      expect(screen.getByText('can’t be opened', { exact: false })).toBeTruthy()
     },
     20_000,
   )

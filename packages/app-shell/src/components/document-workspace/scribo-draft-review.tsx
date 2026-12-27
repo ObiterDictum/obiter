@@ -20,6 +20,7 @@ import { emptyDraftState } from '../../document-draft-state'
 import { editableParagraphs } from '../../document-model-text'
 import { formatDateTime } from '../../format'
 import type { RecoverableDraft } from '../../document-draft-store'
+import { DraftOwnText } from './draft-own-text'
 import { wordDiff } from './scribo-draft-diff'
 import type { useScriboDrafts } from './use-scribo-drafts'
 
@@ -61,6 +62,7 @@ export function ScriboDraftReview({
           drafts.active?.state ?? emptyDraftState(),
         )
       : undefined
+  const unavailable = state !== undefined && !base && earlier.isError
   const paragraphNumbers = new Map(
     (base ? editableParagraphs(base) : []).map((paragraph, index) => [
       paragraph.id,
@@ -75,7 +77,7 @@ export function ScriboDraftReview({
   const actionLabel =
     review && !same
       ? review.appliableCount > 0
-        ? `Add ${String(review.appliableCount)} ${review.appliableCount === 1 ? 'edit' : 'edits'}`
+        ? `Add ${count(review.appliableCount, 'edit')}`
         : 'Nothing to add'
       : 'Restore draft'
   function reapply() {
@@ -96,7 +98,7 @@ export function ScriboDraftReview({
           <h2 className="text-item text-ink">
             Unsaved draft from {formatDateTime(item.updatedAt)}
           </h2>
-          {open ? (
+          {open && !unavailable ? (
             <p className="mt-0.5 text-meta text-muted">{summary}</p>
           ) : null}
         </div>
@@ -143,6 +145,10 @@ export function ScriboDraftReview({
                 ? 'This draft only contains formatting or structural changes.'
                 : 'This draft has no text edits.'}
             </p>
+          ) : unavailable ? (
+            <div className="flex min-h-0 flex-1 flex-col border-t border-line px-4 py-3">
+              <DraftOwnText states={[state]} />
+            </div>
           ) : null}
           <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3">
             <div className="mr-auto flex flex-wrap items-center gap-2">
@@ -224,20 +230,22 @@ function editLabel(edit: ParkedEdit, paragraphNumbers: Map<string, number>) {
     : `Paragraph ${String(number)}`
 }
 
+function count(value: number, one: string, many = `${one}s`) {
+  return `${String(value)} ${value === 1 ? one : many}`
+}
+
 function reviewSummary(review: ParkedDraftReview, same: boolean) {
   const total = review.edits.length
   const other = review.otherCount
   if (total === 0) {
     return other > 0
-      ? `${String(other)} formatting or structural ${other === 1 ? 'change' : 'changes'}.`
+      ? `${count(other, 'formatting or structural change')}.`
       : 'This draft has no edits.'
   }
-  const edits = `${String(total)} ${total === 1 ? 'edit' : 'edits'}`
+  const edits = count(total, 'edit')
   if (same) {
     const otherNote =
-      other > 0
-        ? ` ${String(other)} other ${other === 1 ? 'change' : 'changes'} also restored.`
-        : ''
+      other > 0 ? ` ${count(other, 'other change')} also restored.` : ''
     return `${edits}. Restore this draft to continue where you left off.${otherNote}`
   }
   const clauses: string[] = []
@@ -247,11 +255,11 @@ function reviewSummary(review: ParkedDraftReview, same: boolean) {
     )
   if (review.changedCount > 0)
     clauses.push(
-      `${String(review.changedCount)} ${review.changedCount === 1 ? 'needs' : 'need'} copying by hand`,
+      `${count(review.changedCount, 'needs', 'need')} copying by hand`,
     )
   const otherNote =
     other > 0
-      ? ` ${String(other)} formatting or layout ${other === 1 ? "change isn't" : "changes aren't"} shown. View the original draft.`
+      ? ` ${count(other, "formatting or layout change isn't", "formatting or layout changes aren't")} shown. View the original draft.`
       : ''
   return `${edits}. ${clauses.join('; ')}.${otherNote}`
 }
@@ -264,10 +272,9 @@ function EditText({ edit }: { edit: ParkedEdit }) {
     <>
       {wordDiff(edit.oldText, edit.newText).map((run, index) => {
         if (run.kind === 'same') return run.text
-        const trimmed = run.text.trim()
+        const [, leading, trimmed, trailing] =
+          /^(\s*)(.*?)(\s*)$/su.exec(run.text) ?? []
         if (!trimmed) return run.text
-        const leading = run.text.slice(0, run.text.indexOf(trimmed))
-        const trailing = run.text.slice(leading.length + trimmed.length)
         return (
           <span key={index}>
             {leading}
