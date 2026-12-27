@@ -192,15 +192,36 @@ describe('redaction policy', () => {
   })
 
   it.each([
-    'Amara\n\nFairbairn',
-    'Amara\nJane\nFairbairn',
-    'Amara Fairbairn\ndisagreed',
-    'Amara Fairbairn,\nLeicester',
-    'Amara Fairbairn\n14 High Street',
-    'Amara Fairbairn\n| Claimant',
-    'Amara Fairbairn left. Later\nJames',
-  ])('drops a person span that is not one name on two lines: %j', (text) => {
-    expect(person(text)).toEqual([])
+    ['Amara Fairbairn\ndisagreed', ['Amara Fairbairn']],
+    ['Fairbairn\ndisagreed', ['Fairbairn']],
+    ['Amara Fairbairn,\nhabite', ['Amara Fairbairn']],
+    ['Amara Fairbairn   \n   |', ['Amara Fairbairn']],
+    ['Amara\nFairbairn arguing', ['Amara\nFairbairn']],
+    ['Amara Fairbairn and Zoë\nMarsh', ['Amara Fairbairn', 'Zoë\nMarsh']],
+    [
+      'Amara Fairbairn met Dr Zoë Marsh\nlater',
+      ['Amara Fairbairn', 'Zoë Marsh'],
+    ],
+    ['Fairbairn\nMarsh\nNg', ['Fairbairn', 'Marsh', 'Ng']],
+    ['Amara\n\nFairbairn', ['Amara', 'Fairbairn']],
+    ['Amara Fairbairn\nZoë Marsh', ['Amara Fairbairn', 'Zoë Marsh']],
+    ['Amara Jane\r\nZoë van der Berg', ['Amara Jane', 'Zoë van der Berg']],
+    ['Amara Jane\nde Vere', ['Amara Jane\nde Vere']],
+    ['0820.\nEmail case135. Username: jsmith659', []],
+    ['the claimant\nand another', []],
+  ])('keeps the names in a detection over several lines: %j', (text, names) => {
+    const before = 'Seen by '
+    const spans = mapNormalized(before + text, [
+      {
+        start: before.length,
+        end: before.length + text.length,
+        label: 'PERSON',
+        score: 0.9,
+      },
+    ])
+    expect(spans.map((span) => span.text)).toEqual(names)
+    for (const { start, end, text: name } of spans)
+      expect((before + text).slice(start, end)).toBe(name)
   })
 
   it('drops a low-confidence all-caps heading written over two lines', () => {
