@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { RedactionSpan } from '@obiter/redaction-policy'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@obiter/ui'
+import { Tooltip, TooltipContent, TooltipTrigger, cn } from '@obiter/ui'
 import {
   categoryClasses,
   categoryLabel,
@@ -16,6 +16,8 @@ const sourceClasses = {
   rampart_deterministic: 'border-dotted',
   uk_supplement: 'border-dashed',
 } satisfies Record<RedactionSpan['source'], string>
+
+const frontToBack = ['pending', 'accepted', 'pseudonymised', 'rejected']
 
 export function CategoryLegend({
   categories,
@@ -50,63 +52,75 @@ export function HighlightedText({
   onSelect,
 }: {
   text: string
-  run: RedactionRun
+  run: Pick<RedactionRun, 'spans' | 'decisions'>
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
-  const spans = [...run.spans].sort(
-    (left, right) => left.start - right.start || right.end - left.end,
-  )
-  let position = 0
+  const stateOf = (span: RedactionSpan) =>
+    spanDecisionState(run.decisions[span.id]?.decision)
+  const rank = (span: RedactionSpan) =>
+    span.end - span.start + text.length * frontToBack.indexOf(stateOf(span))
+  const spans = [...run.spans].sort((left, right) => rank(left) - rank(right))
+  const edges = [
+    0,
+    ...spans.flatMap((span) => [
+      span.start,
+      span.end,
+      ...[...text.slice(span.start, span.end).matchAll(/\n/g)].flatMap(
+        ({ index }) => [span.start + index, span.start + index + 1],
+      ),
+    ]),
+  ].sort((left, right) => left - right)
   return (
     <article
       className="max-w-[68ch] text-base leading-relaxed whitespace-pre-wrap wrap-anywhere"
       aria-label="Original document text"
     >
-      {spans.map((span) => {
-        if (span.start < position || span.end > text.length) return null
-        const before = text.slice(position, span.start)
-        position = span.end
-        const state = spanDecisionState(run.decisions[span.id]?.decision)
+      {edges.map((from, index) => {
+        const part = text.slice(from, edges[index + 1])
+        const marks = spans.filter(
+          (span) => span.start <= from && span.end > from,
+        )
+        const chosen = marks.findIndex((span) => span.id === selectedId)
+        const span = marks[chosen] ?? marks[0]
+        if (!part || part === '\n' || !span) return part
+        const selected = chosen >= 0
         return (
-          <span key={span.id}>
-            {before}
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    data-span-id={span.id}
-                    onClick={() => onSelect(span.id)}
-                    className={[
-                      'inline rounded-sm border-b-2 px-0.5 text-left align-baseline',
-                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                      categoryClasses[span.category],
-                      sourceClasses[span.source],
-                      decisionMarkClass[state],
-                      selectedId === span.id
-                        ? 'inset-ring-2 inset-ring-ring'
-                        : '',
-                    ].join(' ')}
-                    aria-pressed={selectedId === span.id}
-                  />
-                }
-              >
-                {span.text}
-                <span className="sr-only">
-                  , {categoryLabel[span.category]}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {categoryLabel[span.category]} ·{' '}
-                {sourceLabel[span.source].toLowerCase()} ·{' '}
-                {confidenceLabel[span.confidence].toLowerCase()} confidence
-              </TooltipContent>
-            </Tooltip>
-          </span>
+          <Tooltip key={from}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-span-id={span.id}
+                  onClick={() =>
+                    onSelect((marks[(chosen + 1) % marks.length] ?? span).id)
+                  }
+                  className={cn(
+                    'inline rounded-sm border-b-2 px-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    categoryClasses[span.category],
+                    sourceClasses[span.source],
+                    marks[1] && 'underline decoration-double',
+                    decisionMarkClass[stateOf(span)],
+                    selected && 'inset-ring-2 inset-ring-ring',
+                  )}
+                  aria-pressed={selected}
+                />
+              }
+            >
+              {part}
+              <span className="sr-only">
+                {[...new Set([span, ...marks])].map(
+                  (mark, order) =>
+                    `, ${order ? 'overlaps ' : ''}${categoryLabel[mark.category]}${mark.text === part ? '' : `: ${mark.text}`}`,
+                )}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {`${categoryLabel[span.category]} · ${sourceLabel[span.source].toLowerCase()} · ${confidenceLabel[span.confidence].toLowerCase()} confidence`}
+            </TooltipContent>
+          </Tooltip>
         )
       })}
-      {text.slice(position)}
     </article>
   )
 }
