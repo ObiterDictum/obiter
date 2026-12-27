@@ -277,5 +277,10 @@ test('a document redaction run saves its finalised copy as a separate document',
     page.getByRole('heading', { name: 'Pseudonymised copy' }),
   ).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Read-only')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await expect(
+    page.getByRole('toolbar', { name: 'Read-only copy tools' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Bold' })).toHaveCount(0)
+  await expect(page.locator('[contenteditable]')).toHaveCount(0)
 })
