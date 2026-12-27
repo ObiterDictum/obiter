@@ -1,8 +1,9 @@
+import { comparableText } from './comparable-text'
 import type { Decisions, RedactionSpan } from './types'
 import type { SpanCategory, SpanDecision } from '@obiter/contracts'
 
 export function sameTextKey(text: string) {
-  return text.trim().replace(/\s+/gu, ' ').toLowerCase()
+  return comparableText(text).text.trim().replace(/\s+/gu, ' ')
 }
 
 export function decisionRemovesText(decision: SpanDecision) {

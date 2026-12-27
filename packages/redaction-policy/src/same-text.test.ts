@@ -40,6 +40,26 @@ describe('same text across occurrences', () => {
     ])
   })
 
+  it('groups typographic variants and keeps different names apart', () => {
+    const written = [
+      span('span_1', "Zo\u00EB O'Brien", 0),
+      span('span_2', 'Zoe\u0308\u00A0O\u2019Brien', 40),
+      span('span_3', "Zoe O'Brien", 80),
+      span('span_4', 'Zo\u00EB OBrien', 120),
+    ]
+    expect(
+      sameTextOccurrences(written, "zo\u00EB o'brien").map((item) => item.id),
+    ).toEqual(['span_1', 'span_2'])
+    expect(
+      mixedTextGroups(written, {
+        span_1: decision('accept'),
+        span_2: decision('reject'),
+        span_3: decision('reject'),
+        span_4: decision('reject'),
+      }),
+    ).toMatchObject([{ removed: ['span_1'], kept: ['span_2'] }])
+  })
+
   it('names every group where the same text is decided both ways', () => {
     const groups = mixedTextGroups(spans, {
       span_1: decision('accept'),
