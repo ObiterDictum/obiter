@@ -16,6 +16,7 @@ import {
   parkedDraftClipboardText,
   type ParkedDraftReview,
 } from '../../document-parked-draft'
+import { DraftOwnText } from './draft-own-text'
 import type { ChromeDrafts } from './use-workspace-drafts'
 
 export function ParkedDraftsDialog({
@@ -105,32 +106,30 @@ function ParkedDraftReview({
         <p className="text-sm font-medium text-ink">
           Draft from {formatStamp(draft.updatedAt)}
         </p>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!review}
-            onClick={() => void copyAll()}
-          >
-            {copied ? 'Copied' : 'Copy all to clipboard'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!review || review.appliableCount === 0}
-            onClick={apply}
-          >
-            Apply to current version
-          </Button>
-        </div>
+        {review ? (
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void copyAll()}
+            >
+              {copied ? 'Copied' : 'Copy all to clipboard'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={review.appliableCount === 0}
+              onClick={apply}
+            >
+              Apply to current version
+            </Button>
+          </div>
+        ) : null}
       </header>
       {baseQuery.isLoading ? (
         <p className="text-sm text-muted">Loading parked changes…</p>
-      ) : baseQuery.isError || review === undefined ? (
-        <p className="text-sm text-muted">
-          The earlier version could not be loaded, so these edits cannot be
-          reviewed safely. They can still be discarded from the banner.
-        </p>
+      ) : review === undefined ? (
+        <DraftOwnText states={drafts.parkedDraftStates(draft.draftId)} />
       ) : review.edits.length === 0 && review.otherCount === 0 ? (
         <p className="text-sm text-muted">This draft holds no editable text.</p>
       ) : (

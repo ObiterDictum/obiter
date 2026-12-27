@@ -204,6 +204,7 @@ type SaveWorkspaceOptions = {
   mergeAsync?: ReturnType<typeof vi.fn>
   versionId?: string
   body?: string
+  refusedVersionId?: string
   paragraphs?: readonly string[]
   styleIds?: readonly (string | undefined)[]
   beside?: ReactNode
@@ -222,18 +223,34 @@ function configureSaveWorkspaceHooks(options: SaveWorkspaceOptions) {
       organisation: { id: 'org_1', name: 'Chambers', plan: 'private_beta' },
     },
   })
-  hooks.useDocumentModel.mockImplementation((id: string) => ({
-    isLoading: false,
-    isError: false,
-    data: {
-      documentId: id,
-      versionId: currentVersionId,
-      versionNumber: 1,
-      model: options.paragraphs
-        ? modelWithParagraphs(options.paragraphs, options.styleIds)
-        : model(options.body ?? 'Hello'),
+  hooks.useDocumentModel.mockImplementation(
+    (id: string, query?: { versionId?: string }) => {
+      if (query?.versionId && query.versionId === options.refusedVersionId)
+        return {
+          isLoading: false,
+          isError: true,
+          data: undefined,
+          error: new ApiError(
+            'document_not_found',
+            'Document not found.',
+            404,
+            'req_1',
+          ),
+        }
+      return {
+        isLoading: false,
+        isError: false,
+        data: {
+          documentId: id,
+          versionId: currentVersionId,
+          versionNumber: 1,
+          model: options.paragraphs
+            ? modelWithParagraphs(options.paragraphs, options.styleIds)
+            : model(options.body ?? 'Hello'),
+        },
+      }
     },
-  }))
+  )
   hooks.useDocumentComments.mockReturnValue({
     data: { comments: [], importedComments: [], orphanedReplies: [] },
   })
