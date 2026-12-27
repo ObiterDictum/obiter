@@ -17,6 +17,7 @@ import {
 import { remapLiveDraftState } from './document-baseline-draft-remap'
 import {
   continuedRunTexts,
+  deletedRunIds,
   runText,
   storyParagraph,
 } from './document-baseline-lineage'
@@ -53,7 +54,10 @@ export function translateSnapshot(
   const { covered, fromModel, toModel, sent } = baseline
   const next = structuredClone(removeDraftSlots(snapshot, covered))
   const identities = savedIdentities(baseline)
-  const insertedRunIds = sentInsertRunIds(baseline)
+  const settledRunIds = new Set([
+    ...sentInsertRunIds(baseline),
+    ...deletedRunIds(baseline),
+  ])
   const stored: Pick<DraftState, 'drafts' | 'deletedParagraphIds'> = {
     drafts: {},
     deletedParagraphIds: [],
@@ -67,7 +71,7 @@ export function translateSnapshot(
   }
   const restoreRun = (runId: string, isSaved?: (text: string) => boolean) => {
     if (rejected(identities.runReversals.get(runId))) return true
-    if (insertedRunIds.has(runId)) return true
+    if (settledRunIds.has(runId)) return true
     const text = snapshot.drafts[runId] ?? runText(fromModel, runId)
     if (text === undefined || isSaved?.(text)) return true
     const texts = continuedRunTexts(identities, runId, text)
@@ -128,7 +132,13 @@ export function translateSnapshot(
       case 'delete':
         if (
           !snapshot.deletedParagraphIds.includes(slot.paragraphId) &&
-          !restoreDeleted(next, slot.paragraphId, baseline, identities)
+          !restoreDeleted(
+            next,
+            slot.paragraphId,
+            baseline,
+            identities,
+            snapshot.drafts,
+          )
         )
           return null
         break
@@ -256,6 +266,7 @@ export function restoreDeleted(
   paragraphId: string,
   baseline: SaveBaseline,
   identities: SavedIdentities,
+  drafts: DraftState['drafts'],
 ): boolean {
   const reversal = identities.paragraphReversals.get(paragraphId)
   if (reversal) {
@@ -267,6 +278,7 @@ export function restoreDeleted(
     paragraphId,
     identities.restoredAnchors.get(paragraphId),
     identities.restoredBeforeAnchors.get(paragraphId),
+    drafts,
   )
   if (!restored) return false
   next.inserts.push(restored)

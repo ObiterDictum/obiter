@@ -5,7 +5,11 @@ import type {
   PendingEmphasis,
   SectionDraft,
 } from './document-format-types'
-import { editableParagraphs, paragraphPlainText } from './document-model-text'
+import {
+  editableParagraphs,
+  effectiveParagraph,
+  paragraphPlainText,
+} from './document-model-text'
 import { documentSectionXml } from './document-page-layout'
 import { xmlNumber, xmlTagAttrs } from './document-page-units'
 import { type DraftState } from './document-save-plan'
@@ -192,6 +196,7 @@ export function restoreInsert(
   paragraphId: string,
   anchor: string | undefined,
   beforeAnchor: string | undefined,
+  drafts: DraftState['drafts'],
 ): LocalInsert | null {
   const paragraph = storyParagraph(baseline.fromModel, paragraphId)
   if (!paragraph || (!anchor && !beforeAnchor)) return null
@@ -200,7 +205,7 @@ export function restoreInsert(
     // SAFETY: the guard above returns unless `anchor` or `beforeAnchor` is set,
     afterParagraphId: anchor ?? (beforeAnchor as string),
     ...(beforeAnchor ? { beforeParagraphId: beforeAnchor } : {}),
-    text: paragraphPlainText(paragraph),
-    runs: paragraph.runs.map((run) => ({ ...run })),
+    text: paragraphPlainText(paragraph, drafts),
+    runs: effectiveParagraph(paragraph, drafts).runs.map((run) => ({ ...run })),
   }
 }

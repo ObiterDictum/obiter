@@ -45,6 +45,7 @@ export function lineageCoversCoveredSlots(
       ),
     ),
   ])
+  for (const id of deletedRunIds(baseline)) runIds.add(id)
   return baseline.covered.every((slot) => {
     switch (slot.kind) {
       case 'insert':
@@ -60,7 +61,10 @@ export function lineageCoversCoveredSlots(
       case 'paragraph-format':
         return paragraphIds.has(slot.paragraphId)
       case 'run-text':
-        return runIds.has(slot.runId)
+        return (
+          runIds.has(slot.runId) ||
+          runText(fromModel, slot.runId) === sent.drafts[slot.runId]
+        )
       case 'extra-runs': {
         const last = storyParagraph(fromModel, slot.paragraphId)?.runs.at(-1)
         return !last || runIds.has(last.id)
@@ -77,6 +81,21 @@ export function lineageCoversCoveredSlots(
         return true
     }
   })
+}
+
+export function deletedRunIds({
+  covered,
+  fromModel,
+}: Pick<SaveBaseline, 'covered' | 'fromModel'>) {
+  return new Set(
+    covered.flatMap((slot) =>
+      slot.kind === 'delete'
+        ? (storyParagraph(fromModel, slot.paragraphId)?.runs ?? []).map(
+            (run) => run.id,
+          )
+        : [],
+    ),
+  )
 }
 
 export function lineageIdentities(

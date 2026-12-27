@@ -453,4 +453,53 @@ describe('typing around the first save', () => {
     await saveAgain(doc)
     expect(doc.saved()[0]?.text).toEqual(['Hello', 'added', 'tail'])
   })
+
+  it('saves a paragraph edited and then joined to the one before without asking for a reload', async () => {
+    const doc = await openDocument(['Hello', 'tail', 'end'])
+    clickParagraph('para-000002', 4)
+    type(' abc')
+    moveTo(0)
+    fireEvent.keyDown(active(), { key: 'Backspace' })
+    await waitFor(() => expect(active().value).toBe('Hellotail abc'))
+    await doc.respond()
+    type('one')
+    await doc.arrive()
+    type('two')
+    await doc.settle()
+    await saveAgain(doc)
+    expect(doc.saved()[0]?.text).toEqual(['Helloonetwotail abc', 'end'])
+  })
+
+  it.each(['during', 'after'])(
+    'undoes a join %s its save without losing words typed before it',
+    async (moment) => {
+      const doc = await openDocument(['Hello', 'tail', 'end'])
+      clickParagraph('para-000002', 4)
+      type(' abc')
+      moveTo(0)
+      fireEvent.keyDown(active(), { key: 'Backspace' })
+      await waitFor(() => expect(active().value).toBe('Hellotail abc'))
+      await doc.respond()
+      if (moment === 'during') fireEvent.click(command('Undo'))
+      await doc.arrive()
+      await doc.settle()
+      if (moment === 'after') fireEvent.click(command('Undo'))
+      expect(shown()).toEqual(['Hello', 'tail abc', 'end'])
+      await saveAgain(doc)
+      expect(doc.saved()[0]?.text).toEqual(['Hello', 'tail abc', 'end'])
+    },
+  )
+
+  it('saves new words in one part of a paragraph whose other parts are unchanged while changes are tracked', async () => {
+    const doc = await openDocument(['Hello', 'tail'])
+    setTrackChanges(true)
+    clickParagraph('para-000001', 2)
+    type('!')
+    await saveAgain(doc)
+    await doc.settle()
+    moveTo(6)
+    type('one')
+    await saveAgain(doc)
+    expect(shown()).toEqual(['He!lloone', 'tail'])
+  })
 })

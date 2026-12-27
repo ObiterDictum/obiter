@@ -74,6 +74,7 @@ export function rebaseLiveDraftState(
     if (edits.length === 0 && added.length === 0) continue
     const target = paragraphIds.get(id) ?? id
     if (!editableParagraph(toModel, target)) {
+      if (saved.deletedParagraphIds.includes(id)) continue
       unresolved ||=
         paragraphIds.has(id) || editableParagraph(fromModel, id) !== undefined
       state = {
@@ -110,7 +111,13 @@ export function rebaseLiveDraftState(
     if (
       slot.kind === 'delete' &&
       !live.deletedParagraphIds.includes(slot.paragraphId) &&
-      !restoreDeleted(state, slot.paragraphId, baseline, identities)
+      !restoreDeleted(
+        state,
+        slot.paragraphId,
+        baseline,
+        identities,
+        live.drafts,
+      )
     )
       unresolved = true
   }
