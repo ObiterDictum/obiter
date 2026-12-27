@@ -1,4 +1,4 @@
-import { inlineChanges } from '../../document-inline-changes'
+import { inlineChanges } from '@scribo/core'
 import '@obiter/test-dom'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'bun:test'

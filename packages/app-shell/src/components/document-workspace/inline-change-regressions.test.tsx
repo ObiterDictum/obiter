@@ -19,7 +19,7 @@ import {
   applyWordEdit,
   paragraphJoinRefusal,
 } from '../../document-word-edits'
-import { inlineChanges } from '../../document-inline-changes'
+import { inlineChanges } from '@scribo/core'
 import { effectiveParagraph } from '../../document-model-text'
 import { layoutDocument } from '../../document-page-engine'
 import { marginBandHeights } from '../../document-page-margin'

@@ -1,6 +1,6 @@
 import { stepSelectionFocus } from '../../document-selection'
 import type { KeyboardEvent } from 'react'
-import type { InlineSlice } from '../../document-inline-changes'
+import type { InlineSlice } from '@scribo/core'
 import type { WrappedLine } from '../../document-page-flow'
 
 export function printableKey(event: {

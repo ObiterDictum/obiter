@@ -1,5 +1,5 @@
 import type { ClipboardEvent } from 'react'
-import type { InlineSlice } from '../../document-inline-changes'
+import type { InlineSlice } from '@scribo/core'
 
 export function copyEditableSelection(
   event: ClipboardEvent<HTMLTextAreaElement>,

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
-import type { InlineSlice } from '../../document-inline-changes'
+import type { InlineSlice } from '@scribo/core'
 import { revealTypingLine } from './paragraph-reveal'
 
 export function useParagraphFocus(input: {

@@ -5,7 +5,7 @@ import type {
   DocumentImportedCommentThread,
   DocumentModelWire,
 } from '@obiter/contracts'
-import { inlineChanges } from '../../document-inline-changes'
+import { inlineChanges } from '@scribo/core'
 import {
   effectiveParagraph,
   paragraphPlainText,

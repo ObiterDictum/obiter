@@ -9,7 +9,7 @@ import {
   inlineDescription,
   inlineSlice,
   inlineLinkOverlay,
-} from '../../document-inline-changes'
+} from '@scribo/core'
 import { InlineChangeReview } from './inline-change-review'
 import type {
   DocumentChangeWire,
