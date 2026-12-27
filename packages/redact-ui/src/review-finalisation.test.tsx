@@ -73,6 +73,26 @@ describe('redaction finalisation and detection recovery', () => {
     )
   })
 
+  it('counts typographic variants before a decision is repeated', () => {
+    const written = [
+      "Zo\u00EB O'Brien",
+      'Zoe\u0308\u00A0O\u2019Brien',
+      "Zoe O'Brien",
+    ]
+    renderRun({
+      spans: written.map((text, index) => ({
+        ...spans[0]!,
+        id: `span_${index + 1}`,
+        text,
+        start: index * 20,
+        end: index * 20 + text.length,
+      })),
+    })
+    expect(
+      screen.getByRole('button', { name: 'Apply to all 2 occurrences' }),
+    ).toBeTruthy()
+  })
+
   it('refuses to finalise while the same text is decided both ways', () => {
     const repeated = [
       { ...spans[0]!, start: 0, end: 4 },
