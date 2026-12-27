@@ -7177,8 +7177,11 @@
                 <tr>
                   <td class="id">bun run test</td>
                   <td>
-                    Every workspace's own test script, then the root script
-                    suites (perf, redact-acceptance, lint)
+                    Every workspace's own test script and the root script
+                    suites (perf, redact-acceptance, lint). It runs
+                    <code>test:editor</code> (app-shell and Scribo side by
+                    side), then <code>test:packages</code> (everything else);
+                    CI gives each its own job
                   </td>
                 </tr>
                 <tr>

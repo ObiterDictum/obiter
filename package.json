@@ -13,7 +13,11 @@
     "lint": "oxlint && eslint . && bun scripts/lint/check-comments.mjs && bun scripts/lint/check-private-paths.mjs && bun scripts/lint/check-file-sizes.mjs",
     "perf:bundle-budget": "bun scripts/perf/bundle-budget.mjs",
     "perf:desktop-budget": "bun scripts/perf/desktop-budget.mjs",
-    "test": "bun run --workspaces --if-present test && bun test --isolate scripts/perf scripts/redact-acceptance scripts/lint scripts/pr-evidence.test.ts",
+    "test": "bun run --sequential --no-exit-on-error test:editor test:packages",
+    "test:editor": "bun run --parallel --no-exit-on-error test:app-shell test:scribo",
+    "test:app-shell": "bun run --filter @obiter/app-shell test",
+    "test:scribo": "bun run --filter '@scribo/*' test",
+    "test:packages": "bun run --filter '!@obiter/app-shell' --filter '!@scribo/*' test && bun test --isolate scripts/perf scripts/redact-acceptance scripts/lint scripts/pr-evidence.test.ts",
     "typecheck": "bun run --workspaces --if-present typecheck && tsc --noEmit -p scripts/redact-acceptance/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json"
   },
   "_comment:oxlint-coupled": "oxlint and @oxlint/plugins must be on the same exact version (1.73.0) — update together; bun update would otherwise break the plugin",
