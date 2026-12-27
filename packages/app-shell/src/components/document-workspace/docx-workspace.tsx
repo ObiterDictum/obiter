@@ -145,6 +145,7 @@ export function DocxWorkspace({
     matterId,
     model,
     drafts,
+    modelVersionId: modelQuery.data?.versionId,
     baseVersionId,
     trackChanges,
     presence,

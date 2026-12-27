@@ -201,7 +201,10 @@ export function useRestoreDocumentVersion(
 export function useCollaborationMerge(
   documentId: string,
   matterId: string,
-  onCommitted?: (input: DocumentCollaborationMergeRequest) => void,
+  onCommitted?: (
+    input: DocumentCollaborationMergeRequest,
+    saved: DocumentCollaborationMergeResponse,
+  ) => void,
 ) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -210,8 +213,8 @@ export function useCollaborationMerge(
         `/api/documents/${documentId}/collaboration/merge`,
         { method: 'POST', body: JSON.stringify(input) },
       ),
-    onSuccess: (_saved, input) => {
-      onCommitted?.(input)
+    onSuccess: (saved, input) => {
+      onCommitted?.(input, saved)
       return invalidateWorkspace(queryClient, documentId, matterId)
     },
   })

@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   TRACKED_DECISION_MAX_IDS,
+  type DocumentCollaborationMergeResponse,
   type DocumentEditRequest,
+  type DocumentEditResponse,
   type DocumentModelWire,
   type DocumentPresence,
-  type DocumentVersionLineage,
 } from '@obiter/contracts'
 import { ApiError } from '../../api'
 import {
@@ -24,9 +25,12 @@ import {
 } from '../../document-workspace-api'
 import { refocusCaretBeforeFlight } from './document-actions'
 import { blockedHistoryMessage, messageFor } from './document-save-messages'
+import { useBrowserLayoutEffect } from './use-browser-layout-effect'
 import type { WorkspaceDrafts } from './use-workspace-drafts'
 
 const MAX_ISOLATION_ATTEMPTS = 12
+
+type SavedVersion = DocumentEditResponse | DocumentCollaborationMergeResponse
 
 export type SaveState =
   | { status: 'saved' }
@@ -92,6 +96,7 @@ export function useDocumentSave({
   matterId,
   model,
   drafts,
+  modelVersionId,
   baseVersionId,
   trackChanges,
   presence,
@@ -103,6 +108,7 @@ export function useDocumentSave({
   matterId: string
   model: DocumentModelWire | undefined
   drafts: WorkspaceDrafts
+  modelVersionId: string | undefined
   baseVersionId: string
   trackChanges: boolean
   presence: DocumentPresence[]
@@ -114,13 +120,26 @@ export function useDocumentSave({
   const pendingBatch = useRef<{
     covered: readonly DraftSlot[]
     sent: DraftState
+    settle: (saved: SavedVersion) => void
+    saved?: SavedVersion
   } | null>(null)
   function acknowledgeCommit(
     input: Pick<DocumentEditRequest, 'baseVersionId' | 'trackChanges'>,
+    saved: SavedVersion,
   ) {
     const batch = pendingBatch.current
-    if (batch) drafts.acknowledgeSave(batch.covered, batch.sent, input)
+    if (!batch) return
+    batch.saved = saved
+    drafts.acknowledgeSave(batch.covered, batch.sent, input)
   }
+  function settleBatch(saved: SavedVersion) {
+    pendingBatch.current?.settle(saved)
+    pendingBatch.current = null
+  }
+  useBrowserLayoutEffect(() => {
+    const saved = pendingBatch.current?.saved
+    if (saved && saved.versionId === modelVersionId) settleBatch(saved)
+  }, [modelVersionId])
   const editDocument = useEditDocument(documentId, matterId, acknowledgeCommit)
   const mergeDocument = useCollaborationMerge(
     documentId,
@@ -181,7 +200,23 @@ export function useDocumentSave({
     covered: readonly DraftSlot[],
     sent: DraftState,
   ) {
-    pendingBatch.current = { covered, sent }
+    pendingBatch.current = {
+      covered,
+      sent,
+      settle: (saved) => {
+        onSaved(saved.versionId)
+        if (model)
+          drafts.commitSaveBoundary(
+            covered,
+            sent,
+            model,
+            baseVersionId,
+            saved.lineage,
+            saved.versionId,
+            saved.versionNumber,
+          )
+      },
+    }
     const pendingFlip = drafts.pendingTrackFlip()
     const flip = pendingFlip === undefined ? {} : { trackChanges: pendingFlip }
     const collaborators = presence.some((item) => item.userId !== currentUserId)
@@ -192,12 +227,7 @@ export function useDocumentSave({
         operations,
         ...flip,
       })
-      return {
-        versionId: saved.versionId,
-        versionNumber: saved.versionNumber,
-        merged: remoteChange,
-        lineage: saved.lineage,
-      }
+      return { saved, merged: remoteChange }
     }
     try {
       const saved = await editDocument.mutateAsync({
@@ -205,12 +235,7 @@ export function useDocumentSave({
         operations,
         ...flip,
       })
-      return {
-        versionId: saved.versionId,
-        versionNumber: saved.versionNumber,
-        merged: false,
-        lineage: saved.lineage,
-      }
+      return { saved, merged: false }
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'conflict_detected') {
         throw error
@@ -221,34 +246,12 @@ export function useDocumentSave({
         operations,
         ...flip,
       })
-      return {
-        versionId: saved.versionId,
-        versionNumber: saved.versionNumber,
-        merged: true,
-        lineage: saved.lineage,
-      }
+      return { saved, merged: true }
     }
   }
 
-  function commit(
-    covered: readonly DraftSlot[],
-    sent: DraftState,
-    versionId: string,
-    versionNumber: number | undefined,
-    merged: boolean,
-    lineage?: DocumentVersionLineage,
-  ) {
-    onSaved(versionId)
-    if (model)
-      drafts.commitSaveBoundary(
-        covered,
-        sent,
-        model,
-        baseVersionId,
-        lineage,
-        versionId,
-        versionNumber,
-      )
+  function commit({ saved, merged }: { saved: SavedVersion; merged: boolean }) {
+    settleBatch(saved)
     setFailure(null)
     setStale(false)
     setRefused(null)
@@ -279,14 +282,7 @@ export function useDocumentSave({
           attempt.covered,
           without,
         )
-        commit(
-          attempt.covered,
-          without,
-          result.versionId,
-          result.versionNumber,
-          result.merged,
-          result.lineage,
-        )
+        commit(result)
         setRefused({ slots: [candidate], sent: latest })
         return true
       } catch (error) {
@@ -387,14 +383,7 @@ export function useDocumentSave({
     startFlight()
     try {
       const result = await sendBatch(current.operations, current.covered, sent)
-      commit(
-        current.covered,
-        sent,
-        result.versionId,
-        result.versionNumber,
-        result.merged,
-        result.lineage,
-      )
+      commit(result)
     } catch (error) {
       if (error instanceof ApiError && error.code === 'conflict_detected') {
         setStale(true)

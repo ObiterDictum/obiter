@@ -451,6 +451,35 @@ describe('undo across a successful save', () => {
     expect(field().value).toBe('Hello first')
   })
 
+  it('keeps the caret in the text when the saved version arrives before the other refetches', async () => {
+    const document = await server(['Hello', 'tail'])
+    const refetches = Promise.withResolvers<void>()
+    let served = document.modelFor()
+    const view = mountWorkspace({
+      editAsync: document.editAsync,
+      refetched: refetches.promise,
+      modelFor: () => served,
+    })
+    selectBodyParagraph()
+    fireEvent.change(field(), { target: { value: 'Hello a' } })
+    const before = field()
+    await clickSaveAndSettle(document, 1)
+    fireEvent.change(field(), { target: { value: 'Hello ab' } })
+
+    served = document.modelFor()
+    rerenderWorkspace(view, 'doc_1')
+    expect(before.isConnected).toBe(false)
+    expect(window.document.activeElement).toBe(field())
+    expect(field().value).toBe('Hello ab')
+    expect(field().selectionStart).toBe('Hello ab'.length)
+    fireEvent.change(field(), { target: { value: 'Hello abc' } })
+
+    await act(async () => refetches.resolve())
+    expect(field().value).toBe('Hello abc')
+    await clickSaveAndSettle(document, 2)
+    expect(persistedText(document.paragraphs)).toEqual(['Hello abc', 'tail'])
+  })
+
   it('fails safely when the save response carries no lineage', async () => {
     const editAsync = vi.fn().mockResolvedValue({
       documentId: 'doc_1',

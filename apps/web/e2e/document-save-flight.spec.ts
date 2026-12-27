@@ -77,18 +77,33 @@ async function caretAtEnd(page: Page, text: string) {
   await page.keyboard.press('Control+End')
 }
 
+const MODEL_URL = /\/api\/documents\/[^/]+\/model(\?|$)/
+
 async function holdNextModelFetch(page: Page) {
   let release = () => {}
   const held = new Promise<void>((resolve) => {
     release = resolve
   })
   let armed = true
-  await page.route('**/api/documents/*/model', async (route) => {
+  await page.route(MODEL_URL, async (route) => {
     if (!armed) {
       await route.continue()
       return
     }
     armed = false
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  return release
+}
+
+async function holdCommentsFetches(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/documents/*/comments', async (route) => {
     const response = await route.fetch()
     await held
     await route.fulfill({ response })
@@ -102,6 +117,7 @@ async function typeThroughFlight(
   activate: () => Promise<void>,
 ) {
   const releaseModel = await holdNextModelFetch(page)
+  const releaseComments = await holdCommentsFetches(page)
   await activate()
   const keys = [...marker]
   let index = 0
@@ -109,7 +125,14 @@ async function typeThroughFlight(
     await page.keyboard.press(keys[index]!)
     await page.waitForTimeout(45)
   }
+  const modelArrived = page.waitForResponse(MODEL_URL)
   releaseModel()
+  await modelArrived
+  for (; index < keys.length - 3; index += 1) {
+    await page.keyboard.press(keys[index]!)
+    await page.waitForTimeout(45)
+  }
+  releaseComments()
   let resolved = 0
   while (index < keys.length) {
     const state = await saveState(page)
