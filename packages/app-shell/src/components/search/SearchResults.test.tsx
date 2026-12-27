@@ -666,6 +666,32 @@ describe('legislation extent notices in search', () => {
     ).toHaveLength(2)
   })
 
+  it('shows the extent notice once when the response notice already says the same thing', () => {
+    renderLegislation({ ...scottishProvision, notice: scottishNotice })
+    expect(screen.getAllByText(scottishNotice)).toHaveLength(2)
+  })
+
+  it('shows the extent notice before a different response notice', () => {
+    const responseNotice = 'This provision is not yet in force.'
+    renderLegislation({ ...scottishProvision, notice: responseNotice })
+    expect(screen.getAllByText(scottishNotice)).toHaveLength(2)
+    expect(screen.getAllByText(responseNotice)).toHaveLength(2)
+    const article = screen.getByRole('article')
+    expect(
+      renderedAfter(
+        within(article).getByText(scottishNotice),
+        within(article).getByText(responseNotice),
+      ),
+    ).toBe(true)
+    const preview = screen.getByRole('region', { name: 'Result preview' })
+    expect(
+      renderedAfter(
+        within(preview).getByText(scottishNotice),
+        within(preview).getByText(responseNotice),
+      ),
+    ).toBe(true)
+  })
+
   it('shows an extent warning for an Act result with no response notice', () => {
     renderLegislation({
       ...provision,

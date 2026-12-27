@@ -184,6 +184,18 @@ it('opens a planned integration from its card with every toggle disabled and the
   ).toBeTruthy()
 })
 
+it('says what a planned integration will bring when it ships', async () => {
+  renderIntegrations()
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Open Microsoft Outlook' }),
+  )
+  expect(
+    await screen.findByText(
+      'Coming with Microsoft Outlook. These abilities switch on when it ships.',
+    ),
+  ).toBeTruthy()
+})
+
 it('shows the category, what it works with and the data it sends out', async () => {
   renderIntegrations()
   fireEvent.click(await screen.findByRole('link', { name: 'Open Slack' }))

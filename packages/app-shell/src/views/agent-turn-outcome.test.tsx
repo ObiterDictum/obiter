@@ -206,6 +206,25 @@ describe('successful outcomes', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('shows zero-result searches below the note', async () => {
+    renderRun(
+      insufficientRun({
+        searches: [
+          {
+            ...searchRecord.searches[0],
+            query: 'written notice terms',
+            hitCount: 0,
+            failed: false,
+          },
+        ],
+        paragraphs: ['A notice period should be clear in the arrangement.'],
+      }),
+    )
+    const note = await screen.findByText(insufficientEvidenceNote)
+    expect(screen.getByText('0 hits')).toBeTruthy()
+    expect(follows(note, screen.getByText('Searched'))).toBe(true)
+  })
+
   it('keeps the same note when searches returned results that did not help', async () => {
     renderRun(
       insufficientRun({

@@ -828,6 +828,32 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     expect(field().selectionStart).toBe(40)
   })
 
+  it('keeps the column across three or more paragraph crossings', () => {
+    const model = doc(
+      para('p1', long60),
+      para('p2', short10),
+      para('p3', 'd'.repeat(5)),
+      para('p4', longC),
+    )
+    render(
+      <VerticalHarness
+        model={model}
+        startId="p1"
+        startOffset={40}
+        column={sticky()}
+      />,
+    )
+    down()
+    expect(field().value).toBe(short10)
+    expect(field().selectionStart).toBe(10)
+    down()
+    expect(field().value).toBe('d'.repeat(5))
+    expect(field().selectionStart).toBe(5)
+    down()
+    expect(field().value).toBe(longC)
+    expect(field().selectionStart).toBe(40)
+  })
+
   it('keeps the column through an empty paragraph', () => {
     const model = doc(para('p1', long60), para('p2', ''), para('p3', longC))
     render(
@@ -927,6 +953,33 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     expect(field().value).toBe(longC)
     expect(field().selectionStart).toBe(3)
   })
+
+  it('typing resets the column', () => {
+    establish(three, sticky())
+    fireEvent.keyDown(field(), { key: 'a' })
+    field().setSelectionRange(2, 2)
+    down()
+    expect(field().selectionStart).toBe(2)
+  })
+
+  it('a non-arrow key resets the column', () => {
+    establish(three, sticky())
+    fireEvent.keyDown(field(), { key: 'Home' })
+    field().setSelectionRange(2, 2)
+    down()
+    expect(field().selectionStart).toBe(2)
+  })
+
+  for (const key of ['Enter', 'Backspace', 'Delete'] as const) {
+    it(`${key} resets the column without changing its own behaviour`, () => {
+      establish(three, sticky())
+      const prevented = fireEvent.keyDown(field(), { key }) === false
+      expect(prevented).toBe(true)
+      field().setSelectionRange(2, 2)
+      down()
+      expect(field().selectionStart).toBe(2)
+    })
+  }
 
   it('pointer caret placement resets the column', () => {
     establish(three, sticky())

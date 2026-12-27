@@ -77,6 +77,24 @@ describe('Tab in body text', () => {
     ])
   })
 
+  for (const [twips, width] of [
+    [undefined, 48],
+    [600, 40],
+  ] as const)
+    it(`paints the inserted tab up to the next default stop with a document default of ${String(twips)}`, () => {
+      mount({ ...paragraphModel(), defaultTabStopTwips: twips })
+      clickParagraph('p1')
+      placeCaret(2)
+      tab()
+      const stop = Number(
+        document
+          .querySelector('[data-tab-stop]')
+          ?.getAttribute('data-tab-stop'),
+      )
+      expect(stop).toBeGreaterThan(0)
+      expect(stop % width).toBe(0)
+    })
+
   it('paints the inserted tab up to a stop set on the paragraph', () => {
     mount(
       multiParagraphModel([
