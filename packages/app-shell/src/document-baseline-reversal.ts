@@ -8,12 +8,13 @@ import type {
 import {
   editableParagraphs,
   effectiveParagraph,
-  paragraphPlainText,
+  runsText,
 } from './document-model-text'
 import { documentSectionXml } from './document-page-layout'
 import { xmlNumber, xmlTagAttrs } from './document-page-units'
 import { type DraftState } from './document-save-plan'
 import type { SaveBaseline } from './document-baseline-identity-keys'
+import { restoredParagraphId } from './document-baseline-settle'
 import { storyParagraph } from './document-baseline-lineage'
 
 export function sectionReversal(
@@ -196,16 +197,17 @@ export function restoreInsert(
   paragraphId: string,
   anchor: string | undefined,
   beforeAnchor: string | undefined,
-  drafts: DraftState['drafts'],
+  { drafts, extraRuns }: Pick<DraftState, 'drafts' | 'extraRuns'>,
 ): LocalInsert | null {
   const paragraph = storyParagraph(baseline.fromModel, paragraphId)
   if (!paragraph || (!anchor && !beforeAnchor)) return null
+  const { runs } = effectiveParagraph(paragraph, drafts, extraRuns[paragraphId])
   return {
-    clientId: `pending-baseline:restore:${paragraphId}`,
+    clientId: restoredParagraphId(paragraphId),
     // SAFETY: the guard above returns unless `anchor` or `beforeAnchor` is set,
     afterParagraphId: anchor ?? (beforeAnchor as string),
     ...(beforeAnchor ? { beforeParagraphId: beforeAnchor } : {}),
-    text: paragraphPlainText(paragraph, drafts),
-    runs: effectiveParagraph(paragraph, drafts).runs.map((run) => ({ ...run })),
+    text: runsText(runs),
+    runs,
   }
 }

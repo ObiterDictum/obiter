@@ -5,6 +5,7 @@ import {
   savedParagraphIds,
   type SaveBaseline,
 } from './document-baseline-identity-keys'
+import { settleDraftState } from './document-baseline-settle'
 import { restoreDeleted } from './document-baseline-translate'
 import {
   editableParagraph,
@@ -111,17 +112,16 @@ export function rebaseLiveDraftState(
     if (
       slot.kind === 'delete' &&
       !live.deletedParagraphIds.includes(slot.paragraphId) &&
-      !restoreDeleted(
-        state,
-        slot.paragraphId,
-        baseline,
-        identities,
-        live.drafts,
-      )
+      !restoreDeleted(state, slot.paragraphId, baseline, identities, live)
     )
       unresolved = true
   }
-  return { state, unresolved }
+  const carried = settleDraftState(state, live, baseline, paragraphIds)
+  return {
+    state: carried.state,
+    unresolved: unresolved || !carried.kept,
+    paragraphIds,
+  }
 }
 
 function runEdits(

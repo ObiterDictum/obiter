@@ -104,7 +104,6 @@ export function lineageIdentities(
   baseline: SaveBaseline,
 ): SavedIdentities {
   const inserted = new Map<string, string>()
-  const insertedRuns = new Map<string, string>()
   const restoredAnchors = new Map<string, string>()
   const restoredBeforeAnchors = new Map<string, string>()
   const paragraphIds = new Map<string, string>()
@@ -166,9 +165,6 @@ export function lineageIdentities(
     const intentId = entry.insertedByIntent
     if (!intentId || !entry.toParagraphId) continue
     inserted.set(intentId, entry.toParagraphId)
-    if (!toModel) continue
-    const run = storyParagraph(toModel, entry.toParagraphId)?.runs[0]
-    if (run) insertedRuns.set(intentId, run.id)
   }
 
   const deleted = new Set(
@@ -228,7 +224,6 @@ export function lineageIdentities(
 
   return {
     inserted,
-    insertedRuns,
     restoredAnchors,
     restoredBeforeAnchors,
     paragraphIds,
