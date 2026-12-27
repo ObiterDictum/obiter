@@ -219,8 +219,12 @@ jobs:
         run: bun --bun run test:packages
 
   editor-tests:
-    name: Editor tests
+    name: Editor tests (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [app-shell, scribo]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -246,7 +250,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Test
-        run: bun --bun run test:editor
+        run: bun --bun run test:${{ matrix.suite }}
 
   checks:
     name: Typecheck, format, lint, test
