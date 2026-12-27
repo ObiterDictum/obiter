@@ -20,6 +20,7 @@ function CopyRow({
   copy: RedactedCopyListItem
   onOpenDocument?: (target: { matterId: string; documentId: string }) => void
 }) {
+  const kind = workspaceKind(copy.fileType)
   const name = copy.state === 'filed' ? copy.name : copy.sourceFilename
   const matter =
     copy.state === 'not_filed'
@@ -34,8 +35,7 @@ function CopyRow({
           {name}
         </p>
         <p className="mt-0.5 text-caption text-subtle">
-          {matter} · {fileLabel[workspaceKind(copy.fileType)]} ·{' '}
-          {formatDate(copy.createdAt)}
+          {matter} · {fileLabel[kind]} · {formatDate(copy.createdAt)}
         </p>
         <p
           className={
@@ -46,7 +46,9 @@ function CopyRow({
         >
           {copy.disclosureSafe
             ? 'Safe to disclose'
-            : 'Not safe to disclose. Send the PDF instead.'}
+            : kind === 'docx'
+              ? 'Not safe to disclose. Send the PDF instead.'
+              : 'Not safe to disclose. Check it before you send it out.'}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -60,7 +62,6 @@ function CopyRow({
                 ? { id: copy.matterId, name: copy.matterName }
                 : null
             }
-            onOpenDocument={onOpenDocument}
           />
         ) : copy.state === 'not_filed' || !onOpenDocument ? null : (
           <Button

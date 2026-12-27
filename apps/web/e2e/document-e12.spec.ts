@@ -263,19 +263,19 @@ test('a document redaction run saves its finalised copy as a separate document',
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Name')).toHaveValue('Pseudonymised document')
   await dialog.getByRole('button', { name: 'Save to matter' }).click()
+  await expect(page.getByText('Saved to the matter')).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(
-    page.getByText('Saved as version 1 of a new document in the matter.'),
-  ).toBeVisible({ timeout: 30_000 })
+    page.getByText(/Saved as version 1 of a new document/u),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Open document' }).click()
   await expect(page).toHaveURL(/\/documents\/doc_/, { timeout: 20_000 })
   expect(page.url()).not.toBe(originalUrl)
-  await runCommand(page, 'Document information')
-  const versionsPanel = page.getByRole('complementary', {
-    name: 'Document information',
-  })
-  await expect(versionsPanel.getByText('Version 1').first()).toBeVisible({
-    timeout: 30_000,
-  })
-  await expect(versionsPanel.getByText('Current version')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Pseudonymised copy' }),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Read-only')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
 })

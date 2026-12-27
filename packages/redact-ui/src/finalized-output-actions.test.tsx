@@ -208,43 +208,33 @@ describe('save to matter', () => {
     renderView()
     fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
-    expect(mutate).toHaveBeenCalledWith({
-      matterId: 'mtr_1',
-      name: 'Redacted document',
-    })
+    expect(mutate).toHaveBeenCalledWith(
+      { matterId: 'mtr_1', name: 'Redacted document' },
+      expect.anything(),
+    )
   })
 
-  it('offers the document the copy became once it is saved', () => {
-    const onOpenDocument = vi.fn()
+  it('closes the dialog once the copy is saved, leaving the result on the run', () => {
     hooks.useSaveToMatter.mockReturnValue({
-      mutate: vi.fn(),
+      mutate: vi.fn(
+        (_input: unknown, options: { onSuccess: (result: unknown) => void }) =>
+          options.onSuccess({
+            status: 'saved',
+            matterId: 'mtr_1',
+            documentId: 'doc_9',
+            versionId: 'ver_9',
+            versionNumber: 1,
+          }),
+      ),
       isPending: false,
       error: null,
       reset: vi.fn(),
-      data: {
-        status: 'saved' as const,
-        matterId: 'mtr_1',
-        documentId: 'doc_9',
-        versionId: 'ver_9',
-        versionNumber: 1,
-      },
     })
-    render(
-      <RedactionReviewView
-        runId="red_1"
-        onOpenRun={onOpenRun}
-        onOpenDocument={onOpenDocument}
-      />,
-    )
+    renderView()
     fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
-    expect(
-      screen.getByText('Saved as version 1 of a new document in the matter.'),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Open document' }))
-    expect(onOpenDocument).toHaveBeenCalledWith({
-      matterId: 'mtr_1',
-      documentId: 'doc_9',
-    })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('asks for a new redaction when the copy was already returned to the original', () => {
@@ -280,7 +270,7 @@ describe('save to matter', () => {
     )
     expect(screen.getByText('Saved to the matter')).toBeTruthy()
     expect(
-      screen.getByText(/Returned as version 9 of the document/u),
+      screen.getByText(/Saved as version 9 of a new document/u),
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save to matter' })).toBeNull()
   })

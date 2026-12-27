@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { EmptyState } from '@obiter/ui'
+import { Button, EmptyState } from '@obiter/ui'
 import { usePreferredEditor } from '../../preferred-editor'
 import { downloadPlainText } from '../../document-edits'
 import { clampFindIndex, pdfFindHits } from '../../document-find'
@@ -207,6 +207,7 @@ function DocumentWorkspaceBody({
           documentId={documentId}
           filename={highlight.documentName}
           layout={layout}
+          readOnlyCopy={copyReadOnly}
           mark={
             <RedactedMark
               redaction={version.redaction}
@@ -310,11 +311,13 @@ function PdfWorkspace({
   documentId,
   filename,
   layout,
+  readOnlyCopy = false,
   mark,
 }: {
   documentId: string
   filename: string
   layout: DocumentWorkspaceLayout
+  readOnlyCopy?: boolean
   mark?: ReactNode
 }) {
   const view = useDocumentPdfView(documentId)
@@ -363,10 +366,24 @@ function PdfWorkspace({
       {view.isLoading ? (
         <LoadingBlock label="Loading PDF layout" />
       ) : view.isError ? (
-        <QueryError
-          error={view.error}
-          fallback="The PDF layout could not be loaded."
-        />
+        readOnlyCopy ? (
+          <div className="p-6">
+            <EmptyState
+              title="The pages of this copy cannot be shown here"
+              body="Download it and check every page before you send it out."
+              action={
+                <Button variant="secondary" onClick={download}>
+                  Download the PDF
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <QueryError
+            error={view.error}
+            fallback="The PDF layout could not be loaded."
+          />
+        )
       ) : view.data ? (
         <DocumentDesk>
           <DocumentPdfPages

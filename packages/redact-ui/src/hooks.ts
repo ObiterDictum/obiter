@@ -253,6 +253,9 @@ export function useSaveToMatter(runId: string) {
       void queryClient.invalidateQueries({
         queryKey: documentsKeys.detail(result.documentId),
       })
+      void queryClient.invalidateQueries({
+        queryKey: documentsKeys.byMatter(result.matterId),
+      })
     },
   })
 }

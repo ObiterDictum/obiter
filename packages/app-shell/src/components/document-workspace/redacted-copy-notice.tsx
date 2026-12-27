@@ -36,9 +36,10 @@ export function RedactedCopyNotice({
         <h2 id="redacted-copy-title" className="text-item text-ink">
           {title}
         </h2>
-        <Badge tone={pseudonymised ? 'warning' : 'info'}>
-          {pseudonymised ? 'Reversible, not disclosure-safe' : 'Read-only'}
-        </Badge>
+        {copy.readOnly ? <Badge tone="info">Read-only</Badge> : null}
+        {pseudonymised ? (
+          <Badge tone="warning">Reversible, not disclosure-safe</Badge>
+        ) : null}
         {copy.source ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
             {copy.source.document ? (

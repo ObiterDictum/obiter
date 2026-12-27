@@ -187,7 +187,6 @@ export function FinalizedOutput({
                 : null
             }
             outputMode={run.summary.outputMode ?? 'redacted'}
-            onOpenDocument={onOpenDocument}
           />
         )
       }
@@ -290,9 +289,8 @@ export function FinalizedOutput({
 
             {returned ? (
               <p className="text-meta text-muted" role="status">
-                Returned as version {run.returnedDocumentVersionNumber ?? '—'}{' '}
-                of the document in the matter; the original version is
-                unchanged.
+                Saved as version {run.returnedDocumentVersionNumber ?? '—'} of a
+                new document in the matter; the original document is unchanged.
               </p>
             ) : null}
 
@@ -345,8 +343,9 @@ export function FinalizedOutput({
                 </div>
               ) : isDocx && outputFile ? (
                 <p className="text-body text-muted">
-                  The redacted document keeps its formatting. Download it and
-                  open it in Word.
+                  {run.summary.outputMode === 'pseudonymised'
+                    ? 'The pseudonymised document keeps its formatting and stays editable. Download it and open it in Word.'
+                    : 'The redacted document keeps its formatting. Download it and open it in Word.'}
                 </p>
               ) : (
                 <div className="max-w-[68ch] text-body whitespace-pre-wrap text-ink wrap-anywhere">

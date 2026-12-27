@@ -161,6 +161,7 @@ describe('a pseudonymised copy', () => {
     expect(
       screen.getByRole('heading', { name: 'Pseudonymised copy' }),
     ).toBeTruthy()
+    expect(screen.getByText('Read-only')).toBeTruthy()
     expect(screen.getByText('Reversible, not disclosure-safe')).toBeTruthy()
     expect(
       screen.getByText(

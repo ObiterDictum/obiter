@@ -39,13 +39,11 @@ export function SaveToMatterDialog({
   runId,
   defaultMatter,
   outputMode,
-  onOpenDocument,
   size,
 }: {
   runId: string
   defaultMatter: { id: string; name: string } | null
   outputMode: OutputMode
-  onOpenDocument?: (target: { matterId: string; documentId: string }) => void
   size?: 'sm'
 }) {
   const [open, setOpen] = useState(false)
@@ -53,7 +51,6 @@ export function SaveToMatterDialog({
   const [name, setName] = useState(defaultName(outputMode))
   const matters = useMattersList({ enabled: open })
   const save = useSaveToMatter(runId)
-  const saved = save.data
   const options = (matters.data ?? []).map((matter) => ({
     value: matter.id,
     label: matter.name,
@@ -84,90 +81,63 @@ export function SaveToMatterDialog({
           document and its versions are unchanged, and saving is recorded in the
           audit log.
         </DialogDescription>
-        {saved ? (
-          <div className="flex flex-col gap-3">
-            <p
-              className="rounded-lg bg-success-soft p-4 text-meta text-ink"
-              role="status"
-            >
-              {saved.status === 'already_saved'
-                ? 'This copy is already saved in that matter.'
-                : `Saved as version ${String(saved.versionNumber)} of a new document in the matter.`}
+        <div className="flex flex-col gap-4">
+          <Input
+            label="Name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {matters.isPending ? (
+            <p className="text-meta text-muted">Loading matters…</p>
+          ) : matters.error ? (
+            <p className="text-meta text-danger" role="alert">
+              Matters are unavailable, so this copy cannot be saved yet.{' '}
+              {matters.error.message}
             </p>
-            <div className="flex justify-end gap-2">
-              {onOpenDocument ? (
-                <Button
-                  variant="primary"
-                  onClick={() =>
-                    onOpenDocument({
-                      matterId: saved.matterId,
-                      documentId: saved.documentId,
-                    })
-                  }
-                  iconStart={<FolderOpen size={16} aria-hidden="true" />}
-                >
-                  Open document
-                </Button>
-              ) : null}
-              <DialogClose render={<Button variant="secondary">Done</Button>} />
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+          ) : options.length === 0 ? (
+            <p className="text-meta text-muted">
+              You have no matter to save this copy into yet. Create one first.
+            </p>
+          ) : (
+            <Select
+              label="Matter"
+              placeholder="Choose a matter"
+              value={matterId}
+              onValueChange={(value) => setMatterId(value ?? '')}
+              options={options}
             />
-            {matters.isPending ? (
-              <p className="text-meta text-muted">Loading matters…</p>
-            ) : matters.error ? (
-              <p className="text-meta text-danger" role="alert">
-                Matters are unavailable, so this copy cannot be saved yet.{' '}
-                {matters.error.message}
-              </p>
-            ) : options.length === 0 ? (
-              <p className="text-meta text-muted">
-                You have no matter to save this copy into yet. Create one first.
-              </p>
-            ) : (
-              <Select
-                label="Matter"
-                placeholder="Choose a matter"
-                value={matterId}
-                onValueChange={(value) => setMatterId(value ?? '')}
-                options={options}
-              />
-            )}
-            {elsewhere ? (
-              <p className="text-meta text-muted">
-                People with access to that matter may be different.
-              </p>
-            ) : null}
-            {save.error ? (
-              <p className="text-meta text-danger" role="alert">
-                {saveFailure(save.error) ??
-                  `The copy was not saved. ${save.error.message}`}
-              </p>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              <DialogClose render={<Button variant="ghost">Cancel</Button>} />
-              <Button
-                variant="primary"
-                loading={save.isPending}
-                disabled={!matterId || !name.trim() || save.isPending}
-                onClick={() =>
-                  save.mutate({
+          )}
+          {elsewhere ? (
+            <p className="text-meta text-muted">
+              People with access to that matter may be different.
+            </p>
+          ) : null}
+          {save.error ? (
+            <p className="text-meta text-danger" role="alert">
+              {saveFailure(save.error) ??
+                `The copy was not saved. ${save.error.message}`}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <DialogClose render={<Button variant="ghost">Cancel</Button>} />
+            <Button
+              variant="primary"
+              loading={save.isPending}
+              disabled={!matterId || !name.trim() || save.isPending}
+              onClick={() =>
+                save.mutate(
+                  {
                     ...(matterId ? { matterId } : {}),
                     ...(name.trim() ? { name: name.trim() } : {}),
-                  })
-                }
-              >
-                Save to matter
-              </Button>
-            </div>
+                  },
+                  { onSuccess: () => setOpen(false) },
+                )
+              }
+            >
+              Save to matter
+            </Button>
           </div>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   )
