@@ -19,9 +19,14 @@ it('projects NFC byte tokens to the entire source grapheme including split UTF-8
     ['📄', '📄', '📄', 'Jos', 'e\u0301', 'N', 'ú', 'ñ', 'ez'],
   )
 })
+
 it('rejects missing and shifted tokens instead of selecting a later identical name', () => {
   expect(() => byteOffsets('Zoë Zoë', ['Z', 'o', 'Ã«'])).toThrow()
   expect(() => byteOffsets('Zoë', ['Z', 'o', 'Ã©'])).toThrow()
+})
+
+it('aligns a name after a byte-level Windows line ending', () => {
+  expect(byteOffsets('A\r\n Smith', ['A', 'čĊ', 'ĠSmith'])[3]).toEqual([4, 9])
 })
 
 it('projects model indices through CRLF and composed byte tokens during strict inference', async () => {

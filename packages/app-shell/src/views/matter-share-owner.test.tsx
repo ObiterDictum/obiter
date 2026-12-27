@@ -1,5 +1,11 @@
 import '@obiter/test-dom'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { MatterRecord, OrganisationMember } from '@obiter/contracts'
@@ -91,5 +97,13 @@ describe('matter owner attribution', () => {
 
     const ownerName = await screen.findByText('Alex Morgan')
     expect(ownerName.textContent).toBe('Alex Morgan')
+  })
+
+  it('says the owner is you only when the response names you as the owner', async () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+
+    await waitFor(() => expect(screen.getByText('Alex Morgan')).toBeTruthy())
+    expect(screen.queryByText('(you)')).toBeNull()
   })
 })

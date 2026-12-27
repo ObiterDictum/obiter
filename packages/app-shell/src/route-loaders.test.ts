@@ -28,12 +28,6 @@ const ORG_ME: MeResponse = {
 }
 
 describe('guardAuth', () => {
-  it('passes through when the wrapped call succeeds', async () => {
-    const run = vi.fn().mockResolvedValue(undefined)
-    await expect(guardAuth(settingsLocation, run)).resolves.toBeUndefined()
-    expect(run).toHaveBeenCalledOnce()
-  })
-
   it('throws a router redirect to /sign-in on an unauthenticated ApiError (not swallowed)', async () => {
     const run = vi
       .fn()

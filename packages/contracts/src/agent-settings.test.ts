@@ -225,6 +225,14 @@ describe('organisation agent settings update', () => {
     }
   })
 
+  it('still accepts the matter documents switch on its own', () => {
+    expect(
+      organisationAgentSettingsUpdateSchema.safeParse({
+        matterTextToModel: true,
+      }).success,
+    ).toBe(true)
+  })
+
   it('rejects an update that disables user routes while allowing their matter text', () => {
     expect(
       organisationAgentSettingsUpdateSchema.safeParse({

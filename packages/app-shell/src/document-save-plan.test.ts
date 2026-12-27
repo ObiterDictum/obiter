@@ -6,6 +6,7 @@ import {
   hasDraftState,
   planDocumentSave,
   removeDraftSlots,
+  slotLabel,
   splitDraftSlots,
   type DraftState,
 } from './document-save-plan'
@@ -243,6 +244,15 @@ describe('draft slot removal', () => {
     expect(removed.drafts).toEqual({ r1: 'held text' })
     expect(hasDraftState(removed)).toBe(true)
     expect(hasDraftState(remaining)).toBe(false)
+  })
+
+  it('names each slot so the disclosure is specific', () => {
+    expect(slotLabel({ kind: 'run-text', key: 'k', runId: 'r' })).toBe(
+      'typed text',
+    )
+    expect(slotLabel({ kind: 'delete', key: 'k', paragraphId: 'p' })).toBe(
+      'a paragraph deletion',
+    )
   })
 
   it('clears only slots that still hold what the request sent', () => {

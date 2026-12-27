@@ -26,6 +26,18 @@ const tableDraft = (id: string, paragraphId: string): StructuralDraft => ({
   columns: 2,
 })
 
+const imageDraft = (id: string, paragraphId: string): StructuralDraft => ({
+  id,
+  kind: 'image',
+  paragraphId,
+  offset: 0,
+  contentType: 'image/png',
+  dataBase64: 'aGk=',
+  widthPx: 4,
+  heightPx: 4,
+  name: 'x.png',
+})
+
 const linkDraft = (id: string, paragraphId: string): StructuralDraft => ({
   id,
   kind: 'link',
@@ -33,6 +45,25 @@ const linkDraft = (id: string, paragraphId: string): StructuralDraft => ({
   from: 0,
   to: 4,
   target: 'https://example.com',
+})
+
+const crossReferenceDraft = (
+  id: string,
+  paragraphId: string,
+  targetParagraphId: string,
+): StructuralDraft => ({
+  id,
+  kind: 'cross-reference',
+  paragraphId,
+  offset: 0,
+  targetParagraphId,
+})
+
+const pageNumberDraft = (id: string, paragraphId: string): StructuralDraft => ({
+  id,
+  kind: 'page-number',
+  paragraphId,
+  offset: 0,
 })
 
 const footnoteDraft = (id: string, paragraphId: string): StructuralDraft => ({
@@ -126,11 +157,40 @@ describe('translateSnapshot structure slots', () => {
     expect(translated?.structures).toEqual([])
   })
 
+  it('translates a snapshot predating a saved picture', () => {
+    const image = imageDraft('s1', 'p1')
+    const translated = translateSnapshot(
+      emptyDraftState(),
+      structureBoundary(image),
+    )
+    expect(translated).not.toBeNull()
+    expect(translated?.structures).toEqual([])
+  })
+
+  it('translates a snapshot predating a saved cross-reference', () => {
+    const reference = crossReferenceDraft('s1', 'p1', 'p2')
+    const translated = translateSnapshot(
+      emptyDraftState(),
+      structureBoundary(reference),
+    )
+    expect(translated).not.toBeNull()
+    expect(translated?.structures).toEqual([])
+  })
+
   it('still blocks a snapshot predating a saved link', () => {
     const link = linkDraft('s1', 'p1')
     expect(
       translateSnapshot(emptyDraftState(), structureBoundary(link)),
     ).toBeNull()
+  })
+
+  it('translates a snapshot predating a saved page-number field', () => {
+    const translated = translateSnapshot(
+      emptyDraftState(),
+      structureBoundary(pageNumberDraft('pn1', 'p1')),
+    )
+    expect(translated).not.toBeNull()
+    expect(translated?.structures).toEqual([])
   })
 
   it('translates a snapshot predating a saved footnote', () => {

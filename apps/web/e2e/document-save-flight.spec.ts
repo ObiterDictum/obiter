@@ -394,6 +394,7 @@ test('typing through the save flight beside a stored table of contents and page 
   await runCommand(page, 'Table of contents')
   await expect(headingParagraphs(page)).toHaveCount(2)
   await saveAndWait(page)
+  expect(await page.getByLabel('Document page').count()).toBeGreaterThan(1)
 
   await caretAtEnd(page, BODY)
   await page.keyboard.type(' E7CSTRUCT')

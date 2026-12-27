@@ -267,6 +267,11 @@ describe('what is said after a decision', () => {
     expect(screen.queryByText('1 change selected')).toBeNull()
   })
 
+  it('says nothing when the API does not report what is left', () => {
+    mountWorkspace({ changes: [added], decided: { versionId: 'ver_1' } })
+    expect(screen.queryByText(/needs a decision/u)).toBeNull()
+  })
+
   it.each([
     ['undecided-table-row', 'Decide the table row after this paragraph first.'],
     [

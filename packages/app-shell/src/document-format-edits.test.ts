@@ -101,6 +101,25 @@ describe('emphasis addressing from the caret selection', () => {
 })
 
 describe('tracked emphasis from the client path', () => {
+  it('queues a range emphasis while track changes is on', () => {
+    let format: FormatDrafts = emptyFormatDrafts
+    const toolbar = documentFormatToolbar(
+      model,
+      format,
+      'p1',
+      (update) => {
+        format = update(format)
+      },
+      { kind: 'selection', ranges: [{ paragraphId: 'p1', from: 1, to: 4 }] },
+      true,
+    )
+    expect(toolbar.emphasisUnavailable).toBeUndefined()
+    toolbar.onToggleBold()
+    expect(format.emphasis).toEqual([
+      { paragraphId: 'p1', from: 1, to: 4, bold: true },
+    ])
+  })
+
   it('still queues whole-run emphasis while track changes is on', () => {
     let format: FormatDrafts = emptyFormatDrafts
     const toolbar = documentFormatToolbar(
@@ -426,6 +445,7 @@ describe('formatControlState from the selection', () => {
       ]),
     ).toMatchObject({ bold: false })
   })
+
   it('reads an unsaved suffix selection through the effective paragraph', () => {
     const source = modelWithRuns([
       { id: 'r1', text: 'Hello', preservedXmlFragments: plainXml },

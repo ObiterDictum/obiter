@@ -723,6 +723,49 @@ describe('arrow keys across paragraphs', () => {
     expect(field().selectionStart).toBe(3)
   })
 
+  it('does not split the paragraph on Enter during an IME composition', () => {
+    const inserted: string[] = []
+    render(
+      <DocumentModelPage
+        model={two}
+        selectedParagraphId="p1"
+        restoreCaret={{ paragraphId: 'p1', offset: 3 }}
+        onSelectParagraph={() => undefined}
+        editing
+        onRunTextChange={() => undefined}
+        onInsertParagraph={(id) => {
+          inserted.push(id)
+        }}
+      />,
+    )
+    const node = field()
+    fireEvent.compositionStart(node)
+    fireEvent.keyDown(node, { key: 'Enter' })
+    fireEvent.keyDown(node, { key: 'Enter', isComposing: true })
+    expect(inserted).toEqual([])
+  })
+
+  it('does not join paragraphs on Backspace at the start during composition', () => {
+    const joined: string[] = []
+    render(
+      <DocumentModelPage
+        model={two}
+        selectedParagraphId="p2"
+        restoreCaret={{ paragraphId: 'p2', offset: 0 }}
+        onSelectParagraph={() => undefined}
+        editing
+        onRunTextChange={() => undefined}
+        onJoinPrevious={(id) => {
+          joined.push(id)
+        }}
+      />,
+    )
+    const node = field()
+    fireEvent.compositionStart(node)
+    fireEvent.keyDown(node, { key: 'Backspace' })
+    expect(joined).toEqual([])
+  })
+
   it('emits no document edit or text change while navigating', () => {
     const edits: unknown[] = []
     const texts: unknown[] = []

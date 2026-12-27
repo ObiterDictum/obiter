@@ -36,6 +36,7 @@ it('hides thread deletion without an API deletion grant even for a moderator', (
   render(<DocumentCommentsPanel {...props} />)
   expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
 })
+
 it('explains thread deletion and recovery before confirmation', async () => {
   const onDelete = mock(() => {})
   render(
@@ -60,6 +61,20 @@ it('explains thread deletion and recovery before confirmation', async () => {
   )
   expect(onDelete).toHaveBeenCalledWith('c1')
 })
+
+it('orders the thread actions Show in document, Resolve, More actions in the tab order', () => {
+  render(<DocumentCommentsPanel {...props} deletableCommentIds={['c1']} />)
+  const reveal = screen.getByRole('button', { name: 'Show in document' })
+  const resolve = screen.getByRole('button', { name: 'Resolve' })
+  const more = screen.getByRole('button', { name: 'More actions' })
+  expect(reveal.compareDocumentPosition(resolve)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  expect(resolve.compareDocumentPosition(more)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})
+
 it('reaches Delete thread by keyboard through the thread action menu', async () => {
   const onDelete = mock(() => {})
   render(

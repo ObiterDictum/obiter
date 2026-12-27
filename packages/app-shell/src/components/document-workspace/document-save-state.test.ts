@@ -70,9 +70,9 @@ describe('tabSaveState', () => {
   })
 
   it('leaves a saved tab alone while the browser is offline', () => {
-    expect(
-      tabSaveState({ ...base, offline: true, status: 'saved' }).label,
-    ).toBe('Saved')
+    const state = tabSaveState({ ...base, offline: true, status: 'saved' })
+    expect(state.label).toBe('Saved')
+    expect(state.detail).toContain('version 2')
   })
 })
 

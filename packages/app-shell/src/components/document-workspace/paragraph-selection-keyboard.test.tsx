@@ -205,6 +205,22 @@ describe('selections and the sticky visual column', () => {
 })
 
 describe('collapsing a document selection', () => {
+  it('collapses at the focus end on Escape', () => {
+    mount()
+    clickParagraph('p1')
+    placeCaret(5)
+    shiftKey('ArrowRight')
+    for (let step = 0; step < 4; step += 1) shiftKey('ArrowRight')
+    expect(selectionStatus()).toMatch(/2 paragraphs selected/)
+    const { notPrevented } = plainKey('Escape')
+    expect(notPrevented).toBe(false)
+    expect(selectionStatus()).toBe('')
+    expect(selectedMarkCount()).toBe(0)
+    expect(bodyField().value).toBe('Bravo')
+    expect(bodyField().selectionStart).toBe(4)
+    expect(bodyField().selectionEnd).toBe(4)
+  })
+
   it('collapses a backwards selection at its focus, not its ordered end', () => {
     mount()
     clickParagraph('p2')

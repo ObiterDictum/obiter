@@ -157,6 +157,16 @@ describe('TwoFactorSection — off state', () => {
 })
 
 describe('TwoFactorSection — enabled state', () => {
+  it('shows the enabled status and offers regenerate and turn off', () => {
+    renderSection(ME_ON)
+
+    expect(screen.getByText(/Two-factor authentication is on/)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Regenerate backup codes' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy()
+  })
+
   it('requires the password before regenerating backup codes', async () => {
     mocks.regenerateTwoFactorBackupCodes.mockResolvedValueOnce({
       ok: true,

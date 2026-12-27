@@ -86,6 +86,27 @@ describe('apiFetch', () => {
     })
   })
 
+  it('passes a valid-but-unfamiliar error code straight through', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockResponse(
+        {
+          error: {
+            code: 'matter_not_found',
+            message: 'Matter not found.',
+            requestId: 'req_456',
+          },
+        },
+        404,
+      ),
+    )
+
+    await expect(apiFetch('/api/matters/missing')).rejects.toMatchObject({
+      code: 'matter_not_found',
+      status: 404,
+      requestId: 'req_456',
+    })
+  })
+
   it('apiFetchBlobResult returns the blob with its response headers', async () => {
     const headers = new Headers({ 'x-obiter-comments-skipped': '1' })
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({

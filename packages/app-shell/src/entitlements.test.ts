@@ -13,6 +13,7 @@ import {
   type PaletteRow,
 } from './command-palette-rows'
 import {
+  describeModuleDenial,
   getModuleAccess,
   isModuleEnabled,
   isNavModuleEnabled,
@@ -127,6 +128,16 @@ describe('entitlement helpers', () => {
     expect(isNavModuleEnabled(me, 'home')).toBe(true)
     expect(isNavModuleEnabled(me, 'map')).toBe(false)
     expect(isNavModuleEnabled(me, 'agent')).toBe(false)
+  })
+
+  it('returns British English denial copy for every denial reason', () => {
+    expect(describeModuleDenial('ok')).toBe('')
+    expect(describeModuleDenial('module_not_enabled')).toContain('organisation')
+    expect(describeModuleDenial('license_required')).toContain('licence')
+    expect(describeModuleDenial('license_expired')).toContain('licence')
+    expect(describeModuleDenial('admin_denied')).toContain('organisation')
+    expect(describeModuleDenial('seat_limit_reached')).toContain('seat limit')
+    expect(describeModuleDenial('quota_exceeded')).toContain('quota')
   })
 })
 

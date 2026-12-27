@@ -284,6 +284,43 @@ describe('DocxWorkspace export', () => {
     expect(order).toEqual(['save', 'export'])
   })
 
+  it('saves unsaved edits before a share-safe export', async () => {
+    const order: string[] = []
+    const editAsync = vi.fn(async (_input: unknown) => {
+      order.push('save')
+      return {
+        documentId: 'doc_1',
+        versionId: 'ver_2',
+        versionNumber: 2,
+        lineage: textEditLineage('ver_1', 'ver_2'),
+      }
+    })
+    const blob = new Blob()
+    fetchDocumentExport.mockImplementation(async () => {
+      order.push('export')
+      return {
+        blob,
+        skippedCommentCount: 0,
+        filename: 'brief-share-safe.docx',
+      }
+    })
+    mountWorkspace({ editAsync })
+    selectBodyParagraph()
+    fireEvent.change(screen.getByLabelText('Paragraph text'), {
+      target: { value: 'Hello world' },
+    })
+    openRibbonTab('Review')
+    fireEvent.click(command('Share-safe export'))
+
+    await waitFor(() => {
+      expect(downloadBlob).toHaveBeenCalledWith('brief-share-safe.docx', blob)
+    })
+    expect(order).toEqual(['save', 'export'])
+    expect(fetchDocumentExport).toHaveBeenCalledWith('doc_1', {
+      shareSafe: true,
+    })
+  })
+
   it('does not export when the pre-export save fails', async () => {
     const editAsync = vi.fn(async () => {
       throw new ApiError(

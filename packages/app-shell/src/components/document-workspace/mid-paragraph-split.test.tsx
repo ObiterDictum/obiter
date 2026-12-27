@@ -11,6 +11,9 @@ const PLAIN =
   '1. I, Margaret Ellison, of 14 Hartley Terrace, London SW1A 1AA, was born on 3 March 1965.'
 const PLAIN_LEFT = PLAIN.slice(0, 30)
 const PLAIN_RIGHT = PLAIN.slice(30)
+const BOLD = '3. On 3 March 2024, I inspected the property and exhibit ME/1.'
+const BOLD_LEFT = BOLD.slice(0, 10)
+const BOLD_RIGHT = BOLD.slice(10)
 
 function paintedTexts(): string[] {
   return [...document.querySelectorAll('[data-paragraph-id]')].map((node) => {
@@ -54,5 +57,38 @@ describe('E47 mid-paragraph Enter', () => {
     expect(ids[0]).toBe('p1')
     expect(ids[1]).not.toBe('p2')
     expect(ids[2]).toBe('p2')
+  })
+
+  it('paints and keeps the second half of a bold run', () => {
+    mountWorkspace({
+      models: {
+        doc_1: multiParagraphModel([
+          {
+            id: 'p1',
+            runs: [
+              {
+                id: 'p1-r1',
+                text: BOLD,
+                preservedXmlFragments: ['<w:rPr><w:b/></w:rPr>'],
+              },
+            ],
+            preservedXmlFragments: [],
+          },
+        ]),
+      },
+    })
+    fireEvent.click(screen.getByText(BOLD))
+    const editor = screen.getByLabelText(
+      'Paragraph text',
+    ) as HTMLTextAreaElement
+    editor.focus()
+    editor.setSelectionRange(10, 10)
+    fireEvent.keyDown(editor, { key: 'Enter' })
+
+    expect(paintedTexts()).toEqual([BOLD_LEFT, BOLD_RIGHT])
+    expect(
+      (screen.getByLabelText('Pending paragraph text') as HTMLTextAreaElement)
+        .value,
+    ).toBe(BOLD_RIGHT)
   })
 })

@@ -312,4 +312,22 @@ describe('ribbon groups without dropdowns', () => {
     ).toBeNull()
     expect(panel.querySelector('[aria-haspopup="menu"]')).toBeNull()
   })
+
+  it('puts the authorities commands and citation styles in the ribbon', () => {
+    mountDocument()
+    fireEvent.click(tab('Insert'))
+
+    const panel = screen.getByRole('tabpanel', { name: 'Insert' })
+    for (const name of [
+      'Insert authority',
+      'Table of authorities',
+      'Update table of authorities',
+      'Mark defined term',
+      'OSCOLA',
+      'House style',
+    ]) {
+      expect(within(panel).getByRole('button', { name })).toBeTruthy()
+    }
+    expect(within(panel).queryByRole('combobox')).toBeNull()
+  })
 })

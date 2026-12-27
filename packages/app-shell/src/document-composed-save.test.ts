@@ -10,6 +10,40 @@ import { documentStory } from './document-model-text'
 import { emptyFormatDrafts } from './document-format-edits'
 
 describe('draft-to-request construction for typing plus formatting', () => {
+  it('emits the replacement then the emphasis in draft coordinates', async () => {
+    const { paragraph, run } = await seedParagraph('Hello')
+    const typed = `${run.text} tailword`
+    const operations = collectEditOperations(
+      paragraph.model,
+      { [run.id]: typed },
+      [],
+      [],
+      {},
+      {
+        ...emptyFormatDrafts,
+        emphasis: [
+          {
+            paragraphId: paragraph.id,
+            from: run.text.length + 1,
+            to: typed.length,
+            underline: true,
+          },
+        ],
+      },
+    )
+
+    expect(operations).toEqual([
+      { type: 'replace_run_text', runId: run.id, text: typed },
+      {
+        type: 'set_run_emphasis',
+        paragraphId: paragraph.id,
+        from: run.text.length + 1,
+        to: typed.length,
+        underline: true,
+      },
+    ])
+  })
+
   it('saves and reloads the typed text with only the selected tail emphasised', async () => {
     const { document, paragraph, run } = await seedParagraph('Hello')
     const typed = `${run.text} tailword`
