@@ -10,6 +10,14 @@ export class RedactionSpanIntegrityError extends Error {
   }
 }
 
+export class RedactionCoverageError extends RedactionSpanIntegrityError {
+  constructor(spanId: string) {
+    super(spanId)
+    this.message = `The replacements do not match span ${spanId}.`
+    this.name = 'RedactionCoverageError'
+  }
+}
+
 export interface TokenMap {
   [token: string]: string
 }
@@ -24,6 +32,11 @@ export interface RedactionRange {
   start: number
   end: number
   spanId: string
+}
+
+export interface PseudonymisedRegion extends RedactionRegion {
+  text: string
+  token: string
 }
 
 const REGION_GAP = /^[ \t]*$/
@@ -65,46 +78,115 @@ export function coalesceRanges(
   return regions
 }
 
+export function assertSpansCovered(
+  spans: readonly RedactionSpan[],
+  decisions: Decisions,
+  ranges: readonly { start: number; end: number }[],
+) {
+  const covered: { start: number; end: number }[] = []
+  for (const { start, end } of [...ranges].sort(
+    (left, right) => left.start - right.start,
+  )) {
+    const last = covered.at(-1)
+    if (last && start <= last.end) last.end = Math.max(last.end, end)
+    else covered.push({ start, end })
+  }
+  let index = 0
+  for (const span of affectedSpans(spans, decisions)) {
+    while ((covered[index]?.end ?? Infinity) < span.end) index += 1
+    const range = covered[index]
+    if (!range || range.start > span.start)
+      throw new RedactionCoverageError(span.id)
+  }
+}
+
+function affectedSpans(spans: readonly RedactionSpan[], decisions: Decisions) {
+  return spans
+    .filter((span) => affectsOutput(decisions[span.id]))
+    .sort(
+      (left, right) =>
+        left.start - right.start ||
+        right.end - left.end ||
+        left.category.localeCompare(right.category),
+    )
+}
+
+function matchingSpans(
+  text: string,
+  spans: readonly RedactionSpan[],
+  decisions: Decisions,
+) {
+  const affected = affectedSpans(spans, decisions)
+  for (const span of affected) {
+    if (text.slice(span.start, span.end) !== span.text) {
+      throw new RedactionSpanIntegrityError(span.id)
+    }
+  }
+  return affected
+}
+
 export function coalesceRedactionRegions(
   text: string,
   spans: RedactionSpan[],
   decisions: Decisions,
 ): RedactionRegion[] {
-  const affected = spans.filter((span) => affectsOutput(decisions[span.id]))
-  for (const span of affected) {
-    if (text.slice(span.start, span.end) !== span.text) {
-      throw new RedactionSpanIntegrityError(span.id)
-    }
-  }
-  return coalesceRanges(
+  const regions = coalesceRanges(
     text,
-    affected.map((span) => ({
+    matchingSpans(text, spans, decisions).map((span) => ({
       start: span.start,
       end: span.end,
       spanId: span.id,
     })),
   )
+  assertSpansCovered(spans, decisions, regions)
+  return regions
 }
 
-function outputSpans(
+export function pseudonymisedRegions(
   text: string,
   spans: RedactionSpan[],
   decisions: Decisions,
-): RedactionSpan[] {
-  const affected = spans.filter((span) => affectsOutput(decisions[span.id]))
-
-  for (const span of affected) {
-    if (text.slice(span.start, span.end) !== span.text) {
-      throw new RedactionSpanIntegrityError(span.id)
+): PseudonymisedRegion[] {
+  const merged: {
+    end: number
+    longest: RedactionSpan
+    spans: RedactionSpan[]
+  }[] = []
+  for (const span of matchingSpans(text, spans, decisions)) {
+    const current = merged.at(-1)
+    if (!current || span.start >= current.end) {
+      merged.push({ end: span.end, longest: span, spans: [span] })
+      continue
     }
+    current.end = Math.max(current.end, span.end)
+    current.spans.push(span)
+    if (span.text.length > current.longest.text.length) current.longest = span
   }
 
-  return affected
-    .sort((left, right) => left.start - right.start || right.end - left.end)
-    .filter((span, index, ordered) => {
-      const previous = ordered[index - 1]
-      return !previous || previous.end <= span.start
-    })
+  const tokens = new Map<string, string>()
+  const nextByCategory = new Map<string, number>()
+  const regions = merged.map(({ end, longest, spans: members }) => {
+    const start = members[0]?.start ?? end
+    const value = text.slice(start, end)
+    const key = `${longest.category}:${value}`
+    let token = tokens.get(key)
+    if (!token) {
+      const category = longest.category.toUpperCase()
+      const next = (nextByCategory.get(category) ?? 0) + 1
+      nextByCategory.set(category, next)
+      token = `${category}_${next}`
+      tokens.set(key, token)
+    }
+    return {
+      start,
+      end,
+      spanIds: members.map((span) => span.id),
+      text: value,
+      token,
+    }
+  })
+  assertSpansCovered(spans, decisions, regions)
+  return regions
 }
 
 interface Replacement {
@@ -143,24 +225,12 @@ export function createTokenMap(
   spans: RedactionSpan[],
   decisions: Decisions,
 ): TokenMap {
-  const tokens: TokenMap = {}
-  const entityTokens = new Map<string, string>()
-  const nextByCategory = new Map<string, number>()
-
-  for (const span of outputSpans(text, spans, decisions)) {
-    const entityKey = `${span.category}:${span.text}`
-    let token = entityTokens.get(entityKey)
-    if (!token) {
-      const category = span.category.toUpperCase()
-      const next = (nextByCategory.get(category) ?? 0) + 1
-      nextByCategory.set(category, next)
-      token = `${category}_${next}`
-      entityTokens.set(entityKey, token)
-      tokens[token] = span.text
-    }
-  }
-
-  return tokens
+  return Object.fromEntries(
+    pseudonymisedRegions(text, spans, decisions).map((region) => [
+      region.token,
+      region.text,
+    ]),
+  )
 }
 
 export function applyPseudonymised(
@@ -168,21 +238,12 @@ export function applyPseudonymised(
   spans: RedactionSpan[],
   decisions: Decisions,
 ): string {
-  const tokenMap = createTokenMap(text, spans, decisions)
-  const tokensByEntity = new Map(
-    Object.entries(tokenMap).map(([token, value]) => [
-      `${token.slice(0, token.lastIndexOf('_'))?.toLowerCase()}:${value}`,
-      token,
-    ]),
-  )
-
   return replace(
     text,
-    outputSpans(text, spans, decisions).map((span) => {
-      const token = tokensByEntity.get(`${span.category}:${span.text}`)
-      if (!token)
-        throw new Error(`Missing pseudonym token for span ${span.id}.`)
-      return { start: span.start, end: span.end, replacement: `[${token}]` }
-    }),
+    pseudonymisedRegions(text, spans, decisions).map((region) => ({
+      start: region.start,
+      end: region.end,
+      replacement: `[${region.token}]`,
+    })),
   )
 }
