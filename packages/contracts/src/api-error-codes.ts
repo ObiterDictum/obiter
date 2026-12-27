@@ -24,6 +24,7 @@ export const API_ERROR_CODES = [
   'document_not_found',
   'document_version_not_found',
   'document_file_missing',
+  'document_read_only',
   'comment_anchor_unresolved',
   'comment_client_key_conflict',
   'output_not_found',
