@@ -301,6 +301,11 @@ export function RedactionRunsView({
               )}
             </Card>
 
+            <RedactedCopiesCard
+              onOpenDocument={onOpenDocument}
+              onOpenRun={onOpenRun}
+            />
+
             <Card>
               <div className="border-b border-line px-6 py-4">
                 <h2 className="text-section text-ink">Before you start</h2>
@@ -327,10 +332,6 @@ export function RedactionRunsView({
             </Card>
           </div>
         </div>
-        <RedactedCopiesCard
-          onOpenDocument={onOpenDocument}
-          onOpenRun={onOpenRun}
-        />
       </div>
     </PageScaffold>
   )
