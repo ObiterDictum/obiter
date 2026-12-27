@@ -65,7 +65,7 @@ absolute ceilings rather than a percentage.
 
 Budgets live in `scripts/perf/desktop-budget.mjs`. Renderer initial and the
 largest lazy chunk are the ones a user feels, so they stay close to the measured
-baseline. The initial CSS and the application payload carry about 15% over the 27
+baseline. The initial CSS, the lazy total and the application payload carry about 15% over the 27
 December 2026 measurement. [TESTING.md](../../TESTING.md#size-limits) says who
 approves a rise and what a pull request that adds size must explain. A missing build, a missing or malformed manifest, a
 manifest entry with no file on disk, or a zero-byte file fails the check rather
