@@ -1,3 +1,4 @@
+import { useClosedDraftSession } from './document-draft-session'
 import { AgentPanelContext, type AgentPanelPrompt } from './agent-panel-toggle'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate, useRouterState } from '@tanstack/react-router'
@@ -72,6 +73,7 @@ export function AppShellLayout({
   loadedBuild?: string | null
 }) {
   const { session, isPending } = useAuth()
+  const closed = useClosedDraftSession(session?.session?.id)
   const { data: cachedMe } = useQuery({
     ...currentUserQueryOptions(),
     enabled: false,
@@ -96,7 +98,7 @@ export function AppShellLayout({
     body = children
   } else if (isPending && !cachedMe) {
     body = <ShellBootLoading />
-  } else if (!session && !(isPending && cachedMe)) {
+  } else if (closed || (!session && !(isPending && cachedMe))) {
     body = (
       <Navigate
         to="/sign-in"
@@ -105,7 +107,7 @@ export function AppShellLayout({
     )
   } else {
     body = (
-      <ShellContentsProvider>
+      <ShellContentsProvider key={session?.session?.id}>
         <ShellFrame platform={platform} loadedBuild={loadedBuild}>
           {children}
         </ShellFrame>

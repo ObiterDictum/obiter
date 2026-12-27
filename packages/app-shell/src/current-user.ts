@@ -1,3 +1,4 @@
+import { currentUserRequest } from './document-draft-session'
 import {
   type MutationOptions,
   queryOptions,
@@ -21,14 +22,22 @@ import {
 export function currentUserQueryOptions() {
   return queryOptions({
     queryKey: ['current-user'],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      const valid = currentUserRequest()
       try {
         const me = await apiFetch<MeResponse>('/api/me')
+        if (signal?.aborted || !valid())
+          throw new Error('The session changed while loading the account.')
         rememberDocumentDraftUser(me.user.id)
         resumeDocumentDraftWrites()
         return me
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
+        if (
+          !signal?.aborted &&
+          error instanceof ApiError &&
+          error.status === 401 &&
+          valid(false)
+        ) {
           suspendDocumentDraftWrites()
           clearStoredDocumentDrafts()
         }

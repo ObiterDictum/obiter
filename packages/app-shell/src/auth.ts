@@ -1,3 +1,4 @@
+import { beginDraftSignOut } from './document-draft-session'
 import { createAuthClient } from 'better-auth/react'
 import { magicLinkClient, twoFactorClient } from 'better-auth/client/plugins'
 import { useQueryClient } from '@tanstack/react-query'
@@ -271,19 +272,22 @@ export function useAuth(): UseAuthReturn {
 
   async function signOut() {
     const userId = realSession.data?.user?.id
-    const result = await authClient.signOut()
-    if (result.error) {
-      throw new Error(result.error.message ?? 'Could not sign out.')
-    }
-    await refreshSessionAfterAuth()
+    const finish = beginDraftSignOut(realSession.data?.session?.id)
     try {
-      await clearDesktopAuthToken()
-    } finally {
-      suspendDocumentDraftWrites()
-      if (userId) clearStoredDocumentDraftsForUser(userId)
-      resetSharedRunStreams()
-      queryClient.clear()
+      const result = await authClient.signOut()
+      if (result.error)
+        throw new Error(result.error.message ?? 'Could not sign out.')
+    } catch (error) {
+      finish(false)
+      throw error
     }
+    suspendDocumentDraftWrites()
+    if (userId) clearStoredDocumentDraftsForUser(userId)
+    finish(true)
+    resetSharedRunStreams()
+    queryClient.clear()
+    await refreshSessionAfterAuth()
+    await clearDesktopAuthToken()
   }
 
   async function changePassword(input: {
@@ -343,12 +347,14 @@ export function useAuth(): UseAuthReturn {
 
   async function deleteAccount(password: string) {
     const userId = realSession.data?.user?.id
+    const finish = beginDraftSignOut(realSession.data?.session?.id)
     try {
       await apiFetch('/api/me', {
         method: 'DELETE',
         body: JSON.stringify({ password }),
       })
     } catch (error) {
+      finish(false)
       return {
         ok: false,
         message:
@@ -358,6 +364,7 @@ export function useAuth(): UseAuthReturn {
         code: error instanceof ApiError ? error.code : undefined,
       }
     }
+    finish(true)
     try {
       await clearDesktopAuthToken()
     } finally {

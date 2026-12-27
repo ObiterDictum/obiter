@@ -17,6 +17,7 @@ import {
   newTabId,
   removeKey,
   writerIsLive,
+  writeDraftPayload,
   writeRegistry,
   type DraftScope,
   type DraftStorage,
@@ -31,7 +32,6 @@ export {
   rememberDocumentDraftUser,
   releaseDocumentDraftWriterClaim,
   resolveDocumentDraftWriter,
-  resumeDocumentDraftWrites,
   touchDocumentDraftWriterClaim,
   type DraftScope,
   type DraftStorage,
@@ -213,8 +213,6 @@ export function adoptDocumentDraft(
   }
 }
 
-const parseSnapshot = parseDraftSnapshot
-
 function expired(updatedAt: string) {
   const written = Date.parse(updatedAt)
   return !Number.isFinite(written) || Date.now() - written > EXPIRY_MS
@@ -249,7 +247,7 @@ function getCachedActiveDraftId(
     byScope?.delete(activeDraftCacheKey(scope))
     return undefined
   }
-  const parsed = parseSnapshot(raw)
+  const parsed = parseDraftSnapshot(raw)
   if (
     !parsed ||
     parsed.writerId !== scope.tabId ||
@@ -287,6 +285,7 @@ export function writeDocumentDraft(
     held: HeldChange[]
     trackChangesFlip?: boolean
   },
+  written?: (id: string, raw: string) => void,
 ): boolean {
   if (documentDraftWritesSuspended()) return false
   let draftId = getCachedActiveDraftId(storage, scope)
@@ -308,12 +307,13 @@ export function writeDocumentDraft(
     updatedAt: new Date().toISOString(),
     state: snapshot.state,
     held: snapshot.held,
-    ...(snapshot.trackChangesFlip !== undefined
-      ? { trackChangesFlip: snapshot.trackChangesFlip }
-      : {}),
+    trackChangesFlip: snapshot.trackChangesFlip,
   }
   try {
-    storage.setItem(documentDraftKey(scope, draftId), JSON.stringify(payload))
+    const raw = JSON.stringify(payload)
+    if (!writeDraftPayload(storage, documentDraftKey(scope, draftId), raw))
+      return false
+    written?.(draftId, raw)
     setCachedActiveDraftId(storage, scope, draftId)
     return true
   } catch {
@@ -411,7 +411,7 @@ function scanPayloads(
     if (!draftId || draftId.includes('.')) continue
     const raw = storage.getItem(key)
     if (raw === null) continue
-    const parsed = parseSnapshot(raw)
+    const parsed = parseDraftSnapshot(raw)
     if (
       !parsed ||
       parsed.organisationId !== scope.organisationId ||
@@ -443,6 +443,30 @@ function toRecoverable(record: Scanned): RecoverableDraft {
   }
 }
 
+export function parkActiveDocumentDraft(
+  storage: DraftStorage,
+  scope: DraftScope,
+  baseVersionId: string,
+) {
+  if (documentDraftWritesSuspended()) return undefined
+  try {
+    const active = scanPayloads(storage, scope).find(
+      (record) =>
+        record.status === 'active' &&
+        record.writerId === scope.tabId &&
+        record.snapshot.baseVersionId === baseVersionId,
+    )
+    if (!active) return undefined
+    const parked = parkRecord(storage, active)
+    const stored = parseDraftSnapshot(storage.getItem(active.key) ?? '')
+    if (stored?.status !== 'parked') return undefined
+    clearCachedActiveDraftId(storage, scope)
+    return toRecoverable(parked)
+  } catch {
+    return undefined
+  }
+}
+
 function parkRecord(storage: DraftStorage, record: Scanned) {
   const parked: DocumentDraftSnapshot = {
     ...record.snapshot,
@@ -451,7 +475,7 @@ function parkRecord(storage: DraftStorage, record: Scanned) {
     status: 'parked',
   }
   try {
-    storage.setItem(record.key, JSON.stringify(parked))
+    writeDraftPayload(storage, record.key, JSON.stringify(parked))
   } catch {}
   return { ...record, status: 'parked' as const, snapshot: parked }
 }
@@ -468,7 +492,7 @@ function adoptRecord(
     status: 'active',
   }
   try {
-    storage.setItem(record.key, JSON.stringify(next))
+    writeDraftPayload(storage, record.key, JSON.stringify(next))
   } catch {}
   return { ...record, writerId, snapshot: next, status: 'active' }
 }

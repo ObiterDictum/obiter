@@ -1,5 +1,5 @@
 import { Button } from '@obiter/ui'
-import type { ReactNode } from 'react'
+import { formatDateTime } from '../../format'
 import { refocusCaretBeforeFlight } from './document-actions'
 import { blockedSummary, refusedSummary } from './document-save-messages'
 import type { ChromeSave } from './use-document-save'
@@ -7,6 +7,7 @@ import type { ChromeDrafts } from './use-workspace-drafts'
 import { DiscardWorkDialog } from './discard-work-dialog'
 import { ParkedDraftsDialog } from './parked-draft-dialog'
 import { UnsavedNavigationGuard } from './unsaved-navigation-guard'
+import { WorkspaceBanner } from './workspace-chrome'
 
 export function DocumentSaveBanners({
   save,
@@ -25,14 +26,14 @@ export function DocumentSaveBanners({
     <div className="flex flex-col gap-2 px-3 pb-2">
       <UnsavedNavigationGuard saveState={save.saveState} />
       {drafts.restored && save.dirty ? (
-        <Banner
+        <WorkspaceBanner
           tone="info"
           body="Unsaved changes were restored from this browser. They have not been saved to the server yet."
         />
       ) : null}
       {drafts.recoverable.filter((item) => item.status === 'active').length >
       0 ? (
-        <Banner
+        <WorkspaceBanner
           tone="warning"
           body="More than one unsaved draft exists for this document. Nothing was applied automatically. Restore one or discard the ones you do not need."
         >
@@ -48,7 +49,7 @@ export function DocumentSaveBanners({
                     drafts.restoreRecoverable(item.draftId)
                   }}
                 >
-                  Restore draft from {formatStamp(item.updatedAt)}
+                  Restore draft from {formatDateTime(item.updatedAt)}
                 </Button>
                 <DiscardWorkDialog
                   triggerLabel="Discard this draft"
@@ -59,10 +60,10 @@ export function DocumentSaveBanners({
                 />
               </div>
             ))}
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {drafts.staleDraft ? (
-        <Banner
+        <WorkspaceBanner
           tone="warning"
           body="Unsaved changes recorded against an earlier version of this document were not applied, because applying them to a newer version could corrupt it."
         >
@@ -76,10 +77,10 @@ export function DocumentSaveBanners({
             confirmLabel="Discard parked changes"
             onConfirm={drafts.discardStaleDraft}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {save.failure ? (
-        <Banner tone="danger" body={save.failure}>
+        <WorkspaceBanner tone="danger" body={save.failure}>
           <Button variant="secondary" size="sm" onClick={save.retry}>
             Retry save
           </Button>
@@ -90,10 +91,10 @@ export function DocumentSaveBanners({
             confirmLabel="Discard unsaved work"
             onConfirm={save.reload}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {save.lineageUnresolved ? (
-        <Banner tone="warning" body={save.blockedHistoryMessage}>
+        <WorkspaceBanner tone="warning" body={save.blockedHistoryMessage}>
           <DiscardWorkDialog
             triggerLabel="Reload"
             title="Reload the document?"
@@ -101,16 +102,16 @@ export function DocumentSaveBanners({
             confirmLabel="Reload"
             onConfirm={save.reload}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {save.persistence === 'unavailable' && hasUnsavedWork(save, drafts) ? (
-        <Banner
+        <WorkspaceBanner
           tone="warning"
           body="This browser could not store a draft, so reloading or closing the tab would lose these unsaved changes."
         />
       ) : null}
       {blocked ? (
-        <Banner tone="warning" body={blocked}>
+        <WorkspaceBanner tone="warning" body={blocked}>
           <DiscardWorkDialog
             triggerLabel={`Discard ${plural}`}
             title={`Discard ${plural} that cannot be sent?`}
@@ -118,10 +119,10 @@ export function DocumentSaveBanners({
             confirmLabel={`Discard ${plural}`}
             onConfirm={save.discardBlocked}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {refused ? (
-        <Banner tone="warning" body={refused}>
+        <WorkspaceBanner tone="warning" body={refused}>
           <Button variant="secondary" size="sm" onClick={save.retry}>
             Retry save
           </Button>
@@ -132,10 +133,10 @@ export function DocumentSaveBanners({
             confirmLabel="Discard rejected change"
             onConfirm={save.discardRefused}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
       {save.held.length > 0 ? (
-        <Banner tone="warning" body={heldSummary(save)}>
+        <WorkspaceBanner tone="warning" body={heldSummary(save)}>
           <DiscardWorkDialog
             triggerLabel="Discard held change"
             title="Discard the held rejected change?"
@@ -143,7 +144,7 @@ export function DocumentSaveBanners({
             confirmLabel="Discard held change"
             onConfirm={() => save.discardHeld(save.held.map((item) => item.id))}
           />
-        </Banner>
+        </WorkspaceBanner>
       ) : null}
     </div>
   )
@@ -164,38 +165,4 @@ function heldSummary(save: ChromeSave) {
     return `The server rejected ${first?.label ?? 'a change'}. It is held here and has not blocked the rest of your work. Saving will not resend it.`
   }
   return `The server rejected ${String(save.held.length)} changes. They are held here and have not blocked the rest of your work.`
-}
-
-function formatStamp(value: string) {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return 'an earlier session'
-  return new Date(parsed).toLocaleString()
-}
-
-function Banner({
-  tone,
-  body,
-  children,
-}: {
-  tone: 'info' | 'warning' | 'danger'
-  body: string
-  children?: ReactNode
-}) {
-  const background =
-    tone === 'danger'
-      ? 'bg-danger/15'
-      : tone === 'warning'
-        ? 'bg-warning/15'
-        : 'bg-raised'
-  return (
-    <div
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-md px-3 py-2 ${background}`}
-      role="status"
-    >
-      <p className="text-sm text-ink">{body}</p>
-      {children ? (
-        <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
-      ) : null}
-    </div>
-  )
 }
