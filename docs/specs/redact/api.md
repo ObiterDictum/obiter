@@ -60,6 +60,7 @@ source is paginated into page images. The run is finalized only after the PDF is
 generated, validated and stored; a failure returns `redaction_secure_pdf_failed` and
 leaves the run unfinalized with no output. `outputMode: "pseudonymised"` remains a
 separate editable output with consistent category tokens and an audited token map.
+Overlapping spans become one token, named after the longest span.
 
 `GET /api/redaction-runs/:runId/output`
 
