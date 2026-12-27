@@ -147,7 +147,7 @@ export function evaluateBudgets(buckets, budgets = BUDGETS) {
       throw new Error(`budget ${name} does not match a measured bucket`)
     if (measured[name] > ceiling)
       failures.push(
-        `${name} is ${measured[name]} bytes, over the ${ceiling} byte budget`,
+        `${name} is ${measured[name]} bytes, ${measured[name] - ceiling} over the ${ceiling} byte budget`,
       )
   }
   return { measured, failures }
@@ -192,7 +192,7 @@ async function main() {
   ]
   for (const [label, bytes, ceiling] of rows) {
     console.log(
-      `${label}: ${bytes} B (${kb(bytes)}) / budget ${ceiling} B (${kb(ceiling)})`,
+      `${label}: ${bytes} B (${kb(bytes)}) / budget ${ceiling} B (${kb(ceiling)}), ${ceiling - bytes} B spare`,
     )
   }
   console.log(

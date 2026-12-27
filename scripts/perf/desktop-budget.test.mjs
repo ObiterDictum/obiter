@@ -129,7 +129,7 @@ test('a measured bucket over its ceiling fails and names the bucket', async () =
       rendererInitialJsBytes: 1,
     })
     expect(over.failures).toEqual([
-      'rendererInitialJsBytes is 2000 bytes, over the 1 byte budget',
+      'rendererInitialJsBytes is 2000 bytes, 1999 over the 1 byte budget',
     ])
   })
 })

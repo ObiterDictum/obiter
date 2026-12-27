@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the same public gates as .github/workflows/ci.yml, in the same order.
+# Runs the same public gates as .github/workflows/ci.yml.
 # The API, the search benchmark, the database migrations and the full
 # end-to-end suite run from the private backend repository.
 set -euo pipefail
@@ -31,15 +31,7 @@ if ! command -v fc-list >/dev/null 2>&1 || [ "${LIBERATION:-0}" -eq 0 ]; then
   exit 1
 fi
 
-echo "== install"      && bun install --frozen-lockfile
-echo "== typecheck"    && bun --bun run typecheck
-echo "== format:check" && bun --bun run format:check
-echo "== lint"         && bun --bun run lint
-echo "== build:web"    && bun --bun run --filter @obiter/web build
-echo "== bundle:budget" && bun --bun run perf:bundle-budget
-echo "== build:provenance" && bun apps/web/build-provenance.mjs verify --allow-dirty
-echo "== build:desktop"  && bun --bun run --filter @obiter/desktop build
-echo "== desktop:budget" && bun --bun run perf:desktop-budget
+echo "== check"        && bun run check
 # The redaction-renderer suite launches the Playwright Chromium it ships against.
 browsers=(chromium webkit)
 echo "== playwright:browsers" && bun --bun playwright install "${browsers[@]}"

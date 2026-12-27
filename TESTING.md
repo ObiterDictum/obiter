@@ -28,6 +28,28 @@ For most changes, do all applicable items:
 - manually exercise the changed behavior
 - verify the failure path if the feature is safety- or trust-related
 
+## Before every push
+
+Run `bun run check`. Never push a known failure just to see CI again.
+
+It reads the steps of the `Static checks` and `Build and size budgets` jobs from
+`.github/workflows/ci.yml` and runs them, so a step added there runs here too. It
+deletes both build outputs first, so a stale build cannot pass, and it carries on
+after a failure, so one run names every fault, how to fix it and the bytes spare
+under each size limit. It runs no tests: run the ones your change touches.
+
+`bun install` turns on a pre-push hook that runs the same command. The setting
+belongs to that worktree alone, and an existing `core.hooksPath` or hook of your
+own is left as it is. The hook checks the commit you have checked out, so it
+stops a push with uncommitted or untracked files. It does not repeat a check that
+already passed on the same files, and it ignores deletions and commits the remote
+already has. Commit, run `bun run check`, then push: the push itself is instant.
+
+A pass covers your branch as it stands. CI tests it merged with `dev`, so update
+from `dev` first when the command says the branch is behind. If `dev` itself fails
+a check, fix that in its own pull request; `git push --no-verify` is for that
+case only, and the pull request says so.
+
 ## Confirm the running code
 
 Before claiming anything about behaviour in a running app, prove each server
@@ -133,12 +155,9 @@ without, and how to re-verify the expectations when the document count moves.
 ## Local CI mirror
 
 `scripts/ci-local.sh` runs the same public gates as
-`.github/workflows/ci.yml` in the same order (`install` → `typecheck` →
-`format:check` → `lint` → `build:web` → `bundle:budget` → `build:provenance` →
-`build:desktop` → `desktop:budget` → `playwright:browsers` →
-`test:judgment-notices` → `test`). The API,
-the migrations, the search benchmark, the runtime integration and the web
-end-to-end suite are not part of it: they need the private
+`.github/workflows/ci.yml`: `bun run check`, then the browser specs and the test
+suite. The API, the migrations, the search benchmark, the runtime integration
+and the web end-to-end suite are not part of it: they need the private
 [`backend`](https://github.com/ObiterDictum/backend) repository, whose own
 mirror covers them and which is the one place the whole stack runs.
 

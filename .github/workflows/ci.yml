@@ -51,7 +51,7 @@ jobs:
         run: bun run deadcode
 
       - name: Typecheck
-        run: bun --bun run typecheck
+        run: bun run typecheck
 
       # Prettier formatting — rejects unformatted code. Keeps the tree free of
       # formatter churn (no agent's prettier run should ever produce a diff).
