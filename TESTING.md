@@ -39,11 +39,16 @@ after a failure, so one run names every fault, how to fix it and the bytes spare
 under each size limit. It runs no tests: run the ones your change touches.
 
 `bun install` turns on a pre-push hook that runs the same command. The setting
-belongs to that worktree alone, and an existing `core.hooksPath` or hook of your
-own is left as it is. The hook checks the commit you have checked out, so it
-stops a push with uncommitted or untracked files. It does not repeat a check that
-already passed on the same files, and it ignores deletions and commits the remote
-already has. Commit, run `bun run check`, then push: the push itself is instant.
+belongs to that worktree alone, and a worktree made from it starts with its own
+copy. Git's `extensions.worktreeConfig` is switched on for the clone if it is not
+already. An existing `core.hooksPath`, hooks of your own, or a shared `core.bare`
+or `core.worktree` are left as they are: the install then says
+`Push checks are OFF`, and you run `bun run check` yourself.
+
+The hook checks the commit you have checked out, so it stops a push with
+uncommitted or untracked files. It does not repeat a check that already passed on
+the same files, and it ignores deletions and commits the remote already has.
+Commit, run `bun run check`, then push: the push itself is instant.
 
 A pass covers your branch as it stands. CI tests it merged with `dev`, so update
 from `dev` first when the command says the branch is behind. If `dev` itself fails
