@@ -98,6 +98,8 @@ only for a matter the caller may edit, and names and counts nobody.
 
 Creates another separate, editable document from a read-only Word copy, in the
 same matter. A copy of a pseudonymised document keeps that label.
+`GET /api/documents/:documentId` returns `canMakeEditableCopy`, true only when the
+caller may do this.
 
 `GET /api/redacted-copies`
 

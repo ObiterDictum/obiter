@@ -13,6 +13,7 @@
     "./legislation-paths": "./src/legislation-paths.ts",
     "./legislation-reader": "./src/legislation-reader.ts",
     "./limits": "./src/limits.ts",
+    "./redacted-copies": "./src/redacted-copies.ts",
     "./two-factor": "./src/two-factor.ts"
   },
   "scripts": {

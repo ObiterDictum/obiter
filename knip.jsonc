@@ -50,6 +50,7 @@
       },
     },
     "packages/contracts": {
+      "entry": ["src/redacted-copies.ts!"],
       "includeEntryExports": true,
       "includeSubpathExports": true,
       "ignoreIssues": {
@@ -77,8 +78,9 @@
         "src/matter-tools.ts": ["types"],
         "src/matter.ts": ["types"],
         "src/organisation.ts": ["exports", "types"],
+        "package.json": ["subpaths"],
         "src/playbooks.ts": ["types"],
-        "src/redacted-copies.ts": ["types"],
+        "src/redacted-copies.ts": ["exports", "types"],
         "src/saved-sources.ts": ["types"],
         "src/tabular-review.ts": ["types"],
         "src/verification.ts": ["exports", "types"],

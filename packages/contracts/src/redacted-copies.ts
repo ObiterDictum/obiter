@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { documentNameSchema } from './document-name'
-
-export const outputModeSchema = z.enum(['redacted', 'pseudonymised'])
-export type OutputMode = z.infer<typeof outputModeSchema>
+import { outputModeSchema } from './index'
 
 const redactedCopySourceSchema = z.object({
   runId: z.string().min(1),
@@ -75,29 +73,6 @@ export const redactedCopyAudienceResponseSchema = z.object({
 })
 export type RedactedCopyAudienceResponse = z.infer<
   typeof redactedCopyAudienceResponseSchema
->
-
-export const redactionSaveToMatterRequestSchema = z
-  .object({
-    matterId: z.string().min(1).max(255).optional(),
-    name: documentNameSchema.optional(),
-  })
-  .strict()
-export type RedactionSaveToMatterRequest = z.input<
-  typeof redactionSaveToMatterRequestSchema
->
-
-export const redactionSaveToMatterResponseSchema = z
-  .object({
-    status: z.enum(['saved', 'already_saved']),
-    matterId: z.string().min(1),
-    documentId: z.string().min(1),
-    versionId: z.string().min(1),
-    versionNumber: z.number().int().positive(),
-  })
-  .strict()
-export type RedactionSaveToMatterResponse = z.infer<
-  typeof redactionSaveToMatterResponseSchema
 >
 
 export const editableCopyRequestSchema = z

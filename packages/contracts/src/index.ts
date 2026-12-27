@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { personAttributionSchema } from '@scribo/contracts'
-import { outputModeSchema } from './redacted-copies'
+import { documentNameSchema } from './document-name'
 
 export * from '@scribo/contracts'
 export * from './access-request'
@@ -26,7 +26,6 @@ export {
   documentEditBatches,
   type DocumentEditRequest,
 } from './document-edit-request'
-export * from './redacted-copies'
 export * from './redaction-word-layout'
 export * from './document-name'
 export * from './legal-search'
@@ -182,6 +181,9 @@ export const spanDecisionSchema = z.enum([
   'pseudonymise',
 ])
 export type SpanDecision = z.infer<typeof spanDecisionSchema>
+
+export const outputModeSchema = z.enum(['redacted', 'pseudonymised'])
+export type OutputMode = z.infer<typeof outputModeSchema>
 
 const finiteNumberSchema = z.number().finite()
 const nonNegativeFiniteNumberSchema = finiteNumberSchema.nonnegative()
@@ -410,6 +412,26 @@ export const redactionReturnResponseSchema = z
   .strict()
 export type RedactionReturnResponse = z.infer<
   typeof redactionReturnResponseSchema
+>
+
+export const redactionSaveToMatterRequestSchema = z
+  .object({
+    matterId: z.string().min(1).max(255).optional(),
+    name: documentNameSchema.optional(),
+  })
+  .strict()
+
+export const redactionSaveToMatterResponseSchema = z
+  .object({
+    status: z.enum(['saved', 'already_saved']),
+    matterId: z.string().min(1),
+    documentId: z.string().min(1),
+    versionId: z.string().min(1),
+    versionNumber: z.number().int().positive(),
+  })
+  .strict()
+export type RedactionSaveToMatterResponse = z.infer<
+  typeof redactionSaveToMatterResponseSchema
 >
 
 export { createCanonicalCasePath } from './case-paths'
