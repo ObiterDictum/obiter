@@ -12,6 +12,7 @@
   "workspaces": {
     ".": {
       "entry": [
+        "scripts/checks/pre-push.mjs",
         "scripts/generate-pdf-fixtures.mjs",
         "tools/oxlint/anti-slop/effect/index.ts",
       ],

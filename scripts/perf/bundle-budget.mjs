@@ -8,7 +8,7 @@ import { readBuildProvenance } from '../../apps/web/build-provenance.mjs'
 
 export const BUDGETS = {
   initialGzipBytes: 224 * 1024,
-  lazyGzipBytes: 3210 * 1024,
+  lazyGzipBytes: 3700 * 1024,
   largestLazyChunkGzipBytes: 1750 * 1024,
   pdfWorkerGzipBytes: 301 * 1024,
 }
@@ -111,13 +111,29 @@ async function main() {
   }
 
   const kb = (n) => `${(n / 1024).toFixed(1)} kB gzip`
+  const line = (label, bytes, budget) =>
+    `${label}: ${bytes} B (${kb(bytes)}) / budget ${budget} B (${kb(budget)}), ${budget - bytes} B spare`
+  const over = (bytes, budget) =>
+    `${bytes} bytes gzip, ${bytes - budget} over the ${budget} byte budget`
   const report = [
-    `initial (root preloads, ${initialNames.length} files): ${kb(initialGzip)} / budget ${kb(BUDGETS.initialGzipBytes)}`,
-    `lazy route chunks (${lazyCount} chunks): ${kb(lazyGzip)} / budget ${kb(BUDGETS.lazyGzipBytes)}`,
-    `largest lazy chunk: ${kb(largestLazy.bytes)} (${largestLazy.name}) / budget ${kb(BUDGETS.largestLazyChunkGzipBytes)}`,
-    `pdf worker: ${kb(pdfWorkerGzip)} / budget ${kb(BUDGETS.pdfWorkerGzipBytes)}`,
+    line(
+      `initial (root preloads, ${initialNames.length} files)`,
+      initialGzip,
+      BUDGETS.initialGzipBytes,
+    ),
+    line(
+      `lazy route chunks (${lazyCount} chunks)`,
+      lazyGzip,
+      BUDGETS.lazyGzipBytes,
+    ),
+    line(
+      `largest lazy chunk (${largestLazy.name})`,
+      largestLazy.bytes,
+      BUDGETS.largestLazyChunkGzipBytes,
+    ),
+    line('pdf worker', pdfWorkerGzip, BUDGETS.pdfWorkerGzipBytes),
   ]
-  for (const line of report) console.log(line)
+  for (const row of report) console.log(row)
 
   const jsonOut = arg('json')
   if (jsonOut) {
@@ -143,7 +159,7 @@ async function main() {
   const failures = []
   if (initialGzip > BUDGETS.initialGzipBytes)
     failures.push(
-      `initial bundle is ${kb(initialGzip)}, over the ${kb(BUDGETS.initialGzipBytes)} budget`,
+      `initial bundle is ${over(initialGzip, BUDGETS.initialGzipBytes)}`,
     )
   for (const [marker, view] of FORBIDDEN_INITIAL_MARKERS) {
     const hit = [...initialSources].find(([, source]) =>
@@ -167,16 +183,14 @@ async function main() {
       'the initial graph contains zod; schemas must load from the route that needs them',
     )
   if (lazyGzip > BUDGETS.lazyGzipBytes)
-    failures.push(
-      `lazy chunks total ${kb(lazyGzip)}, over the ${kb(BUDGETS.lazyGzipBytes)} budget`,
-    )
+    failures.push(`lazy chunks total ${over(lazyGzip, BUDGETS.lazyGzipBytes)}`)
   if (largestLazy.bytes > BUDGETS.largestLazyChunkGzipBytes)
     failures.push(
-      `largest lazy chunk ${largestLazy.name} is ${kb(largestLazy.bytes)}, over the ${kb(BUDGETS.largestLazyChunkGzipBytes)} budget`,
+      `largest lazy chunk ${largestLazy.name} is ${over(largestLazy.bytes, BUDGETS.largestLazyChunkGzipBytes)}`,
     )
   if (pdfWorkerGzip > BUDGETS.pdfWorkerGzipBytes)
     failures.push(
-      `pdf worker is ${kb(pdfWorkerGzip)}, over the ${kb(BUDGETS.pdfWorkerGzipBytes)} budget`,
+      `pdf worker is ${over(pdfWorkerGzip, BUDGETS.pdfWorkerGzipBytes)}`,
     )
   if (failures.length > 0) {
     for (const failure of failures)

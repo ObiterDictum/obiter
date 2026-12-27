@@ -11,6 +11,7 @@ Operating model and sync lives in the separate [`obiter-ops`](https://github.com
 - Rules: [RULES.md](RULES.md) — always follow, load once per task.
 - PR summaries: [PR.md](PR.md) — only when writing one.
 - Verification: [TESTING.md](TESTING.md) — only when deciding what to test.
+- Before every push: `bun run check` — see [Before every push](TESTING.md#before-every-push).
 - Backend repository: [`ObiterDictum/backend`](https://github.com/ObiterDictum/backend) — API, ingestion, search, Verify and migrations; load its README and `AGENTS.md` before server work.
 - Foundation: [docs/phase-0.md](docs/phase-0.md) — only for shell, auth, matter, storage work.
 - System map: [docs/architecture.html](docs/architecture.html) — what runs where.

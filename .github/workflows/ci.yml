@@ -51,7 +51,7 @@ jobs:
         run: bun run deadcode
 
       - name: Typecheck
-        run: bun --bun run typecheck
+        run: bun run typecheck
 
       # Prettier formatting — rejects unformatted code. Keeps the tree free of
       # formatter churn (no agent's prettier run should ever produce a diff).
@@ -76,6 +76,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 2
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -132,6 +133,11 @@ jobs:
       # over obiter://, never downloaded. See scripts/perf/desktop-budget.mjs.
       - name: Desktop budget
         run: bun --bun run perf:desktop-budget
+
+      - name: Size change against the base branch
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        run: bun scripts/perf/size-change.mjs
 
   tests:
     name: Test suite

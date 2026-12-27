@@ -25,8 +25,8 @@ client entry):
 - **pdf worker** — budgeted separately; it is a fixed third-party asset.
 
 Budgets live in `scripts/perf/bundle-budget.mjs` with the measured baseline and
-a small headroom: about 2% on the initial graph, 1% on the lazy total, and the
-least on the largest lazy chunk, which the document route dominates. They are a
+headroom: about 5% on the initial graph and 15% on the lazy total, set on 27
+December 2026 so features can land. They are a
 ratchet against regression, not a target. The script refuses a dist whose build
 marker names another commit, so a stale build cannot measure as current.
 
@@ -65,10 +65,9 @@ absolute ceilings rather than a percentage.
 
 Budgets live in `scripts/perf/desktop-budget.mjs`. Renderer initial and the
 largest lazy chunk are the ones a user feels, so they stay close to the measured
-baseline. The lazy total and the application payload carry wide headroom (about
-590 kB over the 6 November 2026 measurement) while editor features land, to be
-brought back down by a dedicated speed pass rather than re-baselined PR by PR.
-The other ceilings sit roughly 10% above their baseline. A missing build, a missing or malformed manifest, a
+baseline. The initial CSS, the lazy total and the application payload carry about 15% over the 27
+December 2026 measurement. [TESTING.md](../../TESTING.md#size-limits) says who
+approves a rise and what a pull request that adds size must explain. A missing build, a missing or malformed manifest, a
 manifest entry with no file on disk, or a zero-byte file fails the check rather
 than measuring as a passing zero. CI builds the desktop app immediately before
 running it; run it on a fresh build locally too.

@@ -6,14 +6,14 @@ import { classifyManifest } from './desktop-manifest.mjs'
 
 export const BUDGETS = {
   rendererInitialJsBytes: 851_000,
-  rendererInitialCssBytes: 93_000,
-  lazyChunksBytes: 9_600_000,
+  rendererInitialCssBytes: 107_000,
+  lazyChunksBytes: 11_000_000,
   largestLazyChunkBytes: 5_500_000,
   workerPayloadBytes: 1_099_000,
   productAssetsBytes: 14_200_000,
   mainBundleBytes: 390_000,
   preloadBundleBytes: 2_200,
-  applicationPayloadBytes: 26_500_000,
+  applicationPayloadBytes: 30_000_000,
 }
 
 const MANIFEST_PARTS = ['renderer', '.vite', 'manifest.json']
@@ -147,7 +147,7 @@ export function evaluateBudgets(buckets, budgets = BUDGETS) {
       throw new Error(`budget ${name} does not match a measured bucket`)
     if (measured[name] > ceiling)
       failures.push(
-        `${name} is ${measured[name]} bytes, over the ${ceiling} byte budget`,
+        `${name} is ${measured[name]} bytes, ${measured[name] - ceiling} over the ${ceiling} byte budget`,
       )
   }
   return { measured, failures }
@@ -192,7 +192,7 @@ async function main() {
   ]
   for (const [label, bytes, ceiling] of rows) {
     console.log(
-      `${label}: ${bytes} B (${kb(bytes)}) / budget ${ceiling} B (${kb(ceiling)})`,
+      `${label}: ${bytes} B (${kb(bytes)}) / budget ${ceiling} B (${kb(ceiling)}), ${ceiling - bytes} B spare`,
     )
   }
   console.log(

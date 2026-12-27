@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bun scripts/checks/pre-push.mjs

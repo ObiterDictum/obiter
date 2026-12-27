@@ -28,6 +28,47 @@ For most changes, do all applicable items:
 - manually exercise the changed behavior
 - verify the failure path if the feature is safety- or trust-related
 
+## Before every push
+
+Run `bun run check`. Never push a known failure just to see CI again.
+
+It reads the steps of the `Static checks` and `Build and size budgets` jobs from
+`.github/workflows/ci.yml` and runs them, so a step added there runs here too. It
+deletes both build outputs first, so a stale build cannot pass, and it carries on
+after a failure, so one run names every fault, how to fix it and the bytes spare
+under each size limit. It runs no tests: run the ones your change touches.
+
+`bun install` turns on a pre-push hook that runs the same command. The setting
+belongs to that worktree alone, and a worktree made from it starts with its own
+copy. Git's `extensions.worktreeConfig` is switched on for the clone if it is not
+already. An existing `core.hooksPath`, hooks of your own, or a shared `core.bare`
+or `core.worktree` are left as they are: the install then says
+`Push checks are OFF`, and you run `bun run check` yourself.
+
+The hook checks the commit you have checked out, so it stops a push with
+uncommitted or untracked files. It does not repeat a check that already passed on
+the same files, and it ignores deletions and commits the remote already has.
+Commit, run `bun run check`, then push: the push itself is instant.
+
+A pass covers your branch as it stands. CI tests it merged with `dev`, so update
+from `dev` first when the command says the branch is behind. If `dev` itself fails
+a check, fix that in its own pull request; `git push --no-verify` is for that
+case only, and the pull request says so.
+
+## Size limits
+
+The app will grow, and the limits in `scripts/perf` exist so that it grows
+knowingly. Each pull request's `Build and size budgets` job adds a table to the
+run summary showing how many bytes it adds to each total, compared with its base
+branch.
+
+- If a pull request adds more than 1% to a total (about 32 kB for the web code
+  loaded later), its description says what added it and why it is worth it. This
+  is a note for the reader, not a failed check.
+- Raising a limit needs Karl's approval.
+- Do not trim working code just to fit under a limit. Say that the limit is in
+  the way and ask.
+
 ## Confirm the running code
 
 Before claiming anything about behaviour in a running app, prove each server
@@ -133,12 +174,9 @@ without, and how to re-verify the expectations when the document count moves.
 ## Local CI mirror
 
 `scripts/ci-local.sh` runs the same public gates as
-`.github/workflows/ci.yml` in the same order (`install` → `typecheck` →
-`format:check` → `lint` → `build:web` → `bundle:budget` → `build:provenance` →
-`build:desktop` → `desktop:budget` → `playwright:browsers` →
-`test:judgment-notices` → `test`). The API,
-the migrations, the search benchmark, the runtime integration and the web
-end-to-end suite are not part of it: they need the private
+`.github/workflows/ci.yml`: `bun run check`, then the browser specs and the test
+suite. The API, the migrations, the search benchmark, the runtime integration
+and the web end-to-end suite are not part of it: they need the private
 [`backend`](https://github.com/ObiterDictum/backend) repository, whose own
 mirror covers them and which is the one place the whole stack runs.
 
