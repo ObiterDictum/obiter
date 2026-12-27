@@ -11,6 +11,7 @@ export function ScriboWorkspaceNotices({
   error,
   editingLost,
   newer,
+  unplaced,
   conflict,
   waiting,
   drafts,
@@ -29,6 +30,7 @@ export function ScriboWorkspaceNotices({
   error: unknown
   editingLost: boolean
   newer: boolean
+  unplaced: boolean
   conflict: boolean
   waiting: boolean
   drafts: ReturnType<typeof useScriboDrafts>
@@ -73,7 +75,11 @@ export function ScriboWorkspaceNotices({
             <WorkspaceBanner
               tone="warning"
               role="alert"
-              body="Someone saved a newer version. Your edits are still here. Review them before reapplying."
+              body={
+                unplaced
+                  ? 'Your save worked. What you typed during it is still here, but needs review before it can be saved.'
+                  : 'Someone saved a newer version. Your edits are still here. Review them before reapplying.'
+              }
             >
               {newer ? (
                 <Button size="sm" onClick={onOpenNewer}>

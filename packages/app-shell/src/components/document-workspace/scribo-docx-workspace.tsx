@@ -3,7 +3,7 @@ import './scribo-workspace.css'
 import { useMemo, useState } from 'react'
 import type { DocumentModelResponse } from '@obiter/contracts'
 import { ApiError } from '../../api'
-import { useScriboDrafts } from './use-scribo-drafts'
+import { editorDraft, useScriboDrafts } from './use-scribo-drafts'
 import { ScriboEditor } from '@scribo/react'
 import { emptyDraftState } from '../../document-draft-state'
 import { documentWorkspaceKeyDown } from '../../document-workspace-keys'
@@ -136,10 +136,9 @@ function ScriboSession({
   const pendingDrafts = active?.state.drafts ?? {}
   const [committed, setCommitted] = useState<number>()
   const canEdit = !readOnly
-  const edit = useEditDocument(documentId, matterId, (input, saved) => {
-    if (active?.operations !== input.operations) return
+  const edit = useEditDocument(documentId, matterId, (_input, saved) => {
     setCommitted(saved.versionNumber)
-    drafts.committed()
+    drafts.committed(saved.versionId)
   })
   const waiting = committed !== undefined && latest.versionNumber < committed
   const conflict = edit.error instanceof ApiError && edit.error.status === 409
@@ -159,7 +158,10 @@ function ScriboSession({
             : edit.isError
               ? 'failed'
               : 'unsaved',
-    onSaved: setCommitted,
+    onSaved: (saved) => {
+      setCommitted(saved.versionNumber)
+      drafts.decided(saved.versionId)
+    },
     reload,
     canEdit,
   })
@@ -311,9 +313,10 @@ function ScriboSession({
     },
   })
 
-  usePublishDocumentDirty(Boolean(active || recovery?.items.length))
+  usePublishDocumentDirty(Boolean(drafts.dirty || recovery?.items.length))
   const save = () => {
     if (!active || !canSave) return
+    drafts.sending()
     edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
   const saveState = scriboEditorSaveState({
@@ -323,6 +326,7 @@ function ScriboSession({
     failed: edit.isError,
     versionNumber,
   })
+  const carriedDraft = active && editorDraft(active.state)
   const editorProps = {
     title: filename,
     showTitle: false,
@@ -365,6 +369,7 @@ function ScriboSession({
           error={edit.error}
           editingLost={!canEdit && Boolean(active)}
           newer={newer}
+          unplaced={drafts.unplaced}
           conflict={conflict}
           waiting={waiting}
           drafts={drafts}
@@ -409,16 +414,10 @@ function ScriboSession({
               >
                 <ScriboEditor
                   key={drafts.generation}
-                  {...(active
-                    ? {
-                        initialDraft: {
-                          editor: active.state,
-                          format: active.state.format,
-                        },
-                      }
-                    : {})}
+                  initialDraft={carriedDraft}
+                  replacementDraft={carriedDraft}
                   {...editorProps}
-                  readOnly={blocked || clean !== null}
+                  readOnly={!canEdit || clean !== null}
                   model={model}
                   onApplyOperations={drafts.change}
                   onSelectionChange={review.onSelectionChange}
@@ -428,10 +427,7 @@ function ScriboSession({
                 <div className="absolute inset-0">
                   <ScriboEditor
                     key={`${versionId}:${String(drafts.generation)}`}
-                    initialDraft={{
-                      editor: clean.state,
-                      format: clean.state.format,
-                    }}
+                    initialDraft={editorDraft(clean.state)}
                     {...editorProps}
                     readOnly
                     model={clean.model}

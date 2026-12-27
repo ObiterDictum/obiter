@@ -53,7 +53,7 @@ export function useScriboReview({
   base: DocumentModelResponse
   state: DraftState | undefined
   status: 'saved' | 'unsaved' | 'saving' | 'stale' | 'failed'
-  onSaved: (versionNumber: number) => void
+  onSaved: (saved: { versionId: string; versionNumber: number }) => void
   reload: () => void
   canEdit?: boolean
 }) {
@@ -98,10 +98,10 @@ export function useScriboReview({
     decision,
     drafts: {
       drafts: state?.drafts ?? {},
-      resetHistoryAfterDecision: (_versionId, saved) => {
+      resetHistoryAfterDecision: (savedId, saved) => {
         restore.reset()
         setDecided({ from: versionId, saved })
-        onSaved(saved)
+        onSaved({ versionId: savedId, versionNumber: saved })
       },
     },
     save: {
@@ -123,6 +123,7 @@ export function useScriboReview({
     onSaved: () => undefined,
     onNotice: setNotice,
     canEdit,
+    keepsTyping: true,
   })
 
   const goTo = (index: number) => {
@@ -180,7 +181,7 @@ export function useScriboReview({
         ? () =>
             restore.mutate(
               { versionId: decided.from, expectedCurrentVersionId: versionId },
-              { onSuccess: (saved) => onSaved(saved.versionNumber) },
+              { onSuccess: onSaved },
             )
         : undefined,
   }

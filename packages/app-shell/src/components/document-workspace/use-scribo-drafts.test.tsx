@@ -14,6 +14,7 @@ import {
   suspendDocumentDraftWrites,
 } from '../../document-draft-identity'
 import { emptyDraftState } from '../../document-draft-state'
+import { hasDraftState } from '../../document-save-slots'
 import { useScriboDrafts } from './use-scribo-drafts'
 
 const identity = { organisationId: 'org', userId: 'user', documentId: 'doc' }
@@ -26,6 +27,15 @@ const runId = model.stories[0]?.paragraphs[0]?.runs[0]?.id ?? ''
 const operation = { type: 'replace_run_text', runId, text: 'Unsaved' } as const
 const state = { ...emptyDraftState(), drafts: { [runId]: 'Unsaved' } }
 const draft = { editor: state, format: state.format }
+
+function savedAs(text: string) {
+  const saved = structuredClone(model)
+  const paragraph = saved.stories[0]?.paragraphs[0]
+  if (paragraph) paragraph.id = 'renamed'
+  const run = paragraph?.runs[0]
+  if (run) Object.assign(run, { id: 'saved', text })
+  return { ...next, model: saved }
+}
 
 function mount(scope = identity) {
   return renderHook((version) => useScriboDrafts(scope, version), {
@@ -53,7 +63,10 @@ describe('Scribo recovery', () => {
     first.unmount()
     const second = mount()
     expect(second.result.current.active?.state.drafts).toEqual(state.drafts)
-    act(() => second.result.current.committed())
+    act(() => {
+      second.result.current.sending()
+      second.result.current.committed('v2')
+    })
     second.unmount()
     expect(mount().result.current.active).toBeUndefined()
   })
@@ -75,29 +88,68 @@ describe('Scribo recovery', () => {
         })
       })
       expect(session.result.current.memoryOnly).toBe(true)
-      act(() => session.result.current.committed())
+      act(() => {
+        session.result.current.sending()
+        session.result.current.committed('v2')
+      })
     } finally {
       quota.mockRestore()
     }
     session.unmount()
     expect(mount().result.current.active).toBeUndefined()
   })
-  it('keeps edits written after an earlier save started', () => {
+  it('moves only what was typed since the save onto the saved version', () => {
+    const session = mount()
+    const type = (text: string) =>
+      act(() => {
+        session.result.current.change([{ ...operation, text }], {
+          ...draft,
+          editor: { ...state, drafts: { [runId]: text } },
+        })
+      })
+    type('Unsaved')
+    act(() => session.result.current.sending())
+    type('Unsaved later')
+    act(() => session.result.current.committed('v2'))
+    expect(session.result.current.dirty).toBe(true)
+
+    session.unmount()
+    const reopened = mount()
+    expect(reopened.result.current.active?.state.drafts[runId]).toBe(
+      'Unsaved later',
+    )
+    reopened.unmount()
+
+    const again = mount()
+    act(() => again.result.current.sending())
+    act(() => {
+      again.result.current.change(
+        [{ ...operation, text: 'Unsaved later on' }],
+        {
+          ...draft,
+          editor: { ...state, drafts: { [runId]: 'Unsaved later on' } },
+        },
+      )
+      again.result.current.committed('v2')
+    })
+    again.rerender(savedAs('Unsaved later'))
+    expect(again.result.current.base.versionId).toBe('v2')
+    expect(again.result.current.active?.state.drafts).toEqual({
+      saved: 'Unsaved later on',
+    })
+  })
+  it('leaves nothing unsaved when nothing was typed since the save', () => {
     const session = mount()
     act(() => {
       session.result.current.change([operation], draft)
     })
-    const committed = session.result.current.committed
     act(() => {
-      session.result.current.change([{ ...operation, text: 'Later' }], {
-        ...draft,
-        editor: { ...state, drafts: { [runId]: 'Later' } },
-      })
+      session.result.current.sending()
+      session.result.current.committed('v2')
     })
-    act(committed)
-    expect(session.result.current.active?.state.drafts[runId]).toBe('Later')
-    session.unmount()
-    expect(mount().result.current.active?.state.drafts[runId]).toBe('Later')
+    expect(session.result.current.dirty).toBe(false)
+    session.rerender(savedAs('Unsaved'))
+    expect(hasDraftState(session.result.current.active!.state)).toBe(false)
   })
   it('isolates identities and prevents a late editor callback from rewriting drafts after sign-out', () => {
     const first = mount()

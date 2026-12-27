@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { EditorDraft } from '@scribo/react'
+import { useEffect, useRef, useState } from 'react'
+import { rebaseDraft, type EditorDraft } from '@scribo/react'
 import type {
   DocumentModelResponse,
   DocumentEditOperation,
@@ -39,22 +39,59 @@ type Recovery = {
   unavailable: boolean
 }
 
+type ActiveDraft = {
+  base: DocumentModelResponse
+  state: DraftState
+  operations: DocumentEditOperation[]
+  revision: { id: string; raw: string | null } | undefined
+}
+type Landing = { versionId: string; saved: DraftState; unplaced?: boolean }
+
+export const editorDraft = (state: DraftState): EditorDraft => ({
+  editor: state,
+  format: state.format,
+})
+
+const draftState = (draft: EditorDraft): DraftState => ({
+  ...emptyDraftState(),
+  ...draft.editor,
+  format: draft.format,
+})
+
 export function useScriboDrafts(
   identity: Identity,
   latest: DocumentModelResponse,
 ) {
   const [instanceId] = useState(newTabId)
   const [recovery, setRecovery] = useState<Recovery>()
-  const [active, setActive] = useState<{
-    base: DocumentModelResponse
-    state: DraftState
-    operations: DocumentEditOperation[]
-    revision: { id: string; raw: string | null } | undefined
-  }>()
+  const [active, setActive] = useState<ActiveDraft>()
+  const sent = useRef<ActiveDraft>(undefined)
+  const [landing, setLanding] = useState<Landing>()
   const [generation, setGeneration] = useState(0)
   const [memory, setMemory] = useState(new Map<string, DraftState>())
   const [storage] = useState(draftStorage)
   const { organisationId, userId, documentId } = identity
+  if (
+    active &&
+    landing?.versionId === latest.versionId &&
+    !landing.unplaced &&
+    active.base.versionId !== latest.versionId
+  ) {
+    const carried = rebaseDraft(
+      active.base.model,
+      editorDraft(landing.saved),
+      editorDraft(active.state),
+      latest.model,
+    )
+    if (carried)
+      setActive({
+        ...active,
+        base: latest,
+        state: draftState(carried),
+        operations: [],
+      })
+    setLanding(carried ? undefined : { ...landing, unplaced: true })
+  }
   const base = active?.base ?? latest
   const scope = recovery?.scope
   useEffect(() => {
@@ -102,11 +139,7 @@ export function useScriboDrafts(
 
   function change(operations: DocumentEditOperation[], draft: EditorDraft) {
     if (!scope) return false
-    const state = {
-      ...emptyDraftState(),
-      ...draft.editor,
-      format: draft.format,
-    }
+    const state = draftState(draft)
     if (!operations.length && !hasDraftState(state)) {
       if (storage && active) clearDocumentDraft(storage, scope)
       setActive(undefined)
@@ -132,27 +165,29 @@ export function useScriboDrafts(
     return ok
   }
 
-  function committed() {
-    if (storage && scope && active) {
-      const revision = active.revision
+  function committed(versionId: string) {
+    const saved = sent.current
+    if (!saved) return
+    if (storage && scope) {
+      const revision = saved.revision
       if (
         revision?.raw &&
         storage.getItem(documentDraftKey(scope, revision.id)) === revision.raw
       ) {
         discardRecoverableDraft(storage, scope, revision.id)
       }
-      const { covered } = partitionDraftState(base.model, active.state)
+      const { covered } = partitionDraftState(saved.base.model, saved.state)
       const removed = clearCommittedDocumentDrafts(
         storage,
         scope,
-        base.versionId,
+        saved.base.versionId,
         (snapshot) =>
           snapshot.held.length === 0 &&
           snapshot.trackChangesFlip === undefined &&
           !hasDraftState(
             removeDraftSlots(
               snapshot.state,
-              clearableSlots(covered, active.state, snapshot.state),
+              clearableSlots(covered, saved.state, snapshot.state),
             ),
           ),
       )
@@ -166,8 +201,7 @@ export function useScriboDrafts(
           },
       )
     }
-    setActive((current) => (current === active ? undefined : current))
-    setGeneration((value) => value + 1)
+    setLanding({ versionId, saved: saved.state })
   }
 
   function reviewLatest() {
@@ -191,6 +225,7 @@ export function useScriboDrafts(
       items: [item, ...recovery.items],
     })
     setActive(undefined)
+    setLanding(undefined)
     setGeneration((value) => value + 1)
   }
   function read(id: string) {
@@ -224,10 +259,17 @@ export function useScriboDrafts(
   return {
     base,
     active,
+    dirty: Boolean(active && active.state !== landing?.saved),
+    unplaced: Boolean(active && landing?.unplaced),
     recovery,
     memoryOnly: Boolean(memory.size || recovery?.unavailable),
     change,
+    sending: () => {
+      sent.current = active
+    },
     committed,
+    decided: (versionId: string) =>
+      setLanding({ versionId, saved: emptyDraftState() }),
     reviewLatest,
     read,
     discard,
