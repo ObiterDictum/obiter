@@ -161,17 +161,51 @@ describe('redaction policy', () => {
     ])
   })
 
-  it('still trims a lone honorific and still denies lone heading glue', () => {
+  it('still trims a lone honorific', () => {
     expect(
       mapNormalized('Mr. Smith attended.', [
         { start: 0, end: 9, label: 'PERSON', score: 0.9 },
       ]).map((span) => span.text),
     ).toEqual(['Smith'])
-    expect(
-      mapNormalized('Jones\nLaw', [
-        { start: 0, end: 9, label: 'PERSON', score: 0.9 },
-      ]),
-    ).toEqual([])
+  })
+
+  const person = (text: string, score = 0.9) =>
+    mapNormalized(text, [
+      { start: 0, end: text.length, label: 'PERSON', score },
+    ]).map((span) => span.text)
+
+  it.each([
+    'Amara\nFairbairn',
+    'Amara\r\nFairbairn',
+    'Amara \n  Fairbairn',
+    'Amara Jane\nFairbairn',
+    'Ludwig van\nder Berg',
+    'Fatima\nal-Sayed',
+    "Siobhán\nO'Rourke",
+    'J.\nSmith',
+    'J.R.\nSmith',
+    'Ashdown-\nPike',
+    'AMARA\nFAIRBAIRN',
+    'Jones\nLaw',
+  ])('keeps a name written over two lines: %j', (text) => {
+    expect(person(text)).toEqual([text])
+  })
+
+  it.each([
+    'Amara\n\nFairbairn',
+    'Amara\nJane\nFairbairn',
+    'Amara Fairbairn\ndisagreed',
+    'Amara Fairbairn,\nLeicester',
+    'Amara Fairbairn\n14 High Street',
+    'Amara Fairbairn\n| Claimant',
+    'Amara Fairbairn left. Later\nJames',
+  ])('drops a person span that is not one name on two lines: %j', (text) => {
+    expect(person(text)).toEqual([])
+  })
+
+  it('drops a low-confidence all-caps heading written over two lines', () => {
+    expect(person('SKELETON\nARGUMENT', 0.7)).toEqual([])
+    expect(person('SKELETON\nARGUMENT 2', 0.7)).toEqual([])
   })
 
   it('maps an already-normalised union without re-applying person heuristics', () => {

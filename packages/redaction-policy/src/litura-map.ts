@@ -137,6 +137,14 @@ const UPPERCASE_HEADING =
   /^(?=[^\r\n]*\p{Lu})[\p{Lu}\p{M}\p{N}\p{P}\p{Zs}\t]+$/u
 const PURE_UPPERCASE_FULL_NAME =
   /^\p{Lu}[\p{Lu}\p{M}'’-]+(?:[ \t]+\p{Lu}[\p{Lu}\p{M}'’.-]*)+$/u
+const NAME_WORD =
+  "(?:[\\p{Lu}\\p{Lo}][\\p{L}\\p{M}]{0,2}\\.|(?:\\p{Lu}\\.)+|(?:(?:al|el|ul)-|d['’])?[\\p{Lu}\\p{Lo}][\\p{L}\\p{M}'’-]*)"
+const NAME_PARTICLE =
+  '(?:da|de|del|della|den|der|di|dos|du|la|le|ten|ter|van|von|al|ap|bin|bint|el|ibn|y)'
+const NAME_ON_TWO_LINES = new RegExp(
+  `^(?=[^\\n]+\\n[^\\n]+$)(?:(?:${NAME_WORD}|${NAME_PARTICLE})\\s+)+${NAME_WORD}$`,
+  'u',
+)
 const JUDICIAL_PREFIX =
   /^(?:the[ \t]+)?(?:(?:his|her)[ \t]+honour|(?:deputy[ \t]+)?(?:district|circuit|high[ \t]+court)[ \t]+judge|chief[ \t]+justice)(?=$|[ \t.,])[ \t.,]*/iu
 
@@ -162,8 +170,7 @@ function isDeniedPersonName(text: string) {
   const normalized = text.trim().toLowerCase()
   if (normalized.length === 0) return true
   if (PERSON_NAME_DENYLIST.has(normalized)) return true
-  if (/\n/.test(text)) return true
-  return false
+  return text.includes('\n') && !NAME_ON_TWO_LINES.test(text)
 }
 
 export function normalizePersonDetections<T extends RampartSpanInput>(
@@ -183,16 +190,16 @@ export function normalizePersonDetections<T extends RampartSpanInput>(
       (JUDICIAL_SUFFIX.exec(text.slice(start, span.end))?.[0].length ?? 0)
     const trimmed = text.slice(start, end)
     if (isDeniedPersonName(trimmed)) continue
-    if ((span.score ?? 0) < 0.98 && UPPERCASE_HEADING.test(trimmed)) {
+    const onOneLine = trimmed.replace(/\s*\n\s*/u, ' ')
+    if ((span.score ?? 0) < 0.98 && UPPERCASE_HEADING.test(onOneLine)) {
       const lineStart = text.lastIndexOf('\n', start - 1) + 1
       const nextBreak = text.indexOf('\n', end)
-      const line = text.slice(
-        lineStart,
-        nextBreak === -1 ? text.length : nextBreak,
-      )
+      const line = text
+        .slice(lineStart, nextBreak === -1 ? text.length : nextBreak)
+        .replace(/\s*\n\s*/u, ' ')
       const looksLikeSignatureName =
         (span.score ?? 0) >= 0.8 &&
-        PURE_UPPERCASE_FULL_NAME.test(trimmed) &&
+        PURE_UPPERCASE_FULL_NAME.test(onOneLine) &&
         PURE_UPPERCASE_FULL_NAME.test(line.trim())
       if (!looksLikeSignatureName && UPPERCASE_HEADING.test(line)) continue
     }
