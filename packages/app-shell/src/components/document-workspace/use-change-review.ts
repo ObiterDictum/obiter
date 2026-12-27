@@ -57,6 +57,7 @@ export function useChangeReview({
   onSaved,
   onNotice,
   canEdit = true,
+  keepsTyping = false,
 }: {
   documentId: string
   model: DocumentModelWire | undefined
@@ -90,6 +91,7 @@ export function useChangeReview({
   onSaved: (versionId: string) => void
   onNotice: (message: string) => void
   canEdit?: boolean
+  keepsTyping?: boolean
 }) {
   const [active, setActive] = useState<{ id: string; index: number } | null>(
     null,
@@ -292,6 +294,8 @@ export function useChangeReview({
     let frame = requestAnimationFrame(() => {
       focusAfterDecision.current = false
       focusSnapshot.current = null
+      if (keepsTyping && document.activeElement?.matches('textarea, input'))
+        return
       const card = document.querySelector<HTMLElement>(
         '[data-review-card-id][aria-current="true"]',
       )

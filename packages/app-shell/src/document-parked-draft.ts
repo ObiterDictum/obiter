@@ -1,6 +1,10 @@
 import type { DocumentModelWire } from '@obiter/contracts'
 import type { DraftState } from './document-draft-state'
-import { editableParagraphs, paragraphPlainText } from './document-model-text'
+import {
+  editableParagraphs,
+  effectiveParagraph,
+  paragraphPlainText,
+} from './document-model-text'
 import { insertPlainText, type LocalInsert } from './document-story-flow'
 
 export type ParkedEditStatus = 'appliable' | 'changed'
@@ -165,6 +169,68 @@ export function reviewParkedDraftEdits(
     otherCount: otherChangeCount(state, heldCount),
     appliableCount,
     changedCount: edits.length - appliableCount,
+  }
+}
+
+function draftedTexts(model: DocumentModelWire, state: DraftState) {
+  const texts = new Map<string, { text: string; anchor: string }>()
+  for (const paragraph of editableParagraphs(model))
+    if (!state.deletedParagraphIds.includes(paragraph.id))
+      texts.set(paragraph.id, {
+        text: paragraphPlainText(
+          effectiveParagraph(
+            paragraph,
+            state.drafts,
+            state.extraRuns[paragraph.id],
+          ),
+        ),
+        anchor: paragraph.id,
+      })
+  for (const insert of state.inserts)
+    texts.set(insert.clientId, {
+      text: insertPlainText(insert),
+      anchor: insert.afterParagraphId,
+    })
+  return texts
+}
+
+export function reviewUnsentEdits(
+  model: DocumentModelWire,
+  sent: DraftState,
+  state: DraftState,
+): ParkedDraftReview {
+  const before = draftedTexts(model, sent)
+  const after = draftedTexts(model, state)
+  const edits: ParkedEdit[] = []
+  for (const id of new Set([...before.keys(), ...after.keys()])) {
+    const old = before.get(id)
+    const now = after.get(id)
+    if (old?.text === now?.text) continue
+    edits.push({
+      key: id,
+      paragraphId: (now ?? old)?.anchor ?? id,
+      paragraphLabel: labelOf(old?.text ?? ''),
+      kind: !old ? 'insert' : now ? 'text' : 'delete',
+      oldText: old?.text ?? '',
+      newText: now?.text ?? '',
+      status: 'changed',
+    })
+  }
+  const other = ({
+    format,
+    breaks,
+    structures,
+    trackedRejections,
+  }: DraftState) =>
+    JSON.stringify([format, breaks, structures, trackedRejections])
+  return {
+    edits,
+    otherCount:
+      other(sent) === other(state)
+        ? 0
+        : otherChangeCount({ ...state, extraRuns: {} }, 0),
+    appliableCount: 0,
+    changedCount: edits.length,
   }
 }
 

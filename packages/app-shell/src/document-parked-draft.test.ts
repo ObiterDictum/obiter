@@ -3,6 +3,7 @@ import {
   appliableParkedEdits,
   parkedDraftClipboardText,
   reviewParkedDraftEdits,
+  reviewUnsentEdits,
 } from './document-parked-draft'
 import { emptyDraftState, type DraftState } from './document-draft-state'
 import { textParagraph, wireModel } from './document-wire-test-support'
@@ -173,5 +174,55 @@ describe('reviewParkedDraftEdits', () => {
     expect(text).toContain('Changed by someone else')
     expect(text).toContain('Hello world')
     expect(text).toContain('Parked rewrite')
+  })
+})
+
+describe('reviewUnsentEdits', () => {
+  const sent = parked({
+    drafts: { 'p1-r': 'One uno' },
+    inserts: [{ clientId: 'new', afterParagraphId: 'p1', text: 'Added' }],
+  })
+  const typed = parked({
+    drafts: { 'p1-r': 'One uno dos', 'p2-r': 'Two' },
+    inserts: [{ clientId: 'new', afterParagraphId: 'p1', text: 'Added more' }],
+    deletedParagraphIds: ['p3'],
+  })
+
+  it('shows only what came after the save, and offers none of it to add', () => {
+    const review = reviewUnsentEdits(doc('One', 'Two', 'Three'), sent, typed)
+    expect(
+      review.edits.map(({ kind, oldText, newText }) => [
+        kind,
+        oldText,
+        newText,
+      ]),
+    ).toEqual([
+      ['text', 'One uno', 'One uno dos'],
+      ['delete', 'Three', ''],
+      ['text', 'Added', 'Added more'],
+    ])
+    expect(review).toMatchObject({
+      appliableCount: 0,
+      changedCount: 3,
+      otherCount: 0,
+    })
+    expect(appliableParkedEdits(review.edits)).toEqual({
+      drafts: {},
+      deletedParagraphIds: [],
+      inserts: [],
+    })
+  })
+  it('shows an undo of the saved edits', () => {
+    const review = reviewUnsentEdits(doc('One'), sent, parked({}))
+    expect(
+      review.edits.map(({ kind, oldText, newText }) => [
+        kind,
+        oldText,
+        newText,
+      ]),
+    ).toEqual([
+      ['text', 'One uno', 'One'],
+      ['delete', 'Added', ''],
+    ])
   })
 })

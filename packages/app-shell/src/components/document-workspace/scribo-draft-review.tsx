@@ -13,16 +13,18 @@ import { useDocumentModel } from '../../document-workspace-api'
 import {
   appliableParkedEdits,
   reviewParkedDraftEdits,
+  reviewUnsentEdits,
   type ParkedDraftReview,
   type ParkedEdit,
 } from '../../document-parked-draft'
 import { emptyDraftState } from '../../document-draft-state'
+import { hasDraftState } from '../../document-save-slots'
 import { editableParagraphs } from '../../document-model-text'
 import { formatDateTime } from '../../format'
 import type { RecoverableDraft } from '../../document-draft-store'
 import { DraftOwnText } from './draft-own-text'
 import { wordDiff } from './scribo-draft-diff'
-import type { useScriboDrafts } from './use-scribo-drafts'
+import { SAVE_UNCONFIRMED, type useScriboDrafts } from './use-scribo-drafts'
 
 const REMOVED =
   'mx-0.5 rounded-sm bg-danger-soft px-0.5 text-danger line-through'
@@ -51,16 +53,27 @@ export function ScriboDraftReview({
     enabled: open && !same,
   })
   const base = same ? drafts.base.model : earlier.data?.model
-  const state = open ? drafts.read(item.draftId) : undefined
+  const draft = open ? drafts.read(item.draftId) : undefined
+  const state = draft?.state
+  const sent = same ? undefined : draft?.held[0]
+  const unconfirmed = sent?.id === SAVE_UNCONFIRMED
   const review =
     state && base
-      ? reviewParkedDraftEdits(
-          base,
-          drafts.base.model,
-          state,
-          0,
-          drafts.active?.state ?? emptyDraftState(),
-        )
+      ? sent
+        ? reviewUnsentEdits(
+            base,
+            unconfirmed && hasDraftState(state)
+              ? emptyDraftState()
+              : sent.state,
+            state,
+          )
+        : reviewParkedDraftEdits(
+            base,
+            drafts.base.model,
+            state,
+            0,
+            drafts.active?.state ?? emptyDraftState(),
+          )
       : undefined
   const unavailable = state !== undefined && !base && earlier.isError
   const paragraphNumbers = new Map(
@@ -70,7 +83,10 @@ export function ScriboDraftReview({
     ]),
   )
   const summary = review
-    ? reviewSummary(review, same)
+    ? reviewSummary(review, same) +
+      (unconfirmed
+        ? ' Some may already be saved, so check before copying.'
+        : '')
     : earlier.isLoading
       ? 'Loading the earlier version…'
       : 'This draft could not be opened safely. Try reopening the document.'

@@ -296,6 +296,59 @@ describe('embedded Scribo preview', () => {
         .hasAttribute('disabled'),
     ).toBe(false)
   }, 20_000)
+  it.each([
+    ['v2', 'Original uno', false],
+    ['unconfirmed', 'Original', true],
+  ])(
+    'never offers to add a draft that went partly with a save (%s)',
+    async (id, before, unsure) => {
+      latest = { ...original, versionNumber: 2, versionId: 'v2' }
+      writeDocumentDraft(
+        window.localStorage,
+        {
+          userId: 'user',
+          organisationId: 'org',
+          documentId: 'scribo:doc',
+          tabId: documentDraftTabId(window.sessionStorage),
+        },
+        {
+          baseVersionId: 'v1',
+          state: {
+            ...emptyDraftState(),
+            drafts: { [run]: 'Original uno dos' },
+          },
+          held: [
+            {
+              id,
+              label: 'Sent with a save',
+              reason: '',
+              createdAt: new Date().toISOString(),
+              state: {
+                ...emptyDraftState(),
+                drafts: { [run]: 'Original uno' },
+              },
+            },
+          ],
+        },
+      )
+      mount()
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review draft' }),
+      )
+      const added = await screen.findByText(
+        'Original uno dos'.slice(before.length).trim(),
+        { selector: 'ins' },
+      )
+      expect(added.closest('li')?.textContent).toContain('Original uno dos')
+      expect(
+        screen.getByText('Nothing to add').closest('button')?.disabled,
+      ).toBe(true)
+      expect(
+        Boolean(screen.queryByText('may already be saved', { exact: false })),
+      ).toBe(unsure)
+    },
+    20_000,
+  )
   it('keeps only one parked draft review open at a time', async () => {
     const secondRun = model.stories[0]?.paragraphs[1]?.runs[0]?.id
     if (!secondRun) throw new Error('Missing second run')

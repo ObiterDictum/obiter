@@ -1130,7 +1130,9 @@ describe('focus after decisions', () => {
   it('moves focus to the next card after clicking Accept', async () => {
     await mount()
     selectCard('Replaced text in clause 2')
-    fireEvent.click(panel().getByRole('button', { name: 'Accept' }))
+    const accept = panel().getByRole('button', { name: 'Accept' })
+    accept.focus()
+    fireEvent.click(accept)
     await waitFor(() => expect(posts).toHaveLength(1))
     await waitFor(
       () => {
