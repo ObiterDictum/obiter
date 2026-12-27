@@ -345,20 +345,14 @@ export function scriboReviewRows({
       : undefined
     let offset = 0
     if (paragraph) {
-      if (lead.inlinePosition !== null) {
-        const before = lead.inlinePosition.beforeRunId
-        offset =
-          before && paragraph.runs.some((run) => run.id === before)
-            ? paragraphRunStart(paragraph, before, drafts)
-            : paragraphPlainText(paragraph).length
-      } else if (
-        lead.runId &&
-        paragraph.runs.some((run) => run.id === lead.runId)
-      ) {
-        offset = paragraphRunStart(paragraph, lead.runId, drafts)
-      } else {
-        offset = paragraphPlainText(paragraph).length
-      }
+      const runId =
+        lead.inlinePosition === null
+          ? lead.runId
+          : lead.inlinePosition.beforeRunId
+      offset =
+        runId && paragraph.runs.some((run) => run.id === runId)
+          ? paragraphRunStart(paragraph, runId, drafts)
+          : paragraphPlainText(paragraph).length
     }
     const sequence = Math.min(
       ...itemChangeIds(item).map(
@@ -435,13 +429,8 @@ export function scriboReviewRows({
 }
 
 export function scriboReviewCounts(rows: readonly ScriboReviewRow[]) {
-  let changes = 0
-  let comments = 0
-  for (const row of rows) {
-    if (row.kind === 'change') changes += 1
-    else comments += 1
-  }
-  return { all: rows.length, changes, comments }
+  const changes = rows.filter((row) => row.kind === 'change').length
+  return { all: rows.length, changes, comments: rows.length - changes }
 }
 
 export function reviewNavigation(
@@ -450,19 +439,13 @@ export function reviewNavigation(
   activeRowId: string | undefined,
 ) {
   const visible = rows.filter((row) => rowMatchesFilter(row, filter))
-  const active = activeRowId
-    ? rows.find((row) => row.rowId === activeRowId)
-    : undefined
-  const index = active
-    ? visible.findIndex((row) => row.rowId === active.rowId)
-    : -1
+  const index = visible.findIndex((row) => row.rowId === activeRowId)
   return {
     visible,
-    active,
-    current: active && index >= 0 ? active : visible[0],
+    current: visible[Math.max(index, 0)],
     index,
     canPrevious: index > 0,
-    canNext: visible.length > 0 && (index < 0 || index < visible.length - 1),
+    canNext: index < visible.length - 1,
   }
 }
 
@@ -470,11 +453,7 @@ export function rowMatchesFilter(
   row: ScriboReviewRow,
   filter: ScriboReviewFilter,
 ) {
-  return filter === 'all'
-    ? true
-    : filter === 'comment'
-      ? row.kind === 'comment'
-      : row.kind === 'change'
+  return filter === 'all' || row.kind === filter
 }
 
 export { buildCommentRow, reviewCommentMarks } from './scribo-review-comments'

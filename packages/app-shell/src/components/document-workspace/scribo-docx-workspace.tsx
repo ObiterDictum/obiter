@@ -254,11 +254,7 @@ function ScriboSession({
         candidate.kind === 'change' &&
         itemChangeIds(candidate.item).includes(changeId),
     )
-    if (!row || row.kind !== 'change') return
-    review.revealInPanel('change')
-    setComposing(false)
-    setActiveCommentId(undefined)
-    review.changes.selectItem(row.item)
+    if (row) selectRow(row)
   }
 
   function moveInlineChange(fromId: string, direction: -1 | 1) {
@@ -271,15 +267,14 @@ function ScriboSession({
     )
     if (index < 0) return
     const next = changeRows[index + direction]
-    if (next) selectInlineChange(itemChangeIds(next.item)[0] ?? '')
+    if (next) selectRow(next)
   }
 
   function selectInlineComment(commentId: string) {
     const row = rows.find(
       (candidate) => candidate.kind === 'comment' && candidate.id === commentId,
     )
-    if (!row || row.kind !== 'comment') return
-    selectRow(row)
+    if (row) selectRow(row)
   }
 
   const commentReason = scriboCommentReason({
