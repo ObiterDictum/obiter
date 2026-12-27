@@ -1,7 +1,7 @@
 import type { PendingRedlines } from './document-pending-redlines'
 import { pendingParagraphChanges } from './document-pending-redlines'
 import { paragraphPartName } from './document-inline-index'
-import { inlineChanges, type InlineProjection } from './document-inline-changes'
+import { inlineChanges, type InlineProjection } from '@scribo/core'
 import type {
   DocumentModelWire,
   DocumentParagraphWire,

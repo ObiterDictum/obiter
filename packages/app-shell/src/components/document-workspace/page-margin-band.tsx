@@ -5,7 +5,7 @@ import {
   pendingParagraphChanges,
   type PendingRedlines,
 } from '../../document-pending-redlines'
-import { inlineChanges } from '../../document-inline-changes'
+import { inlineChanges } from '@scribo/core'
 import { InlineChange } from './inline-change-review'
 import type {
   DocumentChangeWire,

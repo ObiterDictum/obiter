@@ -1,7 +1,4 @@
-import type {
-  InlineSpan,
-  InlineProjection,
-} from '../../document-inline-changes'
+import type { InlineSpan, InlineProjection } from '@scribo/core'
 import { InlineChange } from './inline-change-review'
 import { TRACKED_DELETE_MARK, TRACKED_INSERT_MARK } from './tracked-marks'
 import { createContext, use, useMemo, type ReactNode } from 'react'

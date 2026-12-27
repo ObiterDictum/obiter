@@ -453,4 +453,118 @@ describe('typing around the first save', () => {
     await saveAgain(doc)
     expect(doc.saved()[0]?.text).toEqual(['Hello', 'added', 'tail'])
   })
+
+  it('saves a paragraph edited and then joined to the one before without asking for a reload', async () => {
+    const doc = await openDocument(['Hello', 'tail', 'end'])
+    clickParagraph('para-000002', 4)
+    type(' abc')
+    moveTo(0)
+    fireEvent.keyDown(active(), { key: 'Backspace' })
+    await waitFor(() => expect(active().value).toBe('Hellotail abc'))
+    await doc.respond()
+    type('one')
+    await doc.arrive()
+    type('two')
+    await doc.settle()
+    await saveAgain(doc)
+    expect(doc.saved()[0]?.text).toEqual(['Helloonetwotail abc', 'end'])
+  })
+
+  it.each(['during', 'after'])(
+    'undoes a join %s its save without losing words typed before it',
+    async (moment) => {
+      const doc = await openDocument(['Hello', 'tail', 'end'])
+      clickParagraph('para-000002', 4)
+      type(' abc')
+      moveTo(0)
+      fireEvent.keyDown(active(), { key: 'Backspace' })
+      await waitFor(() => expect(active().value).toBe('Hellotail abc'))
+      await doc.respond()
+      if (moment === 'during') fireEvent.click(command('Undo'))
+      await doc.arrive()
+      await doc.settle()
+      if (moment === 'after') fireEvent.click(command('Undo'))
+      expect(shown()).toEqual(['Hello', 'tail abc', 'end'])
+      await saveAgain(doc)
+      expect(doc.saved()[0]?.text).toEqual(['Hello', 'tail abc', 'end'])
+    },
+  )
+
+  it('saves new words in one part of a paragraph whose other parts are unchanged while changes are tracked', async () => {
+    const doc = await openDocument(['Hello', 'tail'])
+    setTrackChanges(true)
+    clickParagraph('para-000001', 2)
+    type('!')
+    await saveAgain(doc)
+    await doc.settle()
+    moveTo(6)
+    type('one')
+    await saveAgain(doc)
+    expect(shown()).toEqual(['He!lloone', 'tail'])
+  })
+
+  const joinToPrevious = async (id: string, joined: string) => {
+    clickParagraph(id, 0)
+    moveTo(0)
+    fireEvent.keyDown(active(), { key: 'Backspace' })
+    await waitFor(() => expect(active().value).toBe(joined))
+  }
+
+  it.each(['during', 'after'])(
+    'undoes the second of two joins %s their save with every word kept',
+    async (moment) => {
+      const doc = await openDocument(['Hello', 'tail', 'end', 'z'])
+      await joinToPrevious('para-000003', 'tailend')
+      await joinToPrevious('para-000002', 'Hellotailend')
+      await doc.respond()
+      if (moment === 'during') fireEvent.click(command('Undo'))
+      await doc.arrive()
+      await doc.settle()
+      if (moment === 'after') fireEvent.click(command('Undo'))
+      expect(shown()).toEqual(['Hello', 'tailend', 'z'])
+      await saveAgain(doc)
+      expect(doc.saved()[0]?.text).toEqual(['Hello', 'tailend', 'z'])
+    },
+  )
+
+  it('joins again during a save without painting other words over the joined ones', async () => {
+    const doc = await openDocument(['Hello', 'tail', 'end', 'z'])
+    clickParagraph('para-000003', 2)
+    type('B2')
+    await joinToPrevious('para-000003', 'tailenB2d')
+    await doc.respond()
+    await joinToPrevious('para-000002', 'HellotailenB2d')
+    clickParagraph('para-000004', 1)
+    type('D4')
+    await doc.arrive()
+    await doc.settle()
+    expect(shown()).toEqual(['HellotailenB2d', 'zD4'])
+    await saveAgain(doc)
+    expect(doc.saved()[0]?.text).toEqual(['HellotailenB2d', 'zD4'])
+  })
+
+  it('keeps words joined after two undos during a save', async () => {
+    const doc = await openDocument(['Hello', 'tail', 'end', 'z'])
+    clickParagraph('para-000002', 0)
+    type('A1')
+    await doc.respond()
+    await joinToPrevious('para-000002', 'HelloA1tail')
+    await joinToPrevious('para-000003', 'HelloA1tailend')
+    fireEvent.click(command('Undo'))
+    await doc.arrive()
+    await doc.settle()
+    await doc.respond()
+    fireEvent.click(command('Undo'))
+    fireEvent.click(command('Undo'))
+    const end = [...document.querySelectorAll('[data-paragraph-id]')][2]
+    await joinToPrevious(
+      end?.getAttribute('data-paragraph-id') ?? '',
+      'tailend',
+    )
+    await doc.arrive()
+    await doc.settle()
+    expect(shown()).toEqual(['Hello', 'tailend', 'z'])
+    await saveAgain(doc)
+    expect(doc.saved()[0]?.text).toEqual(['Hello', 'tailend', 'z'])
+  })
 })

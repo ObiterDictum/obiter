@@ -6,7 +6,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react'
-import { markBreaks, type InlineSpan } from '../../document-inline-changes'
+import { markBreaks, type InlineSpan } from '@scribo/core'
 import type { ChangeReview } from './use-change-review'
 import { reviewerStyle } from './reviewer-identity'
 

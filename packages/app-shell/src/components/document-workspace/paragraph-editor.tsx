@@ -9,7 +9,7 @@ import {
   copyEditableSelection,
   cutEditableSelection,
 } from './paragraph-clipboard'
-import type { InlineSlice } from '../../document-inline-changes'
+import type { InlineSlice } from '@scribo/core'
 import {
   armVerticalDelivery,
   clearVerticalColumn,
@@ -96,7 +96,11 @@ export function ParagraphEditor({
 }) {
   const editable = (at: number) => projection?.toEditable(at) ?? at
   const display = (at: number) => projection?.toDisplay(at) ?? at
-  const inputText = (value: string) => projection?.edit(value) ?? value
+  const typed = ({ value, selectionStart }: HTMLTextAreaElement) =>
+    projection?.edit(value, selectionStart) ?? {
+      text: value,
+      caret: selectionStart,
+    }
   const field = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
   const written = useRef<{ from: number; to: number } | null>(null)
@@ -169,13 +173,11 @@ export function ParagraphEditor({
         clearColumn()
         if (selection?.active) {
           if (composing.current) return
-          applyDomInput(inputText(event.target.value))
+          applyDomInput(typed(event.target).text)
           return
         }
-        onChangeText(
-          inputText(event.target.value),
-          projection ? undefined : event.target.selectionStart,
-        )
+        const next = typed(event.target)
+        onChangeText(next.text, next.caret)
       }}
       onBeforeInput={(event) => {
         if (!selection?.active) return
@@ -202,8 +204,7 @@ export function ParagraphEditor({
       onCompositionEnd={(event) => {
         composing.current = false
         clearColumn()
-        if (selection?.active)
-          applyDomInput(inputText(event.currentTarget.value))
+        if (selection?.active) applyDomInput(typed(event.currentTarget).text)
       }}
       onDrop={(event) => {
         const data = event.dataTransfer?.getData('text/plain') ?? ''

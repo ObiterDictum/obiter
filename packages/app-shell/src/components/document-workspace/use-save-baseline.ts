@@ -4,8 +4,6 @@ import type { DocumentModelWire } from '@obiter/contracts'
 import {
   lineageCoversCoveredSlots,
   rebaseLiveDraftState,
-  savedIdentities,
-  savedParagraphIds,
   translateSnapshot,
   type SaveBaseline,
 } from '../../document-history-baseline'
@@ -99,11 +97,14 @@ export function useSaveBaseline({
     const caret = caretOnScreen(boundary.fromModel, live)
     if (caret?.composing) return
     const resolved = { ...boundary, toModel: arrived.model }
-    const { state: rebased, unresolved } = rebaseLiveDraftState(live, resolved)
+    const {
+      state: rebased,
+      unresolved,
+      paragraphIds,
+    } = rebaseLiveDraftState(live, resolved)
     const { translated } = history.translate((snapshot) =>
       translateSnapshot(snapshot, resolved),
     )
-    const paragraphIds = savedParagraphIds(savedIdentities(resolved))
     state.write(() => rebased)
     setParagraphKeys(
       (keys) =>

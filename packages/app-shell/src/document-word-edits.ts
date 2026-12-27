@@ -254,6 +254,7 @@ export function joinIntoPrevious(
   } else {
     next = {
       ...next,
+      drafts: moving.reduce((kept, run) => omitKey(kept, run.id), next.drafts),
       extraRuns: omitKey(next.extraRuns, paragraphId),
       deletedParagraphIds: next.deletedParagraphIds.includes(paragraphId)
         ? next.deletedParagraphIds

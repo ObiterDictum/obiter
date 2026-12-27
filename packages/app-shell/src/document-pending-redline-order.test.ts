@@ -5,7 +5,7 @@ import {
   serialiseDocx,
   applyDocumentEdits,
 } from '@scribo/ooxml'
-import { inlineChanges } from './document-inline-changes'
+import { inlineChanges } from '@scribo/core'
 import { projectRangeEmphasis } from './document-format-paint'
 import { effectiveParagraph } from './document-model-text'
 import {

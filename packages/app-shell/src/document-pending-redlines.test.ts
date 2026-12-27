@@ -9,7 +9,7 @@ import {
 } from '@scribo/ooxml'
 import { emptyDraftState, planDocumentSave } from './document-save-plan'
 import { effectiveParagraph } from './document-model-text'
-import { inlineChanges, inlineSlice } from './document-inline-changes'
+import { inlineChanges, inlineSlice } from '@scribo/core'
 import {
   buildPendingRedlines,
   pendingParagraphChanges,
@@ -135,7 +135,7 @@ it('keeps covered draft redlines, editable mappings and saved revisions equal fo
     const insertion = projection.spans.find((span) => span.editable)
     if (!insertion) throw new Error('Missing pending insertion')
     const slice = inlineSlice(projection, insertion.from, insertion.to)
-    expect(slice.edit(slice.text + '!')).toBe(slice.editableText + '!')
+    expect(slice.edit(slice.text + '!').text).toBe(slice.editableText + '!')
     applyDocumentEdits(
       document,
       planDocumentSave(document.model, state).operations,

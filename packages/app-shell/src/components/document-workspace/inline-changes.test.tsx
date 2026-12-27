@@ -11,7 +11,7 @@ import type {
   DocumentChangeWire,
   DocumentParagraphWire,
 } from '@obiter/contracts'
-import { inlineChanges, inlineSlice } from '../../document-inline-changes'
+import { inlineChanges, inlineSlice } from '@scribo/core'
 import {
   paragraphPlainText,
   effectiveParagraph,
@@ -186,7 +186,7 @@ it('preserves plain text and paginated display slices without duplicating markup
   expect(projected.toDisplay(7)).toBe(19)
   expect(inlineSlice(projected, 8, 16).editableText).toBe('')
   expect(
-    inlineSlice(projected, 16, projected.text.length).edit('0 units!'),
+    inlineSlice(projected, 16, projected.text.length).edit('0 units!').text,
   ).toBe(' units!')
 })
 it('shares review highlighting with the panel target and handles clicks', () => {

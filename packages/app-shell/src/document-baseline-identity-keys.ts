@@ -24,7 +24,6 @@ export type RunContinuation = {
 
 export type SavedIdentities = {
   inserted: Map<string, string>
-  insertedRuns: Map<string, string>
   restoredAnchors: Map<string, string>
   restoredBeforeAnchors: Map<string, string>
   paragraphIds: Map<string, string>
@@ -45,7 +44,6 @@ export function savedIdentities(baseline: SaveBaseline): SavedIdentities {
 function emptyIdentities(): SavedIdentities {
   return {
     inserted: new Map(),
-    insertedRuns: new Map(),
     restoredAnchors: new Map(),
     restoredBeforeAnchors: new Map(),
     paragraphIds: new Map(),
