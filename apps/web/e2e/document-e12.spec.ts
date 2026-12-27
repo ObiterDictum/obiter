@@ -277,16 +277,18 @@ test('a document redaction run saves its finalised copy as a separate document',
     page.getByRole('heading', { name: 'Pseudonymised copy' }),
   ).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Read-only')).toBeVisible()
-  await expect(
-    page.getByRole('toolbar', { name: 'Read-only copy tools' }),
-  ).toBeVisible()
+  const copyTools = page.getByRole('toolbar', { name: 'Document toolbar' })
+  await expect(copyTools).toBeVisible()
+  for (const name of ['Zoom out', 'Zoom in', 'Fit width', 'Find'])
+    await expect(copyTools.getByRole('button', { name })).toBeVisible()
+  await expect(page.locator('[role=tab]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveCount(0)
   await expect(page.locator('[contenteditable]')).toHaveCount(0)
+  await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(
-    page.locator('[data-document-desk] [data-document-sheet]').first(),
+    page.locator('[data-scribo-editor] [data-document-sheet]').first(),
   ).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('[data-scribo-editor]')).toHaveCount(0)
   await expect(page.locator('[data-document-sheet]').first()).toContainText(
     /SKELETON ARGUMENT/u,
   )
