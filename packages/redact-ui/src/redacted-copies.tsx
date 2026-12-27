@@ -29,7 +29,7 @@ function CopyRow({
         ? `${copy.matterName} · returned to the original`
         : copy.matterName
   return (
-    <li className="flex items-start justify-between gap-3 border-b border-line px-6 py-4 last:border-b-0">
+    <li className="flex flex-col gap-2 border-b border-line px-6 py-4 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
       <div className="min-w-0">
         <p className="text-item line-clamp-2 break-words text-ink" title={name}>
           {name}
