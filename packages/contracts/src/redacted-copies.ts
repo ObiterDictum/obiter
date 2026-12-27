@@ -67,14 +67,6 @@ export type RedactedCopyListResponse = z.infer<
   typeof redactedCopyListResponseSchema
 >
 
-export const redactedCopyAudienceResponseSchema = z.object({
-  othersGainAccess: z.boolean(),
-  othersLoseAccess: z.boolean(),
-})
-export type RedactedCopyAudienceResponse = z.infer<
-  typeof redactedCopyAudienceResponseSchema
->
-
 export const redactionSaveToMatterRequestSchema = z
   .object({
     matterId: z.string().min(1).max(255).optional(),

@@ -88,12 +88,6 @@ true only for the image-only redacted PDF, never for a Word, text or
 pseudonymised copy. `source` names the run and the original, and is present only
 when the caller can open them.
 
-`GET /api/redaction-runs/:runId/copy-audience?matterId=…`
-
-Says whether filing in that matter would let anyone open the copy who cannot open
-the run, and whether anyone who can open the run would be left out. It answers
-only for a matter the caller may edit, and names and counts nobody.
-
 `POST /api/documents/:documentId/editable-copy`
 
 Creates another separate, editable document from a read-only Word copy, in the
@@ -106,7 +100,9 @@ caller may do this.
 Lists every finished redacted copy the caller can open:
 
 - `filed`: a separate document, with its matter
-- `not_filed`: a finished run with no filed copy the caller can open
+- `not_filed`: a finished run with no filed copy the caller can open. `canSaveToMatter`
+  is false when the caller cannot file it, including older runs with no recorded
+  output hash
 - `returned`: a run whose copy became a version of the original
 
 Matter access rules apply to the run and to the filed copy separately. An entry
