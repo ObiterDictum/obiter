@@ -97,13 +97,20 @@ function commandContainers(name: string | RegExp) {
     .map((element) => element.parentElement ?? document.body)
 }
 
-function queryCommands(name: string | RegExp) {
-  const containers = commandContainers(name)
+function commandsWithin(
+  containers: readonly HTMLElement[],
+  name: string | RegExp,
+) {
   return COMMAND_ROLES.flatMap((role) =>
     containers.flatMap((container) =>
       within(container).queryAllByRole(role, { name }),
     ),
   )
+}
+
+function queryCommands(name: string | RegExp) {
+  const nearby = commandsWithin(commandContainers(name), name)
+  return nearby.length > 0 ? nearby : commandsWithin([document.body], name)
 }
 
 function visibleCommand(name: string | RegExp) {
