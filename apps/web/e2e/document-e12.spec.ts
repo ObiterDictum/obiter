@@ -283,4 +283,11 @@ test('a document redaction run saves its finalised copy as a separate document',
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveCount(0)
   await expect(page.locator('[contenteditable]')).toHaveCount(0)
+  await expect(
+    page.locator('[data-document-desk] [data-document-sheet]').first(),
+  ).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-scribo-editor]')).toHaveCount(0)
+  await expect(page.locator('[data-document-sheet]').first()).toContainText(
+    /SKELETON ARGUMENT/u,
+  )
 })
