@@ -40,6 +40,7 @@ export function ParagraphEditor({
   trackedDescription,
   selected,
   restoreCaret,
+  unfocused,
   style,
   className,
   lines,
@@ -67,6 +68,7 @@ export function ParagraphEditor({
   projection?: InlineSlice
   selected: boolean
   restoreCaret?: number
+  unfocused?: boolean
   style?: CSSProperties
   className?: string
   lines: WrappedLine[]
@@ -85,7 +87,7 @@ export function ParagraphEditor({
     end: number,
     direction: 'forward' | 'backward',
   ) => void
-  onChangeText: (next: string) => void
+  onChangeText: (next: string, caret?: number) => void
   onBackspace: (offset: number) => void
   onDelete: (offset: number) => void
   onEnter: (offset: number) => void
@@ -106,7 +108,9 @@ export function ParagraphEditor({
   useParagraphFocus({
     field,
     written,
+    composing,
     selected,
+    unfocused,
     restoreCaret,
     text,
     projection,
@@ -163,12 +167,15 @@ export function ParagraphEditor({
       rows={1}
       onChange={(event) => {
         clearColumn()
-        if (composing.current) return
         if (selection?.active) {
+          if (composing.current) return
           applyDomInput(inputText(event.target.value))
           return
         }
-        onChangeText(inputText(event.target.value))
+        onChangeText(
+          inputText(event.target.value),
+          projection ? undefined : event.target.selectionStart,
+        )
       }}
       onBeforeInput={(event) => {
         if (!selection?.active) return

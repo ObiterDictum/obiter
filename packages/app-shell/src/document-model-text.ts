@@ -84,25 +84,6 @@ export function paragraphRunStart(
   return 0
 }
 
-export function deleteCharBeforeOffset(
-  paragraph: DocumentParagraphWire,
-  drafts: Record<string, string> | undefined,
-  offset: number,
-): { runId: string; text: string } | undefined {
-  if (offset <= 0) return undefined
-  const index = offset - 1
-  let cursor = 0
-  for (const run of paragraph.runs) {
-    const text = drafts?.[run.id] ?? run.text
-    if (index < cursor + text.length) {
-      const at = index - cursor
-      return { runId: run.id, text: text.slice(0, at) + text.slice(at + 1) }
-    }
-    cursor += text.length
-  }
-  return undefined
-}
-
 export function spliceRunSlice(
   runText: string,
   runStart: number,
@@ -121,7 +102,11 @@ export type TextDiff = {
   insert: string
 }
 
-export function textDiff(previous: string, next: string): TextDiff {
+export function textDiff(
+  previous: string,
+  next: string,
+  caret = next.length,
+): TextDiff {
   let start = 0
   const limit = Math.min(previous.length, next.length)
   while (start < limit && previous[start] === next[start]) start += 1
@@ -135,6 +120,14 @@ export function textDiff(previous: string, next: string): TextDiff {
     endPrev -= 1
     endNext -= 1
   }
+  const at = caret - next.length + previous.length
+  if (
+    start === endPrev &&
+    caret < endNext &&
+    at >= 0 &&
+    previous.slice(at) === next.slice(caret)
+  )
+    return { from: at, to: at, insert: next.slice(at, caret) }
   return { from: start, to: endPrev, insert: next.slice(start, endNext) }
 }
 

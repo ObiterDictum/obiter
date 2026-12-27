@@ -3,7 +3,6 @@ import { replaceRunRange } from './document-run-range'
 import { describe, expect, it } from 'bun:test'
 import type { DocumentModelWire } from '@obiter/contracts'
 import {
-  deleteCharBeforeOffset,
   modelPlainText,
   paragraphHasUnmodelled,
   paragraphPlainText,
@@ -115,15 +114,13 @@ describe('paragraph text edits', () => {
     expect(paragraphRunStart(paragraph, 'r2')).toBe(5)
   })
 
-  it('deletes the character before a caret at a run boundary', () => {
-    expect(deleteCharBeforeOffset(paragraph, undefined, 5)).toEqual({
-      runId: 'r1',
-      text: 'with',
-    })
-  })
-
   it('splices a slice edit back into the full run text', () => {
     expect(spliceRunSlice('Hello world', 0, 6, 11, 'there')).toBe('Hello there')
+  })
+
+  it('places a typed letter at the caret when it repeats the next letter', () => {
+    expect(textDiff('aed', 'aeed', 2)).toEqual({ from: 1, to: 1, insert: 'e' })
+    expect(textDiff('aed', 'aeed')).toEqual({ from: 2, to: 2, insert: 'e' })
   })
 
   it('diffs typed text as a single replace range', () => {

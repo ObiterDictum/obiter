@@ -212,6 +212,7 @@ type SaveWorkspaceOptions = {
 
 function configureSaveWorkspaceHooks(options: SaveWorkspaceOptions) {
   let currentVersionId = options.versionId ?? 'ver_1'
+  let body = options.body ?? 'Hello'
   hooks.useCurrentUser.mockReturnValue({
     data: {
       user: {
@@ -246,7 +247,7 @@ function configureSaveWorkspaceHooks(options: SaveWorkspaceOptions) {
           versionNumber: 1,
           model: options.paragraphs
             ? modelWithParagraphs(options.paragraphs, options.styleIds)
-            : model(options.body ?? 'Hello'),
+            : model(body),
         },
       }
     },
@@ -299,6 +300,8 @@ function configureSaveWorkspaceHooks(options: SaveWorkspaceOptions) {
         type?: string
         intentId?: string
         paragraphId?: string
+        runId?: string
+        text?: string
       }>
     }
     const paragraphs: Array<{
@@ -318,6 +321,8 @@ function configureSaveWorkspaceHooks(options: SaveWorkspaceOptions) {
       ],
     })
     for (const operation of request.operations ?? []) {
+      if (operation.type === 'replace_run_text' && operation.runId === 'r1')
+        body = operation.text ?? body
       if (operation.type === 'insert_paragraph_after') {
         paragraphs.push({
           fromParagraphId: null,

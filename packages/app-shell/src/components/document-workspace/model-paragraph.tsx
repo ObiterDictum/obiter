@@ -40,6 +40,7 @@ import {
 } from '../../document-page-style'
 import { toModelEndpoint } from '../../document-selection'
 import { ParagraphPictures } from './paragraph-pictures'
+import type { CaretPlacement } from './caret-lineage'
 import type { PictureInteraction } from './picture-frame'
 import type {
   ParagraphNeighborResolver,
@@ -64,10 +65,6 @@ export function ModelParagraphInner({
   onSelectParagraph,
   drafts,
   emphasis = emptyFormatDrafts.emphasis,
-  onRunTextChange,
-  onInsertParagraph,
-  onDeleteParagraph,
-  onJoinPrevious,
   onWordEdit,
   onMoveCaret,
   onTextSelection,
@@ -108,10 +105,6 @@ export function ModelParagraphInner({
   onSelectParagraph: (paragraphId: string, offset?: number) => void
   drafts?: Record<string, string>
   emphasis?: readonly PendingEmphasis[]
-  onRunTextChange?: (runId: string, text: string) => void
-  onInsertParagraph?: (afterParagraphId: string) => void
-  onDeleteParagraph?: (paragraphId: string) => void
-  onJoinPrevious?: (paragraphId: string) => boolean | void
   onWordEdit?: (edit: ParagraphWordEdit) => void
   onMoveCaret?: (paragraphId: string, offset: number) => void
   onTextSelection?: (
@@ -120,7 +113,7 @@ export function ModelParagraphInner({
     to: number,
     direction: 'forward' | 'backward',
   ) => void
-  restoreCaret?: { paragraphId: string; offset: number } | null
+  restoreCaret?: CaretPlacement | null
   neighbors?: ParagraphNeighborResolver
   verticalCaret?: VerticalCaretColumn
   selectionHandlers?: ParagraphSelectionHandlers
@@ -419,10 +412,7 @@ export function ModelParagraphInner({
                 paragraph={paragraph}
                 projection={mapped}
                 trackedDescription={inlineDescription(projection)}
-                effective={effective}
-                fullText={fullText}
                 start={start}
-                end={end}
                 sliceText={sliceText}
                 face={face}
                 faceCss={faceCss}
@@ -431,6 +421,7 @@ export function ModelParagraphInner({
                 linePx={linePx}
                 selected={holdsCaret}
                 restoreCaret={restore}
+                unfocused={restoreCaret?.unfocused}
                 lines={
                   mapped
                     ? lines
@@ -477,10 +468,6 @@ export function ModelParagraphInner({
                     : onSelectParagraph(paragraph.id, start + local)
                 }
                 onWordEdit={onWordEdit}
-                onRunTextChange={onRunTextChange}
-                onJoinPrevious={onJoinPrevious}
-                onDeleteParagraph={onDeleteParagraph}
-                onInsertParagraph={onInsertParagraph}
               />
             </>
           ) : (

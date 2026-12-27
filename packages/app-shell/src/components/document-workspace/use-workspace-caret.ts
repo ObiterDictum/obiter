@@ -39,12 +39,10 @@ import { useWorkspaceFind } from './use-workspace-find'
 import { useWorkspaceClipboard } from './use-workspace-clipboard'
 import { useEditingStory } from './use-editing-story'
 import { useHistoryCaret } from './use-history-caret'
-import { useCaretLineageRemap } from './caret-lineage'
+import { useCaretLineageRemap, type CaretPlacement } from './caret-lineage'
 import type { useWorkspaceDrafts } from './use-workspace-drafts'
 
 type WorkspaceDrafts = ReturnType<typeof useWorkspaceDrafts>
-
-export type CaretPlacement = { paragraphId: string; offset: number }
 
 const EMPTY_SELECTION_SEGMENTS = new Map<
   string,
@@ -87,7 +85,7 @@ export function useWorkspaceCaret({
       setFormatRange,
     })
   useCaretLineageRemap({
-    paragraphRemap: drafts.paragraphRemap,
+    carry: drafts.caretCarry,
     setSelectedParagraphId,
     setRestoreCaret,
     setSelection,

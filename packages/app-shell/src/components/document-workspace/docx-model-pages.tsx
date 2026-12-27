@@ -1,10 +1,6 @@
 import type { PendingRedlines } from '../../document-pending-redlines'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  normaliseEditText,
-  type DocumentModelWire,
-  type DocumentPresence,
-} from '@obiter/contracts'
+import type { DocumentModelWire, DocumentPresence } from '@obiter/contracts'
 import { batchParagraphDeletions } from '../../document-edits'
 import { FootnoteNavigation } from './footnote-navigation'
 import { editingStoryFor } from '../../document-page-layout'
@@ -21,6 +17,7 @@ import type { VerticalCaretColumn } from './paragraph-arrow'
 import type { ParagraphWordEdit } from './model-paragraph'
 import { useLatestCallback } from './use-latest-callback'
 import type { useWorkspaceDrafts } from './use-workspace-drafts'
+import type { CaretPlacement } from './caret-lineage'
 import type { EditingKind } from './use-editing-story'
 
 const EMPTY_DELETED_IDS: string[] = []
@@ -80,7 +77,7 @@ export function DocxModelPages({
   view?: 'print' | 'web'
   editingKind: EditingKind
   selectedParagraphId: string | null
-  restoreCaret: { paragraphId: string; offset: number } | null
+  restoreCaret: CaretPlacement | null
   verticalCaret: VerticalCaretColumn
   drafts: ReturnType<typeof useWorkspaceDrafts>
   presence: DocumentPresence[]
@@ -232,30 +229,6 @@ export function DocxModelPages({
       mirrorSelection(paragraphId, from, to, direction)
     },
   )
-  const changeRunText = useLatestCallback((runId: string, text: string) => {
-    drafts.setDrafts((current) => ({
-      ...current,
-      [runId]: normaliseEditText(text),
-    }))
-  })
-  const changeInsertText = useLatestCallback(
-    (clientId: string, text: string) => {
-      drafts.setInserts((current) =>
-        current.map((item) =>
-          item.clientId === clientId
-            ? { ...item, text: normaliseEditText(text) }
-            : item,
-        ),
-      )
-    },
-  )
-  const insertParagraph = useLatestCallback((afterParagraphId: string) => {
-    selectParagraph(drafts.insertAfter(afterParagraphId), 0)
-  })
-  const deleteParagraph = useLatestCallback((paragraphId: string) => {
-    const { selectId } = drafts.deleteParagraph(paragraphId)
-    if (selectId) selectParagraph(selectId)
-  })
   const wordEdit = useLatestCallback((edit: ParagraphWordEdit) => {
     const outcome = drafts.handleWordEdit(model, edit)
     if (outcome?.status === 'applied') {
@@ -317,17 +290,14 @@ export function DocxModelPages({
                 onMoveCaret={move}
                 drafts={drafts.drafts}
                 emphasis={drafts.format.emphasis}
-                onRunTextChange={changeRunText}
                 editing
                 presence={presence}
                 currentUserId={currentUserId}
+                paragraphKeys={drafts.paragraphKeys}
                 inserts={drafts.inserts}
                 deletedParagraphIds={paintedDeletes}
                 extraRuns={drafts.extraRuns}
                 imageUrls={imageUrls}
-                onInsertTextChange={changeInsertText}
-                onInsertParagraph={insertParagraph}
-                onDeleteParagraph={deleteParagraph}
                 onWordEdit={wordEdit}
                 restoreCaret={restoreCaret}
                 verticalCaret={verticalCaret}

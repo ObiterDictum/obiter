@@ -84,20 +84,6 @@ export function DocxWorkspace({
 }) {
   const { data: me } = useCurrentUser()
   const modelQuery = useDocumentModel(documentId)
-  const [savedVersion, setSavedVersion] = useState<{
-    documentId: string
-    versionId: string
-  } | null>(null)
-  const baseVersionId =
-    savedVersion?.documentId === documentId
-      ? savedVersion.versionId
-      : (modelQuery.data?.versionId ?? versionId)
-  const commentsQuery = useDocumentComments(documentId)
-  const changesQuery = useDocumentTrackedChanges(documentId)
-  const syncQuery = useDocumentCollaborationSync(documentId, baseVersionId)
-  const decideChange = useTrackedChangeDecision(documentId, matterId)
-  const model = modelQuery.data?.model
-  const shownVersionNumber = modelQuery.data?.versionNumber ?? versionNumber
   const drafts = useWorkspaceDrafts({
     organisationId: me?.organisation?.id ?? 'no-organisation',
     userId: me?.user.id ?? 'anonymous',
@@ -105,8 +91,22 @@ export function DocxWorkspace({
     baseVersionId: modelQuery.data?.versionId,
     baseVersionNumber: modelQuery.data?.versionNumber,
     modelError: modelQuery.isError,
-    model,
+    model: modelQuery.data?.model,
   })
+  const { model } = drafts.shown
+  const [savedVersion, setSavedVersion] = useState<{
+    documentId: string
+    versionId: string
+  } | null>(null)
+  const baseVersionId =
+    savedVersion?.documentId === documentId
+      ? savedVersion.versionId
+      : (drafts.shown.versionId ?? versionId)
+  const commentsQuery = useDocumentComments(documentId)
+  const changesQuery = useDocumentTrackedChanges(documentId)
+  const syncQuery = useDocumentCollaborationSync(documentId, baseVersionId)
+  const decideChange = useTrackedChangeDecision(documentId, matterId)
+  const shownVersionNumber = drafts.shown.versionNumber ?? versionNumber
   const chromeDrafts = useLatestHandlers(chromeDraftsOf(drafts))
   const [zoom, setZoom] = useState(100)
   const splitScale = useSplitScale()
@@ -145,7 +145,6 @@ export function DocxWorkspace({
     matterId,
     model,
     drafts,
-    modelVersionId: modelQuery.data?.versionId,
     baseVersionId,
     trackChanges,
     presence,
@@ -160,7 +159,7 @@ export function DocxWorkspace({
   usePublishDocumentTabStatus({
     documentId,
     status: save.saveState.status,
-    versionLabel: `version ${String(modelQuery.data?.versionNumber ?? versionNumber ?? 1)}`,
+    versionLabel: `version ${String(shownVersionNumber ?? 1)}`,
     offline,
     remoteChange,
     trackChanges,

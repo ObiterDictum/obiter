@@ -27,12 +27,6 @@ type TrackedRejection = {
   removeParagraphIds?: string[]
 }
 
-export const PENDING_BASELINE_PREFIX = 'pending-baseline:'
-
-export function isPendingBaselineId(id: string) {
-  return id.startsWith(PENDING_BASELINE_PREFIX)
-}
-
 export function emptyDraftState(): DraftState {
   return {
     drafts: {},

@@ -40,6 +40,7 @@ import {
 import type { ParagraphSelectionHandlers } from './paragraph-editor'
 import type { PictureInteraction } from './picture-frame'
 import { PageMarginBand, type EditableMargin } from './page-margin-band'
+import type { CaretPlacement } from './caret-lineage'
 import { useMarginEdit } from './use-margin-edit'
 
 const FOOTNOTE_SEPARATOR_PX = 192
@@ -72,19 +73,15 @@ function ModelPage({
   onTextSelection,
   drafts,
   emphasis = emptyFormatDrafts.emphasis,
-  onRunTextChange,
   editing,
   presence,
   currentUserId,
   inserts = NO_INSERTS,
   deletedParagraphIds = NO_DELETED_PARAGRAPH_IDS,
   extraRuns = NO_EXTRA_RUNS,
-  onInsertTextChange,
-  onInsertParagraph,
-  onDeleteParagraph,
-  onJoinPrevious,
   onWordEdit,
   restoreCaret,
+  paragraphKeys,
   verticalCaret,
   imageUrls = {},
   pageBlocks,
@@ -116,19 +113,15 @@ function ModelPage({
   ) => void
   drafts?: Record<string, string>
   emphasis?: readonly PendingEmphasis[]
-  onRunTextChange?: (runId: string, text: string) => void
   editing?: boolean
   presence?: DocumentPresence[]
   currentUserId?: string
   inserts?: LocalInsert[]
   deletedParagraphIds?: string[]
   extraRuns?: ExtraRuns
-  onInsertTextChange?: (clientId: string, text: string) => void
-  onInsertParagraph?: (afterParagraphId: string) => void
-  onDeleteParagraph?: (paragraphId: string) => void
-  onJoinPrevious?: (paragraphId: string) => boolean | void
   onWordEdit?: (edit: ParagraphWordEdit) => void
-  restoreCaret?: { paragraphId: string; offset: number } | null
+  restoreCaret?: CaretPlacement | null
+  paragraphKeys?: ReadonlyMap<string, string>
   verticalCaret?: VerticalCaretColumn
   imageUrls?: Record<string, string>
   pageBlocks?: LaidOutBlock[]
@@ -225,17 +218,13 @@ function ModelPage({
     onTextSelection,
     drafts,
     emphasis,
-    onRunTextChange,
     presence,
     currentUserId,
     inserts,
     deletedParagraphIds,
-    onInsertTextChange,
-    onInsertParagraph,
-    onDeleteParagraph,
-    onJoinPrevious,
     onWordEdit,
     restoreCaret,
+    paragraphKeys,
     verticalCaret,
     imageUrls,
     listMarkers,

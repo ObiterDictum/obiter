@@ -103,10 +103,11 @@ function tableOrder(story: DocumentStoryWire, table: DisplayTable) {
 function savedTableFor(
   group: PendingCellGroup,
   story: DocumentStoryWire,
+  savedId: (id: string) => string,
 ): DisplayTable | undefined {
   const tables = storyTables(story)
   if (group.shared.length > 0) {
-    const shared = new Set(group.shared)
+    const shared = new Set(group.shared.map(savedId))
     return tables.find((table) =>
       table.paragraphIds.some((id) => shared.has(id)),
     )
@@ -115,7 +116,7 @@ function savedTableFor(
   const order = new Map(
     story.paragraphs.map((paragraph, index) => [paragraph.id, index] as const),
   )
-  const anchorIndex = order.get(group.anchorId)
+  const anchorIndex = order.get(savedId(group.anchorId))
   if (anchorIndex === undefined) return undefined
   return tables
     .map((table) => ({ table, at: tableOrder(story, table) }))
@@ -127,13 +128,18 @@ export function pendingCellIdMap(
   model: DocumentModelWire,
   sent: DraftState,
   toModel: DocumentModelWire | undefined,
+  paragraphIds?: ReadonlyMap<string, string>,
 ): Map<string, string> {
   const map = new Map<string, string>()
   if (!toModel) return map
   for (const group of pendingCellGroups(model, sent.structures)) {
     const story = toModel.stories[group.storyIndex]
     if (!story) continue
-    const table = savedTableFor(group, story)
+    const table = savedTableFor(
+      group,
+      story,
+      (id) => paragraphIds?.get(id) ?? id,
+    )
     if (!table) continue
     for (const cell of group.cells) {
       const target = table.rows[cell.row]?.cells[cell.column]

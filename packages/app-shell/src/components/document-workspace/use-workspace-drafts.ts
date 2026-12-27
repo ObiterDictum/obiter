@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DocumentEditRequest, DocumentModelWire } from '@obiter/contracts'
+import type { DocumentEditRequest } from '@obiter/contracts'
 import type { BreakDraft, LocalInsert } from '../../document-edits'
 import type { StructuralDraft } from '../../document-structural-drafts'
 import {
@@ -78,7 +78,7 @@ type DraftBundle = {
   trackChangesFlip?: boolean
 }
 
-export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
+export function useWorkspaceDrafts(arriving: WorkspaceDraftScope) {
   const [bundle, setBundle] = useState<DraftBundle>({
     state: emptyDraftState(),
     held: [],
@@ -109,15 +109,28 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
   }
   const baseline = useSaveBaseline({
     history,
-    model: scope.model,
-    modelVersionId: scope.baseVersionId,
-    modelVersionNumber: scope.baseVersionNumber,
-    modelError: scope.modelError ?? false,
-    state: bundle.state,
-    resolveState: (update) =>
-      applyBundle((current) => ({ ...current, state: update(current.state) })),
+    arrived: {
+      documentId: arriving.documentId,
+      versionId: arriving.baseVersionId,
+      versionNumber: arriving.baseVersionNumber,
+      model: arriving.model,
+    },
+    modelError: arriving.modelError ?? false,
+    state: {
+      read: () => bundleRef.current.state,
+      write: (update) => {
+        acknowledgedSlots.current = null
+        setState(update)
+      },
+    },
     onBlocked: setBlockedReason,
   })
+  const { shown } = baseline
+  const scope = {
+    ...arriving,
+    model: shown.model,
+    baseVersionId: shown.versionId,
+  }
   if (scope.model?.trackRevisions === committedToggle.current) {
     committedToggle.current = undefined
   }
@@ -163,19 +176,19 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     setHydrated(true)
   }, [scope.baseVersionId, storage, hydrated])
 
+  function unacknowledged(state: DraftState) {
+    const acknowledged = acknowledgedSlots.current
+    if (!acknowledged) return state
+    const { covered, sent } = acknowledged
+    const slots = clearableSlots(covered, sent, state)
+    if (slots.length === 0) acknowledgedSlots.current = null
+    return removeDraftSlots(state, slots)
+  }
+
   function persistBundle(next: DraftBundle) {
     if (!hydrated || !storage || !scope.baseVersionId) return
     const writer = storedScope()
-    const acknowledged = acknowledgedSlots.current
-    if (acknowledged) {
-      const slots = clearableSlots(
-        acknowledged.covered,
-        acknowledged.sent,
-        next.state,
-      )
-      next = { ...next, state: removeDraftSlots(next.state, slots) }
-      if (slots.length === 0) acknowledgedSlots.current = null
-    }
+    next = { ...next, state: unacknowledged(next.state) }
     const flipPending =
       next.trackChangesFlip !== undefined &&
       next.trackChangesFlip !==
@@ -247,25 +260,10 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     history.record(bundleRef.current.state, edit)
   }
 
-  function commitSaveBoundary(
-    covered: readonly DraftSlot[],
-    sent: DraftState,
-    fromModel: DocumentModelWire,
-    fromVersionId: string | undefined,
-    lineage?: import('@obiter/contracts').DocumentVersionLineage,
-    versionId?: string,
-    versionNumber?: number,
-  ) {
-    clearSlots(covered, sent)
-    const { resolved, reason } = baseline.commit(
-      covered,
-      sent,
-      fromModel,
-      fromVersionId,
-      lineage,
-      versionId,
-      versionNumber,
-    )
+  function commitSaveBoundary(...saved: Parameters<typeof baseline.commit>) {
+    const [covered, sent] = saved
+    const { resolved, reason } = baseline.commit(...saved)
+    if (!resolved) clearSlots(covered, sent)
     setBlockedReason(resolved ? null : (reason ?? 'lineage'))
   }
   function resetHistoryAfterDecision(id?: string, version?: number) {
@@ -446,6 +444,7 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     breaks: bundle.state.breaks,
     structures: bundle.state.structures,
     latestState: () => bundleRef.current.state,
+    unsavedState: () => unacknowledged(bundleRef.current.state),
     setDrafts: (
       update: (current: Record<string, string>) => Record<string, string>,
     ) =>
@@ -466,7 +465,10 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     restored,
     lineageUnresolved: blockedReason !== null,
     blockedReason,
-    paragraphRemap: baseline.paragraphRemap,
+    shown,
+    caretCarry: baseline.caretCarry,
+    paragraphKeys: baseline.paragraphKeys,
+    saveInFlight: baseline.saveInFlight,
     boundaryPending: baseline.pendingVersion !== null,
     markDecisionCommitted: baseline.markDecisionCommitted,
     staleDraft:

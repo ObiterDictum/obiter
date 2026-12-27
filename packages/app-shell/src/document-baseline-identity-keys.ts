@@ -2,11 +2,7 @@ import type {
   DocumentModelWire,
   DocumentVersionLineage,
 } from '@obiter/contracts'
-import {
-  PENDING_BASELINE_PREFIX,
-  type DraftSlot,
-  type DraftState,
-} from './document-save-plan'
+import { type DraftSlot, type DraftState } from './document-save-plan'
 import { lineageIdentities } from './document-baseline-lineage'
 
 export type SaveBaseline = {
@@ -20,45 +16,10 @@ export type SaveBaseline = {
   toModel?: DocumentModelWire
 }
 
-export function pendingDeleteId(clientId: string) {
-  return `${PENDING_BASELINE_PREFIX}delete:${clientId}`
-}
-
-export function pendingRunId(clientId: string) {
-  return `${PENDING_BASELINE_PREFIX}run:${clientId}`
-}
-
-export function pendingDeletedParagraphId(paragraphId: string) {
-  return `${PENDING_BASELINE_PREFIX}restore:${paragraphId}`
-}
-
-export type RunAddress = { paragraphId: string; runIndex: number }
-
-export function pendingRunAddressId(address: RunAddress) {
-  return `${PENDING_BASELINE_PREFIX}run-address:${address.paragraphId}:${String(address.runIndex)}`
-}
-
-export function pendingUnresolvedRunId(baseRunId: string) {
-  return `${PENDING_BASELINE_PREFIX}run-unresolved:${baseRunId}`
-}
-
 export type RunContinuation = {
-  address: RunAddress
-  runId: string | undefined
+  runId: string
   from: number
   to: number
-}
-
-export function parsePendingRunAddress(key: string): RunAddress | null {
-  const prefix = `${PENDING_BASELINE_PREFIX}run-address:`
-  if (!key.startsWith(prefix)) return null
-  const rest = key.slice(prefix.length)
-  const at = rest.lastIndexOf(':')
-  if (at <= 0) return null
-  const paragraphId = rest.slice(0, at)
-  const runIndex = Number(rest.slice(at + 1))
-  if (!Number.isInteger(runIndex) || runIndex < 0) return null
-  return { paragraphId, runIndex }
 }
 
 export type SavedIdentities = {
@@ -95,16 +56,11 @@ function emptyIdentities(): SavedIdentities {
   }
 }
 
-export function paragraphMapFromLineage(
-  lineage: DocumentVersionLineage,
-): Map<string, string> {
-  return new Map(
-    lineage.paragraphs.flatMap((entry) =>
-      entry.fromParagraphId && entry.toParagraphId
-        ? [[entry.fromParagraphId, entry.toParagraphId] as const]
-        : [],
-    ),
-  )
+export function savedParagraphIds({
+  paragraphIds,
+  inserted,
+}: SavedIdentities): Map<string, string> {
+  return new Map([...paragraphIds, ...inserted])
 }
 
 export function sentInsertRunIds(baseline: SaveBaseline) {

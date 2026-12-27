@@ -6,7 +6,9 @@ import { revealTypingLine } from './paragraph-reveal'
 export function useParagraphFocus(input: {
   field: RefObject<HTMLTextAreaElement | null>
   written: RefObject<{ from: number; to: number } | null>
+  composing: RefObject<boolean>
   selected: boolean
+  unfocused?: boolean
   restoreCaret?: number
   text: string
   projection?: InlineSlice
@@ -17,7 +19,9 @@ export function useParagraphFocus(input: {
   const {
     field,
     written,
+    composing,
     selected,
+    unfocused,
     restoreCaret,
     text,
     projection,
@@ -32,9 +36,9 @@ export function useParagraphFocus(input: {
       return
     }
     const node = field.current
-    if (!node) return
+    if (!node || composing.current) return
     const display = (at: number) => projection?.toDisplay(at) ?? at
-    node.focus({ preventScroll: true })
+    if (!unfocused) node.focus({ preventScroll: true })
     const target =
       from != null && to != null
         ? `range:${from}:${to}:${direction ?? ''}`

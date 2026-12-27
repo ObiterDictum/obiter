@@ -10,7 +10,6 @@ import { documentSectionXml } from './document-page-layout'
 import { xmlNumber, xmlTagAttrs } from './document-page-units'
 import { type DraftState } from './document-save-plan'
 import type { SaveBaseline } from './document-baseline-identity-keys'
-import { pendingDeletedParagraphId } from './document-baseline-identity-keys'
 import { storyParagraph } from './document-baseline-lineage'
 
 export function sectionReversal(
@@ -197,7 +196,7 @@ export function restoreInsert(
   const paragraph = storyParagraph(baseline.fromModel, paragraphId)
   if (!paragraph || (!anchor && !beforeAnchor)) return null
   return {
-    clientId: pendingDeletedParagraphId(paragraphId),
+    clientId: `pending-baseline:restore:${paragraphId}`,
     // SAFETY: the guard above returns unless `anchor` or `beforeAnchor` is set,
     afterParagraphId: anchor ?? (beforeAnchor as string),
     ...(beforeAnchor ? { beforeParagraphId: beforeAnchor } : {}),

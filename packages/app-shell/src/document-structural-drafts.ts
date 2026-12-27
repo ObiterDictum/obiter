@@ -7,6 +7,5 @@ export {
   type StructuralDraft,
   type StructuralFootnoteDraft,
   type StructuralImageDraft,
-  type StructuralImageSizeDraft,
   type StructuralLinkDraft,
 } from '@scribo/core'

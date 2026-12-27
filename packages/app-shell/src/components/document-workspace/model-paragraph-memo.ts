@@ -85,10 +85,6 @@ function modelParagraphPropsEqual(
     prev.linkOverlay === next.linkOverlay &&
     prev.picture === next.picture &&
     prev.onSelectParagraph === next.onSelectParagraph &&
-    prev.onRunTextChange === next.onRunTextChange &&
-    prev.onInsertParagraph === next.onInsertParagraph &&
-    prev.onDeleteParagraph === next.onDeleteParagraph &&
-    prev.onJoinPrevious === next.onJoinPrevious &&
     prev.onWordEdit === next.onWordEdit &&
     prev.onMoveCaret === next.onMoveCaret &&
     prev.onTextSelection === next.onTextSelection &&

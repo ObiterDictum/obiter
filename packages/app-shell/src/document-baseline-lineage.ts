@@ -3,12 +3,15 @@ import type {
   DocumentVersionLineage,
 } from '@obiter/contracts'
 import { storyFlowParagraphIds } from './document-edits'
+import { withStructuralDrafts } from './document-structure-fold'
+import { footnoteNoteParagraphId } from './document-structural-drafts'
 import {
+  documentStory,
   editableParagraph,
   editableParagraphs,
   editableStoryOf,
 } from './document-model-text'
-import { emphasisSlotKey, type DraftSlot } from './document-save-plan'
+import { emphasisSlotKey } from './document-save-plan'
 import {
   pendingCellIdMap,
   pendingCellSlotIds,
@@ -18,140 +21,62 @@ import type {
   SavedIdentities,
   RunContinuation,
 } from './document-baseline-identity-keys'
-import {
-  sentInsertRunIds,
-  pendingRunAddressId,
-  pendingUnresolvedRunId,
-} from './document-baseline-identity-keys'
-
-function coveredRunIds(
-  slot: DraftSlot,
-  baseline: Pick<SaveBaseline, 'sent' | 'fromModel'>,
-): string[] {
-  switch (slot.kind) {
-    case 'run-text':
-      return [slot.runId]
-    case 'extra-runs': {
-      const last = storyParagraph(
-        baseline.fromModel,
-        slot.paragraphId,
-      )?.runs.at(-1)
-      return last ? [last.id] : []
-    }
-    case 'emphasis': {
-      const sent = baseline.sent.format.emphasis.find(
-        (item) => emphasisSlotKey(item) === slot.key,
-      )
-      return sent?.runId ? [sent.runId] : []
-    }
-    default:
-      return []
-  }
-}
+import { sentInsertRunIds } from './document-baseline-identity-keys'
 
 export function lineageCoversCoveredSlots(
-  lineage: DocumentVersionLineage,
+  { paragraphs, reversals = [] }: DocumentVersionLineage,
   baseline: Pick<SaveBaseline, 'covered' | 'sent' | 'fromModel'>,
 ): boolean {
-  const runAddresses = new Set<string>()
-  const paragraphIds = new Set<string>()
-  for (const entry of lineage.paragraphs) {
-    if (entry.fromParagraphId) paragraphIds.add(entry.fromParagraphId)
-    for (const run of entry.runs) {
-      for (const segment of run.segments) {
-        if (segment.fromRunId) runAddresses.add(segment.fromRunId)
-      }
-    }
-  }
-  const reversedRuns = new Set(
-    (lineage.reversals ?? []).flatMap((reversal) =>
-      reversal.fromRunId ? [reversal.fromRunId] : [],
+  const { fromModel, sent } = baseline
+  const cells = pendingCellSlotIds(fromModel, sent)
+  const paragraphIds = new Set<string | null | undefined>([
+    ...cells.paragraphIds,
+    ...reversals.map((item) => item.fromParagraphId),
+    ...paragraphs.map((item) => item.fromParagraphId),
+    ...paragraphs.map((item) => item.insertedByIntent),
+  ])
+  const runIds = new Set<string | null | undefined>([
+    ...cells.runIds,
+    ...sentInsertRunIds(baseline),
+    ...reversals.map((item) => item.fromRunId),
+    ...paragraphs.flatMap((item) =>
+      item.runs.flatMap((run) =>
+        run.segments.map((segment) => segment.fromRunId),
+      ),
     ),
-  )
-  const reversedParagraphs = new Set(
-    (lineage.reversals ?? []).flatMap((reversal) =>
-      reversal.fromParagraphId ? [reversal.fromParagraphId] : [],
-    ),
-  )
-  const insertedRunIds = sentInsertRunIds(baseline)
-  const pendingCells = pendingCellSlotIds(baseline.fromModel, baseline.sent)
-  for (const slot of baseline.covered) {
-    if (slot.kind === 'insert') {
-      const entry = lineage.paragraphs.find(
-        (paragraph) => paragraph.insertedByIntent === slot.clientId,
-      )
-      if (!entry) return false
-      if (entry.trackedInsertChangeIds?.length && entry.toParagraphId) {
-        continue
-      }
-      if (entry.runs.length === 0) return false
-      continue
-    }
-    if (slot.kind === 'delete') {
-      if (reversedParagraphs.has(slot.paragraphId)) continue
-      if (
-        !lineage.paragraphs.some(
-          (entry) => entry.fromParagraphId === slot.paragraphId,
+  ])
+  return baseline.covered.every((slot) => {
+    switch (slot.kind) {
+      case 'insert':
+        return paragraphs.some(
+          (item) =>
+            item.insertedByIntent === slot.clientId &&
+            (item.runs.length > 0 ||
+              (item.trackedInsertChangeIds?.length && item.toParagraphId)),
         )
-      ) {
-        return false
+      case 'delete':
+      case 'paragraph-style':
+      case 'numbering':
+      case 'paragraph-format':
+        return paragraphIds.has(slot.paragraphId)
+      case 'run-text':
+        return runIds.has(slot.runId)
+      case 'extra-runs': {
+        const last = storyParagraph(fromModel, slot.paragraphId)?.runs.at(-1)
+        return !last || runIds.has(last.id)
       }
-      continue
-    }
-    if (
-      slot.kind === 'paragraph-style' ||
-      slot.kind === 'numbering' ||
-      slot.kind === 'paragraph-format'
-    ) {
-      if (pendingCells.paragraphIds.has(slot.paragraphId)) continue
-      if (reversedParagraphs.has(slot.paragraphId)) continue
-      if (paragraphIds.has(slot.paragraphId)) continue
-      if (
-        lineage.paragraphs.some(
-          (entry) => entry.insertedByIntent === slot.paragraphId,
+      case 'emphasis': {
+        const item = sent.format.emphasis.find(
+          (item) => emphasisSlotKey(item) === slot.key,
         )
-      ) {
-        continue
+        return item?.runId
+          ? runIds.has(item.runId)
+          : !item?.paragraphId || paragraphIds.has(item.paragraphId)
       }
-      return false
+      default:
+        return true
     }
-    if (slot.kind === 'emphasis') {
-      const sent = baseline.sent.format.emphasis.find(
-        (item) => emphasisSlotKey(item) === slot.key,
-      )
-      if (
-        sent &&
-        (sent.runId !== undefined
-          ? pendingCells.runIds.has(sent.runId)
-          : sent.paragraphId !== undefined &&
-            pendingCells.paragraphIds.has(sent.paragraphId))
-      ) {
-        continue
-      }
-      if (sent?.runId) {
-        if (!runAddresses.has(sent.runId) && !reversedRuns.has(sent.runId)) {
-          return false
-        }
-      } else if (
-        sent?.paragraphId &&
-        !paragraphIds.has(sent.paragraphId) &&
-        !reversedParagraphs.has(sent.paragraphId)
-      ) {
-        return false
-      }
-      continue
-    }
-    for (const runId of coveredRunIds(slot, baseline)) {
-      if (
-        !runAddresses.has(runId) &&
-        !reversedRuns.has(runId) &&
-        !insertedRunIds.has(runId)
-      ) {
-        return false
-      }
-    }
-  }
-  return true
+  })
 }
 
 export function lineageIdentities(
@@ -190,15 +115,10 @@ export function lineageIdentities(
         }
       }
       for (const [fromRunId, span] of spans) {
+        const runId = paragraph?.runs[run.runIndex]?.id
+        if (!runId) continue
         const continuations = runContinuations.get(fromRunId) ?? []
-        continuations.push({
-          address: {
-            paragraphId: entry.toParagraphId,
-            runIndex: run.runIndex,
-          },
-          runId: paragraph?.runs[run.runIndex]?.id,
-          ...span,
-        })
+        continuations.push({ runId, ...span })
         runContinuations.set(fromRunId, continuations)
       }
     }
@@ -209,6 +129,14 @@ export function lineageIdentities(
       baseline.fromModel,
       baseline.sent,
       toModel,
+      paragraphIds,
+    )) {
+      paragraphIds.set(fromId, toId)
+    }
+    for (const [fromId, toId] of pendingNoteIds(
+      baseline,
+      toModel,
+      paragraphIds,
     )) {
       paragraphIds.set(fromId, toId)
     }
@@ -229,34 +157,20 @@ export function lineageIdentities(
       slot.kind === 'delete' ? [slot.paragraphId] : [],
     ),
   )
-  for (const slot of baseline.covered) {
-    if (slot.kind !== 'delete') continue
-    const fromOrder = storyFlowParagraphIds(
-      editableStoryOf(baseline.fromModel, slot.paragraphId),
+  for (const paragraphId of deleted) {
+    const order = storyFlowParagraphIds(
+      editableStoryOf(baseline.fromModel, paragraphId),
       [],
       [],
     )
-    const surviving = new Set(fromOrder.filter((id) => !deleted.has(id)))
-    const anchor = nearestSurvivingPreceding(
-      fromOrder,
-      surviving,
-      slot.paragraphId,
-    )
-    if (anchor) {
-      restoredAnchors.set(slot.paragraphId, paragraphIds.get(anchor) ?? anchor)
-      continue
-    }
-    const next = nearestSurvivingFollowing(
-      fromOrder,
-      surviving,
-      slot.paragraphId,
-    )
-    if (next) {
-      restoredBeforeAnchors.set(
-        slot.paragraphId,
-        paragraphIds.get(next) ?? next,
-      )
-    }
+    const at = order.indexOf(paragraphId)
+    const survives = (id: string) => !deleted.has(id)
+    const previous = order.slice(0, Math.max(0, at)).reverse().find(survives)
+    const next = at < 0 ? undefined : order.slice(at + 1).find(survives)
+    if (previous)
+      restoredAnchors.set(paragraphId, paragraphIds.get(previous) ?? previous)
+    else if (next)
+      restoredBeforeAnchors.set(paragraphId, paragraphIds.get(next) ?? next)
   }
 
   const runReversals = new Map<string, string[]>()
@@ -306,32 +220,38 @@ export function lineageIdentities(
   }
 }
 
-function nearestSurvivingPreceding(
-  order: readonly string[],
-  surviving: ReadonlySet<string>,
-  paragraphId: string,
-) {
-  const index = order.indexOf(paragraphId)
-  if (index <= 0) return null
-  for (let at = index - 1; at >= 0; at -= 1) {
-    const id = order[at]
-    if (id && surviving.has(id)) return id
-  }
-  return null
-}
+const FOOTNOTE_REFERENCE = /<w:footnoteReference\b[^>]*\bw:id="(-?\d+)"/u
 
-function nearestSurvivingFollowing(
-  order: readonly string[],
-  surviving: ReadonlySet<string>,
-  paragraphId: string,
-) {
-  const index = order.indexOf(paragraphId)
-  if (index < 0) return null
-  for (let at = index + 1; at < order.length; at += 1) {
-    const id = order[at]
-    if (id && surviving.has(id)) return id
-  }
-  return null
+function pendingNoteIds(
+  { fromModel, sent }: SaveBaseline,
+  toModel: DocumentModelWire,
+  paragraphIds: ReadonlyMap<string, string>,
+): [string, string][] {
+  const drafts = sent.structures.filter((item) => item.kind === 'footnote')
+  if (drafts.length === 0) return []
+  const painted = withStructuralDrafts(fromModel, sent.structures, sent.drafts)
+  const references = (model: DocumentModelWire, paragraphId: string) =>
+    (storyParagraph(model, paragraphId)?.runs ?? []).flatMap((run) => {
+      const noteId = FOOTNOTE_REFERENCE.exec(
+        run.preservedXmlFragments.join(''),
+      )?.[1]
+      return noteId ? [{ runId: run.id, noteId }] : []
+    })
+  const notes = documentStory(toModel, 'footnotes')?.footnoteEntries
+  return drafts.flatMap((draft): [string, string][] => {
+    const at = references(painted, draft.paragraphId).findIndex(
+      (item) => item.runId === `${draft.id}:ref`,
+    )
+    const saved = references(
+      toModel,
+      paragraphIds.get(draft.paragraphId) ?? draft.paragraphId,
+    )[at]
+    const noteParagraphId = notes?.find((note) => note.id === saved?.noteId)
+      ?.paragraphIds[0]
+    return noteParagraphId
+      ? [[footnoteNoteParagraphId(draft), noteParagraphId]]
+      : []
+  })
 }
 
 export function storyParagraph(model: DocumentModelWire, paragraphId: string) {
@@ -347,24 +267,22 @@ export function runText(model: DocumentModelWire, runId: string) {
   return undefined
 }
 
-export function reversalRunTexts(
+export function continuedRunTexts(
   identities: SavedIdentities,
   baseRunId: string,
   text: string,
-): [string, string][] {
+) {
   const continuations = identities.runContinuations.get(baseRunId)
-  if (!continuations || continuations.length === 0) {
-    return [[pendingUnresolvedRunId(baseRunId), text]]
-  }
-  return continuations.map((continuation, index): [string, string] => {
-    const from = index === 0 ? 0 : continuation.from
-    const value =
-      index === continuations.length - 1
-        ? text.slice(from)
-        : text.slice(from, continuation.to)
-    return [
-      continuation.runId ?? pendingRunAddressId(continuation.address),
-      value,
-    ]
-  })
+  return (
+    continuations &&
+    Object.fromEntries(
+      continuations.map(({ runId, from, to }, index) => [
+        runId,
+        text.slice(
+          index === 0 ? 0 : from,
+          index === continuations.length - 1 ? undefined : to,
+        ),
+      ]),
+    )
+  )
 }
