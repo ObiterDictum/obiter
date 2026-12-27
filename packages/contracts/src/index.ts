@@ -381,20 +381,14 @@ export type RedactionFinalizeInput = z.infer<
   typeof redactionFinalizeInputSchema
 >
 
-export const redactionOutputResponseSchema = z.object({
-  mimeType: z.string().min(1),
-  filename: z.string().min(1),
-  text: z.string().nullable(),
-  outputId: z.string().min(1).nullable(),
-  sha256: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/u)
-    .nullable(),
-  securePdf: z.boolean(),
-})
-export type RedactionOutputResponse = z.infer<
-  typeof redactionOutputResponseSchema
->
+export interface RedactionOutputResponse {
+  mimeType: string
+  filename: string
+  text: string | null
+  outputId: string | null
+  sha256: string | null
+  securePdf: boolean
+}
 
 export const redactionReturnRequestSchema = z
   .object({
