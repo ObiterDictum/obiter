@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { personAttributionSchema } from '@scribo/contracts'
-import { documentNameSchema } from './document-name'
+import { outputModeSchema } from './output-mode'
 
 export * from '@scribo/contracts'
 export * from './access-request'
@@ -26,6 +26,8 @@ export {
   documentEditBatches,
   type DocumentEditRequest,
 } from './document-edit-request'
+export * from './output-mode'
+export * from './redacted-copies'
 export * from './redaction-word-layout'
 export * from './document-name'
 export * from './legal-search'
@@ -181,9 +183,6 @@ export const spanDecisionSchema = z.enum([
   'pseudonymise',
 ])
 export type SpanDecision = z.infer<typeof spanDecisionSchema>
-
-export const outputModeSchema = z.enum(['redacted', 'pseudonymised'])
-export type OutputMode = z.infer<typeof outputModeSchema>
 
 const finiteNumberSchema = z.number().finite()
 const nonNegativeFiniteNumberSchema = finiteNumberSchema.nonnegative()
@@ -381,14 +380,20 @@ export type RedactionFinalizeInput = z.infer<
   typeof redactionFinalizeInputSchema
 >
 
-export interface RedactionOutputResponse {
-  mimeType: string
-  filename: string
-  text: string | null
-  outputId: string | null
-  sha256: string | null
-  securePdf: boolean
-}
+export const redactionOutputResponseSchema = z.object({
+  mimeType: z.string().min(1),
+  filename: z.string().min(1),
+  text: z.string().nullable(),
+  outputId: z.string().min(1).nullable(),
+  sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/u)
+    .nullable(),
+  securePdf: z.boolean(),
+})
+export type RedactionOutputResponse = z.infer<
+  typeof redactionOutputResponseSchema
+>
 
 export const redactionReturnRequestSchema = z
   .object({
@@ -406,26 +411,6 @@ export const redactionReturnResponseSchema = z
   .strict()
 export type RedactionReturnResponse = z.infer<
   typeof redactionReturnResponseSchema
->
-
-export const redactionSaveToMatterRequestSchema = z
-  .object({
-    matterId: z.string().min(1).max(255).optional(),
-    name: documentNameSchema.optional(),
-  })
-  .strict()
-
-export const redactionSaveToMatterResponseSchema = z
-  .object({
-    status: z.enum(['saved', 'already_saved']),
-    matterId: z.string().min(1),
-    documentId: z.string().min(1),
-    versionId: z.string().min(1),
-    versionNumber: z.number().int().positive(),
-  })
-  .strict()
-export type RedactionSaveToMatterResponse = z.infer<
-  typeof redactionSaveToMatterResponseSchema
 >
 
 export { createCanonicalCasePath } from './case-paths'
