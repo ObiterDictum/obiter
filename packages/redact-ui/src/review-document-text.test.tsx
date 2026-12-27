@@ -12,8 +12,9 @@ function item(
   id: string,
   text: string,
   category: RedactionSpan['category'],
+  source = TEXT,
 ): RedactionSpan {
-  const start = TEXT.indexOf(text)
+  const start = source.indexOf(text)
   return {
     id,
     start,
@@ -26,16 +27,18 @@ function item(
   }
 }
 
-const accepted = {
-  decision: 'accept',
+const decided = {
   decidedBy: 'usr_me',
   decidedAt: '2026-12-27T00:00:00.000Z',
-} as const
+}
+const accepted = { ...decided, decision: 'accept' } as const
 
 function Review({
   spans,
   decisions = {},
+  text = TEXT,
 }: {
+  text?: string
   spans: RedactionSpan[]
   decisions?: RedactionRun['decisions']
 }) {
@@ -43,7 +46,7 @@ function Review({
   return (
     <>
       <HighlightedText
-        text={TEXT}
+        text={text}
         run={{ spans, decisions }}
         selectedId={selected}
         onSelect={setSelected}
@@ -142,5 +145,49 @@ describe('review text marks', () => {
     )
     expect(marks()[0]?.dataset.spanId).toBe('address')
     expect(marks()[0]?.className).toContain('inset-ring-warning')
+  })
+
+  it('puts an item that hides text in front of a shorter one kept visible', () => {
+    render(
+      <Review
+        spans={[
+          item('name', 'Jane Sample', 'person_name'),
+          item('address', 'Jane Sample at 14 Elm Road', 'address'),
+        ]}
+        decisions={{
+          name: { ...decided, decision: 'reject' },
+          address: { ...decided, decision: 'pseudonymise' },
+        }}
+      />,
+    )
+    expect(marks()[0]?.dataset.spanId).toBe('address')
+    expect(marks()[0]?.className).not.toContain('opacity-55')
+  })
+
+  it('shows the selected ring on an item that still needs a decision', () => {
+    render(<Review spans={[item('name', 'Jane Sample', 'person_name')]} />)
+    fireEvent.click(marks()[0]!)
+    expect(marks()[0]?.className).toContain('inset-ring-ring')
+    expect(marks()[0]?.className).not.toContain('inset-ring-warning')
+  })
+
+  it('leaves line breaks outside the marks', () => {
+    const text = 'Cross: Peter\nPaul Street\nLondon stop.'
+    render(
+      <Review
+        text={text}
+        spans={[
+          item('address', 'Peter\nPaul Street\nLondon', 'address', text),
+          item('name', 'Paul', 'person_name', text),
+        ]}
+      />,
+    )
+    expect(marks().map((mark) => mark.firstChild?.textContent)).toEqual([
+      'Peter',
+      'Paul',
+      ' Street',
+      'London',
+    ])
+    expect(shownText()).toBe(text)
   })
 })
