@@ -153,4 +153,15 @@ describe('Tab in body text', () => {
     fireEvent.click(command('Redo'))
     expect(bodyField().value).toBe('Alpha\t')
   })
+
+  it('leaves the editor on Escape so Tab can move focus out', () => {
+    mount()
+    clickParagraph('p1')
+    placeCaret(2)
+    expect(fireEvent.keyDown(bodyField(), { key: 'Escape' })).toBe(false)
+    expect(
+      document.querySelector('textarea[aria-label="Paragraph text"]'),
+    ).toBe(null)
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true)
+  })
 })
