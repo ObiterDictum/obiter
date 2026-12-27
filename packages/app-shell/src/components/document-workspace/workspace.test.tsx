@@ -73,6 +73,31 @@ mock.module('./scribo-docx-workspace', () =>
   ),
 )
 
+const readOnlyViewModuleKeys = Object.fromEntries(
+  Object.keys(await import('./read-only-docx-view')).map((key) => [
+    key,
+    undefined,
+  ]),
+)
+mock.module('./read-only-docx-view', () =>
+  Object.assign(
+    { ...readOnlyViewModuleKeys },
+    (() => ({
+      ReadOnlyDocxView: ({
+        documentId,
+        versionId,
+      }: {
+        documentId: string
+        versionId: string
+      }) => (
+        <div data-read-only-copy={`${documentId}:${versionId}`}>
+          Read-only pages
+        </div>
+      ),
+    }))(),
+  ),
+)
+
 const verification = vi.hoisted(() => ({
   useDocument: vi.fn(),
   useDocumentVerificationRuns: vi.fn(),
@@ -226,7 +251,7 @@ describe('DocumentWorkspace', () => {
     expect(await screen.findByText('Scribo workspace')).toBeTruthy()
   })
 
-  it('opens a read-only Word copy in Scribo, read-only, whatever editor is preferred', async () => {
+  it('opens a read-only Word copy in the read-only pages, whatever editor is preferred', async () => {
     setPreferredEditor('word')
     renderWorkspace(
       <DocumentWorkspace
@@ -243,8 +268,10 @@ describe('DocumentWorkspace', () => {
         readOnly
       />,
     )
-    const stub = await screen.findByText('Scribo workspace')
-    expect(stub.getAttribute('data-scribo-stub')).toBe('true')
+    const copy = await screen.findByText('Read-only pages')
+    expect(copy.getAttribute('data-read-only-copy')).toBe('doc_2:ver_1')
+    expect(screen.queryByText('Scribo workspace')).toBeNull()
+    expect(screen.queryByText('Word workspace')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Redacted copy' })).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: 'Make an editable copy' }),
@@ -307,6 +334,36 @@ describe('DocumentWorkspace', () => {
     expect(screen.getByText('View only, not editable')).toBeTruthy()
     expect(screen.getByText('Judgment text')).toBeTruthy()
     expect(command('Download')).toBeTruthy()
+  })
+
+  it('hides the page tools when a PDF copy has no pages to show', () => {
+    workspaceApi.useDocumentPdfView.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: new Error('pdf-view failed'),
+      data: undefined,
+    })
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version({ filename: 'redacted.pdf', fileType: 'pdf' })}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: true,
+          },
+        })}
+      />,
+    )
+    expect(
+      screen.getByText('The pages of this copy cannot be shown here'),
+    ).toBeTruthy()
+    expect(screen.getByText('Download the PDF')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+    expect(screen.queryByLabelText('Find in document')).toBeNull()
   })
 
   it('shows the PDF evidence page and opens it from the verification dock', async () => {

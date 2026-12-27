@@ -89,7 +89,6 @@ export function RedactionRunsView({
       description="Choose a document, review every detected span, then finalise a redacted copy."
     >
       <div className="flex flex-col gap-6">
-        <RedactedCopiesCard onOpenDocument={onOpenDocument} />
         <div className="grid items-start gap-6 @pane-wide:grid-cols-[minmax(0,1fr)_360px]">
           <Card>
             <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line px-6 py-4">
@@ -328,6 +327,10 @@ export function RedactionRunsView({
             </Card>
           </div>
         </div>
+        <RedactedCopiesCard
+          onOpenDocument={onOpenDocument}
+          onOpenRun={onOpenRun}
+        />
       </div>
     </PageScaffold>
   )

@@ -72,7 +72,7 @@ const returned: RedactedCopyListItem = {
   createdAt: '2026-12-22T10:00:00.000Z',
 }
 
-function renderList(copies: RedactedCopyListItem[]) {
+function renderList(copies: RedactedCopyListItem[], onOpenRun = vi.fn()) {
   hooks.useRedactedCopies.mockReturnValue({
     isPending: false,
     error: null,
@@ -80,7 +80,12 @@ function renderList(copies: RedactedCopyListItem[]) {
     refetch: vi.fn(),
   })
   const onOpenDocument = vi.fn()
-  render(<RedactedCopiesCard onOpenDocument={onOpenDocument} />)
+  render(
+    <RedactedCopiesCard
+      onOpenDocument={onOpenDocument}
+      onOpenRun={onOpenRun}
+    />,
+  )
   return onOpenDocument
 }
 
@@ -117,6 +122,19 @@ describe('the Redacted list', () => {
     expect(
       screen.getAllByRole('button', { name: 'Save to matter' }),
     ).toHaveLength(1)
+  })
+
+  it('opens the finished redaction from an unfiled copy', () => {
+    const onOpenRun = vi.fn()
+    renderList([notFiled], onOpenRun)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(onOpenRun).toHaveBeenCalledWith('red_1')
+  })
+
+  it('asks people to check every page rather than promising it is safe', () => {
+    renderList([notFiled])
+    expect(screen.getByText('Check every page before you send it')).toBeTruthy()
+    expect(screen.queryByText(/Safe to disclose/u)).toBeNull()
   })
 
   it('never offers Save to matter for a copy returned to its original', () => {

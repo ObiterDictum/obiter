@@ -136,7 +136,7 @@ export function DocumentVersionView({
     <WorkspaceShell layout="page">
       {ribbon}
       {kind === 'docx' ? (
-        <HistoricalDocxPages
+        <ReadOnlyDocxPages
           documentId={documentId}
           versionId={version.id}
           zoom={zoom}
@@ -161,7 +161,7 @@ export function DocumentVersionView({
   )
 }
 
-function HistoricalDocxPages({
+export function ReadOnlyDocxPages({
   documentId,
   versionId,
   zoom,

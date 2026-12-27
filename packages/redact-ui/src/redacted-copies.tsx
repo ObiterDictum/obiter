@@ -16,9 +16,11 @@ const fileLabel = {
 function CopyRow({
   copy,
   onOpenDocument,
+  onOpenRun,
 }: {
   copy: RedactedCopyListItem
   onOpenDocument?: (target: { matterId: string; documentId: string }) => void
+  onOpenRun?: (runId: string) => void
 }) {
   const kind = workspaceKind(copy.fileType)
   const name = copy.state === 'filed' ? copy.name : copy.sourceFilename
@@ -37,21 +39,24 @@ function CopyRow({
         <p className="mt-0.5 text-caption text-subtle">
           {matter} · {fileLabel[kind]} · {formatDate(copy.createdAt)}
         </p>
-        <p
-          className={
-            copy.disclosureSafe
-              ? 'mt-1 text-caption text-success'
-              : 'mt-1 text-caption text-muted'
-          }
-        >
+        <p className="mt-1 text-caption text-muted">
           {copy.disclosureSafe
-            ? 'Safe to disclose'
+            ? 'Check every page before you send it'
             : kind === 'docx'
               ? 'Not safe to disclose. Send the PDF instead.'
               : 'Not safe to disclose. Check it before you send it out.'}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {copy.state === 'not_filed' && onOpenRun ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => onOpenRun(copy.runId)}
+          >
+            Open
+          </Button>
+        ) : null}
         {copy.state === 'not_filed' && copy.canSaveToMatter ? (
           <SaveToMatterDialog
             runId={copy.runId}
@@ -63,7 +68,8 @@ function CopyRow({
                 : null
             }
           />
-        ) : copy.state === 'not_filed' || !onOpenDocument ? null : (
+        ) : null}
+        {onOpenDocument && copy.state !== 'not_filed' ? (
           <Button
             size="sm"
             variant={copy.state === 'filed' ? 'secondary' : 'ghost'}
@@ -76,7 +82,7 @@ function CopyRow({
           >
             Open
           </Button>
-        )}
+        ) : null}
       </div>
     </li>
   )
@@ -84,8 +90,10 @@ function CopyRow({
 
 export function RedactedCopiesCard({
   onOpenDocument,
+  onOpenRun,
 }: {
   onOpenDocument?: (target: { matterId: string; documentId: string }) => void
+  onOpenRun?: (runId: string) => void
 }) {
   const query = useRedactedCopies()
   const copies = query.data?.copies ?? []
@@ -143,6 +151,7 @@ export function RedactedCopiesCard({
               }
               copy={copy}
               onOpenDocument={onOpenDocument}
+              onOpenRun={onOpenRun}
             />
           ))}
         </ul>

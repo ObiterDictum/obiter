@@ -42,6 +42,7 @@ import {
 } from './download-workspaces'
 import { RedactedMark } from '../../redacted-mark'
 import { RedactedCopyNotice } from './redacted-copy-notice'
+import { ReadOnlyDocxView } from './read-only-docx-view'
 import { HighlightBubble } from '../../views/highlight-bubble'
 import {
   LoadingBlock,
@@ -236,7 +237,19 @@ function DocumentWorkspaceBody({
       </VerifiedViewer>
     )
   }
-  if (copyReadOnly || preferredEditor === 'scribo') {
+  if (copyReadOnly) {
+    return (
+      <VerifiedViewer dock={false} notice={notice}>
+        <ReadOnlyDocxView
+          documentId={documentId}
+          versionId={version.id}
+          filename={highlight.documentName}
+          layout={layout}
+        />
+      </VerifiedViewer>
+    )
+  }
+  if (preferredEditor === 'scribo') {
     return (
       <VerifiedViewer dock={false} notice={notice}>
         <Suspense fallback={<LoadingBlock label="Loading Scribo editor" />}>
@@ -245,7 +258,7 @@ function DocumentWorkspaceBody({
             matterId={version.matterId}
             filename={highlight.documentName}
             layout={layout}
-            readOnly={readOnly || copyReadOnly}
+            readOnly={readOnly}
           />
         </Suspense>
       </VerifiedViewer>
@@ -341,20 +354,29 @@ function PdfWorkspace({
     [view.data, find.query, find.options],
   )
   const activeFindIndex = clampFindIndex(find.index, findHits.length)
+  const pagesHidden = view.isError && readOnlyCopy
 
   return (
     <WorkspaceShell layout={layout} onKeyDown={documentWorkspaceKeyDown}>
       <WorkspaceRibbon>
         <PdfWorkspaceToolbar
           mark={mark}
-          find={find.toolbar(findHits, activeFindIndex, (hit) =>
-            setPageIndex(hit.pageIndex),
-          )}
-          zoom={zoom}
-          onZoom={setZoom}
-          onExportText={() => {
-            if (view.data) downloadPlainText(filename, view.data.text)
-          }}
+          find={
+            pagesHidden
+              ? undefined
+              : find.toolbar(findHits, activeFindIndex, (hit) =>
+                  setPageIndex(hit.pageIndex),
+                )
+          }
+          zoom={pagesHidden ? undefined : zoom}
+          onZoom={pagesHidden ? undefined : setZoom}
+          onExportText={
+            pagesHidden
+              ? undefined
+              : () => {
+                  if (view.data) downloadPlainText(filename, view.data.text)
+                }
+          }
           onDownload={download}
         />
         {downloadError ? (
