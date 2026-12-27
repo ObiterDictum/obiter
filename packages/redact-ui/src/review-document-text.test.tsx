@@ -190,4 +190,30 @@ describe('review text marks', () => {
     ])
     expect(shownText()).toBe(text)
   })
+
+  it('takes line breaks from the document when an item has other text', () => {
+    const text = 'Cross: Peter\nPaul Street\nLondon stop.'
+    const address = item(
+      'address',
+      'Peter\nPaul Street\nLondon',
+      'address',
+      text,
+    )
+    render(
+      <Review
+        text={text}
+        spans={[
+          { ...address, text: 'Paul Street\nLondon' },
+          item('name', 'Paul', 'person_name', text),
+        ]}
+      />,
+    )
+    expect(marks().map((mark) => mark.firstChild?.textContent)).toEqual([
+      'Peter',
+      'Paul',
+      ' Street',
+      'London',
+    ])
+    expect(shownText()).toBe(text)
+  })
 })

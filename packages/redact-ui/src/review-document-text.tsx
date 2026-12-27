@@ -66,10 +66,9 @@ export function HighlightedText({
     ...spans.flatMap((span) => [
       span.start,
       span.end,
-      ...[...span.text.matchAll(/\n/g)].flatMap(({ index }) => [
-        span.start + index,
-        span.start + index + 1,
-      ]),
+      ...[...text.slice(span.start, span.end).matchAll(/\n/g)].flatMap(
+        ({ index }) => [span.start + index, span.start + index + 1],
+      ),
     ]),
   ].sort((left, right) => left - right)
   return (
