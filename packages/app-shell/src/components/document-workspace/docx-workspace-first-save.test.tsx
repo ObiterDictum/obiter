@@ -442,4 +442,15 @@ describe('typing around the first save', () => {
     await waitFor(() => expect(saveState()).toBe('blocked'))
     expect(shown()).toEqual(['Hello abc'])
   })
+
+  it('saves words typed in a new paragraph that was first saved empty', async () => {
+    const doc = await openDocument(['Hello', 'tail'])
+    clickParagraph('para-000001', 5)
+    fireEvent.keyDown(active(), { key: 'Enter' })
+    await saveAgain(doc)
+    await doc.settle()
+    type('added')
+    await saveAgain(doc)
+    expect(doc.saved()[0]?.text).toEqual(['Hello', 'added', 'tail'])
+  })
 })
