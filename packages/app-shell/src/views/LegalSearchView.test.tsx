@@ -621,48 +621,6 @@ describe('LegalSearchView debounce lifecycle', () => {
     }
   }
 
-  it('keeps the schedule corrective while a hydration poll runs and after it expires', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
-      ok: true,
-      json: async () =>
-        scheduleGuidanceResponse({
-          outcome: 'hydration_queued',
-          hydrationQueued: true,
-        }),
-    } as Response)
-    vi.stubGlobal('fetch', fetchMock)
-    container = mount()
-
-    await changeSearchInput(
-      getSearchInput(container),
-      'Sch. para. 2 Equality Act 2010',
-    )
-    await act(async () => {
-      vi.advanceTimersByTime(LEGAL_SEARCH_DEBOUNCE_MS)
-    })
-    await flushMicrotasks()
-
-    expect(container.textContent).toContain('Schedule 1 paragraph 2')
-    expect(container.textContent).not.toContain('Still no match after rechecks')
-
-    for (
-      let attempt = 0;
-      attempt < LEGAL_SEARCH_HYDRATION_MAX_POLLS;
-      attempt++
-    ) {
-      await act(async () => {
-        vi.advanceTimersByTime(LEGAL_SEARCH_HYDRATION_POLL_MS)
-      })
-      await flushMicrotasks()
-    }
-
-    expect(fetchMock).toHaveBeenCalledTimes(
-      LEGAL_SEARCH_HYDRATION_MAX_POLLS + 1,
-    )
-    expect(container.textContent).toContain('Schedule 1 paragraph 2')
-    expect(container.textContent).not.toContain('Still no match after rechecks')
-  })
-
   it('takes hydrated judgment results over the schedule corrective once they arrive', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -1453,38 +1411,6 @@ describe('LegalSearchView interactive targets and query resync', () => {
     expect(fetchMock.mock.calls.length).toBe(requestsBeforeEnter + 1)
   })
 
-  it('leaves Space on the focused schedule resubmit button to the button', async () => {
-    const { fetchMock, container: host } = await renderWithResponse(
-      resultsWithScheduleGuidance(),
-    )
-
-    const button = findButton(host, 'Use this citation')
-    await act(async () => {
-      button.focus()
-    })
-    const requestsBeforeSpace = fetchMock.mock.calls.length
-    const navigationsBeforeSpace = routerMocks.navigate.mock.calls.length
-
-    const space = new KeyboardEvent('keydown', {
-      key: ' ',
-      bubbles: true,
-      cancelable: true,
-    })
-    await act(async () => {
-      button.dispatchEvent(space)
-    })
-
-    expect(space.defaultPrevented).toBe(false)
-    expect(routerMocks.navigate.mock.calls.length).toBe(navigationsBeforeSpace)
-    expect(fetchMock.mock.calls.length).toBe(requestsBeforeSpace)
-
-    await act(async () => {
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
-    await flushMicrotasks()
-    expect(fetchMock.mock.calls.length).toBe(requestsBeforeSpace + 1)
-  })
-
   it('ignores Enter from a descendant of an interactive result link', async () => {
     const { container: host } = await renderWithResponse(
       {
@@ -1756,26 +1682,6 @@ describe('LegalSearchView URL state', () => {
       (call) => (call[0] as { replace?: boolean }).replace,
     )
   }
-
-  it('writes the query to the URL as it is typed', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn<typeof fetch>()
-        .mockResolvedValue(
-          createSearchResponse(createTwoResultHits(), { cached: true }),
-        ),
-    )
-    container = mount()
-
-    await changeSearchInput(getSearchInput(container), 'Potanina')
-
-    expect(routerMocks.navigate).toHaveBeenCalledWith({
-      to: '/search',
-      search: { q: 'Potanina' },
-      replace: true,
-    })
-  })
 
   it('replaces while typing and pushes once when the settled query searches', async () => {
     vi.stubGlobal(

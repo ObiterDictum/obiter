@@ -5,7 +5,6 @@ import {
   shortModelLabel,
   thinkingFooterLabel,
   thinkingForModel,
-  thinkingName,
   thinkingPillLabel,
 } from './agent-models'
 
@@ -22,12 +21,6 @@ const model = (
 })
 
 describe('agent thinking labels', () => {
-  it('names each level for the segmented control', () => {
-    expect(
-      (['off', 'low', 'medium', 'high'] as const).map(thinkingName),
-    ).toEqual(['Off', 'Low', 'Medium', 'High'])
-  })
-
   it('reads no thinking as words in the pill and the footer', () => {
     expect(thinkingPillLabel('off')).toBe('No thinking')
     expect(thinkingFooterLabel('off')).toBe('No thinking')

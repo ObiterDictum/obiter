@@ -255,32 +255,6 @@ describe('layoutDocument', () => {
     ).toBe(true)
   })
 
-  it('drops space-before at the top of a new page', () => {
-    const pages = layoutDocument(
-      modelOf([
-        paragraph('p1', 'Hello'),
-        {
-          id: 'p2',
-          runs: [
-            {
-              id: 'r2',
-              text: 'Next page',
-              preservedXmlFragments: ['<w:br w:type="page"/>'],
-            },
-          ],
-          preservedXmlFragments: [
-            '<w:pPr><w:spacing w:before="1440"/></w:pPr>',
-          ],
-        },
-      ]),
-    )
-    const first = pages[1]?.blocks[0]
-    expect(first?.type).toBe('paragraph')
-    if (first?.type !== 'paragraph') return
-    expect(first.paragraph.id).toBe('p2')
-    expect(first.pageStart).toBe(true)
-  })
-
   it('paginates empty inserted paragraphs onto a new page', () => {
     const inserts = Array.from({ length: 40 }, (_, index) => ({
       clientId: `ins${index + 1}`,

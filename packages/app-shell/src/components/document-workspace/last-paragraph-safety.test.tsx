@@ -50,18 +50,6 @@ describe('last-paragraph deletion safety', () => {
     expect(saveButton()).toHaveProperty('disabled', true)
   })
 
-  it('leaves the document unchanged when the disabled control is activated', () => {
-    mountWorkspace({})
-    clickParagraph('p1')
-
-    fireEvent.click(deleteButton())
-
-    expect(renderedParagraphCount()).toBe(1)
-    expect(selectedParagraphId()).toBe('p1')
-    expect(saveButton()).toHaveProperty('disabled', true)
-    expect(command('Undo')).toHaveProperty('disabled', true)
-  })
-
   it('enables Delete paragraph after inserting a paragraph and disables it again on deletion', () => {
     mountWorkspace({})
     clickParagraph('p1')

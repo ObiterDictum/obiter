@@ -83,7 +83,7 @@ describe('DocxWorkspace vertical caret delivery', () => {
     expect(field().selectionStart).toBe(10)
   })
 
-  it('keeps the caret offset in a pending table cell when its editor regains focus', () => {
+  it('keeps Picture available when a pending table cell regains focus', () => {
     mountWorkspace({
       models: { doc_1: multiParagraphModel([paragraph('p1', 'Hello')]) },
     })

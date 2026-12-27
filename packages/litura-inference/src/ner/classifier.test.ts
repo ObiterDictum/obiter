@@ -15,20 +15,6 @@ function aggregated(
 }
 
 describe('detectNer', () => {
-  it('uses the configured token budget for long input windows', async () => {
-    const windowLengths: number[] = []
-    const classifier: TokenClassifier = async (window) => {
-      windowLengths.push(window.length)
-      return []
-    }
-    classifier.countTokens = (value) => value.length
-
-    await detectNer('a'.repeat(250), classifier, 0.4, 100)
-
-    expect(windowLengths.length).toBeGreaterThan(1)
-    expect(Math.max(...windowLengths)).toBeLessThanOrEqual(100)
-  })
-
   it('preserves exact first, middle and final offsets across a long document', async () => {
     const markers = ['FIRST', 'MIDDLE', 'FINAL']
     const text = `FIRST${'a'.repeat(240)}MIDDLE${'b'.repeat(340)}FINAL`

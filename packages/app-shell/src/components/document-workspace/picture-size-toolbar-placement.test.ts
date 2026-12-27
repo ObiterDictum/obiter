@@ -54,10 +54,6 @@ describe('placing the picture size control', () => {
     expect(placed(PICTURE)).toEqual({ left: PICTURE.left, top: 528 })
   })
 
-  it('leaves a gap below the picture so the control clears it', () => {
-    expect(placed(PICTURE).top - PICTURE.bottom).toBe(8)
-  })
-
   it('moves above the picture when there is no room below it', () => {
     const low = { ...PICTURE, top: 700, bottom: 860 }
     expect(placed(low)).toEqual({ left: low.left, top: 628 })

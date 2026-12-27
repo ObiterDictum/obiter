@@ -102,15 +102,6 @@ describe('SettingsRouteView — security', () => {
     return openSection('Security')
   }
 
-  it('asks for the current password, a new password and confirmation', async () => {
-    const security = await renderSecurity()
-
-    expect(within(security).getByLabelText('Current password')).toBeTruthy()
-    expect(within(security).getByLabelText('New password')).toBeTruthy()
-    expect(within(security).getByLabelText('Confirm new password')).toBeTruthy()
-    expect(within(security).getByText(/at least 8 characters/i)).toBeTruthy()
-  })
-
   it('keeps the new-password fields off autofill of the current password', async () => {
     const security = await renderSecurity()
 

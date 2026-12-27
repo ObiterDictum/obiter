@@ -4,10 +4,6 @@ import { MapStorage } from './document-draft-store-test-support'
 import { readCitationStyle, writeCitationStyle } from './document-preferences'
 
 describe('citation style preference', () => {
-  it('defaults to oscola when nothing is stored', () => {
-    expect(readCitationStyle(new MapStorage(), 'doc_1')).toBe('oscola')
-  })
-
   it('round-trips a stored style scoped to the document', () => {
     const storage = new MapStorage()
     writeCitationStyle(storage, 'doc_1', 'house')

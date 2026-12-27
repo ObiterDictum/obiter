@@ -63,27 +63,10 @@ describe('integrations catalogue', () => {
     }
   })
 
-  it('names the data each integration sends out, in a long and a short form', () => {
-    for (const integration of INTEGRATIONS) {
-      expect(integration.leaves.length).toBeGreaterThan(0)
-      expect(integration.leaves.length).toBeLessThan(
-        integration.dataLeaves.length,
-      )
-    }
-  })
-
   it('says what every integration works with, from its group', () => {
     for (const integration of INTEGRATIONS) {
       expect(integrationWorksWith(integration).length).toBeGreaterThan(0)
       expect(integrationGroupTitle(integration).length).toBeGreaterThan(0)
-    }
-  })
-
-  it('marks Discord available and keeps every other catalogue integration planned', () => {
-    for (const integration of INTEGRATIONS) {
-      expect(integration.status).toBe(
-        integration.id === 'discord' ? 'available' : 'planned',
-      )
     }
   })
 

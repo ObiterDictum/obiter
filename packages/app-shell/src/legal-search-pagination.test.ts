@@ -14,6 +14,7 @@ const hit = (id: string) => ({
 function response(
   hits: ReturnType<typeof hit>[],
   page: number,
+  group: 'judgments' | 'legislation' = 'legislation',
 ): LegalSearchFetchResponse {
   return {
     hits,
@@ -23,8 +24,8 @@ function response(
     estimatedTotalHits: 3,
     groups: [
       {
-        key: 'legislation',
-        label: 'Legislation',
+        key: group,
+        label: group,
         hits: [],
       },
     ],
@@ -40,10 +41,10 @@ function response(
 it('appends new judgment pages once and keeps first-page legislation groups', () => {
   const merged = mergeLegalSearchPage(
     response([hit('one')], 1),
-    response([hit('one'), hit('two')], 2),
+    response([hit('one'), hit('two')], 2, 'judgments'),
   )
   expect(merged.hits.map((entry) => entry.id)).toEqual(['one', 'two'])
-  expect(merged.groups).toHaveLength(1)
+  expect(merged.groups?.map((group) => group.key)).toEqual(['legislation'])
   expect(merged.pagination?.page).toBe(2)
   expect(merged.estimatedTotalHits).toBe(3)
 })

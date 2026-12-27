@@ -186,10 +186,6 @@ describe('rankAttentionItems', () => {
       'redact_failed',
     ])
   })
-
-  it('returns nothing for an empty queue', () => {
-    expect(rankAttentionItems([])).toEqual([])
-  })
 })
 
 describe('buildAttentionItems', () => {

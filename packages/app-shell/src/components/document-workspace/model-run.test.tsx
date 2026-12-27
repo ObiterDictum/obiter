@@ -237,27 +237,6 @@ function referencedParagraph(): DocumentParagraphWire {
 }
 
 describe('footnote reference marks in the body', () => {
-  it('paints a reference that ends the paragraph', () => {
-    const paragraph = referencedParagraph()
-    const { container } = render(
-      <ParagraphRunPaint
-        paragraph={paragraph}
-        changes={[]}
-        styles={[]}
-        face={paragraphFace(paragraph, [])}
-        start={0}
-        end={10}
-        lines={[]}
-        linePx={16}
-      />,
-    )
-    expect(
-      [...container.querySelectorAll('[data-note-mark]')].map(
-        (mark) => mark.textContent,
-      ),
-    ).toEqual(['9', '4'])
-  })
-
   it('paints a reference at a wrap point on the line it follows, once', () => {
     const paragraph = referencedParagraph()
     const { container } = render(

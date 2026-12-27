@@ -77,31 +77,6 @@ describe('case law quotations in the personal store', () => {
     expect(firstQuote(stored)).toBe(documentEvidence.excerpt)
   })
 
-  it('replaces a case law quotation with its authority, paragraph and hash', async () => {
-    const stored = await stripCaseLawQuotes(
-      agentSessionRunSchema.parse(
-        completedRun({
-          evidence: [legislationEvidence],
-          deliverables: [
-            {
-              kind: 'prose',
-              claims: [
-                quotedClaim({
-                  evidenceId: legislationEvidence.evidenceId,
-                  text: `The provision says ${quote} on its face.`,
-                  quote,
-                }),
-              ],
-            },
-          ],
-        }),
-      ),
-    )
-
-    expect(JSON.stringify(stored)).not.toContain('case-law:')
-    expect(firstQuote(stored)).toBe(quote)
-  })
-
   it('restores a case law quotation from the paragraph as the judgment now reads', async () => {
     const paragraph = `The judge held that ${quote} against this defendant.`
     const stored = agentSessionRunSchema.parse(

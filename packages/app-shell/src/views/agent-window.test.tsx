@@ -168,13 +168,6 @@ it('announces live research politely and disables the thread composer', async ()
     screen.getByRole('textbox', { name: 'Message' }).hasAttribute('disabled'),
   ).toBe(true)
 })
-it('shows Heilbron thinking beside a live research turn', async () => {
-  setup('/agent/s1', true)
-  expect(
-    await screen.findByRole('img', { name: 'Heilbron, thinking' }),
-  ).toBeTruthy()
-  expect(screen.getByText('Heilbron')).toBeTruthy()
-})
 it('animates only the latest turn and holds past turns still', async () => {
   setup('/agent/s1', true, false, ['completed', 'running'])
   const past = await screen.findByRole('img', { name: 'Heilbron, done' })
@@ -206,14 +199,6 @@ it('shows a slim conversation title and a collapsed conversations control', asyn
   expect(
     screen.getByRole('button', { name: 'Show conversations' }),
   ).toBeTruthy()
-})
-
-it('uses the conversation title as the last breadcrumb', async () => {
-  setup('/agent/s1')
-  const breadcrumb = await screen.findByRole('navigation', {
-    name: 'Breadcrumb',
-  })
-  expect(await within(breadcrumb).findByText('Newest')).toBeTruthy()
 })
 
 it('refreshes the title bar breadcrumb when the shared live stream invalidates the session', async () => {

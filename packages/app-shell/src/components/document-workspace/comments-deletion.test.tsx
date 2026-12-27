@@ -60,41 +60,6 @@ it('explains thread deletion and recovery before confirmation', async () => {
   )
   expect(onDelete).toHaveBeenCalledWith('c1')
 })
-it('shows retained deleted comments and restores the chosen thread', () => {
-  const onRestore = mock(() => {})
-  render(
-    <DocumentCommentsPanel
-      {...props}
-      comments={[]}
-      deletedComments={[
-        {
-          id: 'c1',
-          body: 'Retained note',
-          authorName: 'Reviewer',
-          deletedAt: '2026-11-05T10:00:00Z',
-          isReply: false,
-        },
-      ]}
-      onRestore={onRestore}
-    />,
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Deleted comments' }))
-  expect(screen.getByText('Retained note')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Restore thread' }))
-  expect(onRestore).toHaveBeenCalledWith('c1')
-})
-it('orders the thread actions Show in document, Resolve, More actions in the tab order', () => {
-  render(<DocumentCommentsPanel {...props} deletableCommentIds={['c1']} />)
-  const reveal = screen.getByRole('button', { name: 'Show in document' })
-  const resolve = screen.getByRole('button', { name: 'Resolve' })
-  const more = screen.getByRole('button', { name: 'More actions' })
-  expect(reveal.compareDocumentPosition(resolve)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  )
-  expect(resolve.compareDocumentPosition(more)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  )
-})
 it('reaches Delete thread by keyboard through the thread action menu', async () => {
   const onDelete = mock(() => {})
   render(

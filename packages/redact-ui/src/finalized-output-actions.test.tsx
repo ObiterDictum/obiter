@@ -243,7 +243,7 @@ describe('return to document', () => {
     }
   })
 
-  it('files a standalone run into a matter and opens the document it became', () => {
+  it('files nothing until a matter is chosen for a standalone run', () => {
     const onOpenDocument = vi.fn()
     const mutate = vi.fn()
     hooks.useSaveToMatter.mockReturnValue({

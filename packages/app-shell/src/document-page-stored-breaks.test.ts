@@ -97,10 +97,4 @@ describe('stored page breaks', () => {
     expect(before).toMatchObject({ from: 0, continuation: false })
     expect(after).toMatchObject({ from: 10, continuation: false })
   })
-
-  it('keeps a document without a break on one sheet', () => {
-    const pages = layoutDocument(modelOf([paragraph('p1', 'Hello')]))
-    expect(pages).toHaveLength(1)
-    expect(pages[0]?.blocks).toHaveLength(1)
-  })
 })

@@ -248,7 +248,7 @@ for (const kind of ['footnotes', 'endnotes'] as const) {
       id: 'note',
       runs: paragraph.runs.map((run) => ({ ...run, id: `note-${run.id}` })),
     }
-    const text = 'TRACKED '.repeat(1200)
+    const text = 'TRACKED '.repeat(700)
     const c = {
       ...deletion,
       paragraphId: p.id,

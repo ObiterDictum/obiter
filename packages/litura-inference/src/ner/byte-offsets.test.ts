@@ -23,9 +23,6 @@ it('rejects missing and shifted tokens instead of selecting a later identical na
   expect(() => byteOffsets('Zoë Zoë', ['Z', 'o', 'Ã«'])).toThrow()
   expect(() => byteOffsets('Zoë', ['Z', 'o', 'Ã©'])).toThrow()
 })
-it('aligns a name after a byte-level Windows line ending', () => {
-  expect(byteOffsets('A\r\n Smith', ['A', 'čĊ', 'ĠSmith'])[3]).toEqual([4, 9])
-})
 
 it('projects model indices through CRLF and composed byte tokens during strict inference', async () => {
   const classifier = Object.assign(

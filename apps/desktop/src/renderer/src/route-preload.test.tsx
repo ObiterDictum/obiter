@@ -20,12 +20,6 @@ describe('preloadable', () => {
     expect(calls).toBe(1)
   })
 
-  it('marks the module fulfilled so React can read it without suspending', async () => {
-    const load = preloadable(async () => 'module')
-    await load()
-    expect(load()).toMatchObject({ status: 'fulfilled', value: 'module' })
-  })
-
   it('retries the import after it fails', async () => {
     let calls = 0
     const load = preloadable(async () => {

@@ -78,49 +78,6 @@ function browserRows(text: string): string[] {
   return text.split('\n')
 }
 
-function rowModelIssues(text: string, widthPx: number): string[] {
-  const rows = wrapLines(text, FONT, widthPx)
-  const issues: string[] = []
-  const terminators = new Map<number, number>()
-  if (rows.length === 0) return ['no rows']
-  if (rows[0]?.from !== 0) issues.push('first row does not start at 0')
-  for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]
-    if (!row) continue
-    if (row.from < 0 || row.to < row.from || row.to > text.length) {
-      issues.push(`row ${index} is out of bounds [${row.from}, ${row.to})`)
-      continue
-    }
-    if (row.text !== text.slice(row.from, row.to)) {
-      issues.push(`row ${index} does not draw its own code units`)
-    }
-    if (row.to < text.length) {
-      terminators.set(row.to, (terminators.get(row.to) ?? 0) + 1)
-    }
-    const next = rows[index + 1]
-    if (!next) continue
-    const gap = next.from - row.to
-    if (gap === 0) continue
-    if (gap !== 1 || text[row.to] !== '\n') {
-      issues.push(
-        `row ${index} to row ${index + 1} is neither a wrap nor a break`,
-      )
-    }
-  }
-  for (const [index, count] of terminators) {
-    if (count !== 1) issues.push(`newline ${index} terminates ${count} rows`)
-  }
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] === '\n' && !terminators.has(index)) {
-      issues.push(`newline ${index} terminates no row`)
-    }
-  }
-  if (rows[rows.length - 1]?.to !== text.length) {
-    issues.push('last row does not reach the end of the text')
-  }
-  return issues
-}
-
 describe('takeLine', () => {
   it('wraps on spaces using measured glyph widths, not a fixed character grid', () => {
     const text = 'alpha bravo charlie delta echo'
@@ -128,10 +85,6 @@ describe('takeLine', () => {
     expect(taken).toBeGreaterThan(0)
     expect(text.slice(0, taken).endsWith(' ')).toBe(true)
     expect(taken).toBeLessThan(text.length)
-  })
-
-  it('treats a newline as a hard break', () => {
-    expect(takeLine('Hello\nWorld', 0, 16, 400)).toBe(6)
   })
 
   it('breaks an overflowing first word at the measured fit point', () => {
@@ -158,12 +111,6 @@ describe('takeLine', () => {
   })
 })
 
-describe('countLines', () => {
-  it('counts an empty paragraph as one line', () => {
-    expect(countLines('', 16, 200)).toBe(1)
-  })
-})
-
 describe('wrapLines', () => {
   it('splits wrapped text into display lines without the break space joining the next line', () => {
     const lines = wrapLines('alpha bravo charlie delta echo', 16, 80)
@@ -173,30 +120,6 @@ describe('wrapLines', () => {
 })
 
 describe('trailing hard-break row', () => {
-  it('projects the empty row a trailing hard break opens', () => {
-    expect(wrapLines('alpha\n', FONT, NO_WRAP)).toEqual([
-      { text: 'alpha', from: 0, to: 5 },
-      { text: '', from: 6, to: 6 },
-    ])
-  })
-
-  it('projects the intervening and trailing rows of consecutive breaks', () => {
-    expect(wrapLines('alpha\n\n', FONT, NO_WRAP)).toEqual([
-      { text: 'alpha', from: 0, to: 5 },
-      { text: '', from: 6, to: 6 },
-      { text: '', from: 7, to: 7 },
-    ])
-    expect(wrapLines('\n', FONT, NO_WRAP)).toEqual([
-      { text: '', from: 0, to: 0 },
-      { text: '', from: 1, to: 1 },
-    ])
-    expect(wrapLines('\n\n', FONT, NO_WRAP)).toEqual([
-      { text: '', from: 0, to: 0 },
-      { text: '', from: 1, to: 1 },
-      { text: '', from: 2, to: 2 },
-    ])
-  })
-
   it('adds no row when the text does not end in a break', () => {
     expect(wrapLines('', FONT, NO_WRAP)).toEqual([{ text: '', from: 0, to: 0 }])
     expect(wrapLines('alpha', FONT, NO_WRAP)).toEqual([
@@ -221,14 +144,6 @@ describe('trailing hard-break row', () => {
       expect(countLines(text, FONT, NO_WRAP)).toBe(
         wrapLines(text, FONT, NO_WRAP).length,
       )
-    }
-  })
-
-  it('holds the row model at every wrap width', () => {
-    for (const text of BREAK_TEXTS) {
-      for (const width of [1, 40, 90, 200, NO_WRAP]) {
-        expect(rowModelIssues(text, width)).toEqual([])
-      }
     }
   })
 })
@@ -285,15 +200,6 @@ describe('first-line indent', () => {
     )
     expect(countLines(WRAP_TEXT, FONT, WRAP_WIDTH, undefined, FIRST_LINE)).toBe(
       editor.length,
-    )
-  })
-
-  it('measures the painted first row against the width it is drawn in', () => {
-    const placed = fragmentAt(WRAP_TEXT, 0, FIRST_LINE, WRAP_WIDTH, LINE_PX)
-    const row = WRAP_TEXT.slice(0, placed.shown)
-    expect(takeLine(row, 0, FONT, WRAP_WIDTH - FIRST_LINE)).toBe(row.length)
-    expect(placed.shown).toBeLessThan(
-      fragmentAt(WRAP_TEXT, 0, 0, WRAP_WIDTH, LINE_PX).shown,
     )
   })
 

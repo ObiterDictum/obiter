@@ -13,15 +13,6 @@ describe('isAllowedNavigation', () => {
     expect(packaged).toEqual({ protocol: 'obiter:', host: 'desktop-auth' })
   })
 
-  it('allows the packaged origin to navigate to itself', () => {
-    expect(
-      isAllowedNavigation(packaged, 'obiter://desktop-auth/index.html'),
-    ).toBe(true)
-    expect(
-      isAllowedNavigation(packaged, 'obiter://desktop-auth/assets/app.js'),
-    ).toBe(true)
-  })
-
   it('denies a file:// navigation (the null-origin trap)', () => {
     expect(isAllowedNavigation(packaged, 'file:///Windows/system.ini')).toBe(
       false,

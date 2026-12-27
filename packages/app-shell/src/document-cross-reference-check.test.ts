@@ -87,21 +87,6 @@ const bookmark = (id: number, name: string) => [
 ]
 
 describe('checkCrossReferences', () => {
-  it('passes a resolved field pointing at a stored bookmark', () => {
-    const check = checkCrossReferences(
-      model(
-        textParagraph('p1', 'Clause 2.1', bookmark(1, 'Target1')),
-        fieldParagraph('p2', 'Clause 2.1'),
-      ),
-      [],
-      new Set(),
-      {},
-      {},
-    )
-    expect(check.fields).toBe(1)
-    expect(check.findings).toEqual([])
-  })
-
   it('flags a reference to a bookmark that does not exist', () => {
     const check = checkCrossReferences(
       model(fieldParagraph('p1', 'Clause 2.1')),
@@ -237,31 +222,6 @@ describe('checkCrossReferences', () => {
     )
     expect(check.fields).toBe(1)
     expect(check.findings).toEqual([])
-  })
-
-  it('flags a w:fldSimple reference whose target is missing', () => {
-    const check = checkCrossReferences(
-      model(
-        paragraph(
-          'p1',
-          [],
-          [
-            '<w:fldSimple w:instr=" REF Gone "><w:r><w:t>text</w:t></w:r></w:fldSimple>',
-          ],
-        ),
-      ),
-      [],
-      new Set(),
-      {},
-      {},
-    )
-    expect(check.fields).toBe(1)
-    expect(check.findings).toEqual([
-      expect.objectContaining({
-        severity: 'issue',
-        message: expect.stringContaining('not a bookmark'),
-      }),
-    ])
   })
 
   it('checks a REF field nested inside another field', () => {

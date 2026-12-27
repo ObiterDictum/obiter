@@ -123,17 +123,6 @@ describe('ribbon tabs', () => {
     }
   })
 
-  it('shows File as a ribbon tab like the others', () => {
-    mountDocument()
-
-    fireEvent.click(tab('File'))
-
-    const panel = screen.getByRole('tabpanel', { name: 'File' })
-    expect(within(panel).getByRole('button', { name: 'Print' })).toBeTruthy()
-    expect(within(panel).getByRole('button', { name: 'Export' })).toBeTruthy()
-    expect(screen.queryByRole('menu', { name: 'File' })).toBeNull()
-  })
-
   it('floats the toolbar at the bottom, hides it and brings it back', () => {
     mountDocument()
 
@@ -167,17 +156,6 @@ describe('ribbon tabs', () => {
 })
 
 describe('ribbon commands', () => {
-  it('shows a disabled command reason as its tooltip instead of a description line', () => {
-    mountDocument()
-    fireEvent.click(tab('Insert'))
-
-    const insertTable = screen.getByRole('button', { name: 'Insert table' })
-    expect(insertTable.hasAttribute('disabled')).toBe(true)
-    expect(insertTable.getAttribute('title')).toBe(
-      'Place the cursor in a paragraph to insert',
-    )
-  })
-
   it('renders a command hosted in the font panel only once', () => {
     mountDocument()
 
@@ -333,23 +311,5 @@ describe('ribbon groups without dropdowns', () => {
       within(panel).queryByRole('button', { name: 'Insert row above' }),
     ).toBeNull()
     expect(panel.querySelector('[aria-haspopup="menu"]')).toBeNull()
-  })
-
-  it('puts the authorities commands and citation styles in the ribbon', () => {
-    mountDocument()
-    fireEvent.click(tab('Insert'))
-
-    const panel = screen.getByRole('tabpanel', { name: 'Insert' })
-    for (const name of [
-      'Insert authority',
-      'Table of authorities',
-      'Update table of authorities',
-      'Mark defined term',
-      'OSCOLA',
-      'House style',
-    ]) {
-      expect(within(panel).getByRole('button', { name })).toBeTruthy()
-    }
-    expect(within(panel).queryByRole('combobox')).toBeNull()
   })
 })

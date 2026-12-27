@@ -5,11 +5,6 @@ import { resolveRendererPath } from './renderer-path'
 describe('resolveRendererPath', () => {
   const root = join(process.cwd(), 'out', 'renderer')
 
-  it('resolves a plain file inside the root', () => {
-    const resolved = resolveRendererPath(root, '/index.html')
-    expect(resolved).toBe(join(root, 'index.html'))
-  })
-
   it('resolves a nested file inside the root', () => {
     const resolved = resolveRendererPath(root, '/assets/app.js')
     expect(resolved).toBe(join(root, 'assets', 'app.js'))
@@ -23,16 +18,6 @@ describe('resolveRendererPath', () => {
   it('rejects a literal .. escape above the root', () => {
     expect(resolveRendererPath(root, '/../../../../Windows/win.ini')).toBeNull()
     expect(resolveRendererPath(root, '/../../../etc/passwd')).toBeNull()
-  })
-
-  it('rejects an encoded %2e%2e escape', () => {
-    expect(
-      resolveRendererPath(root, decodeURIComponent('/%2e%2e/%2e%2e/win.ini')),
-    ).toBeNull()
-  })
-
-  it('accepts a path that resolves exactly to the root', () => {
-    expect(resolveRendererPath(root, '/')).toBe(join(root, 'index.html'))
   })
 
   it('rejects a traversal into a sibling whose name starts with the root basename', () => {

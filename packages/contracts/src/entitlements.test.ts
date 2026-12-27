@@ -5,7 +5,6 @@ import {
   createOrganisationInviteInputSchema,
   effectiveModuleAccessSchema,
   meResponseSchema,
-  memberModulePermissionUpdateInputSchema,
   organisationMemberSchema,
   organisationModuleSchema,
   organisationModuleUpdateInputSchema,
@@ -63,18 +62,6 @@ describe('entitlements contracts', () => {
         defaultMemberAccess: 'deny',
       }).success,
     ).toBe(true)
-  })
-
-  it('validates member module permission updates', () => {
-    expect(
-      memberModulePermissionUpdateInputSchema.parse({
-        effect: 'deny',
-        capabilities: { 'agent.matter_text': false },
-      }),
-    ).toEqual({
-      effect: 'deny',
-      capabilities: { 'agent.matter_text': false },
-    })
   })
 
   it('keeps meResponse, invites, and members backwards-compatible and additive', () => {

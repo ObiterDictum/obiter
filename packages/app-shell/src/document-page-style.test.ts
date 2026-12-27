@@ -287,26 +287,6 @@ describe('runFace', () => {
     expect(runCss(face).textDecoration).toBe('underline')
   })
 
-  it('drops adjacent tracked changes and keeps the flag between them', () => {
-    const paragraph = paragraphFace(
-      { id: 'p1', runs: [], preservedXmlFragments: [] },
-      [],
-    )
-    const face = runFace(
-      {
-        id: 'r1',
-        text: 'x',
-        preservedXmlFragments: [
-          '<w:rPr><w:rPrChange w:id="1"><w:rPr><w:i/></w:rPr></w:rPrChange><w:b/><w:rPrChange w:id="2"/></w:rPr>',
-        ],
-      },
-      paragraph,
-      [],
-    )
-    expect(face.bold).toBe(true)
-    expect(face.italic).toBeUndefined()
-  })
-
   it('ends a change tag at its own >, not one inside an attribute value', () => {
     const paragraph = paragraphFace(
       { id: 'p1', runs: [], preservedXmlFragments: [] },

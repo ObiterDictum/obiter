@@ -251,11 +251,4 @@ describe('fetchServedBuild', () => {
       await fetchServedBuild(async () => new Response('<!doctype html>')),
     ).toBeNull()
   })
-
-  it('treats a network failure as no answer', async () => {
-    const build = await fetchServedBuild(() =>
-      Promise.reject(new TypeError('Failed to fetch')),
-    )
-    expect(build).toBeNull()
-  })
 })

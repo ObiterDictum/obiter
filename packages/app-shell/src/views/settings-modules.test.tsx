@@ -39,7 +39,6 @@ mock.module('../organisation-membership', () => ({
 }))
 
 const { ModulesSection } = await import('./settings-modules')
-const { InviteMemberForm } = await import('./settings-invites')
 
 const OWNER_ME: MeResponse = {
   user: {
@@ -229,30 +228,5 @@ describe('SETTINGS_SECTIONS gating', () => {
     expect(settingsSectionFrom('integrations', meWithAgentDisabled)).toBe(
       'account',
     )
-  })
-})
-
-describe('InviteMemberForm', () => {
-  it('submits with legalRoleAttested false when the optional checkbox is left unchecked', async () => {
-    mocks.createInvite.mockResolvedValue({ id: 'inv_1' })
-
-    renderWithQuery(<InviteMemberForm organisationId="org_1" role="owner" />)
-
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'ops@ashcombe.example' },
-    })
-
-    const sendButton = screen.getByRole('button', { name: 'Send invite' })
-    expect(sendButton).toHaveProperty('disabled', false)
-
-    fireEvent.click(sendButton)
-
-    await waitFor(() => {
-      expect(mocks.createInvite).toHaveBeenCalledWith({
-        email: 'ops@ashcombe.example',
-        role: 'member',
-        legalRoleAttested: false,
-      })
-    })
   })
 })

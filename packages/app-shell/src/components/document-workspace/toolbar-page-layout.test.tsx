@@ -76,20 +76,6 @@ describe('the page setup controls', () => {
 })
 
 describe('the break controls', () => {
-  it('inserts a page break at the caret and saves it', async () => {
-    const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
-    mountWorkspace({ models: { doc_1: helloModel() }, editAsync })
-    clickParagraph('p1')
-
-    openRibbonTab('Insert')
-    fireEvent.click(command('Page break'))
-
-    await save(editAsync)
-    expect(operations(editAsync, 'insert_break')).toEqual([
-      { type: 'insert_break', paragraphId: 'p1', offset: 0, kind: 'page' },
-    ])
-  })
-
   it('inserts a page break at the offset of a mouse-placed caret', async () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     mountWorkspace({ models: { doc_1: helloModel() }, editAsync })

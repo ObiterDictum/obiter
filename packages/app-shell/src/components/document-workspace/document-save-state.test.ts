@@ -8,12 +8,6 @@ const base = {
 }
 
 describe('tabSaveState', () => {
-  it('says saved and keeps the version on the tooltip', () => {
-    const state = tabSaveState({ ...base, status: 'saved' })
-    expect(state.label).toBe('Saved')
-    expect(state.detail).toContain('version 2')
-  })
-
   it('keeps every state the save machine can reach', () => {
     expect(tabSaveState({ ...base, status: 'unsaved' }).label).toBe(
       'Unsaved changes',

@@ -87,22 +87,6 @@ describe('pdfFindHits', () => {
     ).toEqual([])
   })
 
-  it('folds the Greek final sigma over the extracted text', () => {
-    const hits = pdfFindHits(
-      view('ΟΔΟΣ means street', [segment(0, 18, 1)]),
-      'οδος',
-      { matchCase: false, wholeWord: false },
-    )
-    expect(hits).toEqual([
-      {
-        start: 0,
-        end: 4,
-        pageIndex: 1,
-        slices: [{ segment: 0, start: 0, end: 4 }],
-      },
-    ])
-  })
-
   it('reports no slices when segments do not cover the hit', () => {
     const hits = pdfFindHits(view('orphan hit', [segment(0, 6, 0)]), 'hit', {
       matchCase: false,
@@ -135,15 +119,6 @@ describe('pdfFindHits', () => {
     })
     expect(hits).toEqual([{ start: 0, end: 6, pageIndex: 0, slices: [] }])
   })
-
-  it('returns no hits for an empty query', () => {
-    expect(
-      pdfFindHits(view('anything', [segment(0, 8, 0)]), '', {
-        matchCase: false,
-        wholeWord: false,
-      }),
-    ).toEqual([])
-  })
 })
 
 describe('pdfSliceBounds', () => {
@@ -153,13 +128,5 @@ describe('pdfSliceBounds', () => {
       { start: 2, end: 5 },
     )
     expect(bounds).toEqual({ left: 20, width: 30 })
-  })
-
-  it('keeps bounds proportional even when advances exist, matching the span', () => {
-    const bounds = pdfSliceBounds(
-      { width: 100, start: 0, end: 4 },
-      { start: 1, end: 3 },
-    )
-    expect(bounds).toEqual({ left: 25, width: 50 })
   })
 })

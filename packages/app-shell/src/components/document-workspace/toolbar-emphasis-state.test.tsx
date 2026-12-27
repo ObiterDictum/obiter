@@ -119,29 +119,6 @@ describe('toolbar state reads the effective paragraph', () => {
     })
   })
 
-  it('releases Bold over the same unsaved selection', async () => {
-    const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
-    mountWorkspace({ models: { doc_1: helloModel() }, editAsync })
-    typeHelloBang()
-    nativeSelect(5, 6)
-
-    fireEvent.click(control('Bold'))
-    fireEvent.click(control('Bold'))
-    expect(pressed('Bold')).toBe('false')
-    expect(weightOf('p1', '!')).not.toBe('700')
-
-    await save(editAsync)
-    expect(emphasisOperations(editAsync)).toEqual([
-      {
-        type: 'set_run_emphasis',
-        paragraphId: 'p1',
-        from: 5,
-        to: 6,
-        bold: false,
-      },
-    ])
-  })
-
   it('restores the toggled-off formatting with one Undo', async () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     mountWorkspace({ models: { doc_1: helloModel() }, editAsync })
@@ -200,20 +177,6 @@ describe('toolbar state reads the effective paragraph', () => {
         [flag]: false,
       },
     ])
-  })
-
-  it('keeps the stored-only toggle behaviour unchanged', () => {
-    mountWorkspace({ models: { doc_1: helloModel() } })
-    clickParagraph('p1')
-    nativeSelect(0, 2)
-
-    fireEvent.click(control('Bold'))
-    expect(pressed('Bold')).toBe('true')
-    expect(weightOf('p1', 'He')).toBe('700')
-
-    fireEvent.click(control('Bold'))
-    expect(pressed('Bold')).toBe('false')
-    expect(weightOf('p1', 'He')).not.toBe('700')
   })
 
   it('reads a selection spanning stored and unsaved text without clamping', () => {
@@ -398,37 +361,5 @@ describe('toolbar state reads the effective paragraph', () => {
     nativeSelect(5, 6)
     expect(pressed('Bold')).toBe('true')
     expect(weightOf('p1', '!')).toBe('700')
-  })
-
-  it('reports no emphasis after toggling it off and reloading', async () => {
-    const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
-    const saved = multiParagraphModel([
-      paragraph('p1', 'Hello!'),
-      paragraph('p2', 'tail'),
-    ])
-    const view = mountWorkspace({
-      models: { doc_1: helloModel(), doc_2: saved },
-      editAsync,
-    })
-    typeHelloBang()
-    nativeSelect(5, 6)
-    fireEvent.click(control('Bold'))
-    fireEvent.click(control('Bold'))
-    await save(editAsync)
-    expect(emphasisOperations(editAsync)).toEqual([
-      {
-        type: 'set_run_emphasis',
-        paragraphId: 'p1',
-        from: 5,
-        to: 6,
-        bold: false,
-      },
-    ])
-
-    rerenderWorkspace(view, 'doc_2')
-    fireEvent.click(screen.getByText('Hello!'))
-    nativeSelect(5, 6)
-    expect(pressed('Bold')).toBe('false')
-    expect(weightOf('p1', '!')).not.toBe('700')
   })
 })

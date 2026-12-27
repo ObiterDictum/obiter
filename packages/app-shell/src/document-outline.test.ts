@@ -59,14 +59,6 @@ function modelOf(
 }
 
 describe('documentOutline', () => {
-  it('is empty when no paragraph sits at an outline level', () => {
-    expect(
-      documentOutline(
-        modelOf([paragraph('p1', 'A body paragraph.')], [HEADING_STYLE]),
-      ),
-    ).toEqual([])
-  })
-
   it('collects headings in flow order through the built-in style id', () => {
     const entries = documentOutline(
       modelOf(

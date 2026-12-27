@@ -23,11 +23,6 @@ after(async () => {
   )
 })
 
-test('accepts a file whose keys are unique', async () => {
-  const envPath = await writeEnv('PORT=3004\nOBITER_WEB_PORT=3004\n')
-  assert.doesNotThrow(() => assertNoDuplicateEnvKeys(envPath))
-})
-
 test('refuses a key assigned more than once', async () => {
   const envPath = await writeEnv('OBITER_WEB_PORT=3004\nOBITER_WEB_PORT=3001\n')
   assert.throws(
@@ -47,9 +42,9 @@ test('ignores a file that does not exist', () => {
   )
 })
 
-test('reads a quoted multiline value without a KEY= inside it as a key', async () => {
+test('reads a quoted multiline value without taking a line inside it as a key', async () => {
   const envPath = await writeEnv(
-    'PRIVATE_KEY="-----BEGIN\nKEY=inner\n-----END"\nPORT=8791\n',
+    'PRIVATE_KEY="-----BEGIN\nPORT=inner\n-----END"\nPORT=8791\n',
   )
   assert.doesNotThrow(() => assertNoDuplicateEnvKeys(envPath))
 })

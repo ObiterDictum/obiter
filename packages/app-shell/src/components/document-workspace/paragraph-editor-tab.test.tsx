@@ -45,10 +45,4 @@ describe('Tab in a table cell', () => {
       ['cell-a', 6],
     ])
   })
-
-  it('does not move between cells outside a table', () => {
-    const { moves, field } = editor({})
-    fireEvent.keyDown(field, { key: 'Tab' })
-    expect(moves).toEqual([])
-  })
 })

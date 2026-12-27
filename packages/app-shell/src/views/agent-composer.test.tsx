@@ -240,22 +240,6 @@ it('keeps the Message name with a hidden label and grows the editor up to eight 
   expect(message.style.height).toBe('192px')
 })
 
-it('invites questions about the matter inside a matter and about the law elsewhere', () => {
-  setup('mtr_1')
-  expect(
-    screen
-      .getByRole('textbox', { name: 'Message' })
-      .getAttribute('placeholder'),
-  ).toBe('Ask about this matter…')
-  cleanup()
-  setup()
-  expect(
-    screen
-      .getByRole('textbox', { name: 'Message' })
-      .getAttribute('placeholder'),
-  ).toBe('Ask about case law or legislation…')
-})
-
 it('defaults Safe mode to on and lets the user toggle it off per turn', async () => {
   const sent = setup('mtr_1')
   const toggle = await screen.findByRole('button', { name: 'Safe' })

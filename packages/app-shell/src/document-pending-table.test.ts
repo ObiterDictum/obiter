@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PageTable } from './components/document-workspace/page-table'
 import '@obiter/test-dom'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { expect, it } from 'bun:test'
 import {
   createSyntheticDocx,
@@ -194,17 +194,12 @@ it('inserts a page number into a pending cell after the table saves', async () =
   act(() => {
     hook.result.current.ribbon.structure.onInsertPageNumber()
   })
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 120))
+  await waitFor(() => expect(savedCellId).toBeTruthy())
+  hook.rerender()
+  await waitFor(() => {
+    const draft = state.structures.find((item) => item.kind === 'page-number')
+    expect(draft?.paragraphId).toBe(savedCellId)
   })
-  act(() => {
-    hook.rerender()
-  })
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 120))
-  })
-  const draft = state.structures.find((item) => item.kind === 'page-number')
-  expect(draft?.paragraphId).toBe(savedCellId)
   const plan = planDocumentSave(model, state)
   expect(plan.operations.map((operation) => operation.type)).toContain(
     'insert_page_number',

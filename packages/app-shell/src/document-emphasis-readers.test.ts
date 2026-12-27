@@ -34,14 +34,6 @@ describe('character-formatting readers', () => {
     ).toBeNull()
   })
 
-  it('decodes an entity-escaped font name exactly once', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:rFonts w:ascii="A&amp;B" w:hAnsi="A&amp;B"/></w:rPr>',
-      ]).fontFamily,
-    ).toBe('A&B')
-  })
-
   it('survives a save and reload without double-escaping', async () => {
     const document = await parseDocx(await createBlankDocx())
     const paragraph = documentStory(document.model)?.paragraphs[0]

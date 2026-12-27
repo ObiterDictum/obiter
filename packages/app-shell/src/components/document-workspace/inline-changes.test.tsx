@@ -387,20 +387,6 @@ it('places the caret at the same side of revisions that the existing writer edit
   expect(leading.toDisplay(0)).toBe(12)
 })
 
-it('offers no editable surface for a wholly tracked paragraph', () => {
-  const edits: ParagraphWordEdit[] = []
-  const whole = changes.map((change) => ({
-    ...change,
-    inlinePosition: { beforeRunId: null },
-  }))
-  const { container } = mount(true, { ...paragraph, runs: [] }, whole, (edit) =>
-    edits.push(edit),
-  )
-  expect(container.querySelector('textarea')).toBeNull()
-  expect(container.querySelector('[data-inline-change]')).not.toBeNull()
-  expect(edits).toEqual([])
-})
-
 it('refuses a range that would remove a revised paragraph, not one inside it', () => {
   const plain = (id: string) => ({ ...paragraph, id })
   const model = modelOf([plain('first'), paragraph, plain('last')], changes)

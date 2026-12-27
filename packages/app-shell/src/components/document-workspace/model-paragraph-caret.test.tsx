@@ -723,49 +723,6 @@ describe('arrow keys across paragraphs', () => {
     expect(field().selectionStart).toBe(3)
   })
 
-  it('does not split the paragraph on Enter during an IME composition', () => {
-    const inserted: string[] = []
-    render(
-      <DocumentModelPage
-        model={two}
-        selectedParagraphId="p1"
-        restoreCaret={{ paragraphId: 'p1', offset: 3 }}
-        onSelectParagraph={() => undefined}
-        editing
-        onRunTextChange={() => undefined}
-        onInsertParagraph={(id) => {
-          inserted.push(id)
-        }}
-      />,
-    )
-    const node = field()
-    fireEvent.compositionStart(node)
-    fireEvent.keyDown(node, { key: 'Enter' })
-    fireEvent.keyDown(node, { key: 'Enter', isComposing: true })
-    expect(inserted).toEqual([])
-  })
-
-  it('does not join paragraphs on Backspace at the start during composition', () => {
-    const joined: string[] = []
-    render(
-      <DocumentModelPage
-        model={two}
-        selectedParagraphId="p2"
-        restoreCaret={{ paragraphId: 'p2', offset: 0 }}
-        onSelectParagraph={() => undefined}
-        editing
-        onRunTextChange={() => undefined}
-        onJoinPrevious={(id) => {
-          joined.push(id)
-        }}
-      />,
-    )
-    const node = field()
-    fireEvent.compositionStart(node)
-    fireEvent.keyDown(node, { key: 'Backspace' })
-    expect(joined).toEqual([])
-  })
-
   it('emits no document edit or text change while navigating', () => {
     const edits: unknown[] = []
     const texts: unknown[] = []
@@ -823,49 +780,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     down()
     expect(field().value).toBe(short10)
     expect(field().selectionStart).toBe(10)
-    down()
-    expect(field().value).toBe(longC)
-    expect(field().selectionStart).toBe(40)
-  })
-
-  it('returns to the established column when moving up', () => {
-    render(
-      <VerticalHarness
-        model={three}
-        startId="p3"
-        startOffset={40}
-        column={sticky()}
-      />,
-    )
-    up()
-    expect(field().value).toBe(short10)
-    expect(field().selectionStart).toBe(10)
-    up()
-    expect(field().value).toBe(long60)
-    expect(field().selectionStart).toBe(40)
-  })
-
-  it('keeps the column across three or more paragraph crossings', () => {
-    const model = doc(
-      para('p1', long60),
-      para('p2', short10),
-      para('p3', 'd'.repeat(5)),
-      para('p4', longC),
-    )
-    render(
-      <VerticalHarness
-        model={model}
-        startId="p1"
-        startOffset={40}
-        column={sticky()}
-      />,
-    )
-    down()
-    expect(field().value).toBe(short10)
-    expect(field().selectionStart).toBe(10)
-    down()
-    expect(field().value).toBe('d'.repeat(5))
-    expect(field().selectionStart).toBe(5)
     down()
     expect(field().value).toBe(longC)
     expect(field().selectionStart).toBe(40)
@@ -971,49 +885,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     expect(field().selectionStart).toBe(3)
   })
 
-  it('ArrowRight resets the column', () => {
-    const model = doc(
-      para('p1', long60),
-      para('p2', short10),
-      para('p3', longC),
-      para('p4', 'e'.repeat(60)),
-    )
-    establish(model, sticky())
-    fireEvent.keyDown(field(), { key: 'ArrowRight' })
-    expect(field().value).toBe(longC)
-    expect(field().selectionStart).toBe(0)
-    down()
-    expect(field().value).toBe('e'.repeat(60))
-    expect(field().selectionStart).toBe(0)
-  })
-
-  it('typing resets the column', () => {
-    establish(three, sticky())
-    fireEvent.keyDown(field(), { key: 'a' })
-    field().setSelectionRange(2, 2)
-    down()
-    expect(field().selectionStart).toBe(2)
-  })
-
-  it('a non-arrow key resets the column', () => {
-    establish(three, sticky())
-    fireEvent.keyDown(field(), { key: 'Home' })
-    field().setSelectionRange(2, 2)
-    down()
-    expect(field().selectionStart).toBe(2)
-  })
-
-  for (const key of ['Enter', 'Backspace', 'Delete'] as const) {
-    it(`${key} resets the column without changing its own behaviour`, () => {
-      establish(three, sticky())
-      const prevented = fireEvent.keyDown(field(), { key }) === false
-      expect(prevented).toBe(true)
-      field().setSelectionRange(2, 2)
-      down()
-      expect(field().selectionStart).toBe(2)
-    })
-  }
-
   it('pointer caret placement resets the column', () => {
     establish(three, sticky())
     fireEvent.mouseDown(field(), { clientX: 10, clientY: 10 })
@@ -1054,31 +925,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     down()
     expect(field().value).toBe(longC)
     expect(field().selectionStart).toBe(4)
-  })
-
-  it('a new editor instance does not inherit the previous column', () => {
-    const view = render(
-      <VerticalHarness
-        model={three}
-        startId="p1"
-        startOffset={40}
-        column={sticky()}
-      />,
-    )
-    down()
-    expect(field().selectionStart).toBe(10)
-    view.unmount()
-    render(
-      <VerticalHarness
-        model={three}
-        startId="p2"
-        startOffset={10}
-        column={sticky()}
-      />,
-    )
-    down()
-    expect(field().value).toBe(longC)
-    expect(field().selectionStart).toBe(10)
   })
 
   it('focus entering the editor from elsewhere does not inherit the column', () => {

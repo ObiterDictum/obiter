@@ -1,10 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createAccount, openDocx } from './e13-support'
-import {
-  allCommandsButton,
-  appSearchDialog,
-  editorCommandPalette,
-} from './editor-chrome'
+import { appSearchDialog, editorCommandPalette } from './editor-chrome'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -52,18 +48,4 @@ test('primary+Shift+P opens the editor command palette from a paragraph', async 
   await expect(search).toHaveValue('')
   await search.fill('Verify citations')
   await expect(verify).toBeVisible()
-})
-
-test('the All commands button advertises primary+Shift+P in its shortcut and tooltip', async ({
-  page,
-}) => {
-  await openDocument(page)
-
-  const button = allCommandsButton(page)
-  await expect(button).toHaveAttribute(
-    'aria-keyshortcuts',
-    /^(Control|Meta)\+Shift\+P$/u,
-  )
-  await button.hover()
-  await expect(page.getByRole('tooltip')).toContainText(/(⌘⇧P|Ctrl\+Shift\+P)/u)
 })

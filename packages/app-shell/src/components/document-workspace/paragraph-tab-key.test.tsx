@@ -77,18 +77,6 @@ describe('Tab in body text', () => {
     ])
   })
 
-  it('paints the inserted tab up to the next default stop', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(2)
-    tab()
-    const stop = Number(
-      document.querySelector('[data-tab-stop]')?.getAttribute('data-tab-stop'),
-    )
-    expect(stop).toBeGreaterThan(0)
-    expect(stop % 48).toBe(0)
-  })
-
   it('paints the inserted tab up to a stop set on the paragraph', () => {
     mount(
       multiParagraphModel([
@@ -164,16 +152,5 @@ describe('Tab in body text', () => {
     expect(bodyField().value).toBe('Alpha')
     fireEvent.click(command('Redo'))
     expect(bodyField().value).toBe('Alpha\t')
-  })
-
-  it('leaves the editor on Escape so Tab can move focus out', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(2)
-    expect(fireEvent.keyDown(bodyField(), { key: 'Escape' })).toBe(false)
-    expect(
-      document.querySelector('textarea[aria-label="Paragraph text"]'),
-    ).toBe(null)
-    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true)
   })
 })

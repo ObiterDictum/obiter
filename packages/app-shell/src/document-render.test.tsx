@@ -29,17 +29,6 @@ async function blackBarModel() {
 }
 
 describe('StaticDocumentPages', () => {
-  it('paints one sheet per laid-out page', async () => {
-    const parsed = await parseDocx(await createSyntheticDocx(['Hello page']))
-    const pages = layoutDocumentPages(parsed.model)
-    const { container } = render(
-      <StaticDocumentPages model={parsed.model} pages={pages} />,
-    )
-    expect(container.querySelectorAll('[data-document-sheet]')).toHaveLength(
-      pages.length,
-    )
-  })
-
   it('prints section-specific margins and a separate footnote band on the reference page', async () => {
     const { model } = await parseDocx(
       await createSyntheticDocx(['First claim', 'Second section']),

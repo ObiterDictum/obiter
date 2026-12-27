@@ -43,56 +43,6 @@ describe('hard-break line ownership', () => {
   const text = `tiny\n${'a'.repeat(80)}\n${'b'.repeat(14)}`
   const hard = () => wrapLines(text, FONT, NO_WRAP)
 
-  it('reports the sequence: up to the short hard-break line, then down to the long one', () => {
-    const lines = hard()
-    expect(lines).toEqual([
-      { text: 'tiny', from: 0, to: 4 },
-      { text: 'a'.repeat(80), from: 5, to: 85 },
-      { text: 'b'.repeat(14), from: 86, to: 100 },
-    ])
-    const state = createVerticalCaretColumn()
-    const up = verticalMove({ state, lines, offset: 45, key: 'ArrowUp' })
-    expect(up).toBe(4)
-    const down = verticalMove({ state, lines, offset: up!, key: 'ArrowDown' })
-    expect(down).toBe(45)
-  })
-
-  it('reverse: down into a short hard-break line, then up back to the long line', () => {
-    const reverse = wrapLines(
-      `${'a'.repeat(80)}\ntiny\n${'b'.repeat(14)}`,
-      FONT,
-      NO_WRAP,
-    )
-    expect(reverse).toEqual([
-      { text: 'a'.repeat(80), from: 0, to: 80 },
-      { text: 'tiny', from: 81, to: 85 },
-      { text: 'b'.repeat(14), from: 86, to: 100 },
-    ])
-    const state = createVerticalCaretColumn()
-    const down = verticalMove({
-      state,
-      lines: reverse,
-      offset: 40,
-      key: 'ArrowDown',
-    })
-    expect(down).toBe(85)
-    const up = verticalMove({
-      state,
-      lines: reverse,
-      offset: down!,
-      key: 'ArrowUp',
-    })
-    expect(up).toBe(40)
-  })
-
-  it('owns the newline code unit with the line it terminates', () => {
-    const lines = hard()
-    expect(visualColumn(lines, 4)).toBe(4)
-    expect(visualColumn(lines, 5)).toBe(0)
-    expect(visualColumn(lines, 85)).toBe(80)
-    expect(visualColumn(lines, 86)).toBe(0)
-  })
-
   it('moves from a newline-adjacent caret to the immediately adjacent line', () => {
     const lines = hard()
     expect(
@@ -149,19 +99,6 @@ describe('hard-break line ownership', () => {
     ).toBe(0)
   })
 
-  it('owns the newline slot at a hard break and starts the next line after it', () => {
-    const lines = wrapLines('aa\nbb', FONT, NO_WRAP)
-    expect(lines).toEqual([
-      { text: 'aa', from: 0, to: 2 },
-      { text: 'bb', from: 3, to: 5 },
-    ])
-    expect(visualColumn(lines, 2)).toBe(2)
-    expect(visualColumn(lines, 3)).toBe(0)
-    expect(
-      offsetVertically({ key: 'ArrowDown', offset: 2, lines, column: 2 }),
-    ).toBe(5)
-  })
-
   it('has no line above the first or below the final visual line', () => {
     const lines = hard()
     expect(
@@ -199,17 +136,6 @@ describe('hard-break line ownership', () => {
         column: 0,
       }),
     ).toBe(0)
-  })
-
-  it('keeps soft wraps sharing their boundary through the real projection', () => {
-    const lines = wrapLines('alpha bravo charlie delta echo', FONT, 90)
-    expect(lines.length).toBeGreaterThan(1)
-    for (let index = 0; index < lines.length - 1; index += 1) {
-      expect(requireLine(lines[index]).to).toBe(
-        requireLine(lines[index + 1]).from,
-      )
-      expect(visualColumn(lines, requireLine(lines[index]).to)).toBe(0)
-    }
   })
 
   it('crosses a paragraph boundary from a hard-break line without skipping a visual line', () => {

@@ -160,7 +160,6 @@ describe('DocumentModelPage', () => {
     )
 
     expect(screen.getByText('Alice Example overview')).toBeTruthy()
-    expect(screen.queryByText('Unmodelled content')).toBeNull()
     expect(screen.queryByText('<w:bookmarkStart w:id="1"/>')).toBeNull()
     expect(screen.queryByRole('img', { name: 'Header image' })).toBeNull()
   })
@@ -317,7 +316,6 @@ describe('DocumentModelPage', () => {
       />,
     )
     expect(screen.getByRole('img', { name: 'Header image' })).toBeTruthy()
-    expect(screen.queryByText('Unmodelled content')).toBeNull()
     expect(screen.queryByText(drawing)).toBeNull()
   })
 
@@ -622,44 +620,6 @@ describe('DocumentModelPage', () => {
     expect(screen.getByLabelText('Document footer')).toBeTruthy()
   })
 
-  it('types headings as page styles instead of dumping the style id', () => {
-    const headingModel: DocumentModelWire = {
-      ...model,
-      stories: [
-        {
-          partName: 'word/document.xml',
-          kind: 'document',
-          paragraphs: [
-            {
-              id: 'p1',
-              styleId: 'Heading1',
-              runs: [
-                {
-                  id: 'r1',
-                  text: 'Parties',
-                  preservedXmlFragments: [],
-                },
-              ],
-              preservedXmlFragments: [],
-            },
-          ],
-          preservedXmlFragments: [],
-          fields: [],
-          unanchoredFieldParagraphIds: [],
-        },
-      ],
-    }
-    render(
-      <DocumentModelPage
-        model={headingModel}
-        selectedParagraphId={null}
-        onSelectParagraph={() => undefined}
-      />,
-    )
-    expect(screen.getByText('Parties')).toBeTruthy()
-    expect(screen.queryByText('Heading1')).toBeNull()
-  })
-
   it('renders only the first footer when the section does not name one', () => {
     const doubled: DocumentModelWire = {
       ...model,
@@ -888,36 +848,6 @@ describe('DocumentModelPage', () => {
     expect(footer.textContent).toContain('2')
     expect(screen.queryByText('Footer image')).toBeNull()
     expect(footer.innerHTML).toMatch(/rgb\(58, 58, 58\)|#3A3A3A/i)
-  })
-
-  it('renders only the supplied page blocks', () => {
-    const first = model.stories[0]
-    if (!first) throw new Error('expected document story')
-    const second = {
-      id: 'p2',
-      runs: [
-        {
-          id: 'r2',
-          text: 'Second page body',
-          preservedXmlFragments: [],
-        },
-      ],
-      preservedXmlFragments: [],
-    }
-    const paged: DocumentModelWire = {
-      ...model,
-      stories: [{ ...first, paragraphs: [...first.paragraphs, second] }],
-    }
-    render(
-      <DocumentModelPage
-        model={paged}
-        pageBlocks={[{ type: 'paragraph', paragraph: second }]}
-        selectedParagraphId={null}
-        onSelectParagraph={() => undefined}
-      />,
-    )
-    expect(screen.getByText('Second page body')).toBeTruthy()
-    expect(screen.queryByText('Alice Example overview')).toBeNull()
   })
 
   it('renders a paragraph slice when the layout splits a page', () => {

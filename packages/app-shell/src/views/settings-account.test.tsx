@@ -154,7 +154,7 @@ describe('SettingsRouteView — account', () => {
     expect(mutateAsync).not.toHaveBeenCalled()
     expect(
       within(account).getByRole('button', { name: 'Save changes' }),
-    ).toBeTruthy()
+    ).toHaveProperty('disabled', true)
   })
 
   it('moves focus to the invalid field after a rejected submission', async () => {

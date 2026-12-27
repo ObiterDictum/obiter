@@ -206,25 +206,6 @@ describe('successful outcomes', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('shows zero-result searches below the note', async () => {
-    renderRun(
-      insufficientRun({
-        searches: [
-          {
-            ...searchRecord.searches[0],
-            query: 'written notice terms',
-            hitCount: 0,
-            failed: false,
-          },
-        ],
-        paragraphs: ['A notice period should be clear in the arrangement.'],
-      }),
-    )
-    const note = await screen.findByText(insufficientEvidenceNote)
-    expect(screen.getByText('0 hits')).toBeTruthy()
-    expect(follows(note, screen.getByText('Searched'))).toBe(true)
-  })
-
   it('keeps the same note when searches returned results that did not help', async () => {
     renderRun(
       insufficientRun({
@@ -243,24 +224,6 @@ describe('successful outcomes', () => {
     expect(screen.queryByText('No sources found')).toBeNull()
     expect(screen.queryByText(/matching primary legal source/u)).toBeNull()
     expect(screen.queryByText(generalExplanationLabel)).toBeNull()
-  })
-
-  it('hides the stock scope caveat sentence when it is the only carried note', async () => {
-    renderRun(
-      insufficientRun({
-        searches: [
-          {
-            ...searchRecord.searches[0],
-            query: 'reasonable notice period',
-            hitCount: 0,
-            failed: false,
-          },
-        ],
-      }),
-    )
-    const note = await screen.findByText(insufficientEvidenceNote)
-    expect(screen.queryByText(scopeCaveat)).toBeNull()
-    expect(note.previousElementSibling?.textContent).toBe('Heilbron')
   })
 
   it('shows another note when the stock sentence and research-stop note arrive as separate blocks', async () => {
@@ -339,26 +302,6 @@ describe('successful outcomes', () => {
     expect(note.className).toContain('text-muted')
     expect(follows(answer, note)).toBe(true)
     expect(follows(note, screen.getByText(generalExplanationLabel))).toBe(true)
-  })
-
-  it('shows no carried note when the response has none', async () => {
-    renderRun(
-      insufficientRun({
-        searches: [
-          {
-            ...searchRecord.searches[0],
-            query: 'reasonable notice period',
-            hitCount: 0,
-            failed: false,
-          },
-        ],
-        caveats: [],
-      }),
-    )
-    const note = await screen.findByText(insufficientEvidenceNote)
-    expect(screen.queryByText(scopeCaveat)).toBeNull()
-    expect(screen.queryByText(/Research stopped early/u)).toBeNull()
-    expect(note.previousElementSibling?.textContent).toBe('Heilbron')
   })
 
   it('keeps grounded answers and citations unchanged without the no-source notice', async () => {

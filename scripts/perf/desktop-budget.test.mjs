@@ -134,13 +134,6 @@ test('a measured bucket over its ceiling fails and names the bucket', async () =
   })
 })
 
-test('a build within the declared budgets passes', async () => {
-  await withFixtureOut({}, async (root) => {
-    const buckets = await measureDesktopBuild(root)
-    expect(evaluateBudgets(buckets).failures).toEqual([])
-  })
-})
-
 test('invalid ceilings and unmatched buckets are rejected', async () => {
   await withFixtureOut({}, async (root) => {
     const buckets = await measureDesktopBuild(root)

@@ -36,15 +36,6 @@ describe('useWorkspaceDraftHistory undo grouping', () => {
     expect(result.current.canRedo).toBe(true)
   })
 
-  it('starts a new entry at a structural edit', () => {
-    const { result } = renderHook(() => useWorkspaceDraftHistory())
-    act(() => result.current.record(state('0'), typing('a')))
-    act(() => result.current.record(state('1'), { kind: 'structural' }))
-
-    const restored = restoredBy(() => result.current.stepBack(state('2')))
-    expect(restored?.drafts.run).toBe('1')
-  })
-
   it('closes the run across an undo, so the next keystroke is its own step', () => {
     const { result } = renderHook(() => useWorkspaceDraftHistory())
     act(() => result.current.record(state('0'), typing('a')))

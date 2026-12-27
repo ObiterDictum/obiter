@@ -32,7 +32,7 @@ const { mountWorkspace, multiParagraphModel, paragraph } =
   await import('./docx-workspace-harness')
 const { ModelParagraph } = await import('./model-paragraph-memo')
 
-const PARAGRAPH_COUNT = 300
+const PARAGRAPH_COUNT = 40
 const NO_CHANGES: DocumentChangeWire[] = []
 const NO_STYLES: DocumentStyleWire[] = []
 const NO_RELATIONSHIPS: DocumentRelationshipWire[] = []

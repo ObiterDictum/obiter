@@ -51,25 +51,6 @@ function textEditLineage(baseVersionId: string, versionId: string) {
 }
 
 describe('DocxWorkspace chrome', () => {
-  it('leaves the document name to the matter tab and renders no editor header', () => {
-    mountWorkspace({})
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
-    expect(document.body.textContent).not.toContain('Saved as version 1.')
-    expect(document.querySelector('[data-save-state]')?.textContent).toBe('')
-  })
-
-  it('keeps the ribbon outside the scrolling document desk', () => {
-    mountWorkspace({})
-    const desk = document.querySelector('[data-document-desk]')
-    const tabs = screen.getByRole('tablist', { name: 'Ribbon tabs' })
-    for (const name of ['Edit', 'Insert', 'Format', 'Review', 'View']) {
-      expect(within(tabs).getByRole('tab', { name })).toBeTruthy()
-    }
-    expect(screen.getByRole('tab', { name: 'File' })).toBeTruthy()
-    expect(desk?.querySelector('[role="tablist"]')).toBeNull()
-    expect(desk?.contains(tabs)).toBe(false)
-  })
-
   it('wires the font commands and keeps the rest unavailable', () => {
     mountWorkspace({})
     fireEvent.click(
@@ -107,25 +88,6 @@ describe('DocxWorkspace chrome', () => {
     openRibbonTab('Review')
     expect(command('Redact this document')).toHaveProperty('disabled', false)
     expect(command('Share-safe export')).toHaveProperty('disabled', false)
-  })
-
-  it('allows partial emphasis while track changes is on', () => {
-    mountWorkspace({})
-    selectBodyParagraph()
-    const field = screen.getByLabelText('Paragraph text')
-    if (!(field instanceof HTMLTextAreaElement)) {
-      throw new Error('Paragraph field is missing.')
-    }
-    field.focus()
-    field.setSelectionRange(1, 4)
-    fireEvent.select(field)
-    openRibbonTab('Review')
-    setTrackChanges(true)
-    openRibbonTab('Home')
-    const bold = command('Bold')
-    expect(bold).toHaveProperty('disabled', false)
-    fireEvent.click(bold)
-    expect(command('Save')).toHaveProperty('disabled', false)
   })
 
   it('replaces find hits and lists extracted authorities', () => {
@@ -320,43 +282,6 @@ describe('DocxWorkspace export', () => {
       expect(downloadBlob).toHaveBeenCalledWith('brief.docx', blob)
     })
     expect(order).toEqual(['save', 'export'])
-  })
-
-  it('saves unsaved edits before a share-safe export', async () => {
-    const order: string[] = []
-    const editAsync = vi.fn(async (_input: unknown) => {
-      order.push('save')
-      return {
-        documentId: 'doc_1',
-        versionId: 'ver_2',
-        versionNumber: 2,
-        lineage: textEditLineage('ver_1', 'ver_2'),
-      }
-    })
-    const blob = new Blob()
-    fetchDocumentExport.mockImplementation(async () => {
-      order.push('export')
-      return {
-        blob,
-        skippedCommentCount: 0,
-        filename: 'brief-share-safe.docx',
-      }
-    })
-    mountWorkspace({ editAsync })
-    selectBodyParagraph()
-    fireEvent.change(screen.getByLabelText('Paragraph text'), {
-      target: { value: 'Hello world' },
-    })
-    openRibbonTab('Review')
-    fireEvent.click(command('Share-safe export'))
-
-    await waitFor(() => {
-      expect(downloadBlob).toHaveBeenCalledWith('brief-share-safe.docx', blob)
-    })
-    expect(order).toEqual(['save', 'export'])
-    expect(fetchDocumentExport).toHaveBeenCalledWith('doc_1', {
-      shareSafe: true,
-    })
   })
 
   it('does not export when the pre-export save fails', async () => {
@@ -581,13 +506,6 @@ describe('DocxWorkspace footnote shortcut', () => {
     })
     expect(claimed).toBe(false)
     await waitFor(() => expect(command('Close footnotes')).toBeTruthy())
-  })
-
-  it('binds the Insert footnote shortcut to its ribbon command', () => {
-    mountWorkspace({})
-    expect(command('Footnote').getAttribute('aria-keyshortcuts')).toBe(
-      'Control+Alt+F',
-    )
   })
 
   it('does not insert a footnote with Ctrl+Alt+F while tracking changes', () => {

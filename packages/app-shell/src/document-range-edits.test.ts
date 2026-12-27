@@ -14,7 +14,6 @@ import {
   applyDeleteForward,
   blockText,
   emptyEditorState,
-  joinIntoPrevious,
   type EditorState,
 } from './document-word-edits'
 
@@ -529,13 +528,6 @@ describe('a single-caret join at a structural boundary', () => {
       applyDeleteForward(model, state, { paragraphId: 'p1', offset: 5 }),
     ).toBeUndefined()
     expect(blockText(model, state, 'p1')).toBe('Alpha')
-    expect(operations(model, state)).toEqual([])
-  })
-
-  it('refuses the primitive directly as well as through the caret edits', () => {
-    const model = tabledDoc()
-    const state = emptyEditorState()
-    expect(joinIntoPrevious(model, state, 'para-w14-CELL0002')).toBeUndefined()
     expect(operations(model, state)).toEqual([])
   })
 

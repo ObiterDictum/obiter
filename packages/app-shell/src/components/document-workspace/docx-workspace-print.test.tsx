@@ -103,13 +103,6 @@ describe('DocxWorkspace print', () => {
     }
   })
 
-  it('sizes the printed sheet from the document page box', () => {
-    mountWorkspace({})
-    expect(
-      document.querySelector('style[data-document-print]')?.textContent,
-    ).toBe('@page{size:8.2708in 11.6979in;margin:0}')
-  })
-
   it('keeps the document paper size in @page while the web layout is painted', () => {
     mountWorkspace({})
     openRibbonTab('View')

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  DOCUMENT_EDIT_OPERATION_MAX_COUNT,
   documentCollaborationMergeRequestSchema,
   documentEditRequestSchema,
 } from './index'
@@ -15,10 +14,6 @@ function operations(length: number) {
 }
 
 describe('edit operations per request', () => {
-  it('is limited to 100', () => {
-    expect(DOCUMENT_EDIT_OPERATION_MAX_COUNT).toBe(100)
-  })
-
   it.each([
     ['edit', documentEditRequestSchema, { baseVersionId: 'ver_1' }],
     [

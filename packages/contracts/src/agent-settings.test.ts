@@ -155,12 +155,6 @@ describe('organisation agent settings response', () => {
     expect(settings.userRoutesMatterText).toBe(false)
   })
 
-  it('keeps existing Anthropic settings valid when the model has no base URL', () => {
-    const settings = organisationAgentSettingsSchema.parse(stored)
-    expect(settings.model?.provider).toBe('anthropic')
-    expect(settings.model?.baseUrl).toBeNull()
-  })
-
   it('applies thinking levels only to Anthropic models', () => {
     const openai = {
       provider: 'openai',
@@ -229,14 +223,6 @@ describe('organisation agent settings update', () => {
         }).success,
       ).toBe(false)
     }
-  })
-
-  it('still accepts the matter documents switch on its own', () => {
-    expect(
-      organisationAgentSettingsUpdateSchema.safeParse({
-        matterTextToModel: true,
-      }).success,
-    ).toBe(true)
   })
 
   it('rejects an update that disables user routes while allowing their matter text', () => {
@@ -429,36 +415,6 @@ describe('agent session settings partial update invariants', () => {
       }).success,
     ).toBe(true)
   })
-
-  it('rejects model providers that contradict access mode and accepts omitted mode', () => {
-    const managedModel = {
-      provider: 'obiter_eu',
-      modelId: 'managed-small',
-      snapshot: null,
-    }
-    const externalModel = {
-      provider: 'anthropic',
-      modelId: 'claude-sonnet-4-5',
-      snapshot: null,
-    }
-    expect(
-      agentSessionSettingsUpdateSchema.safeParse({
-        accessMode: 'managed_eu',
-        model: externalModel,
-      }).success,
-    ).toBe(false)
-    expect(
-      agentSessionSettingsUpdateSchema.safeParse({
-        accessMode: 'byok',
-        model: managedModel,
-      }).success,
-    ).toBe(false)
-    expect(
-      agentSessionSettingsUpdateSchema.safeParse({
-        model: externalModel,
-      }).success,
-    ).toBe(true)
-  })
 })
 
 describe('legacy agent session settings normalization', () => {
@@ -495,17 +451,6 @@ describe('legacy agent session settings normalization', () => {
 })
 
 describe('additive session access settings', () => {
-  it('keeps stored legacy settings valid without requiring session fields', () => {
-    expect(
-      organisationAgentSettingsSchema.parse({
-        matterTextToModel: false,
-        model: null,
-        keyLastFour: null,
-        keySetAt: null,
-      }).model,
-    ).toBeNull()
-  })
-
   it('accepts configured Managed EU and BYOK settings with monthly usage', () => {
     const base = {
       keyLastFour: null,

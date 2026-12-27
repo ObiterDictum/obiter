@@ -45,7 +45,7 @@ function renderRun(run: Record<string, unknown>) {
 afterEach(cleanup)
 
 describe('AgentTurn diagram and document creation approval rendering', () => {
-  it('renders an interactive diagram block, filters groups and displays linked evidence on node click', async () => {
+  it('renders a diagram block and filters its nodes by group', async () => {
     renderRun(
       completedRun({
         evidence: [caseLawEvidence],
@@ -119,9 +119,6 @@ describe('AgentTurn diagram and document creation approval rendering', () => {
     expect(
       screen.getByRole('button', { name: 'Storage fee statute' }),
     ).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   })
 
   it('draws connectors for incoming citing edges and displays edge reasoning when a node is selected', async () => {

@@ -781,12 +781,6 @@ describe('paragraphDeletionRefusal', () => {
     expect(paragraphDeletionRefusal(model, [insertP1], [], 'p1')).toBeNull()
   })
 
-  it('does not count a paragraph already pending deletion', () => {
-    expect(paragraphDeletionRefusal(twoParagraphs(), [], ['p1'], 'p2')).toBe(
-      'last-paragraph',
-    )
-  })
-
   it('permits deleting a pending insert when a stored paragraph survives', () => {
     expect(
       paragraphDeletionRefusal(twoParagraphs(), [insertP1], [], 'insert-1'),

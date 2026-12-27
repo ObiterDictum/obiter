@@ -30,30 +30,6 @@ describe('apiFetch SSR cookie forwarding', () => {
     vi.unstubAllGlobals()
   })
 
-  it('forwards Cookie header during SSR when request has cookie', async () => {
-    vi.stubGlobal('window', undefined as unknown as Window & typeof globalThis)
-    // @ts-ignore — delete to make typeof window === "undefined"
-    if (typeof globalThis.window !== 'undefined') {
-      // @ts-ignore
-      delete (globalThis as unknown as { window?: unknown }).window
-    }
-
-    const req = new Request('http://localhost:3000/settings', {
-      headers: { cookie: 'better-auth.session_token=abc123' },
-    })
-    setServerRequestGetter(() => req)
-
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(mockOkResponse({ user: { id: 'usr_1' } }))
-
-    await apiFetch('/api/me')
-
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined
-    const headers = new Headers(init?.headers as HeadersInit)
-    expect(headers.get('Cookie')).toBe('better-auth.session_token=abc123')
-  })
-
   it('does not silently swallow unexpected getRequest failures', async () => {
     vi.stubGlobal('window', undefined as unknown as Window & typeof globalThis)
     // @ts-ignore

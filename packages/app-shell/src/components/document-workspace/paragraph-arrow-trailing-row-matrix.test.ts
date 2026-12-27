@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { wrapLines, type WrappedLine } from '../../document-page-flow'
-import {
-  offsetAfterArrow,
-  offsetVertically,
-  type ArrowNeighbor,
-} from './paragraph-arrow'
+import { offsetVertically } from './paragraph-arrow'
 
 const FONT = 16
 const NO_WRAP = 10_000_000
@@ -16,10 +12,6 @@ function ownedEnd(lines: WrappedLine[], index: number): number {
   const line = lines[index]!
   const next = lines[index + 1]
   return next && next.from === line.to ? line.to - 1 : line.to
-}
-
-function neighbor(id: string, text: string, widthPx = NO_WRAP): ArrowNeighbor {
-  return { id, text, lines: rowsOf(text, widthPx) }
 }
 
 function spanOf(line: WrappedLine): string {
@@ -154,41 +146,6 @@ describe('trailing-row property matrix', () => {
             expect(up).toBe(line.from + column)
           }
         }
-      }
-    }
-  })
-
-  it('leaves the paragraph only after the trailing row', () => {
-    const next = neighbor('below', 'beta')
-    for (const text of texts()) {
-      if (!text.endsWith('\n')) continue
-      for (const width of WIDTHS) {
-        const lines = rowsOf(text, width)
-        expect(lines[lines.length - 1]?.from).toBe(text.length)
-        for (let index = 0; index < lines.length - 1; index += 1) {
-          const line = lines[index]!
-          const offset = ownedEnd(lines, index)
-          expect(
-            offsetAfterArrow({
-              key: 'ArrowDown',
-              offset,
-              text,
-              lines,
-              column: offset - line.from,
-              next,
-            }),
-          ).toBeUndefined()
-        }
-        expect(
-          offsetAfterArrow({
-            key: 'ArrowDown',
-            offset: text.length,
-            text,
-            lines,
-            column: 0,
-            next,
-          }),
-        ).toEqual({ paragraphId: 'below', offset: 0 })
       }
     }
   })

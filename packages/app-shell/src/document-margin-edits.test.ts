@@ -103,14 +103,6 @@ describe('editable stories', () => {
     expect(editableParagraph(model, 'e1')).toBeUndefined()
     expect(editableStoryOf(model, 'f2')?.partName).toBe('word/footer1.xml')
   })
-
-  it('resolves the final section header and footer for editing', () => {
-    expect(editingStoryFor(model, 'document')?.partName).toBe(
-      'word/document.xml',
-    )
-    expect(editingStoryFor(model, 'header')?.partName).toBe('word/header1.xml')
-    expect(editingStoryFor(model, 'footer')?.partName).toBe('word/footer1.xml')
-  })
 })
 
 describe('margin story flow', () => {

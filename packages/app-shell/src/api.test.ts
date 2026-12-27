@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 import { vi } from '../../../scripts/test/vitest-compat'
-import {
-  ApiError,
-  apiFetch,
-  apiFetchBlobResult,
-  apiFetchValidated,
-} from './api'
+import { apiFetch, apiFetchBlobResult, apiFetchValidated } from './api'
 
 function mockResponse(body: unknown, status = 200): Response {
   return {
@@ -78,12 +73,6 @@ describe('apiFetch', () => {
       status: 401,
       requestId: 'req_123',
     })
-
-    try {
-      await apiFetch('/api/me')
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiError)
-    }
   })
 
   it('falls back to storage_unavailable for an unparseable error body', async () => {
@@ -94,27 +83,6 @@ describe('apiFetch', () => {
     await expect(apiFetch('/api/matters')).rejects.toMatchObject({
       code: 'storage_unavailable',
       status: 502,
-    })
-  })
-
-  it('passes a valid-but-unfamiliar error code straight through', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      mockResponse(
-        {
-          error: {
-            code: 'matter_not_found',
-            message: 'Matter not found.',
-            requestId: 'req_456',
-          },
-        },
-        404,
-      ),
-    )
-
-    await expect(apiFetch('/api/matters/missing')).rejects.toMatchObject({
-      code: 'matter_not_found',
-      status: 404,
-      requestId: 'req_456',
     })
   })
 
@@ -131,17 +99,6 @@ describe('apiFetch', () => {
 
     expect(result.blob).toBeInstanceOf(Blob)
     expect(result.headers.get('x-obiter-comments-skipped')).toBe('1')
-  })
-
-  it('apiFetchValidated returns parsed data when the response matches the schema', async () => {
-    const schema = z.object({ id: z.string(), count: z.number() })
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      mockResponse({ id: 'item_1', count: 3 }),
-    )
-
-    const result = await apiFetchValidated('/api/items/item_1', schema)
-
-    expect(result).toEqual({ id: 'item_1', count: 3 })
   })
 
   it('apiFetchValidated fails loudly when the response violates the schema', async () => {

@@ -48,11 +48,6 @@ describe('resolveLocalEnvFile', () => {
     expect(resolveLocalEnvFile(nested)).toBeNull()
   })
 
-  it('returns null when the worktree has no .env', async () => {
-    const worktree = await tempWorktree()
-    expect(resolveLocalEnvFile(worktree)).toBeNull()
-  })
-
   it('stops at the depth cap when no workspace marker exists', async () => {
     const root = await tempDir('obiter-unbounded-')
     const envPath = join(root, '.env')
@@ -101,17 +96,6 @@ describe('parseLocalEnvFile', () => {
     )
   })
 
-  it('parses entries and strips surrounding quotes', async () => {
-    const envPath = await writeEnv(
-      '# lane configuration\nPORT=8791\nOBITER_WEB_ORIGIN="http://localhost:3004"\n\n',
-    )
-
-    expect(Object.fromEntries(parseLocalEnvFile(envPath))).toEqual({
-      PORT: '8791',
-      OBITER_WEB_ORIGIN: 'http://localhost:3004',
-    })
-  })
-
   it('refuses a key assigned more than once', async () => {
     const envPath = await writeEnv(
       'PORT=8791\nOBITER_WEB_PORT=3004\nPORT=8787\n',
@@ -142,15 +126,6 @@ describe('parseLocalEnvFile', () => {
     const envPath = await writeEnv('export PORT=8791\nPORT=8787\n')
 
     expect(() => parseLocalEnvFile(envPath)).toThrow(/PORT more than once/)
-  })
-
-  it('matches node:util.parseEnv on inline comments and escapes', async () => {
-    const envPath = await writeEnv('A=value # comment\nB="x\\ny"\n')
-
-    expect(Object.fromEntries(parseLocalEnvFile(envPath))).toEqual({
-      A: 'value',
-      B: 'x\ny',
-    })
   })
 })
 

@@ -58,10 +58,6 @@ test('finalizes a DOCX into a previewable secure PDF download', async ({
   await expect(
     page.getByRole('heading', { name: 'Redaction finalised' }),
   ).toBeVisible({ timeout: 30_000 })
-  await page.screenshot({
-    path: `/tmp/redact-finalized-${runId}.png`,
-    fullPage: true,
-  })
   await expect(
     page.getByRole('heading', { name: 'Disclosure copy' }),
   ).toBeVisible({ timeout: 15_000 })
@@ -94,6 +90,4 @@ test('finalizes a DOCX into a previewable secure PDF download', async ({
   const bytes = readFileSync(savedPath)
   expect(bytes.length).toBeGreaterThan(1000)
   expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-')
-
-  console.log(`finalized screenshot: /tmp/redact-finalized-${runId}.png`)
 })

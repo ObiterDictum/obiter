@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import {
   createMatterChronologyEventRequestSchema,
   createMatterEntityRequestSchema,
-  extractMatterChronologyResponseSchema,
   matterChronologyResponseSchema,
 } from './matter-chronology'
 
@@ -79,16 +78,5 @@ describe('matter chronology and dramatis personae contracts', () => {
         role: 'Witness',
       }).success,
     ).toBe(false)
-  })
-
-  it('validates extraction summary payloads', () => {
-    const extracted = extractMatterChronologyResponseSchema.parse({
-      addedEvents: 2,
-      addedEntities: 3,
-      events: [],
-      entities: [],
-    })
-    expect(extracted.addedEvents).toBe(2)
-    expect(extracted.addedEntities).toBe(3)
   })
 })

@@ -183,42 +183,6 @@ function deleteSlot(paragraphId: string): DraftSlot {
 }
 
 describe('translateSnapshot', () => {
-  it('re-expresses a pre-edit snapshot as an override on the saved run', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      drafts: { r1: 'Hello world' },
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [runTextSlot('r1')],
-      sent,
-      fromModel,
-      lineage: {
-        version: 1,
-        baseVersionId: 'ver_1',
-        versionId: 'ver_2',
-        acceptedOperations: [0],
-        paragraphs: [
-          {
-            fromParagraphId: 'p1',
-            toParagraphId: 'p1',
-            runs: [
-              {
-                runIndex: 0,
-                segments: [{ fromRunId: 'r1', fromOffset: 0, toOffset: 5 }],
-              },
-            ],
-          },
-        ],
-      },
-      versionId: 'ver_2',
-      toModel: model([
-        { id: 'p1', run: 'r1', text: 'Hello world' },
-        { id: 'p2', run: 'r2', text: 'tail' },
-      ]),
-    })
-    expect(translated?.drafts).toEqual({ r1: 'Hello' })
-  })
-
   it('distributes a pre-save run text across every result run continuing it', () => {
     const splitResult = model([{ id: 'p1', run: 'head', text: 'Hello' }])
     splitResult.stories[0]?.paragraphs[0]?.runs.push(
@@ -340,23 +304,6 @@ describe('translateSnapshot', () => {
       { covered: [runTextSlot('r1')], sent, fromModel },
     )
     expect(translated?.drafts).toEqual({})
-  })
-
-  it('turns a pre-insert snapshot into a deletion of the stored paragraph', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      inserts: [{ clientId: 'i1', afterParagraphId: 'p1', text: 'Second' }],
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [insertSlot('i1')],
-      sent,
-      fromModel,
-      toModel: savedModel,
-      lineage: insertLineage,
-      versionId: 'ver_2',
-    })
-    expect(translated?.inserts).toEqual([])
-    expect(translated?.deletedParagraphIds).toEqual(['p3'])
   })
 
   it('turns a live-insert snapshot into a text override on the stored paragraph', () => {

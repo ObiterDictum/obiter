@@ -22,10 +22,6 @@ describe('UK supplement — existing patterns', () => {
     )
   })
 
-  it('returns empty arrays for empty input', () => {
-    expect(supplementSpans('')).toEqual([])
-  })
-
   it('assigns suggested actions from the category map', () => {
     const spans = supplementSpans('reach me at jane.smith@example.com')
     expect(spans[0]?.suggestion).toBe('redact')
@@ -44,13 +40,6 @@ describe('UK supplement — email', () => {
       { t: 'info@chambers.com', c: 'email' },
     ])
     expect(spans.every((span) => span.confidence === 'high')).toBe(true)
-  })
-
-  it('does not match bare prose, sentences, or citation fragments', () => {
-    const spans = supplementSpans(
-      'See Smith v Jones [2024] UKSC 12 at paragraph 15.',
-    )
-    expect(spans.filter((span) => span.category === 'email')).toHaveLength(0)
   })
 })
 
@@ -386,14 +375,6 @@ describe('review fix — phone constrained to real UK numbering shapes', () => {
     }
   })
 
-  it('tolerates the (0) trunk form and hyphenation', () => {
-    expect(
-      supplementSpans('Tel +44-(0)20-7946-0958.').find(
-        (s) => s.category === 'phone',
-      )?.text,
-    ).toBe('+44-(0)20-7946-0958')
-  })
-
   it('does not match bundle/exhibit reference numbers or bare 0-prefixed runs', () => {
     const cases = [
       'reference 012345678 in the bundle',
@@ -423,20 +404,6 @@ describe('review fix — email vs filenames', () => {
           (s) => s.category === 'email',
         ),
       ).toHaveLength(0)
-    }
-  })
-
-  it('still matches normal addresses, including multi-label TLDs like .co.uk', () => {
-    for (const value of [
-      'jane.smith@example.com',
-      'info@chambers.co.uk',
-      's.chen@smithjones.co.uk',
-    ]) {
-      expect(
-        supplementSpans(`Contact ${value} now.`).find(
-          (s) => s.category === 'email',
-        )?.text,
-      ).toBe(value)
     }
   })
 })

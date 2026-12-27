@@ -202,7 +202,7 @@ it('saves a composed row insertion column insertion and second table deletion th
 })
 
 import { useInsertRibbon } from './components/document-workspace/use-insert-ribbon'
-import { fireEvent, render, cleanup } from '@testing-library/react'
+import { fireEvent, render, cleanup, waitFor } from '@testing-library/react'
 import { TableStructureSurface } from './components/document-workspace/table-structure-surface'
 
 it('deletes a pending row through the insert ribbon command', async () => {
@@ -310,8 +310,11 @@ it('Tab activates the first paragraph of the appended row', async () => {
   const old = required(view.container.querySelector('textarea'))
   old.focus()
   fireEvent.keyDown(old, { key: 'Tab' })
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(document.activeElement?.getAttribute('data-paragraph-id')).toBe('new')
+  await waitFor(() =>
+    expect(document.activeElement?.getAttribute('data-paragraph-id')).toBe(
+      'new',
+    ),
+  )
   cleanup()
 })
 it('saves text typed into the first cell of a pending appended row', async () => {

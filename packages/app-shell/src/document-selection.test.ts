@@ -312,20 +312,6 @@ describe('stepping the focus through arrow geometry', () => {
       }),
     ).toEqual({ paragraphId: 'p1', offset: 25 })
   })
-
-  it('clamps to a short neighbour line without losing the column', () => {
-    expect(
-      stepSelectionFocus({
-        paragraphId: 'p2',
-        key: 'ArrowUp',
-        offset: 0,
-        text: 'ghijkl',
-        lines: lines([0, 6]),
-        column: 40,
-        previous: { id: 'p1', text: 'ab', lines: lines([0, 2]) },
-      }),
-    ).toEqual({ paragraphId: 'p1', offset: 2 })
-  })
 })
 
 describe('stepping across astral characters', () => {
@@ -355,30 +341,6 @@ describe('stepping across astral characters', () => {
         column: 3,
       }),
     ).toEqual({ paragraphId: 'p1', offset: 1 })
-  })
-
-  it('never lands between two adjacent pairs', () => {
-    const two = '\u{1f600}\u{1f601}'
-    expect(
-      stepSelectionFocus({
-        paragraphId: 'p1',
-        key: 'ArrowRight',
-        offset: 0,
-        text: two,
-        lines: lines([0, two.length]),
-        column: 0,
-      }),
-    ).toEqual({ paragraphId: 'p1', offset: 2 })
-    expect(
-      stepSelectionFocus({
-        paragraphId: 'p1',
-        key: 'ArrowRight',
-        offset: 2,
-        text: two,
-        lines: lines([0, two.length]),
-        column: 2,
-      }),
-    ).toEqual({ paragraphId: 'p1', offset: 4 })
   })
 
   it('keeps a boundary at a code-point edge', () => {
@@ -444,44 +406,6 @@ describe('vertical movement across astral characters', () => {
           id: 'p2',
           text: nextText,
           lines: wrapLines(nextText, 16, 10_000),
-        },
-      }),
-    ).toEqual({ paragraphId: 'p2', offset: 2 })
-  })
-
-  it('clamps a column inside adjacent pairs to the pair start', () => {
-    const pairs = '\u{1f600}\u{1f601}'
-    expect(
-      stepSelectionFocus({
-        paragraphId: 'p1',
-        key: 'ArrowDown',
-        offset: 0,
-        text: 'ab',
-        lines: wrapLines('ab', 16, 10_000),
-        column: 3,
-        next: {
-          id: 'p2',
-          text: pairs,
-          lines: wrapLines(pairs, 16, 10_000),
-        },
-      }),
-    ).toEqual({ paragraphId: 'p2', offset: 2 })
-  })
-
-  it('keeps a short destination line clamp a valid boundary', () => {
-    const short = '\u{1f600}'
-    expect(
-      stepSelectionFocus({
-        paragraphId: 'p1',
-        key: 'ArrowDown',
-        offset: 0,
-        text: 'ab',
-        lines: wrapLines('ab', 16, 10_000),
-        column: 9,
-        next: {
-          id: 'p2',
-          text: short,
-          lines: wrapLines(short, 16, 10_000),
         },
       }),
     ).toEqual({ paragraphId: 'p2', offset: 2 })

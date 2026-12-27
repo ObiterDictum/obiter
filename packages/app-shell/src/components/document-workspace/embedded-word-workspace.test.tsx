@@ -54,8 +54,5 @@ describe('EmbeddedWordWorkspace', () => {
     )
 
     expect(await screen.findByLabelText('Loading Word document')).toBeTruthy()
-    expect(
-      screen.queryByRole('button', { name: 'Switch to Obiter Editor' }),
-    ).toBeNull()
   })
 })

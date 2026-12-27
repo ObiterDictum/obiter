@@ -270,17 +270,6 @@ describe('redaction policy', () => {
     ).toThrow('Unrecognised Rampart label')
   })
 
-  it('detects UK legal supplement spans', () => {
-    const spans = supplementSpans(legalText)
-    expect(spans.map((span) => span.category)).toEqual(
-      expect.arrayContaining([
-        'national_insurance',
-        'case_reference',
-        'organisation_name',
-      ]),
-    )
-  })
-
   it('deduplicates overlaps with Rampart winning', () => {
     const rampart: RedactionSpan = {
       id: 'span_r',

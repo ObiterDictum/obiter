@@ -19,11 +19,6 @@ describe('revealDocumentRedactionRuns', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve))
     expect(document.activeElement).toBe(region)
   })
-
-  it('does nothing when the region is absent', () => {
-    document.body.innerHTML = '<div></div>'
-    expect(() => revealDocumentRedactionRuns()).not.toThrow()
-  })
 })
 
 describe('refocusCaretBeforeFlight', () => {

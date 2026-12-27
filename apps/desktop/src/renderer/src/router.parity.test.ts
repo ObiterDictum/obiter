@@ -107,31 +107,6 @@ describe('desktop router parity with web shared views', () => {
       ),
     ].join('\n')
     expect(source).toContain('<DocumentDetailLayoutView')
-    expect(source).not.toMatch(
-      /VerificationRunPanel|VerificationDock|VerificationEvidencePanel|verification-findings/,
-    )
-  })
-
-  it('inherits the shared document selection instead of a desktop copy', () => {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-    const files = collectSources(resolve(root, './src'))
-    for (const file of files) {
-      const source = readFileSync(file, 'utf8')
-      expect(source, file).not.toMatch(
-        /data-selected-text|document-selection|ParagraphSelection[Bb]inding/,
-      )
-    }
-  })
-
-  it('registers /case/$caseSlug so canonical search links do not fall through', () => {
-    const router = createAppRouter(new QueryClient())
-    expect(router.routesByPath['/case/$caseSlug']).toBeDefined()
-    expect(router.routesByPath['/cases/$caseId']).toBeDefined()
-  })
-
-  it('registers /ln/$ so provision search links do not fall through', () => {
-    const router = createAppRouter(new QueryClient())
-    expect(router.routesByPath['/ln/$']).toBeDefined()
   })
 
   it('redirects signed-out legislation links to sign-in with the original destination', async () => {

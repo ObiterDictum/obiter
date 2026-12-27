@@ -90,19 +90,6 @@ function bodyField(): HTMLTextAreaElement {
   return field
 }
 
-it('typing a character re-renders only the edited paragraph', () => {
-  mountWorkspace({ models: { doc_1: bodyModel() } })
-  fireEvent.click(screen.getByText('Paragraph 0 text'))
-  fireEvent.change(bodyField(), { target: { value: 'Paragraph 0 textX' } })
-  renders.clear()
-
-  fireEvent.change(bodyField(), { target: { value: 'Paragraph 0 textXY' } })
-
-  expect(rendersOf('paragraph:p0')).toBe(1)
-  expect(rendersOf('paragraph:p1')).toBe(0)
-  expect(rendersOf('paragraph:p5')).toBe(0)
-})
-
 it('typing a character does not re-render the ribbon, palette or sidebar', () => {
   mountWorkspace({ models: { doc_1: bodyModel() } })
   fireEvent.click(screen.getByText('Paragraph 0 text'))

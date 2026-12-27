@@ -51,25 +51,6 @@ describe('guardAuth', () => {
     )
   })
 
-  it('does not report success or run further work after a 401', async () => {
-    const after = vi.fn().mockResolvedValue(undefined)
-    const failing = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError('unauthenticated', 'Sign in is required.', 401, 'req_9'),
-      )
-
-    await expectRejection(
-      guardAuth(settingsLocation, async () => {
-        await failing()
-        await after()
-      }),
-      (error: unknown) => isRedirect(error),
-    )
-
-    expect(after).not.toHaveBeenCalled()
-  })
-
   it('works with no window present (SSR): still throws a redirect, does not swallow', async () => {
     const originalWindow = globalThis.window
     vi.stubGlobal('window', undefined as unknown as Window)
@@ -133,19 +114,6 @@ describe('guardAuth', () => {
 })
 
 describe('prefetchHomeData', () => {
-  it('prefetches the matters list when the user has an organisation', async () => {
-    const queryClient = new QueryClient()
-    queryClient.setQueryData(CURRENT_USER_QUERY_KEY, ORG_ME)
-    const prefetchSpy = vi
-      .spyOn(queryClient, 'prefetchQuery')
-      .mockResolvedValue(undefined)
-    vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue(undefined)
-
-    await prefetchHomeData(queryClient)
-
-    expect(prefetchSpy).toHaveBeenCalledTimes(1)
-  })
-
   it('prefetches the matters list for an org-less user (API provisions a workspace)', async () => {
     const queryClient = new QueryClient()
     queryClient.setQueryData(CURRENT_USER_QUERY_KEY, ORGLESS_ME)

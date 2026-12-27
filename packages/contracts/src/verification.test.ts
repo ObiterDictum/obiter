@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  verificationFailureCodeSchema,
   verificationFindingViewSchema,
   verificationRunCreateRequestSchema,
   verificationRunListResponseSchema,
@@ -42,25 +41,8 @@ describe('verification contracts', () => {
     expect(run.stale).toBe(true)
   })
 
-  it('refuses a finding view without an evidence identity label', () => {
-    expect(
-      verificationFindingViewSchema.safeParse({
-        id: 'vf:1',
-        type: 'quote_fidelity',
-        state: 'clear',
-        reviewReason: null,
-        severity: null,
-        confidence: 'high',
-        requiresReview: false,
-        explanation: 'Matched.',
-        excerpt: 'the court must consider',
-        location: { paragraphId: 'p1', start: 0, end: 23 },
-        authorityLabel: '[2024] UKSC 1',
-        authorityName: null,
-        evidence: [{ id: 'src:judgment_paragraph:1', sourceId: 'src' }],
-      }).success,
-    ).toBe(false)
-    expect(
+  it('refuses a finding view whose evidence has no label', () => {
+    const view = (evidence: Record<string, unknown>) =>
       verificationFindingViewSchema.safeParse({
         id: 'vf:1',
         type: 'quote_fidelity',
@@ -75,21 +57,15 @@ describe('verification contracts', () => {
         location: { paragraphId: 'p1', start: 0, end: 23 },
         authorityLabel: '[2024] UKSC 1',
         authorityName: null,
-        evidence: [
-          {
-            id: 'src:judgment_paragraph:1',
-            sourceId: 'src',
-            label: 'Judgment src, paragraph 1',
-          },
-        ],
-      }).success,
-    ).toBe(false)
-  })
-
-  it('records an interrupted execution as its own failure code', () => {
-    expect(verificationFailureCodeSchema.parse('interrupted')).toBe(
-      'interrupted',
-    )
+        evidence: [evidence],
+      }).success
+    const evidence = {
+      id: 'src:judgment_paragraph:1',
+      sourceId: 'src',
+      source: { url: null, canonicalUrl: null, pinpoint: null, anchor: null },
+    }
+    expect(view({ ...evidence, label: 'Judgment src, paragraph 1' })).toBe(true)
+    expect(view(evidence)).toBe(false)
   })
 
   it('carries story identity on a finding location', () => {

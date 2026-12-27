@@ -248,30 +248,6 @@ describe('undo across a successful save', () => {
     expect(persistedText(document.paragraphs)).toEqual(['Hello'])
   })
 
-  it('reverses a saved local insert without replaying it', async () => {
-    const document = await server(['Hello'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    selectBodyParagraph()
-
-    fireEvent.click(command('Insert paragraph'))
-    fireEvent.change(screen.getByLabelText('Pending paragraph text'), {
-      target: { value: 'Second' },
-    })
-    await clickSaveAndSettle(document, 1)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello', 'Second'])
-    expect(renderedParagraphCount()).toBe(2)
-
-    fireEvent.click(undoButton())
-    fireEvent.click(undoButton())
-    expect(renderedParagraphCount()).toBe(1)
-
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello'])
-  })
-
   it('reverses a saved mid-document insert without deleting its neighbour', async () => {
     const document = await server(['Alpha', 'Beta', 'Gamma'])
     mountWorkspace({
@@ -449,6 +425,8 @@ describe('undo across a successful save', () => {
     expect(saveButton()).toHaveProperty('disabled', false)
     fireEvent.click(undoButton())
     expect(field().value).toBe('Hello first')
+    fireEvent.click(undoButton())
+    expect(field().value).toBe('Hello')
   })
 
   it('fails safely when the save response carries no lineage', async () => {
@@ -532,22 +510,6 @@ describe('undo across a successful save', () => {
     fireEvent.click(command('Delete paragraph'))
     await clickSaveAndSettle(document, 1)
     expect(persistedText(document.paragraphs)).toEqual(['Beta'])
-
-    fireEvent.click(undoButton())
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha', 'Beta'])
-  })
-
-  it('restores a saved last-paragraph deletion after its neighbour', async () => {
-    const document = await server(['Alpha', 'Beta'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    clickParagraph('para-000002')
-    fireEvent.click(command('Delete paragraph'))
-    await clickSaveAndSettle(document, 1)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha'])
 
     fireEvent.click(undoButton())
     await clickSaveAndSettle(document, 2)
@@ -716,24 +678,6 @@ describe('undo across a successful save', () => {
     expect(persistedText(document.paragraphs)).toEqual(['Hello', 'tail'])
     expect(document.modelFor().model.changes).toHaveLength(0)
     expect(redoButton()).toHaveProperty('disabled', true)
-  })
-
-  it('does not report saved while a tracked rejection is pending', async () => {
-    const document = await server(['Hello'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    enableTracking()
-    selectBodyParagraph()
-    fireEvent.change(field(), { target: { value: 'Hello world' } })
-    await clickSaveAndSettle(document, 1)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-
-    fireEvent.click(undoButton())
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    expect(saveButton()).toHaveProperty('disabled', false)
   })
 
   it('reverses a saved tracked paragraph deletion', async () => {

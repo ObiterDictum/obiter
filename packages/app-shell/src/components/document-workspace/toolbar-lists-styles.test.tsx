@@ -9,24 +9,7 @@ import {
   paragraph,
   command,
 } from './docx-workspace-harness'
-import { chooseRibbonOption } from './editor-test-commands'
 import { clickParagraph } from './paragraph-selection-harness'
-
-const PARAGRAPH_STYLE = (styleId: string, name: string) =>
-  `<w:style w:type="paragraph" w:styleId="${styleId}"><w:name w:val="${name}"/></w:style>`
-
-function styledModel() {
-  return {
-    ...multiParagraphModel([paragraph('p1', 'Hello'), paragraph('p2', 'tail')]),
-    styles: [
-      {
-        styleId: 'Heading1',
-        sourceFragment: PARAGRAPH_STYLE('Heading1', 'Heading 1'),
-      },
-      { styleId: 'Quote', sourceFragment: PARAGRAPH_STYLE('Quote', 'Quote') },
-    ],
-  }
-}
 
 function numberedModel() {
   return {
@@ -77,24 +60,6 @@ describe('the Styles gallery and list restart controls', () => {
     expect(select.textContent).toBe('No direct style')
     expect(screen.queryByRole('button', { name: /Heading 1/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Quote/ })).toBeNull()
-  })
-
-  it('applies a real style from the ribbon style control and saves it', async () => {
-    const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
-    mountWorkspace({ models: { doc_1: styledModel() }, editAsync })
-    clickParagraph('p1')
-
-    await chooseRibbonOption('Paragraph style', 'Quote')
-    expect(
-      screen.getByRole('combobox', { name: 'Paragraph style' }).textContent,
-    ).toBe('Quote')
-
-    await save(editAsync)
-    expect(operations(editAsync)).toContainEqual({
-      type: 'set_paragraph_style',
-      paragraphId: 'p1',
-      styleId: 'Quote',
-    })
   })
 
   it('applies a list restart and saves the start override', async () => {

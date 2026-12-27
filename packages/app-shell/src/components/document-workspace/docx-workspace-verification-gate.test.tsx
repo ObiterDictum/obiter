@@ -245,18 +245,6 @@ describe('V5 verification gate against the E45 save owner', () => {
     ).toBeTruthy()
   })
 
-  it('carries the unsaved gate and its reason onto the Review command', async () => {
-    mountGate({ editAsync: vi.fn() })
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(false))
-
-    edit('Hello world')
-
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(true))
-    expect(commandReason(checkCitations())).toContain(
-      'Save before verification',
-    )
-  })
-
   it('disables the Review command while verification status is still loading', () => {
     runsHook.useDocumentVerificationRuns.mockReturnValue({
       isPending: true,

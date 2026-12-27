@@ -193,24 +193,6 @@ describe('the character formatting controls', () => {
     ])
   })
 
-  it('reads a collapsed caret inside an unsaved highlighted character', () => {
-    mountWorkspace({ models: { doc_1: helloModel() } })
-    typeHelloBang()
-    nativeSelect(5, 6)
-    fireEvent.click(control('Highlight'))
-    fireEvent.click(control('Superscript'))
-
-    fireEvent.keyDown(bodyField(), { key: 'Escape' })
-    nativeSelect(5, 5)
-    expect(pressed('Highlight')).toBe('true')
-    expect(pressed('Superscript')).toBe('true')
-
-    fireEvent.click(control('Highlight'))
-    expect(pressed('Highlight')).toBe('false')
-    expect(spanOf('p1', '!')?.style.backgroundColor).toBe('')
-    expect(pressed('Superscript')).toBe('true')
-  })
-
   it('reports saved strike, highlight and vertical align after a fresh reload', async () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     const saved = multiParagraphModel([

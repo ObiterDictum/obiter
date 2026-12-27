@@ -3,11 +3,6 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import type { DocumentEditOperation } from '@obiter/contracts'
-import { formattedModel } from '../../document-format-edits'
-import {
-  effectiveParagraph,
-  paragraphPlainText,
-} from '../../document-model-text'
 import {
   mountWorkspace,
   multiParagraphModel,
@@ -99,22 +94,6 @@ function collapseSelection() {
 }
 
 describe('text draft and range emphasis share one string', () => {
-  it('does not paint a whole draft onto the first formatted slice', () => {
-    const model = helloModel()
-    const format = {
-      emphasis: [{ paragraphId: 'p1', from: 0, to: 2, bold: true }],
-      paragraphStyles: {},
-      numbering: {},
-      paragraphFormats: {},
-      section: {},
-    }
-    const painted = formattedModel(model, format).stories[0]?.paragraphs[0]
-    if (!painted) throw new Error('painted paragraph missing')
-    const effective = effectiveParagraph(painted, { 'p1-r': 'Hello!' })
-    expect(paragraphPlainText(effective)).toBe('Hello!')
-    expect(paragraphPlainText(effective)).not.toBe('Hello!llo')
-  })
-
   it('keeps paint, caret, click and save on Hello! after typing then partial bold', () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     mountWorkspace({ models: { doc_1: helloModel() }, editAsync })

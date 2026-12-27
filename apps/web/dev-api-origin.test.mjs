@@ -8,16 +8,6 @@ import {
 const SHARED_WEB_PORT = 3000
 const SHARED_API_ORIGIN = 'http://localhost:8787'
 
-test('honours a lane .env origin with no process environment override', () => {
-  const origin = resolveDevApiOrigin({
-    processEnv: {},
-    fileEnv: { OBITER_API_ORIGIN: 'http://localhost:8789' },
-    webPort: 3002,
-  })
-
-  assert.equal(origin, 'http://localhost:8789')
-})
-
 test('normalises a trailing slash and path on the configured origin', () => {
   assert.equal(
     resolveDevApiOrigin({

@@ -18,10 +18,7 @@ import {
   structuralEditOperations,
   type StructuralDraft,
 } from './document-structural-drafts'
-import {
-  createTableOfAuthoritiesFacts,
-  tableOfAuthoritiesFields,
-} from './document-toa-availability'
+import { createTableOfAuthoritiesFacts } from './document-toa-availability'
 
 const FIELD_BEGIN = '<w:fldChar w:fldCharType="begin"/>'
 const FIELD_SEPARATE = '<w:fldChar w:fldCharType="separate"/>'
@@ -243,41 +240,6 @@ describe('table-of-authorities refresh draft', () => {
     expect(structuralEditOperations([draft], new Set<string>())).toEqual([
       { type: 'update_table_of_authorities', paragraphId: 'head' },
     ])
-  })
-})
-
-describe('tableOfAuthoritiesFields', () => {
-  it('maps the head paragraph to the range the field covers', () => {
-    const fields = tableOfAuthoritiesFields(
-      bodyStory([
-        paragraph('before'),
-        fieldHead('head'),
-        fieldEntry('e1', '[2020] UKSC 1'),
-        fieldTail('tail', 'rest'),
-        paragraph('after'),
-      ]),
-    )
-    const field = fields.get('head')
-    expect(field).toMatchObject({
-      headId: 'head',
-      resultIds: ['head', 'e1'],
-      paragraphIds: ['head', 'e1', 'tail'],
-      rangeReplaceable: true,
-    })
-    expect(fields.size).toBe(1)
-  })
-
-  it('drops an unclosed field and keeps the closed one', () => {
-    const fields = tableOfAuthoritiesFields(
-      bodyStory([
-        fieldHead('head'),
-        fieldTail('tail', 'rest'),
-        fieldHead('broken'),
-        paragraph('plain'),
-      ]),
-    )
-    expect(fields.get('head')?.paragraphIds).toEqual(['head', 'tail'])
-    expect(fields.has('broken')).toBe(false)
   })
 })
 

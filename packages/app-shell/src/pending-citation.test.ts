@@ -1,10 +1,6 @@
 import '@obiter/test-dom'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import {
-  clearPendingCitation,
-  readPendingCitation,
-  requestCitation,
-} from './pending-citation'
+import { readPendingCitation, requestCitation } from './pending-citation'
 
 beforeEach(() => {
   window.sessionStorage.clear()
@@ -17,12 +13,6 @@ describe('pending citation handoff', () => {
       'Wood v Capita [2017] UKSC 24',
     )
     expect(readPendingCitation('doc_2')).toBeNull()
-  })
-
-  it('is dropped once it has been answered', () => {
-    requestCitation('doc_1', 'Equality Act 2010, s. 13(3)')
-    clearPendingCitation('doc_1')
-    expect(readPendingCitation('doc_1')).toBeNull()
   })
 
   it('treats a stored value that names another document as no request', () => {

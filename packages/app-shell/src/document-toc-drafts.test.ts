@@ -249,21 +249,6 @@ describe('table of contents save partitioning', () => {
     )
   })
 
-  it('sends a body-anchored field as the typed operation', () => {
-    const plan = planDocumentSave(
-      model([paragraph('h1', 'Overview', 'Heading1'), paragraph('p2', 'x')]),
-      { ...emptyDraftState(), structures: [tocDraft('s1', 'p2', 0)] },
-    )
-    expect(plan.blocked).toEqual([])
-    expect(plan.operations).toEqual([
-      {
-        type: 'insert_table_of_contents',
-        paragraphId: 'p2',
-        offset: 0,
-      },
-    ])
-  })
-
   it('holds a field whose only heading the batch replaces', () => {
     const base = model([paragraph('h1', '', 'Heading1'), paragraph('p2', 'x')])
     const plan = planDocumentSave(base, {

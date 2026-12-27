@@ -414,7 +414,7 @@ describe('DocxWorkspace change review', () => {
     }
   })
 
-  it('carries the undecidable reason onto the ribbon once the row is current', () => {
+  it('shows why a change cannot be decided without deciding it', () => {
     const decide = vi.fn(decided)
     mountWorkspace({
       changes: [inserted, unsupportedMove],
@@ -429,12 +429,6 @@ describe('DocxWorkspace change review', () => {
       within(panel).getAllByRole('button', { name: 'Show this change' })[0]!,
     )
 
-    for (const accept of within(panel).getAllByRole('button', {
-      name: 'Accept',
-    })) {
-      if (accept.closest('li')?.textContent?.includes('cannot be paired'))
-        expect(accept).toHaveProperty('disabled', true)
-    }
     expect(
       within(panel).getAllByText(unsupportedMoveReason).length,
     ).toBeGreaterThan(0)

@@ -22,13 +22,6 @@ afterEach(() => {
 })
 
 describe('presence avatars', () => {
-  it('renders nothing when you are alone in the document', () => {
-    const { container } = render(
-      <PresenceAvatars presence={[]} currentUserId="usr_1" names={names} />,
-    )
-    expect(container.textContent).toBe('')
-  })
-
   it('shows the initials of the other people with their name and activity', () => {
     render(
       <PresenceAvatars

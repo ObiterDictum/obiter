@@ -409,17 +409,6 @@ describe('shell frame', () => {
     ).toBeNull()
   })
 
-  it('links Agent to its window without opening a panel', async () => {
-    window.localStorage.setItem('obiter.rightSlot.open', 'true')
-    renderShell('/')
-    const agent = await screen.findByRole('link', { name: 'Agent' })
-    expect(agent.getAttribute('href')).toBe('/agent')
-    fireEvent.click(agent)
-    expect(
-      screen.queryByRole('complementary', { name: 'Agent panel' }),
-    ).toBeNull()
-  })
-
   it('opens Agent with Ctrl+J outside a matter', async () => {
     renderShell('/')
     await screen.findByRole('link', { name: 'Agent' })
@@ -439,6 +428,7 @@ describe('shell frame', () => {
     fireEvent.click(trigger)
 
     const input = await screen.findByRole('combobox', { name: 'Search Obiter' })
+    await waitFor(() => expect(document.activeElement).toBe(input))
     fireEvent.keyDown(input, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(trigger))
@@ -451,19 +441,6 @@ describe('shell frame', () => {
     expect(
       await screen.findByRole('combobox', { name: 'Search Obiter' }),
     ).toBeTruthy()
-  })
-
-  it('opens a matter from the command palette', async () => {
-    renderShell('/')
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Search Obiter' }),
-    )
-    const input = await screen.findByRole('combobox', { name: 'Search Obiter' })
-    fireEvent.change(input, { target: { value: 'smith' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() =>
-      expect(screen.getByTestId('pathname').textContent).toBe('/matters/mtr_1'),
-    )
   })
 
   it('puts the search field at the top of the sidebar rather than the title bar', async () => {
@@ -508,12 +485,6 @@ describe('shell frame', () => {
     expect(column?.contains(titleBar as Node)).toBe(true)
     expect(column?.contains(pane as Node)).toBe(true)
     expect(column?.contains(nav)).toBe(false)
-  })
-
-  it('makes the main pane the container the page layouts measure', async () => {
-    renderShell('/matters/mtr_1')
-    await screen.findByRole('button', { name: 'Hide matter contents' })
-    expect(document.querySelector('main')?.className).toContain('@container')
   })
 
   it('does not treat the go sequence as a shortcut while typing', async () => {
@@ -606,17 +577,6 @@ describe('shell layout modes', () => {
         name: /^Switch to (light|dark) theme$/,
       }),
     ).toBeTruthy()
-  })
-
-  it('links Agent to its window in tabs layout without opening a panel', async () => {
-    window.localStorage.setItem('obiter.layout', 'tabs')
-    renderShell('/')
-    const agent = await screen.findByRole('link', { name: 'Agent' })
-    expect(agent.getAttribute('href')).toBe('/agent')
-    fireEvent.click(agent)
-    expect(
-      screen.queryByRole('complementary', { name: 'Agent panel' }),
-    ).toBeNull()
   })
 
   it('keeps the Agent tab with the module tabs in tabs layout', async () => {

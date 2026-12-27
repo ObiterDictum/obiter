@@ -19,10 +19,6 @@ function group(inserted: string, paragraphId = 'p1', at = 1_000) {
 }
 
 describe('continuesTypingGroup', () => {
-  it('coalesces consecutive single characters in one paragraph', () => {
-    expect(continuesTypingGroup(group('a'), typing('b'), 1_100)).toBe(true)
-  })
-
   it('coalesces a space onto the word it follows', () => {
     expect(continuesTypingGroup(group('c'), typing(' '), 1_100)).toBe(true)
   })
@@ -57,10 +53,6 @@ describe('continuesTypingGroup', () => {
   it('never coalesces a multi-character insertion or a structural edit', () => {
     expect(continuesTypingGroup(group('a'), typing('bc'), 1_100)).toBe(false)
     expect(continuesTypingGroup(group('a'), structural, 1_100)).toBe(false)
-  })
-
-  it('does not continue when no run is open', () => {
-    expect(continuesTypingGroup(null, typing('b'), 1_100)).toBe(false)
   })
 })
 

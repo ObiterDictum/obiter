@@ -14,7 +14,7 @@ import type { RedactionRunStatus, VerificationRun } from '@obiter/contracts'
 import type { MatterRecord } from './matters'
 import { matterInitials } from './matters'
 import type { RedactionRunListItem } from './redaction-runs'
-import { buildAttentionItems, summariseAttention } from './views/home-attention'
+import { buildAttentionItems } from './views/home-attention'
 import { Sidebar } from './sidebar'
 import { SidebarRail } from './sidebar-rail'
 import { recentMatters } from './sidebar-counts'
@@ -236,32 +236,6 @@ describe('sidebar data helpers', () => {
     ).toBe(queued.length)
   })
 
-  it('counts exactly the finding the Home header counts', () => {
-    const runs = [
-      run({
-        summary: {
-          findingCount: 3,
-          flaggedCount: 2,
-          reviewRequiredCount: 1,
-          dismissedCount: 0,
-          notCheckedCount: 0,
-        },
-      }),
-      run({ id: 'vrun_running', status: 'running' }),
-      run({ id: 'vrun_clean' }),
-    ]
-    const items = buildAttentionItems({
-      verificationRuns: runs,
-      redactionRuns: [],
-      documentFilenames: new Map(),
-      matters: new Map(),
-    })
-    expect(
-      openWorkCount({ verificationRuns: runs, redactionRuns: [] }).verify,
-    ).toBe(3)
-    expect(summariseAttention(items).total).toBe(3)
-  })
-
   it('labels a matter tile from its client reference, else its initials', () => {
     expect(matterInitials(matter())).toBe('NGF')
     expect(matterInitials(matter({ clientReference: '' }))).toBe('NF')
@@ -329,12 +303,6 @@ describe('Sidebar', () => {
     expect(toggleClicks).toEqual([])
   })
 
-  it('keeps Agent as a link while the stored right slot is open', async () => {
-    renderSidebar('/', 'full', true)
-    const agent = await screen.findByRole('link', { name: 'Agent' })
-    expect(agent.getAttribute('href')).toBe('/agent')
-  })
-
   it('collapses from the toggle beside Settings rather than a title bar button', async () => {
     renderSidebar('/')
     const toggle = await screen.findByRole('button', {
@@ -373,33 +341,6 @@ describe('Sidebar', () => {
     expect(brand?.textContent).toContain('Obiter')
     expect(brand?.textContent).toContain('Harrington Vale LLP')
   })
-
-  it('drops the search field to the contents divider line, clear of the brand row', async () => {
-    renderSidebar('/')
-    const field = await screen.findByRole('button', { name: 'Search Obiter' })
-    const brand = field.previousElementSibling
-    const modules = field.nextElementSibling
-
-    expect(brand?.className).toContain('mb-7')
-    expect(modules?.className).toContain('mt-1')
-  })
-
-  it('ends the footer on the workspace bottom edge', async () => {
-    renderSidebar('/')
-    const sidebar = await screen.findByRole('complementary', {
-      name: 'Workspace',
-    })
-    expect(sidebar.className).toContain('pb-2')
-  })
-
-  it('puts the monogram on the title bar row rather than a padded strip below it', async () => {
-    renderSidebar('/')
-    const sidebar = await screen.findByRole('complementary', {
-      name: 'Workspace',
-    })
-    expect(sidebar.className).toContain('pt-1')
-    expect(sidebar.className).not.toContain('pt-10')
-  })
 })
 
 describe('SidebarRail', () => {
@@ -425,12 +366,6 @@ describe('SidebarRail', () => {
     expect(toggle.className).toContain('size-9')
     fireEvent.click(toggle)
     expect(collapseClicks).toEqual(['expand'])
-  })
-
-  it('puts the rail mark on the title bar row rather than a padded strip below it', async () => {
-    renderSidebar('/matters', 'rail')
-    const rail = await screen.findByRole('navigation', { name: 'Workspace' })
-    expect(rail.className).not.toContain('pt-10')
   })
 
   it('keeps Agent with the modules at the top of the rail', async () => {

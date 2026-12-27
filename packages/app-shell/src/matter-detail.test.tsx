@@ -339,6 +339,7 @@ describe('matter documents', () => {
     const input = await screen.findByLabelText('Upload document')
     expect(input).toHaveProperty('accept', expect.stringContaining('.pdf'))
     expect(input).toHaveProperty('accept', expect.stringContaining('.docx'))
+    expect(input).toHaveProperty('accept', expect.stringContaining('.txt'))
   })
 
   it('offers an empty state with both ways in, not a bare empty table', async () => {

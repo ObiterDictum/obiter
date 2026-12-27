@@ -105,16 +105,4 @@ describe('the painted rows of a paragraph ending in a hard break', () => {
     expect(field?.value).toBe('alpha\n')
     expect(field?.selectionStart).toBe(6)
   })
-
-  it('draws one row for each of two trailing breaks', () => {
-    const { rows } = renderParagraph(para('p1', 'alpha\n\n'))
-    expect(rows).toHaveLength(3)
-  })
-
-  it('draws no extra row without a trailing break', () => {
-    const paragraph = para('p1', 'alpha')
-    const { rows, field } = renderParagraph(paragraph, { selected: true })
-    expect(rows).toHaveLength(1)
-    expect(field?.style.height).toBe(`${linePxOf(paragraph)}px`)
-  })
 })

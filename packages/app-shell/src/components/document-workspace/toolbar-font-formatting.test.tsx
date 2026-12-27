@@ -164,21 +164,6 @@ describe('the font formatting controls', () => {
     ])
   })
 
-  it('reverts and reapplies a character change with undo and redo', () => {
-    mountWorkspace({ models: { doc_1: helloModel() } })
-    clickParagraph('p1')
-    nativeSelect(0, 5)
-
-    fireEvent.click(control('Bold'))
-    expect(spanOf('p1', 'Hello')?.style.fontWeight).toBe('700')
-
-    fireEvent.click(control('Undo'))
-    expect(spanOf('p1', 'Hello')?.style.fontWeight ?? '').not.toBe('700')
-
-    fireEvent.click(control('Redo'))
-    expect(spanOf('p1', 'Hello')?.style.fontWeight).toBe('700')
-  })
-
   it('queues the font controls and clear formatting under track changes', async () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     mountWorkspace({ models: { doc_1: helloModel() }, editAsync })

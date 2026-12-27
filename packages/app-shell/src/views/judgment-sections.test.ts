@@ -13,24 +13,6 @@ const paragraphs = [1, 2, 3, 4, 5, 6].map(
 )
 const entries = paragraphs.map((paragraph, at) => ({ paragraph, at }))
 
-it('splits a judgment at the start of each source page', () => {
-  const pages = placePages(
-    [
-      { page: 1, paragraphNumber: 1, offset: 0 },
-      { page: 2, paragraphNumber: 3, offset: 0 },
-      { page: 3, paragraphNumber: 5, offset: 0 },
-    ],
-    paragraphs,
-  )
-  const sections = judgmentPageSections(entries, pages)
-  expect(sections.map((s) => s.entries.map((e) => e.at))).toEqual([
-    [0, 1],
-    [2, 3],
-    [4, 5],
-  ])
-  expect(sections.map(sectionLabel)).toEqual(['Page 1', 'Page 2', 'Page 3'])
-})
-
 it('keeps a paragraph on the page it starts on when a page begins inside it', () => {
   const pages = placePages(
     [

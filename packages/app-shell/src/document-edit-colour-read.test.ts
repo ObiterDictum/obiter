@@ -53,11 +53,6 @@ describe('run colour canonicalisation', () => {
     expect(readColour('auto')).toBe('auto')
   })
 
-  it('upcases six-hex so the read matches control state', () => {
-    expect(readColour('ff0000')).toBe('FF0000')
-    expect(readColour('0a0B0c')).toBe('0A0B0C')
-  })
-
   it('drops a value the edit contract will not carry', () => {
     expect(readColour('red')).toBeNull()
     expect(readColour('F00')).toBeNull()

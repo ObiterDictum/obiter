@@ -161,24 +161,6 @@ test('the panel collapse icon hides the section list and leaves the sidebar alon
   await expect(list).toBeVisible()
 })
 
-test('no app sidebar collapse control sits in the breadcrumb row', async ({
-  page,
-}) => {
-  await mockSession(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await gotoMatters(page)
-  await expect(
-    page.getByRole('navigation', { name: 'Breadcrumb' }),
-  ).toBeVisible()
-
-  await expect(
-    page.locator('header').getByRole('button', { name: /sidebar/ }),
-  ).toHaveCount(0)
-  await expect(
-    sidebar(page).getByRole('button', { name: 'Collapse sidebar' }),
-  ).toBeVisible()
-})
-
 test('the account menu opens inside a narrow viewport, closes on Escape and returns focus', async ({
   page,
 }) => {

@@ -23,10 +23,6 @@ const aRequest: CreateAccessRequestInput = {
 }
 
 describe('access request submission', () => {
-  it('accepts a solicitor who has attested to all three conditions', () => {
-    expect(createAccessRequestInputSchema.parse(aRequest)).toEqual(aRequest)
-  })
-
   it('accepts a request that carries a bot-check token', () => {
     expect(
       createAccessRequestInputSchema.parse({

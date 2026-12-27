@@ -9,7 +9,6 @@ import {
   ribbonCommand,
   runCommand,
   selectedValue,
-  setTrackChanges,
 } from './editor-chrome'
 
 const HEADING = 'IN THE HIGH COURT OF JUSTICE'
@@ -49,10 +48,6 @@ async function paintedStyle(page: Page, text: string) {
       backgroundColor: match.style.backgroundColor,
     }
   }, text)
-}
-
-async function enableTracking(page: Page) {
-  await setTrackChanges(page, true)
 }
 
 type EditBody = {
@@ -187,56 +182,6 @@ test('clear formatting removes direct character formatting and saves nulls', asy
       highlight: null,
       vertAlign: null,
       smallCaps: null,
-    }),
-  )
-})
-
-test('queues font formatting and clear formatting on a tracked partial selection', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request, 'E2')
-  const matter = `E2 tracked ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter, fixturePath())
-
-  const editBodies: EditBody[] = []
-  page.on('request', (outgoing) => {
-    if (/\/api\/documents\/[^/]+\/edit$/u.test(outgoing.url())) {
-      const body = outgoing.postDataJSON()
-      if (isEditBody(body)) editBodies.push(body)
-    }
-  })
-
-  await enableTracking(page)
-  await selectFirst(page, HEADING, SELECTED.length)
-
-  await openFormatting(page)
-  await expect(fontFamily(page)).toBeEnabled()
-  await expect(fontSize(page)).toBeEnabled()
-  await expect(fontColour(page)).toBeEnabled()
-  await expect(await ribbonCommand(page, 'Clear formatting')).toBeEnabled()
-
-  await choose(page, 'Font', 'Georgia')
-  await choose(page, 'Font size', '12')
-  await expect(fontFamily(page)).toHaveText('Georgia')
-  await expect(fontSize(page)).toHaveText('12')
-  const trackedStyle = await paintedStyle(page, SELECTED)
-  expect(trackedStyle?.fontFamily).toContain('Georgia')
-  expect(trackedStyle?.fontSize).toBe('16px')
-  await shot(page, '05-tracked-range-queued')
-
-  await saveAndWait(page)
-
-  expect(editBodies.at(-1)?.trackChanges).toBe(true)
-  const operations = editBodies.flatMap((body) => body.operations ?? [])
-  expect(operations).toContainEqual(
-    expect.objectContaining({
-      type: 'set_run_emphasis',
-      paragraphId: expect.any(String),
-      from: 0,
-      to: SELECTED.length,
-      fontFamily: 'Georgia',
-      fontSize: 24,
     }),
   )
 })

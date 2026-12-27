@@ -208,10 +208,8 @@ describe('filters', () => {
   })
 
   it('offers only the domains the matters actually use', () => {
-    expect(legalDomainOptions(rows.map((row) => row.matter))).toEqual([
-      'Commercial contracts',
-      'Employment',
-      'Private client',
-    ])
+    expect(
+      legalDomainOptions([...rows, ...rows].map((row) => row.matter)),
+    ).toEqual(['Commercial contracts', 'Employment', 'Private client'])
   })
 })

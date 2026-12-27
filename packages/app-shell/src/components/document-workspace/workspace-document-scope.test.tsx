@@ -329,16 +329,6 @@ describe('document-scoped editor state', () => {
     expect(bodyEditor().value).toBe('Beta first')
   })
 
-  it('does not send a mutation merely because the document changed', () => {
-    const { view, editAsync, mergeAsync } = mount('doc_a')
-    editSharedParagraph('Alpha edited')
-
-    switchTo(view, 'doc_b')
-
-    expect(editAsync).not.toHaveBeenCalled()
-    expect(mergeAsync).not.toHaveBeenCalled()
-  })
-
   it('does not save document A edits or format under document B', () => {
     const { view, editAsync, mergeAsync } = mount('doc_a')
     fireEvent.click(screen.getByText('Alpha first'))

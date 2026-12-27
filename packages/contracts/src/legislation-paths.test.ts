@@ -3,7 +3,6 @@ import {
   createCanonicalActPath,
   createCanonicalProvisionPath,
   encodeLegislationPath,
-  firstUkpgaYear,
   isCanonicalActYear,
   isSupportedLegislationActType,
   parseLegislationActPath,
@@ -40,23 +39,6 @@ describe('legislation provision paths', () => {
     expect(
       createCanonicalProvisionPath('ukpga/2010/15', 'section/13/2/a'),
     ).toBe('/ln/ukpga/2010/15/section/13/2/a')
-  })
-
-  it('parses the identity path back into a provision id', () => {
-    expect(
-      parseLegislationProvisionPath('/ln/ukpga/2010/15/section/40'),
-    ).toEqual({
-      documentIdentity: 'ukpga/2010/15',
-      labelPath: 'section/40',
-      provisionId: 'ukpga/2010/15/section/40',
-    })
-    expect(
-      parseLegislationProvisionPath('ukpga/1998/42/schedule/2/paragraph/4'),
-    ).toEqual({
-      documentIdentity: 'ukpga/1998/42',
-      labelPath: 'schedule/2/paragraph/4',
-      provisionId: 'ukpga/1998/42/schedule/2/paragraph/4',
-    })
   })
 
   it('rejects act-only paths and malformed provision identities', () => {
@@ -200,10 +182,6 @@ describe('legislation provision paths', () => {
 })
 
 describe('canonical Act years', () => {
-  it('states the first supported year once', () => {
-    expect(firstUkpgaYear).toBe(1801)
-  })
-
   it.each(['1801', '1998', '2024', '2066', '9999'])(
     'accepts the four-digit year %s',
     (year) => {

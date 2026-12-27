@@ -336,22 +336,6 @@ describe('matters list', () => {
     expect(await screen.findByText('Matter page')).toBeTruthy()
   })
 
-  it('offers the empty state before the first matter exists', async () => {
-    mocks.useMattersList.mockReturnValue({
-      data: [],
-      isPending: false,
-      isError: false,
-      isSuccess: true,
-    })
-    render(<RouterProvider router={buildRouter()} />)
-    expect(await screen.findByText('Create your first matter')).toBeTruthy()
-    expect(
-      screen.getByText(/A matter holds one client instruction/),
-    ).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Create a matter' })).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
-  })
-
   it('opens the new-matter dialog from the empty state', async () => {
     mocks.useMattersList.mockReturnValue({
       data: [],

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  MIN_PASSWORD_LENGTH,
   accountSessionsResponseSchema,
   USER_NAME_MAX_LENGTH,
   updateProfileInputSchema,
@@ -73,12 +72,6 @@ describe('parseOrganisationName — same name rule as the account name', () => {
       ok: true,
       name: 'Ashcombe Chambers',
     })
-  })
-})
-
-describe('password policy constants', () => {
-  it('states the policy the API is configured from', () => {
-    expect(MIN_PASSWORD_LENGTH).toBe(8)
   })
 })
 

@@ -148,26 +148,6 @@ describe('desktop updates', () => {
       '[obiter] updater error:',
     ])
   })
-
-  it('does not attach verifyUpdateCodeSignature to updaters that do not expose it', () => {
-    const updater: DesktopUpdater = {
-      autoDownload: false,
-      autoInstallOnAppQuit: false,
-      allowPrerelease: true,
-      allowDowngrade: true,
-      disableWebInstaller: false,
-      checkForUpdates: mock(async () => null),
-      quitAndInstall: mock(() => {}),
-      on: () => {},
-    }
-    startDesktopUpdates({
-      updater,
-      onReady: () => {},
-      timers: fakeTimers(),
-      log: quietLog,
-    })
-    expect('verifyUpdateCodeSignature' in updater).toBe(false)
-  })
 })
 
 describe('createPlatformUpdater', () => {

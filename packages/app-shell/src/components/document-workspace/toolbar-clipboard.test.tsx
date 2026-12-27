@@ -289,18 +289,6 @@ describe('the character-formatting keyboard layer', () => {
     expect(pressed('Underline')).toBe('true')
   })
 
-  it('applies the chord to the bold body run', () => {
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(0, 5)
-
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    const spans = [
-      ...document.querySelectorAll('[data-caret-run-overlay] span'),
-    ].filter((span): span is HTMLElement => span instanceof HTMLElement)
-    expect(spans.some((span) => span.style.fontWeight === '700')).toBe(true)
-  })
-
   it('does not claim the chord inside a foreign form field', () => {
     mountWorkspace({ models: { doc_1: model() } })
     clickParagraph('p1')

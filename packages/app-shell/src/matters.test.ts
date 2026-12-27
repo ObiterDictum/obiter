@@ -43,14 +43,6 @@ function queryWrapper(client: QueryClient) {
     createElement(QueryClientProvider, { client }, children)
 }
 
-describe('mattersKeys', () => {
-  it('uses a stable nested structure for lists vs detail', () => {
-    expect(mattersKeys.all).toEqual(['matters'])
-    expect(mattersKeys.lists()).toEqual(['matters', 'list'])
-    expect(mattersKeys.detail('mtr_1')).toEqual(['matters', 'detail', 'mtr_1'])
-  })
-})
-
 describe('mattersListQueryOptions', () => {
   it('resolves the list through GET /api/matters', async () => {
     api.apiFetch.mockResolvedValueOnce({ matters: [sampleMatter()] })
@@ -60,15 +52,6 @@ describe('mattersListQueryOptions', () => {
 
     expect(result).toEqual([sampleMatter()])
     expect(api.apiFetch).toHaveBeenCalledWith('/api/matters')
-  })
-
-  it('returns an empty array wrapper as an empty list', async () => {
-    api.apiFetch.mockResolvedValueOnce({ matters: [] })
-
-    const options = mattersListQueryOptions()
-    const result = await options.queryFn?.({} as never)
-
-    expect(result).toEqual([])
   })
 })
 

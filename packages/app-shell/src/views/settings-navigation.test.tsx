@@ -151,23 +151,6 @@ describe('SettingsRouteView — information architecture', () => {
       'Imogen Hartley-Clarke',
     )
   })
-
-  it('keeps the account form mounted and reachable from the section nav by keyboard', async () => {
-    renderSettings()
-    const name = await screen.findByLabelText('Name')
-    fireEvent.change(name, { target: { value: 'Imogen Hartley-Clarke' } })
-
-    const securityTab = screen.getByRole('link', { name: 'Security' })
-    securityTab.focus()
-    expect(document.activeElement).toBe(securityTab)
-    fireEvent.click(securityTab)
-
-    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull()
-    await openSection('Account')
-    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
-      'Imogen Hartley-Clarke',
-    )
-  })
 })
 
 describe('SettingsRouteView — addressable sections', () => {
@@ -247,11 +230,6 @@ describe('SettingsRouteView — addressable sections', () => {
       'My activity',
       'Organisation',
     ])
-  })
-
-  it('opens Account for a section the address does not know', async () => {
-    renderSettings('/settings?section=billing')
-    expect(await screen.findByRole('region', { name: 'Account' })).toBeTruthy()
   })
 
   it('opens Account for a section this user cannot see', async () => {

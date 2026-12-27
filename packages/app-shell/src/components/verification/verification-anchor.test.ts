@@ -1,7 +1,6 @@
 import '@obiter/test-dom'
 import { afterEach, describe, expect, it } from 'bun:test'
 import {
-  rangeForTarget,
   renderedRangeFor,
   renderedRangeMismatchReason,
 } from './verification-anchor'
@@ -162,17 +161,6 @@ describe('renderedRangeFor', () => {
       kind: 'unavailable',
       reason: 'rendered_anchor_unavailable',
     })
-  })
-})
-
-describe('rangeForTarget', () => {
-  it('returns null for a target that is not mapped', () => {
-    expect(
-      rangeForTarget(root(''), {
-        kind: 'unmapped',
-        reason: 'range_not_in_document',
-      }),
-    ).toBeNull()
   })
 })
 

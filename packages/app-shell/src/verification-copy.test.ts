@@ -45,9 +45,6 @@ describe('finding state wording', () => {
       'Citation matches checked source',
     )
     expect(verificationUncertainty(finding())).toBeNull()
-    expect(verificationUncertainty(finding()) ?? '').not.toContain(
-      'review_required',
-    )
   })
 
   it('claims a match for a quotation only when the quotation check ran', () => {

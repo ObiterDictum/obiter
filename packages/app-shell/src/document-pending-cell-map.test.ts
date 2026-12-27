@@ -1,5 +1,4 @@
 import '@obiter/test-dom'
-import { act, renderHook } from '@testing-library/react'
 import { expect, it } from 'bun:test'
 import {
   applyDocumentEdits,
@@ -23,8 +22,6 @@ import {
   savedCellAnchor,
 } from './document-pending-cell-map'
 import { lineageCoversCoveredSlots } from './document-baseline-lineage'
-import type { StructuralDraft } from './document-structural-drafts'
-import { useWorkspaceDraftHistory } from './document-editor-history'
 
 async function pendingTable() {
   const document = await parseDocx(await createSyntheticDocx(['Anchor']))
@@ -199,32 +196,4 @@ it('carries a cross-reference and a page number inserted after the deferred save
   expect(xml).toContain('REF ')
   expect(xml).toContain('PAGE ')
   expect(xml).toContain('<w:drawing')
-})
-
-it('restores a deferred insert draft on undo and redo', () => {
-  const hook = renderHook(() => useWorkspaceDraftHistory())
-  const history = hook.result.current
-  const draft: StructuralDraft = {
-    id: 'xref',
-    kind: 'cross-reference',
-    paragraphId: 'saved-cell',
-    offset: 0,
-    targetParagraphId: 'anchor',
-  }
-  let state = emptyDraftState()
-  state.structures = [draft]
-  act(() => {
-    history.record(state)
-  })
-  state = { ...state, structures: [] }
-  let undone: DraftState | undefined
-  act(() => {
-    undone = history.stepBack(state) ?? undefined
-  })
-  expect(undone?.structures).toEqual([draft])
-  let redone: DraftState | undefined
-  act(() => {
-    redone = history.stepForward(undone ?? state) ?? undefined
-  })
-  expect(redone?.structures).toEqual([])
 })

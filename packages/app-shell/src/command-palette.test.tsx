@@ -195,17 +195,6 @@ afterEach(() => {
 })
 
 describe('command palette', () => {
-  it('opens from the title bar field and closes on Escape returning focus', async () => {
-    renderPalette()
-    const trigger = await screen.findByRole('button', { name: 'Search Obiter' })
-    const input = await openPalette()
-    expect(document.activeElement).toBe(input)
-
-    fireEvent.keyDown(input, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(trigger))
-  })
-
   it('filters matters and documents as you type', async () => {
     renderPalette()
     const input = await openPalette()

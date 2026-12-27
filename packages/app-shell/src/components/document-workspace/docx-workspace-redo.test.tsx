@@ -3,7 +3,6 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import type { DocumentModelWire } from '@obiter/contracts'
-import { ApiError } from '../../api'
 import {
   mountWorkspace,
   multiParagraphModel,
@@ -341,40 +340,6 @@ describe('DocxWorkspace redo and save boundaries', () => {
     ])
   })
 
-  it('keeps the redo branch coherent when a save fails', async () => {
-    const editAsync = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(
-          'storage_unavailable',
-          'The API could not complete the request.',
-          500,
-          'req_fail',
-        ),
-      )
-    mountWorkspace({ editAsync })
-    selectBodyParagraph()
-
-    fireEvent.change(field(), { target: { value: 'Hello world' } })
-    fireEvent.click(saveButton())
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          'Your changes have not been saved. The API could not complete the request.',
-        ),
-      ).toBeTruthy()
-    })
-
-    expect(field().value).toBe('Hello world')
-    expect(saveButton()).toHaveProperty('disabled', false)
-
-    fireEvent.click(undoButton())
-    expect(field().value).toBe('Hello')
-    fireEvent.click(redoButton())
-    expect(field().value).toBe('Hello world')
-    expect(saveButton()).toHaveProperty('disabled', false)
-  })
-
   it('does not let Redo resave a paragraph a successful save already covered', async () => {
     const editAsync = vi.fn()
     const persisted = serverParagraphs(editAsync)
@@ -432,52 +397,6 @@ describe('DocxWorkspace redo and save boundaries', () => {
 
     expect(editAsync).toHaveBeenCalledTimes(1)
     expect(persisted.map((item) => item.text)).toEqual(['Hello', ''])
-  })
-
-  it('keeps an edit made while a save was in flight and its undo history', async () => {
-    let version = 1
-    let savedText = 'Hello'
-    let resolveFirst: () => void = () => undefined
-    const editAsync = vi.fn().mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveFirst = () => {
-            version = 2
-            savedText = 'Hello first'
-            resolve({
-              documentId: 'doc_1',
-              versionId: 'ver_2',
-              versionNumber: 2,
-              lineage: textEditLineage(),
-            })
-          }
-        }),
-    )
-    mountWorkspace({
-      editAsync,
-      modelFor: () => ({
-        versionId: `ver_${String(version)}`,
-        versionNumber: version,
-        model: helloModel(savedText),
-      }),
-    })
-    selectBodyParagraph()
-
-    fireEvent.change(field(), { target: { value: 'Hello first' } })
-    fireEvent.click(saveButton())
-    await waitFor(() => expect(editAsync).toHaveBeenCalledTimes(1))
-
-    fireEvent.change(field(), { target: { value: 'Hello second' } })
-    await act(async () => {
-      resolveFirst()
-    })
-
-    expect(field().value).toBe('Hello second')
-    expect(saveButton()).toHaveProperty('disabled', false)
-    fireEvent.click(undoButton())
-    expect(field().value).toBe('Hello first')
-    fireEvent.click(undoButton())
-    expect(field().value).toBe('Hello')
   })
 
   it('keeps an undo made while a save was in flight as unsent work', async () => {

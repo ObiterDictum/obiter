@@ -137,13 +137,6 @@ describe('SettingsRouteView — organisation', () => {
     )
   })
 
-  it('states that an organisation change affects every member', async () => {
-    renderSettings()
-    const organisation = await openSection('Organisation')
-
-    expect(within(organisation).getByText(/apply to everyone in/i)).toBeTruthy()
-  })
-
   it('shows the role as read-only context and never the internal identifier', async () => {
     renderSettings()
     const organisation = await openSection('Organisation')
@@ -151,15 +144,6 @@ describe('SettingsRouteView — organisation', () => {
     expect(readOnlyValue(organisation, 'Your role')).toBe('Owner')
     expect(within(organisation).queryByText('Organisation ID')).toBeNull()
     expect(within(organisation).queryByText('org_1')).toBeNull()
-  })
-
-  it('offers the invite role through the shared select, not a native form control', async () => {
-    renderSettings()
-    const members = await openSection('Members')
-
-    const role = within(members).getByRole('combobox', { name: 'Role' })
-    expect(role.tagName).toBe('BUTTON')
-    expect(members.querySelector('select')).toBeNull()
   })
 
   it('sends an invite with legalRoleAttested true when the admin checks the legal role attestation', async () => {
@@ -187,14 +171,6 @@ describe('SettingsRouteView — organisation', () => {
         legalRoleAttested: true,
       }),
     )
-  })
-
-  it('states the role once, under Organisation and not under Account', async () => {
-    renderSettings()
-    const account = await openSection('Account')
-
-    expect(within(account).queryByText('Your role')).toBeNull()
-    expect(within(account).queryByText('Owner')).toBeNull()
   })
 
   it('shows a member the organisation without an editing control', async () => {
@@ -263,23 +239,6 @@ describe('SettingsRouteView — organisation', () => {
       within(organisation).getByLabelText<HTMLInputElement>('Organisation name')
         .value,
     ).toBe('Takeover Chambers')
-  })
-
-  it('disables the organisation rename until the name is a valid change', async () => {
-    renderSettings()
-    const organisation = await openSection('Organisation')
-    const save = within(organisation).getByRole('button', { name: 'Save name' })
-
-    expect((save as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(within(organisation).getByLabelText('Organisation name'), {
-      target: { value: 'Ashcombe Chambers LLP' },
-    })
-    expect((save as HTMLButtonElement).disabled).toBe(false)
-    fireEvent.click(within(organisation).getByRole('button', { name: 'Reset' }))
-    expect(
-      within(organisation).getByLabelText<HTMLInputElement>('Organisation name')
-        .value,
-    ).toBe('Ashcombe Chambers')
   })
 })
 

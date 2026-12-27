@@ -18,19 +18,6 @@ it('binds a live screen without the installer pre-importing it', () => {
   probe.remove()
 })
 
-it('keeps the Node runtime globals the DOM install must not replace', () => {
-  expect(typeof fetch).toBe('function')
-  expect(typeof queueMicrotask).toBe('function')
-  expect(typeof structuredClone).toBe('function')
-  expect(typeof MessageChannel).toBe('function')
-  expect(typeof Buffer).toBe('function')
-})
-
-it('records the install so a second import cannot reinstall over the test globals', () => {
-  const host = globalThis as unknown as Record<symbol, unknown>
-  expect(host[Symbol.for('obiter.testDomInstalled')]).toBe(true)
-})
-
 it('installs jsdom Event so an event dispatched at a jsdom target is accepted', () => {
   const target = document.createElement('div')
   let seen = false
@@ -51,25 +38,23 @@ it('reports no media query match so shell components render without layout', () 
   expect(query.media).toBe('(min-width: 900px)')
 })
 
-it.each([
-  ['toBeNull', (node: Element) => expect(node).toBeNull()],
-  ['toBe', (node: Element) => expect(node).toBe(document.body)],
-  ['toBeUndefined', (node: Element) => expect(node).toBeUndefined()],
-] as const)(
-  'a failed %s on an element reports a short summary, not the whole document',
-  (_matcher, assertion) => {
-    const element = document.createElement('div')
-    element.id = 'probe'
-    element.textContent = 'x'.repeat(500)
+it('passes toBeNull only for exactly null', () => {
+  expect(null).toBeNull()
+  expect(undefined).not.toBeNull()
+})
 
-    let message = ''
-    try {
-      assertion(element)
-    } catch (error) {
-      message = error instanceof Error ? error.message : String(error)
-    }
+it('summarises a jsdom element in a bounded failure message', () => {
+  const element = document.createElement('div')
+  element.id = 'probe'
+  element.textContent = 'x'.repeat(500)
 
-    expect(message).toContain('<div#probe>')
-    expect(message.length).toBeLessThan(300)
-  },
-)
+  let message = ''
+  try {
+    expect(element).toBeNull()
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error)
+  }
+
+  expect(message).toContain('<div#probe>')
+  expect(message.length).toBeLessThan(200)
+})

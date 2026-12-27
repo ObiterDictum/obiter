@@ -645,5 +645,4 @@ test('native clicks place the caret inside an unsaved tracked insertion', async 
   await expect(
     page.locator('[data-paragraph-id] [data-inline-editable="true"]'),
   ).toHaveText('45X,000')
-  await page.screenshot({ path: '/tmp/obiter-r2-caret-after.png' })
 })

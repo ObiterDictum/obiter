@@ -85,24 +85,6 @@ test('accepts a lane that names its own origin and port', async () => {
   assert.equal(definedOrigin(resolved), 'http://localhost:9891')
 })
 
-test('derives the lane origin from PORT when no origin is named', async () => {
-  const resolved = await resolveDevConfig({
-    env: { PORT: '8791', OBITER_WEB_PORT: '3004' },
-  })
-
-  assert.equal(resolved.server.port, 3004)
-  assert.equal(resolved.server.proxy['/api'].target, 'http://localhost:8791')
-  assert.equal(definedOrigin(resolved), 'http://localhost:8791')
-})
-
-test('keeps the shared dev default on the shared web port', async () => {
-  const resolved = await resolveDevConfig({ port: 3000 })
-
-  assert.equal(resolved.server.port, 3000)
-  assert.equal(resolved.server.proxy['/api'].target, 'http://localhost:8787')
-  assert.equal(definedOrigin(resolved), 'http://localhost:8787')
-})
-
 test('a production build carries the commit its build marker records', async () => {
   const saved = {
     commit: process.env.OBITER_BUILD_COMMIT,
@@ -123,9 +105,4 @@ test('a production build carries the commit its build marker records', async () 
     if (saved.nodeEnv === undefined) delete process.env.NODE_ENV
     else process.env.NODE_ENV = saved.nodeEnv
   }
-})
-
-test('the dev server carries no build id, so open tabs never poll for one', async () => {
-  const resolved = await resolveDevConfig({ port: 3000 })
-  assert.equal(resolved.define.__OBITER_BUILD_COMMIT__, 'null')
 })

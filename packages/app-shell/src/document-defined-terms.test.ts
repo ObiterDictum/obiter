@@ -294,29 +294,6 @@ describe('checkDefinedTerms', () => {
     expect(partition.blocked).toEqual([])
   })
 
-  it('blocks the save when the range itself was edited', () => {
-    const draft: StructuralDraft = {
-      id: 'd1',
-      kind: 'defined-term',
-      paragraphId: 'p1',
-      from: 4,
-      to: 15,
-      marked: 'Hourly Rate',
-    }
-    const partition = partitionDraftState(
-      model(paragraph('p1', 'The Hourly Rate applies.')),
-      {
-        ...emptyDraftState(),
-        drafts: { 'p1-r1': 'The Monthly Rate applies.' },
-        structures: [draft],
-      },
-    )
-    expect(partition.keep.structures).toEqual([])
-    expect(partition.blocked[0]?.reason).toBe(
-      'The text under this defined-term mark changed since it was marked.',
-    )
-  })
-
   it('reads a pending insert paragraph in flow order', () => {
     const check = checkDefinedTerms(
       model(

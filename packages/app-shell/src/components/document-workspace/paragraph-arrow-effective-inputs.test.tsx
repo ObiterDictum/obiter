@@ -50,18 +50,6 @@ function joinP2IntoP1() {
 }
 
 describe('ArrowLeft into a paragraph whose visible text is an extra run', () => {
-  it('lands at the visible end after Backspace joins the text into it', () => {
-    mountWorkspace({ models: { doc_1: joinModel() } })
-    focusFirstParagraph()
-    joinP2IntoP1()
-
-    fireEvent.keyDown(field(), { key: 'ArrowDown' })
-    expect(field().value).toBe('tail')
-    fireEvent.keyDown(field(), { key: 'ArrowLeft' })
-    expect(field().value).toBe('world')
-    expect(field().selectionStart).toBe(5)
-  })
-
   it('keeps the visible end across a later edit and undo', () => {
     mountWorkspace({ models: { doc_1: joinModel() } })
     focusFirstParagraph()

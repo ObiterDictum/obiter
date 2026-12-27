@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  COMPRESSIBLE_EXTENSIONS,
   IMMUTABLE_CACHE_CONTROL,
   REVALIDATE_CACHE_CONTROL,
   WEB_CONTENT_SECURITY_POLICY,
@@ -156,12 +155,6 @@ test('acceptsGzip / negotiateEncoding — RFC 9110 Accept-Encoding', async (t) =
       identity: true,
     })
   })
-})
-
-test('compressible extensions exclude fonts and images', () => {
-  assert.ok(COMPRESSIBLE_EXTENSIONS.has('.css'))
-  assert.ok(!COMPRESSIBLE_EXTENSIONS.has('.woff2'))
-  assert.ok(!COMPRESSIBLE_EXTENSIONS.has('.png'))
 })
 
 test('cache and header helpers', async (t) => {

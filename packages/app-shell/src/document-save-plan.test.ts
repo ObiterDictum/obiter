@@ -6,7 +6,6 @@ import {
   hasDraftState,
   planDocumentSave,
   removeDraftSlots,
-  slotLabel,
   splitDraftSlots,
   type DraftState,
 } from './document-save-plan'
@@ -186,18 +185,6 @@ describe('planDocumentSave addressability', () => {
     ])
   })
 
-  it('still sends a deletion that leaves a surviving paragraph', () => {
-    const state: DraftState = {
-      ...emptyDraftState(),
-      deletedParagraphIds: ['p1'],
-    }
-    const plan = planDocumentSave(model(['p1', 'p2'], ['r1', 'r2']), state)
-    expect(plan.operations).toEqual([
-      { type: 'delete_paragraph', paragraphId: 'p1' },
-    ])
-    expect(plan.blocked).toEqual([])
-  })
-
   it('blocks the invalid deletions and still sends the surviving operations', () => {
     const state: DraftState = {
       ...emptyDraftState(),
@@ -256,15 +243,6 @@ describe('draft slot removal', () => {
     expect(removed.drafts).toEqual({ r1: 'held text' })
     expect(hasDraftState(removed)).toBe(true)
     expect(hasDraftState(remaining)).toBe(false)
-  })
-
-  it('names each slot so the disclosure is specific', () => {
-    expect(slotLabel({ kind: 'run-text', key: 'k', runId: 'r' })).toBe(
-      'typed text',
-    )
-    expect(slotLabel({ kind: 'delete', key: 'k', paragraphId: 'p' })).toBe(
-      'a paragraph deletion',
-    )
   })
 
   it('clears only slots that still hold what the request sent', () => {

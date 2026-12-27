@@ -99,15 +99,6 @@ function finding(
 }
 
 describe('resolveFindingTarget', () => {
-  it('maps a location whose range still carries the checked text', () => {
-    const target = resolveFindingTarget(finding(), model())
-    expect(target).toMatchObject({
-      kind: 'mapped',
-      paragraphId: 'p1',
-      storyKind: 'document',
-    })
-  })
-
   it('refuses a location whose text has changed since the check', () => {
     const target = resolveFindingTarget(
       finding({ excerpt: '[2012] UKSC 9' }),

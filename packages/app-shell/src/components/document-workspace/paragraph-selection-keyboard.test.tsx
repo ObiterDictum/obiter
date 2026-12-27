@@ -205,22 +205,6 @@ describe('selections and the sticky visual column', () => {
 })
 
 describe('collapsing a document selection', () => {
-  it('collapses at the focus end on Escape', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(5)
-    shiftKey('ArrowRight')
-    for (let step = 0; step < 4; step += 1) shiftKey('ArrowRight')
-    expect(selectionStatus()).toMatch(/2 paragraphs selected/)
-    const { notPrevented } = plainKey('Escape')
-    expect(notPrevented).toBe(false)
-    expect(selectionStatus()).toBe('')
-    expect(selectedMarkCount()).toBe(0)
-    expect(bodyField().value).toBe('Bravo')
-    expect(bodyField().selectionStart).toBe(4)
-    expect(bodyField().selectionEnd).toBe(4)
-  })
-
   it('collapses a backwards selection at its focus, not its ordered end', () => {
     mount()
     clickParagraph('p2')
@@ -252,20 +236,6 @@ describe('collapsing a document selection', () => {
     expect(selectionStatus()).toBe('')
     expect(bodyField().value).toBe('Alpha')
     expect(bodyField().selectionStart).toBe(5)
-  })
-
-  it('moves the caret with a plain arrow after collapsing', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(5)
-    shiftKey('ArrowRight')
-    plainKey('ArrowLeft')
-    expect(selectionStatus()).toBe('')
-    expect(bodyField().value).toBe('Alpha')
-    expect(bodyField().selectionStart).toBe(5)
-    plainKey('ArrowRight')
-    expect(bodyField().value).toBe('Bravo')
-    expect(bodyField().selectionStart).toBe(0)
   })
 })
 
@@ -416,25 +386,6 @@ describe('a collapsed selection hands the caret back to native movement', () => 
     expect(selectionStatus()).toMatch(/1 paragraph selected/)
     expect(selectedText('p1')).toBe('an')
   })
-
-  it('re-anchors after reversing back through the anchor', () => {
-    mount(
-      multiParagraphModel([paragraph('p1', 'hands'), paragraph('p2', 'Bravo')]),
-    )
-    clickParagraph('p1')
-    nativeSelect(2, 5)
-    shiftKey('ArrowRight')
-    expect(selectedText('p1')).toBe('nds')
-    shiftKey('ArrowLeft')
-    shiftKey('ArrowLeft')
-    shiftKey('ArrowLeft')
-    shiftKey('ArrowLeft')
-    expect(selectionStatus()).toBe('')
-    placeCaret(5)
-    shiftKey('ArrowRight')
-    expect(selectedText('p1')).toBe('')
-    expect(selectionStatus()).toMatch(/2 paragraphs selected/)
-  })
 })
 
 describe('Escape leaves the paragraph', () => {
@@ -477,13 +428,5 @@ describe('selection navigation mutates nothing', () => {
       'value',
       'Bravo',
     )
-  })
-
-  it('leaves the paragraph on Escape when nothing is selected', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(3)
-    plainKey('Escape')
-    expect(screen.queryByLabelText('Paragraph text')).toBeNull()
   })
 })

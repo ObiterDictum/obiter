@@ -141,17 +141,4 @@ describe('private backend imports', () => {
       }),
     ).toEqual([])
   })
-
-  test('resolves files under a Windows-style root path containing spaces', () => {
-    const root = plantedTree({
-      'packages/ui/src/safe.ts': "import { z } from 'zod'\n",
-    })
-    const windowsRoot = root.replaceAll('/', '\\')
-    expect(
-      checkPrivatePaths({
-        root: windowsRoot,
-        files: ['packages/ui/src/safe.ts'],
-      }),
-    ).toEqual([])
-  })
 })

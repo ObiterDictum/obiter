@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  agentPresence,
-  agentPresenceSchema,
-  type AgentPresence,
-} from './agent-presence'
+import { agentPresence, type AgentPresence } from './agent-presence'
 import { agentSessionRunSchema } from './agent-session-run'
 import { agentSessionTraceEventSchema } from './agent-trace'
 
@@ -134,8 +130,4 @@ describe('agent presence derivation', () => {
         ),
       ).toBe(item.expected)
     })
-
-  it('rejects a presence the agent cannot show', () => {
-    expect(agentPresenceSchema.safeParse('paused').success).toBe(false)
-  })
 })

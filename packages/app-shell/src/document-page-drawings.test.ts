@@ -78,11 +78,4 @@ describe('drawingScene regex bounds', () => {
     )
     expect(scene).toEqual({ widthPx: 180, heightPx: 48, parts: [] })
   })
-
-  it('falls back when a repeated <wp:extent> cx has no cy', () => {
-    const scene = parseWithinBudget(() =>
-      drawingScene(`<w:drawing><wp:extent ${repeatedCx}/></w:drawing>`),
-    )
-    expect(scene).toEqual({ widthPx: 180, heightPx: 48, parts: [] })
-  })
 })

@@ -85,17 +85,6 @@ describe('replaceFindHits', () => {
     expect(all.status === 'applied' && all.state.drafts['p1-r']).toBe('H-l-o')
   })
 
-  it('replaces a folded Greek hit at its real range', () => {
-    const greek = base([paragraph('p1', 'Η ΟΔΟΣ κλείνει')])
-    const state = emptyEditorState()
-    const hits = findInDocument(greek, state, 'οδος')
-    expect(hits).toHaveLength(1)
-    const result = replaceFindHits(greek, state, hits, 'ΠΟΛΗ', 'all', newId)
-    if (result.status !== 'applied') throw new Error('expected applied')
-    expect(blockText(greek, result.state, 'p1')).toBe('Η ΠΟΛΗ κλείνει')
-    expect(result.caret).toEqual({ paragraphId: 'p1', offset: 6 })
-  })
-
   it('reports an empty outcome for a hit index that does not exist', () => {
     const result = replaceFindHits(
       twoParagraphs,

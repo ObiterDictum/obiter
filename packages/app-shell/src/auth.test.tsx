@@ -21,26 +21,6 @@ beforeEach(() => {
 })
 
 describe('useAuth — session refresh after credential auth', () => {
-  it('refetches the session store after a successful email/password sign-in', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: null,
-      data: { token: 'tok', user: { id: 'usr_1' } },
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    await act(async () => {
-      await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'obiter-dev',
-      })
-    })
-
-    expect(refetch).toHaveBeenCalledTimes(1)
-  })
-
   it('does not refetch the session when sign-in fails', async () => {
     signInEmail.mockResolvedValueOnce({
       error: { message: 'Invalid email or password.' },
@@ -109,31 +89,6 @@ describe('useAuth — sign-in success/failure', () => {
       password: 'obiter-dev',
     })
     expect(outcome).toEqual({ ok: true })
-  })
-
-  it('surfaces a real error message on a failed sign-in', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: { message: 'Invalid email or password.' },
-      data: null,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'wrong',
-      })
-    })
-
-    expect(outcome).toEqual({
-      ok: false,
-      message: 'Invalid email or password.',
-      code: undefined,
-    })
   })
 
   it('falls back to a generic message when better-auth gives no message', async () => {

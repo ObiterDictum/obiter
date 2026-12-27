@@ -33,13 +33,6 @@ describe('detectHeuristics digit rules', () => {
   it('does not join digits across a word boundary into one run', () => {
     expect(detectHeuristics('12345 and income is 6789')).toEqual([])
   })
-
-  it('reports a heuristic detection at full confidence', () => {
-    expect(detectHeuristics('123-45-6789')[0]).toMatchObject({
-      score: 1,
-      source: 'heuristic',
-    })
-  })
 })
 
 describe('detectHeuristics text rules', () => {

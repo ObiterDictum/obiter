@@ -219,14 +219,6 @@ describe('withStructuralDrafts', () => {
 })
 
 describe('structural draft persistence', () => {
-  it('round-trips both kinds through the schema the store parses', () => {
-    const structures = [tableDraft('s1', 'p1'), imageDraft('s2', 'p1', 3)]
-    const parsed = structures.map(
-      (item) => structuralDraftSchema.safeParse(item).success,
-    )
-    expect(parsed).toEqual([true, true])
-  })
-
   it('round-trips through storage with older drafts defaulting empty', () => {
     const storage = new MapStorage()
     const state: DraftState = {

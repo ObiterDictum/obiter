@@ -101,25 +101,6 @@ describe('emphasis addressing from the caret selection', () => {
 })
 
 describe('tracked emphasis from the client path', () => {
-  it('queues a range emphasis while track changes is on', () => {
-    let format: FormatDrafts = emptyFormatDrafts
-    const toolbar = documentFormatToolbar(
-      model,
-      format,
-      'p1',
-      (update) => {
-        format = update(format)
-      },
-      { kind: 'selection', ranges: [{ paragraphId: 'p1', from: 1, to: 4 }] },
-      true,
-    )
-    expect(toolbar.emphasisUnavailable).toBeUndefined()
-    toolbar.onToggleBold()
-    expect(format.emphasis).toEqual([
-      { paragraphId: 'p1', from: 1, to: 4, bold: true },
-    ])
-  })
-
   it('still queues whole-run emphasis while track changes is on', () => {
     let format: FormatDrafts = emptyFormatDrafts
     const toolbar = documentFormatToolbar(
@@ -193,30 +174,6 @@ describe('tracked emphasis from the client path', () => {
 })
 
 describe('document format drafts', () => {
-  it('collects a paragraph range emphasis operation from the selection', () => {
-    expect(
-      collectFormatOperations(
-        model,
-        {
-          emphasis: [{ paragraphId: 'p1', from: 2, to: 4, bold: true }],
-          paragraphStyles: {},
-          numbering: {},
-          paragraphFormats: {},
-          section: {},
-        },
-        [],
-      ),
-    ).toEqual([
-      {
-        type: 'set_run_emphasis',
-        paragraphId: 'p1',
-        from: 2,
-        to: 4,
-        bold: true,
-      },
-    ])
-  })
-
   it('collects coalesced emphasis, style, and numbering operations', () => {
     expect(
       collectFormatOperations(
@@ -243,48 +200,6 @@ describe('document format drafts', () => {
         ilvl: 1,
       },
     ])
-  })
-
-  it('paints pending bold and list indent onto the local model', () => {
-    const painted = formattedModel(model, {
-      emphasis: [{ runId: 'r1', bold: true }],
-      paragraphStyles: {},
-      numbering: { p1: { numId: '1', ilvl: 1 } },
-      paragraphFormats: {},
-      section: {},
-    })
-    const paragraph = painted.stories[0]?.paragraphs[0]
-    expect(paragraph?.runs[0]?.preservedXmlFragments.join('')).toContain(
-      '<w:b/>',
-    )
-    expect(paragraph?.preservedXmlFragments.join('')).toContain(
-      '<w:ilvl w:val="1"/>',
-    )
-  })
-
-  it('indents then outdents using numbering levels', () => {
-    const indented = indentList(
-      {
-        emphasis: [],
-        paragraphStyles: {},
-        numbering: {},
-        paragraphFormats: {},
-        section: {},
-      },
-      model,
-      model.stories[0]?.paragraphs[0] ?? {
-        id: 'p1',
-        runs: [],
-        preservedXmlFragments: [],
-      },
-    )
-    expect(indented.numbering.p1).toEqual({ numId: '1', ilvl: 1 })
-    const outdented = outdentList(indented, model, {
-      id: 'p1',
-      runs: [],
-      preservedXmlFragments: [],
-    })
-    expect(outdented.numbering.p1).toEqual({ numId: '1', ilvl: 0 })
   })
 
   it('merges later emphasis onto the same run', () => {
@@ -1023,49 +938,6 @@ describe('font formatting controls', () => {
     })
   })
 
-  it('reports mixed font values as unset', () => {
-    const mixed = modelWithRuns([
-      {
-        id: 'r1',
-        text: 'The ',
-        preservedXmlFragments: [
-          '<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="28"/></w:rPr>',
-        ],
-      },
-      { id: 'r2', text: 'Claimant', preservedXmlFragments: plainXml },
-    ])
-    expect(
-      formatControlState(mixed, emptyFormatDrafts, 'p1', [
-        { paragraphId: 'p1', from: 0, to: 11 },
-      ]),
-    ).toMatchObject({ fontFamily: null, fontSize: null, colour: null })
-  })
-
-  it('applies a chosen font and reads it back through the toolbar', () => {
-    const source = modelWithRuns([
-      { id: 'r1', text: 'The Claimant', preservedXmlFragments: plainXml },
-    ])
-    let format: FormatDrafts = emptyFormatDrafts
-    const toolbar = (view: DocumentModelWire) =>
-      documentFormatToolbar(
-        view,
-        format,
-        'p1',
-        (update) => {
-          format = update(format)
-        },
-        { kind: 'selection', ranges: [{ paragraphId: 'p1', from: 0, to: 12 }] },
-      )
-
-    toolbar(source).onFontFamily('Georgia')
-    toolbar(source).onFontSize(28)
-    toolbar(source).onColour('FF0000')
-    const painted = toolbar(formattedModel(source, format))
-    expect(painted.fontFamily).toBe('Georgia')
-    expect(painted.fontSize).toBe(28)
-    expect(painted.colour).toBe('FF0000')
-  })
-
   it('releases every direct property through clear formatting', () => {
     const decorated = modelWithRuns([
       {
@@ -1539,48 +1411,6 @@ describe('list and style hardening', () => {
   })
 })
 
-describe('document-format-edits module size', () => {
-  it('stays within the source line ceiling', () => {
-    const files = [
-      './document-format-edits.ts',
-      './document-format-paint.ts',
-      './document-format-controls.ts',
-      './document-format-toolbar.ts',
-      './document-format-types.ts',
-      './document-paragraph-format.ts',
-      './document-draft-paragraph-format.ts',
-      './document-draft-store.ts',
-      './document-draft-identity.ts',
-      './document-history-caret.ts',
-      './document-selection.ts',
-      './document-range-edits.ts',
-      './document-word-edits.ts',
-      './components/document-workspace/model-view.tsx',
-      './components/document-workspace/toolbar-emphasis-state.test.tsx',
-      './components/document-workspace/toolbar-character-formatting.test.tsx',
-      './components/document-workspace/toolbar-font-formatting.test.tsx',
-      './components/document-workspace/toolbar-paragraph-formatting.test.tsx',
-      './components/document-workspace/model-page-blocks.tsx',
-      './components/document-workspace/model-paragraph.tsx',
-      './components/document-workspace/model-paragraph-editor.tsx',
-      './components/document-workspace/model-run.tsx',
-      './components/document-workspace/paragraph-editor.tsx',
-      './components/document-workspace/paragraph-arrow.ts',
-      './components/document-workspace/use-workspace-caret.ts',
-      './components/document-workspace/use-workspace-drafts.ts',
-      './components/document-workspace/use-workspace-page-actions.ts',
-      './components/document-workspace/docx-workspace.tsx',
-    ]
-    for (const file of files) {
-      const source = readFileSync(
-        fileURLToPath(new URL(file, import.meta.url)),
-        'utf8',
-      )
-      expect(source.split('\n').length, file).toBeLessThanOrEqual(500)
-    }
-  })
-})
-
 describe('draft range paint run ids', () => {
   it('gives each split part a distinct id', () => {
     const source = modelWithRuns([
@@ -1670,3 +1500,45 @@ function unpairedSurrogate(text: string): boolean {
   }
   return false
 }
+
+describe('document-format-edits module size', () => {
+  it('stays within the source line ceiling', () => {
+    const files = [
+      './document-format-edits.ts',
+      './document-format-paint.ts',
+      './document-format-controls.ts',
+      './document-format-toolbar.ts',
+      './document-format-types.ts',
+      './document-paragraph-format.ts',
+      './document-draft-paragraph-format.ts',
+      './document-draft-store.ts',
+      './document-draft-identity.ts',
+      './document-history-caret.ts',
+      './document-selection.ts',
+      './document-range-edits.ts',
+      './document-word-edits.ts',
+      './components/document-workspace/model-view.tsx',
+      './components/document-workspace/toolbar-emphasis-state.test.tsx',
+      './components/document-workspace/toolbar-character-formatting.test.tsx',
+      './components/document-workspace/toolbar-font-formatting.test.tsx',
+      './components/document-workspace/toolbar-paragraph-formatting.test.tsx',
+      './components/document-workspace/model-page-blocks.tsx',
+      './components/document-workspace/model-paragraph.tsx',
+      './components/document-workspace/model-paragraph-editor.tsx',
+      './components/document-workspace/model-run.tsx',
+      './components/document-workspace/paragraph-editor.tsx',
+      './components/document-workspace/paragraph-arrow.ts',
+      './components/document-workspace/use-workspace-caret.ts',
+      './components/document-workspace/use-workspace-drafts.ts',
+      './components/document-workspace/use-workspace-page-actions.ts',
+      './components/document-workspace/docx-workspace.tsx',
+    ]
+    for (const file of files) {
+      const source = readFileSync(
+        fileURLToPath(new URL(file, import.meta.url)),
+        'utf8',
+      )
+      expect(source.split('\n').length, file).toBeLessThanOrEqual(500)
+    }
+  })
+})

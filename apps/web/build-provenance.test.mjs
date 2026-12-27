@@ -221,12 +221,3 @@ test('CI passes both provenance args to the image build', async () => {
   assert.match(step, /--build-arg OBITER_BUILD_COMMIT="\$GITHUB_SHA"/)
   assert.match(step, /--build-arg OBITER_BUILD_DIRTY=0/)
 })
-
-test('the deployment spec documents both provenance args', async () => {
-  const docs = await readFile(
-    new URL('../../docs/specs/deployment.md', import.meta.url),
-    'utf8',
-  )
-  assert.match(docs, /OBITER_BUILD_COMMIT/)
-  assert.match(docs, /OBITER_BUILD_DIRTY/)
-})

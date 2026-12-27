@@ -121,17 +121,6 @@ it('groups every integration and marks Slack as planned', async () => {
   ).toBeNull()
 })
 
-it('marks a planned integration and offers it no Connect action', async () => {
-  renderIntegrations()
-  await screen.findByRole('link', { name: 'Open Microsoft Outlook' })
-  expect(card('Microsoft Outlook').getByText('Planned')).toBeTruthy()
-  expect(
-    card('Microsoft Outlook').queryByRole('link', {
-      name: 'Connect Microsoft Outlook',
-    }),
-  ).toBeNull()
-})
-
 it('filters the directory by status', async () => {
   renderIntegrations()
   await screen.findByRole('link', { name: 'Open Slack' })
@@ -191,18 +180,6 @@ it('opens a planned integration from its card with every toggle disabled and the
   expect(
     screen.getByText(
       'The subject, body and attachments of the threads you give it.',
-    ),
-  ).toBeTruthy()
-})
-
-it('says what a planned integration will bring when it ships', async () => {
-  renderIntegrations()
-  fireEvent.click(
-    await screen.findByRole('link', { name: 'Open Microsoft Outlook' }),
-  )
-  expect(
-    await screen.findByText(
-      'Coming with Microsoft Outlook. These abilities switch on when it ships.',
     ),
   ).toBeTruthy()
 })

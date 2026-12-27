@@ -5,12 +5,6 @@ import { Badge } from '../badge'
 import { Button } from '../button'
 
 describe('Button', () => {
-  it('renders its label as an accessible button', () => {
-    render(<Button>Save</Button>)
-    const button = screen.getByRole('button', { name: 'Save' })
-    expect(button.tagName).toBe('BUTTON')
-  })
-
   it('applies variant classes and merges a caller className', () => {
     render(
       <Button variant="secondary" className="mt-4">

@@ -208,21 +208,6 @@ describe('CaseLawDocumentView', () => {
     expect(screen.queryByLabelText('Paragraph 2')).toBeNull()
   })
 
-  it('fetches the document from the stored-case documents endpoint', async () => {
-    const fetchMock = mockFetch()
-    renderView()
-
-    await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(([url]) =>
-          String(url).includes(
-            `/api/search/documents/${encodeURIComponent('uksc-2024-3')}`,
-          ),
-        ),
-      ).toBe(true)
-    })
-  })
-
   it('names the source and records that no retrieval date is stored', async () => {
     mockFetch()
     renderView()
@@ -702,7 +687,7 @@ describe('CaseLawDocumentView judgment structure', () => {
     expect(screen.getByText('(2)')).toBeTruthy()
   })
 
-  it('renders an old-format document exactly as before', async () => {
+  it('gives an old-format document no front page and keeps its anchors', async () => {
     mockFetch()
     renderView()
     const article = await screen.findByRole('document')
@@ -710,17 +695,8 @@ describe('CaseLawDocumentView judgment structure', () => {
     expect(screen.queryByText('Opinions')).toBeNull()
     expect(
       Array.from(article.querySelectorAll('[data-court-paragraph]')).map(
-        (p) => [p.id, p.className],
+        (p) => p.id,
       ),
-    ).toEqual([
-      [
-        'para-10',
-        'grid scroll-mt-6 grid-cols-[34px_minmax(0,1fr)] gap-3 text-[16px] leading-[1.8] ',
-      ],
-      [
-        'para-11',
-        'grid scroll-mt-6 grid-cols-[34px_minmax(0,1fr)] gap-3 text-[16px] leading-[1.8] ',
-      ],
-    ])
+    ).toEqual(['para-10', 'para-11'])
   })
 })

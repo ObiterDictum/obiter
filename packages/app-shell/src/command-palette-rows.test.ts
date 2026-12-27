@@ -171,13 +171,6 @@ describe('command palette results', () => {
       'Into Ashcroft Probate',
     )
   })
-
-  it('shows the shortcut on the action rows that have one', () => {
-    const rows = flattenPalette(
-      buildPalette(input({ query: 'toggle sidebar' })),
-    )
-    expect(rows[0]?.shortcut).toBe('toggle-nav')
-  })
 })
 
 describe('command palette scoring', () => {

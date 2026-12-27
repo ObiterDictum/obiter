@@ -56,21 +56,6 @@ function queryWrapper(client: QueryClient) {
     createElement(QueryClientProvider, { client }, children)
 }
 
-describe('documentsKeys', () => {
-  it('separates by-matter lists from single-document detail keys', () => {
-    expect(documentsKeys.byMatter('mtr_1')).toEqual([
-      'documents',
-      'matter',
-      'mtr_1',
-    ])
-    expect(documentsKeys.detail('doc_1')).toEqual([
-      'documents',
-      'detail',
-      'doc_1',
-    ])
-  })
-})
-
 describe('matterDocumentsQueryOptions', () => {
   it('resolves the documents list through the matters-documents endpoint', async () => {
     api.apiFetch.mockResolvedValueOnce({

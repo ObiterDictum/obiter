@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { homedir } from 'node:os'
-import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { resolveJourneyTargets } from '../journey-target.mjs'
 import { createAccount } from './document-journey'
 import { signIn } from './e13-support'
 
 const { databaseName } = resolveJourneyTargets()
-const SHOTS = path.join(homedir(), 'lifecycle-shots')
 
 function sql(statement: string) {
   if (!/_(test|e2e)$/.test(databaseName))
@@ -315,137 +312,4 @@ test('a sole user deletes their account, lands on sign-in and cannot sign in aga
   await expect(page.getByText(/invalid|incorrect|failed/i).first()).toBeVisible(
     { timeout: 15_000 },
   )
-})
-
-test.describe('lifecycle screenshots', () => {
-  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
-
-  test('capture the account and organisation lifecycle settings', async ({
-    page,
-    request,
-  }) => {
-    const runId = randomUUID().slice(0, 8)
-    const owner = await createAccount(request, 'ShotOwner')
-    const member = await createAccount(request, 'ShotMember')
-    const orgName = `Harbourside Chambers ${runId}`
-    sql(
-      `update users set name = 'Avery Owner' where email = '${owner.email}'; update users set name = 'Blake Member' where email = '${member.email}'`,
-    )
-
-    await signIn(page, owner.email, owner.password)
-    const organisationId = await nameOrganisation(page, orgName)
-    joinOrganisation(member.email, organisationId, 'member')
-
-    await openSettings(page, 'members')
-    await expect(
-      settingsRegion(page, 'Members').getByRole('combobox').first(),
-    ).toBeVisible()
-    await page.screenshot({ path: path.join(SHOTS, '01-members-owner.png') })
-
-    await openSettings(page, 'organisation')
-    await page.screenshot({
-      path: path.join(SHOTS, '03-organisation-owner.png'),
-    })
-
-    const organisation = settingsRegion(page, 'Organisation')
-    await organisation
-      .getByRole('button', { name: 'Transfer ownership', exact: true })
-      .click()
-    const transferDialog = page.getByRole('dialog')
-    await expect(
-      transferDialog.getByRole('combobox', { name: 'New owner' }),
-    ).toBeVisible()
-    await page.screenshot({
-      path: path.join(SHOTS, '05-transfer-ownership-dialog.png'),
-    })
-    await transferDialog
-      .getByRole('button', { name: 'Cancel', exact: true })
-      .click()
-    await expect(transferDialog).toBeHidden()
-
-    await openSettings(page, 'account')
-    await page.screenshot({
-      path: path.join(SHOTS, '07-account.png'),
-    })
-
-    const account = settingsRegion(page, 'Account')
-    await account
-      .getByRole('button', { name: 'Delete account', exact: true })
-      .click()
-    const deleteDialog = page.getByRole('dialog')
-    await expect(
-      deleteDialog.getByLabel(`Type ${owner.email} to confirm`),
-    ).toBeVisible()
-    await page.screenshot({
-      path: path.join(SHOTS, '09-delete-account-dialog.png'),
-    })
-    await deleteDialog.getByLabel('Password').fill(owner.password)
-    await deleteDialog
-      .getByLabel(`Type ${owner.email} to confirm`)
-      .fill(owner.email)
-    await deleteDialog
-      .getByRole('button', { name: 'Delete account', exact: true })
-      .click()
-    await expect(deleteDialog.getByRole('alert')).toContainText(
-      'Transfer ownership',
-    )
-    await page.screenshot({
-      path: path.join(SHOTS, '10-delete-refusal.png'),
-    })
-    await deleteDialog
-      .getByRole('button', { name: 'Cancel', exact: true })
-      .click()
-    await expect(deleteDialog).toBeHidden()
-
-    await account
-      .getByRole('button', { name: 'Change email', exact: true })
-      .click()
-    const emailDialog = page.getByRole('dialog')
-    await emailDialog.getByLabel('New email').fill(`avery-${runId}@obiter.test`)
-    await emailDialog.getByLabel('Current password').fill(owner.password)
-    await emailDialog
-      .getByRole('button', { name: 'Send confirmation', exact: true })
-      .click()
-    await expect(emailDialog).toContainText('to confirm')
-    await page.screenshot({
-      path: path.join(SHOTS, '08-change-email-pending.png'),
-    })
-    await emailDialog.getByRole('button', { name: 'Done', exact: true }).click()
-    await expect(emailDialog).toBeHidden()
-
-    await signInFresh(page, member.email, member.password)
-    await openSettings(page, 'members')
-    await expect(
-      settingsRegion(page, 'Members').getByText('Avery Owner'),
-    ).toBeVisible()
-    await page.screenshot({
-      path: path.join(SHOTS, '02-members-member.png'),
-    })
-
-    await openSettings(page, 'organisation')
-    await expect(
-      settingsRegion(page, 'Organisation').getByRole('button', {
-        name: 'Leave organisation',
-        exact: true,
-      }),
-    ).toBeVisible()
-    await page.screenshot({
-      path: path.join(SHOTS, '04-organisation-member.png'),
-    })
-
-    await settingsRegion(page, 'Organisation')
-      .getByRole('button', { name: 'Leave organisation', exact: true })
-      .click()
-    const leaveDialog = page.getByRole('dialog')
-    await expect(leaveDialog.getByText('You own no matters.')).toBeVisible()
-    await expect(
-      leaveDialog.getByRole('button', {
-        name: 'Leave organisation',
-        exact: true,
-      }),
-    ).toBeEnabled()
-    await page.screenshot({
-      path: path.join(SHOTS, '06-leave-organisation-dialog.png'),
-    })
-  })
 })

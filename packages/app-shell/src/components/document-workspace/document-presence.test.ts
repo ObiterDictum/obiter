@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  presenceLabel,
-  presencePeople,
-  visiblePresence,
-} from './document-presence'
+import { presenceLabel, presencePeople } from './document-presence'
 
 const names = new Map([
   ['usr_2', 'Priya Raman'],
@@ -58,23 +54,6 @@ describe('document presence', () => {
       names,
     )
     expect(people).toHaveLength(1)
-  })
-
-  it('shows the first three people and counts the rest', () => {
-    const people = presencePeople(
-      [
-        participant('usr_2', false),
-        participant('usr_3', false),
-        participant('usr_4', false),
-        participant('usr_5', false),
-        participant('usr_6', false),
-      ],
-      'usr_1',
-      names,
-    )
-    const { shown, hiddenCount } = visiblePresence(people)
-    expect(shown).toHaveLength(3)
-    expect(hiddenCount).toBe(2)
   })
 
   it('describes the other people in words for assistive technology', () => {

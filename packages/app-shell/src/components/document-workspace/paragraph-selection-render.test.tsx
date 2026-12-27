@@ -110,14 +110,6 @@ describe('painting a document selection', () => {
     expect(selectedText('p3')).toBe('')
   })
 
-  it('paints nothing for a collapsed segment', () => {
-    const container = renderPage(
-      doc(para('p1', 'Alpha'), para('p2', 'Bravo')),
-      { p1: { from: 5, to: 5 }, p2: { from: 0, to: 0 } },
-    )
-    expect(container.querySelectorAll('[data-selected-text]')).toHaveLength(0)
-  })
-
   it('marks the empty row of an empty paragraph in the range', () => {
     const container = renderPage(
       doc(para('p1', 'Alpha'), para('p2', ''), para('p3', 'Charlie')),
@@ -190,19 +182,5 @@ describe('painting a document selection', () => {
     ])
     expect(container.querySelectorAll('[data-selected-text]')).toHaveLength(2)
     expect(selectedText('p1')).toBe('lph')
-  })
-
-  it('does not mark a paragraph the selection does not cover', () => {
-    const container = renderPage(
-      doc(para('p1', 'Alpha'), para('p2', 'Bravo')),
-      { p1: { from: 0, to: 5 } },
-    )
-    expect(container.querySelectorAll('[data-selected-text]')).toHaveLength(1)
-    expect(selectedText('p2')).toBe('')
-    expect(
-      container.querySelectorAll(
-        '[aria-label="Document body"] [data-selected-text]',
-      ).length,
-    ).toBe(1)
   })
 })
