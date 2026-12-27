@@ -282,6 +282,7 @@ export function mountWorkspace(
     models?: Record<string, DocumentModelWire>
     modelFor?: WorkspaceModelSource
     editAsync?: ReturnType<typeof vi.fn>
+    refetched?: Promise<void>
     mergeAsync?: ReturnType<typeof vi.fn>
     decideAsync?: ReturnType<typeof vi.fn>
     decideError?: Error | null
@@ -392,12 +393,13 @@ export function mountWorkspace(
     (
       _documentId: string,
       _matterId: string,
-      onCommitted?: (input: unknown) => void,
+      onCommitted?: (input: unknown, saved: unknown) => void,
     ) =>
       idleMutation({
         mutateAsync: async (input: unknown) => {
           const result = await (options.editAsync ?? vi.fn())(input)
-          onCommitted?.(input)
+          onCommitted?.(input, result)
+          await options.refetched
           return result
         },
       }),
@@ -406,12 +408,12 @@ export function mountWorkspace(
     (
       _documentId: string,
       _matterId: string,
-      onCommitted?: (input: unknown) => void,
+      onCommitted?: (input: unknown, saved: unknown) => void,
     ) =>
       idleMutation({
         mutateAsync: async (input: unknown) => {
           const result = await (options.mergeAsync ?? vi.fn())(input)
-          onCommitted?.(input)
+          onCommitted?.(input, result)
           return result
         },
       }),
