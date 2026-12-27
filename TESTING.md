@@ -50,6 +50,20 @@ from `dev` first when the command says the branch is behind. If `dev` itself fai
 a check, fix that in its own pull request; `git push --no-verify` is for that
 case only, and the pull request says so.
 
+## Size limits
+
+The app will grow, and the limits in `scripts/perf` exist so that it grows
+knowingly. Each pull request's `Build and size budgets` job adds a table to the
+run summary showing how many bytes it adds to each total, compared with its base
+branch.
+
+- If a pull request adds more than 1% to a total (about 32 kB for the web code
+  loaded later), its description says what added it and why it is worth it. This
+  is a note for the reader, not a failed check.
+- Raising a limit needs Karl's approval.
+- Do not trim working code just to fit under a limit. Say that the limit is in
+  the way and ask.
+
 ## Confirm the running code
 
 Before claiming anything about behaviour in a running app, prove each server

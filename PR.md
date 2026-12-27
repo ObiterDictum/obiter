@@ -49,6 +49,8 @@ the PR matters to them. Then use this structure unless the change is trivial:
 - remaining risks
 - deferred work
 - rollout considerations if relevant
+- what added the size and why it is worth it, if CI's size table flags a total
+  (see [Size limits](TESTING.md#size-limits))
 
 ## Verification Evidence
 
