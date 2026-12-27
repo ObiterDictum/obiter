@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import type { ByRoleMatcher } from '@testing-library/react'
 
 type CommandHome =
@@ -86,8 +86,24 @@ const COMMAND_ROLES = [
 
 const FORMATTING_PANEL = 'Font, paragraph and page'
 
+function commandContainers(name: string | RegExp) {
+  if (typeof name !== 'string') return [document.body]
+  return [...document.querySelectorAll('button, [role^="menuitem"]')]
+    .filter((element) =>
+      `${element.getAttribute('aria-label')} ${element.textContent}`.includes(
+        name,
+      ),
+    )
+    .map((element) => element.parentElement ?? document.body)
+}
+
 function queryCommands(name: string | RegExp) {
-  return COMMAND_ROLES.flatMap((role) => screen.queryAllByRole(role, { name }))
+  const containers = commandContainers(name)
+  return COMMAND_ROLES.flatMap((role) =>
+    containers.flatMap((container) =>
+      within(container).queryAllByRole(role, { name }),
+    ),
+  )
 }
 
 function visibleCommand(name: string | RegExp) {
