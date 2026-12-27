@@ -412,10 +412,7 @@ export function ModelParagraphInner({
                 paragraph={paragraph}
                 projection={mapped}
                 trackedDescription={inlineDescription(projection)}
-                effective={effective}
-                fullText={fullText}
                 start={start}
-                end={end}
                 sliceText={sliceText}
                 face={face}
                 faceCss={faceCss}

@@ -36,7 +36,7 @@ async function saveHoldingTheNewVersion(page: Page) {
   })
   const saved = page.waitForResponse(
     (response) =>
-      /\/edit$/u.test(new URL(response.url()).pathname) && response.ok(),
+      new URL(response.url()).pathname.endsWith('/edit') && response.ok(),
   )
   await page.keyboard.press('Control+s')
   await saved

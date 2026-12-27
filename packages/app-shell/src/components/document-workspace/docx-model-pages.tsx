@@ -1,10 +1,6 @@
 import type { PendingRedlines } from '../../document-pending-redlines'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  normaliseEditText,
-  type DocumentModelWire,
-  type DocumentPresence,
-} from '@obiter/contracts'
+import type { DocumentModelWire, DocumentPresence } from '@obiter/contracts'
 import { batchParagraphDeletions } from '../../document-edits'
 import { FootnoteNavigation } from './footnote-navigation'
 import { editingStoryFor } from '../../document-page-layout'

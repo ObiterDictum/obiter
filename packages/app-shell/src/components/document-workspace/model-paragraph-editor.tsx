@@ -19,10 +19,7 @@ export function ModelParagraphEditor({
   paragraph,
   projection,
   trackedDescription,
-  effective,
-  fullText,
   start,
-  end,
   sliceText,
   face,
   faceCss,
@@ -67,10 +64,7 @@ export function ModelParagraphEditor({
 > &
   Pick<ComponentProps<typeof ModelParagraph>, 'onWordEdit'> & {
     paragraph: DocumentParagraphWire
-    effective: DocumentParagraphWire
-    fullText: string
     start: number
-    end: number
     sliceText: string
     face: ParagraphFace
     faceCss: CSSProperties
