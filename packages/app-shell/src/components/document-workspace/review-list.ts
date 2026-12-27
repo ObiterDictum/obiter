@@ -58,7 +58,7 @@ export function reviewRows({
       : index * 10_000 + offset
   }
   const rows: ReviewRow[] = []
-  for (const item of reviewItems(changes)) {
+  for (const item of reviewItems(changes, model?.changeSubjects)) {
     const lead = itemLead(item)
     rows.push({
       kind: 'change',
@@ -103,9 +103,7 @@ export function rowMatchesFilter(row: ReviewRow, filter: ReviewFilter) {
   if (filter === 'all') return true
   if (filter === 'comment') return row.kind === 'comment'
   if (row.kind === 'comment') return false
-  return filter === 'move'
-    ? row.item.kind === 'move'
-    : row.item.kind === 'change'
+  return filter === 'move' ? row.item.kind === 'move' : row.item.kind !== 'move'
 }
 
 function paragraphLocation(

@@ -18,7 +18,7 @@ import { formatDateTime } from '../../format'
 import { SegmentedControl } from '../../segmented-control'
 import type { ChangeReview } from './use-change-review'
 import { ChangeText, LeftForWordList } from './review-change-text'
-import { undecidableReason, type DecisionAction } from './change-decisions'
+import { itemReason, type DecisionAction } from './change-decisions'
 import {
   itemChangeIds,
   itemDecidable,
@@ -94,7 +94,9 @@ export function DocumentReviewPanel({
       row.kind === 'change' && selected.has(row.id) && itemDecidable(row.item),
   )
   const selectedFor = (action: DecisionAction) =>
-    selectedItems.filter((row) => !itemReason(row.item, action))
+    selectedItems.filter(
+      (row) => !itemReason(row.item, action, review.changeReason),
+    )
   const idsOf = (items: typeof selectedItems) =>
     items.flatMap((row) => itemChangeIds(row.item))
   const selectionReason =
@@ -104,13 +106,6 @@ export function DocumentReviewPanel({
       : null)
   const decideBlocked = review.pending || Boolean(review.unavailable)
   const bulkActive = selectedItems.length > 0
-
-  function itemReason(item: ReviewItem, action: DecisionAction) {
-    const members = item.kind === 'move' ? item.members : [item.change]
-    return members
-      .map((change) => review.changeReason(change, action))
-      .find((reason) => reason !== undefined)
-  }
 
   function toggle(row: ReviewRow) {
     const next = new Set(selected)
@@ -152,7 +147,7 @@ export function DocumentReviewPanel({
 
   function decide(action: DecisionAction) {
     if (!active || active.kind !== 'change') return
-    review.decideChange(action, itemLead(active.item))
+    review.decideItem(action, active.item)
   }
 
   return (
@@ -188,7 +183,7 @@ export function DocumentReviewPanel({
             reasonFor={(action) =>
               review.unavailable ??
               (active?.kind === 'change'
-                ? itemReason(active.item, action)
+                ? itemReason(active.item, action, review.changeReason)
                 : undefined)
             }
             pending={review.pending}
@@ -286,15 +281,8 @@ export function DocumentReviewPanel({
               }
               const undecidable = !itemDecidable(row.item)
               const unpairable = itemUnpairable(row.item)
-              const leadChange = itemLead(row.item)
-              const reason = undecidable
-                ? (undecidableReason(leadChange) ??
-                  (leadChange.kind === 'move'
-                    ? "This move's two halves could not be paired here, so it cannot be decided. It stays listed and unchanged in the document."
-                    : 'This change cannot be decided here; it stays listed and unchanged in the document.'))
-                : undefined
               const reasonFor = (action: DecisionAction) =>
-                reason ?? itemReason(row.item, action)
+                itemReason(row.item, action, review.changeReason)
               const note =
                 reasonFor('accept') ?? reasonFor('reject') ?? undefined
               const barrierReason =
@@ -304,6 +292,7 @@ export function DocumentReviewPanel({
               return (
                 <li
                   key={row.id}
+                  data-review-card-id={`change:${row.id}`}
                   aria-current={isActive ? 'true' : undefined}
                   className={cn(
                     'flex gap-2 border-t border-line py-3 first:border-t-0',
@@ -383,7 +372,7 @@ export function DocumentReviewPanel({
                             decideBlocked || Boolean(reasonFor('reject'))
                           }
                           title={reasonFor('reject') ?? barrierReason}
-                          onClick={() => review.decideChange('reject', lead)}
+                          onClick={() => review.decideItem('reject', row.item)}
                           iconStart={<X size={12} aria-hidden />}
                         >
                           Reject
@@ -395,7 +384,7 @@ export function DocumentReviewPanel({
                             decideBlocked || Boolean(reasonFor('accept'))
                           }
                           title={reasonFor('accept') ?? barrierReason}
-                          onClick={() => review.decideChange('accept', lead)}
+                          onClick={() => review.decideItem('accept', row.item)}
                           iconStart={<Check size={12} aria-hidden />}
                         >
                           Accept
@@ -437,10 +426,11 @@ function CommentRow({
   const body = 'body' in comment ? comment.body : ''
   return (
     <li
+      data-review-card-id={`comment:${row.id}`}
       aria-current={active ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-1 border-t border-line py-3 first:border-t-0',
-        resolved && 'opacity-70',
+        resolved && 'text-muted',
       )}
     >
       <button

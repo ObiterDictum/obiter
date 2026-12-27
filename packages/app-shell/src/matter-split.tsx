@@ -1,6 +1,9 @@
 import type { AppPlatform } from '@obiter/contracts'
+import { cn } from '@obiter/ui'
+import { useRouterState } from '@tanstack/react-router'
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { DocumentTabStatusProvider } from './document-tab-status'
+import { usePreferredEditor } from './preferred-editor'
 import { useMatterPreviewRef } from './matter-preview'
 import { SPLIT_DIVIDER_WIDTH, SplitScaleProvider } from './matter-split-scale'
 import {
@@ -71,6 +74,13 @@ function MatterTabsPaneBody({
   const [split, setSplit] = useState(EVEN_SPLIT)
   const [zoom, setZoom] = useState(100)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
+  const preferredEditor = usePreferredEditor()
+  const flush =
+    preferredEditor === 'scribo' &&
+    /^\/matters\/[^/]+\/documents\/[^/]+\/?$/u.test(pathname)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface">
@@ -78,11 +88,18 @@ function MatterTabsPaneBody({
         <MatterTabStrip
           platform={platform}
           compact={compact}
+          separated={flush}
           onTabDrag={setDraggingId}
         />
       </Suspense>
       <SplitScaleProvider active={Boolean(sideId)} zoom={zoom} onZoom={setZoom}>
-        <div className="relative mx-2 mb-2 flex min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-raised">
+        <div
+          data-flush={flush ? 'true' : undefined}
+          className={cn(
+            'relative flex min-h-0 flex-1 overflow-hidden bg-raised',
+            !flush && 'mx-2 mb-2 rounded-lg border border-line',
+          )}
+        >
           <div
             className="min-h-0 min-w-0 overflow-y-auto"
             style={

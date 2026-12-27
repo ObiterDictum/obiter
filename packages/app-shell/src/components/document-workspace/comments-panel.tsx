@@ -1,23 +1,24 @@
-import { CommentCard } from './comment-card'
-import { ImportedCommentCard } from './imported-comment-card'
-import { ReplyBody } from './comment-replies'
+import { useState } from 'react'
 import type {
   DocumentComment,
   DocumentCommentAnchor,
   DocumentCommentReply,
   DocumentImportedCommentThread,
 } from '@obiter/contracts'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  EmptyState,
-  Input,
-  MenuItem,
-} from '@obiter/ui'
-import { useState, type ReactNode } from 'react'
+import { Button, EmptyState, Input } from '@obiter/ui'
+import { ReplyBody } from './comment-replies'
+import { ReviewCommentCard } from './comment-card'
+import { buildCommentRow, type ScriboReviewRow } from './scribo-review-model'
+import { DeleteCommentDialog, type DeletingComment } from './comment-deletion'
+import type { WorkspaceCommentsPanelProps } from './use-workspace-comments'
+
+type ProductCommentCard = {
+  row: Extract<ScriboReviewRow, { kind: 'comment' }>
+  note: string | undefined
+  mainLabel: string | undefined
+}
+
+type ImportedCommentCard = ProductCommentCard & { statusLabel: string }
 
 export function DocumentCommentsPanel({
   comments,
@@ -64,46 +65,55 @@ export function DocumentCommentsPanel({
   onReopen: (commentId: string) => void
   onRevealAnchor: (anchor: DocumentCommentAnchor) => void
 }) {
-  const [deleting, setDeleting] = useState<{
-    id: string
-    body: string
-    thread: boolean
-  } | null>(null)
   const [showDeleted, setShowDeleted] = useState(false)
+  const [deleting, setDeleting] = useState<DeletingComment | null>(null)
   const [body, setBody] = useState('')
   const open = comments.filter((comment) => comment.resolvedAt === null)
   const resolved = comments.filter((comment) => comment.resolvedAt !== null)
-
-  const deleteThreadItem = (comment: { id: string; body: string }) =>
-    deletableCommentIds.includes(comment.id) ? (
-      <MenuItem
-        key="thread"
-        className="text-danger data-[highlighted]:text-danger"
-        disabled={pending}
-        onClick={() =>
-          setDeleting({ id: comment.id, body: comment.body, thread: true })
-        }
-      >
-        Delete thread
-      </MenuItem>
-    ) : null
-
-  const deleteReplyItem = (reply: DocumentCommentReply) =>
-    !reply.imported && deletableCommentIds.includes(reply.id) ? (
-      <MenuItem
-        key={reply.id}
-        className="text-danger data-[highlighted]:text-danger"
-        disabled={pending}
-        onClick={() =>
-          setDeleting({ id: reply.id, body: reply.body, thread: false })
-        }
-      >
-        Delete reply by {reply.author.name}
-      </MenuItem>
-    ) : null
-
-  const deleteItems = (items: ReactNode[]) =>
-    items.some((item) => item !== null) ? <>{items}</> : null
+  const panelComments: WorkspaceCommentsPanelProps = {
+    comments,
+    importedComments,
+    orphanedReplies,
+    commentTarget,
+    currentUserId,
+    canModerate,
+    deletableCommentIds,
+    deletedComments,
+    onDeleteComment: (commentId) => onDelete?.(commentId),
+    onRestoreComment: (commentId) => onRestore?.(commentId),
+    commentsPending: pending,
+    commentsError: error,
+    onCreateComment: onCreate,
+    onReplyComment: onReply,
+    onResolveComment: onResolve,
+    onReopenComment: onReopen,
+    onRevealCommentAnchor: onRevealAnchor,
+  }
+  const productCards = [...open, ...resolved].map(
+    (comment): ProductCommentCard => ({
+      row: buildCommentRow(
+        { imported: false, comment },
+        '',
+        [0, 0, 0],
+        !comment.anchorResolved,
+      ),
+      note: comment.anchorResolved ? undefined : 'anchor no longer resolves',
+      mainLabel: comment.anchorResolved ? 'Show in document' : undefined,
+    }),
+  )
+  const importedCards = importedComments.map((comment): ImportedCommentCard => {
+    const lost = comment.anchor === null
+    const note = [
+      comment.resolved ? 'resolved in file' : null,
+      lost ? 'anchor no longer resolves' : null,
+    ].filter((part) => part !== null)
+    return {
+      row: buildCommentRow({ imported: true, comment }, '', [0, 0, 0], lost),
+      note: note.length > 0 ? note.join(' · ') : undefined,
+      mainLabel: comment.anchor ? 'Show in document' : undefined,
+      statusLabel: comment.resolved ? 'Resolved' : 'Imported',
+    }
+  })
 
   const addReason = !commentTarget
     ? 'Select text or place the caret in a paragraph first.'
@@ -164,16 +174,11 @@ export function DocumentCommentsPanel({
         </div>
       ) : (
         <>
-          <p className="text-caption text-subtle">
-            {commentTarget === null
-              ? 'Select text or place the caret in a paragraph to comment.'
-              : commentTarget.startOffset === commentTarget.endOffset &&
-                  !commentTarget.endParagraphId
-                ? 'The comment anchors at the caret.'
-                : commentTarget.endParagraphId
-                  ? 'The comment anchors to the selected text across paragraphs.'
-                  : 'The comment anchors to the selected text.'}
-          </p>
+          {commentTarget === null ? (
+            <p className="text-caption text-subtle">
+              Select text or place the caret in a paragraph to comment.
+            </p>
+          ) : null}
 
           {canEdit ? (
             <form
@@ -190,7 +195,7 @@ export function DocumentCommentsPanel({
                 onChange={(event) => setBody(event.target.value)}
                 placeholder={
                   commentTarget
-                    ? 'Comment on the anchored text'
+                    ? 'Write a comment'
                     : 'Select text or place the caret first'
                 }
                 disabled={!commentTarget || pending}
@@ -233,51 +238,54 @@ export function DocumentCommentsPanel({
             />
           ) : (
             <>
-              {comments.length > 0 ? (
+              {productCards.length > 0 ? (
                 <ul className="flex flex-col gap-3" aria-label="Comments">
-                  {[...open, ...resolved].map((comment) => (
-                    <CommentCard
-                      key={comment.id}
-                      deleteItems={deleteItems([
-                        deleteThreadItem(comment),
-                        ...comment.replies.map(deleteReplyItem),
-                      ])}
-                      comment={comment}
+                  {productCards.map(({ row, note, mainLabel }) => (
+                    <ReviewCommentCard
+                      key={row.id}
+                      row={row}
+                      comments={panelComments}
+                      active={false}
+                      current={false}
                       canEdit={canEdit}
-                      mayResolve={
-                        canEdit &&
-                        (comment.author.id === currentUserId || canModerate)
-                      }
-                      pending={pending}
-                      onReply={onReply}
-                      onResolve={onResolve}
-                      onReopen={onReopen}
-                      onRevealAnchor={onRevealAnchor}
+                      replyAlwaysOpen
+                      statusLabel={row.resolved ? 'Resolved' : 'Open'}
+                      note={note}
+                      mainLabel={mainLabel}
+                      onSelect={() => {
+                        if (row.anchor) onRevealAnchor(row.anchor)
+                      }}
                     />
                   ))}
                 </ul>
               ) : null}
 
-              {importedComments.length > 0 ? (
+              {importedCards.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   <h4 className="text-item text-ink">From the Word file</h4>
                   <ul
                     className="flex flex-col gap-3"
                     aria-label="Imported comments"
                   >
-                    {importedComments.map((comment) => (
-                      <ImportedCommentCard
-                        key={comment.id}
-                        deleteItems={deleteItems(
-                          comment.replies.map(deleteReplyItem),
-                        )}
-                        comment={comment}
-                        canEdit={canEdit}
-                        pending={pending}
-                        onReply={onReply}
-                        onRevealAnchor={onRevealAnchor}
-                      />
-                    ))}
+                    {importedCards.map(
+                      ({ row, note, mainLabel, statusLabel }) => (
+                        <ReviewCommentCard
+                          key={row.id}
+                          row={row}
+                          comments={panelComments}
+                          active={false}
+                          current={false}
+                          canEdit={canEdit}
+                          replyAlwaysOpen
+                          statusLabel={statusLabel}
+                          note={note}
+                          mainLabel={mainLabel}
+                          onSelect={() => {
+                            if (row.anchor) onRevealAnchor(row.anchor)
+                          }}
+                        />
+                      ),
+                    )}
                   </ul>
                 </div>
               ) : null}
@@ -323,41 +331,12 @@ export function DocumentCommentsPanel({
           )}
         </>
       )}
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>
-            Delete {deleting?.thread ? 'thread' : 'reply'}?
-          </DialogTitle>
-          <DialogDescription>
-            {deleting?.thread
-              ? 'This deletes the comment and all its replies.'
-              : 'This deletes only this reply.'}{' '}
-            You can restore it from Deleted comments.
-          </DialogDescription>
-          <p className="whitespace-pre-wrap text-sm text-ink">
-            {deleting?.body}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setDeleting(null)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={pending}
-              onClick={() => {
-                if (deleting) onDelete?.(deleting.id)
-                setDeleting(null)
-              }}
-            >
-              Delete {deleting?.thread ? 'thread' : 'reply'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DeleteCommentDialog
+        deleting={deleting}
+        pending={pending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={(id) => onDelete?.(id)}
+      />
     </div>
   )
 }

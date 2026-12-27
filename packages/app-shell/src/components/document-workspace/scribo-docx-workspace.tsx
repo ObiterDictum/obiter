@@ -1,11 +1,14 @@
 import '@scribo/react/editor.css'
-import { useState } from 'react'
+import './scribo-workspace.css'
+import { useMemo, useState } from 'react'
 import type { DocumentModelResponse } from '@obiter/contracts'
-import { Button } from '@obiter/ui'
 import { ApiError } from '../../api'
 import { useScriboDrafts } from './use-scribo-drafts'
-import { ScriboDraftReview } from './scribo-draft-review'
 import { ScriboEditor } from '@scribo/react'
+import { emptyDraftState } from '../../document-draft-state'
+import { documentWorkspaceKeyDown } from '../../document-workspace-keys'
+import { cleanView } from './scribo-clean-view'
+import { useScriboReview } from './use-scribo-review'
 import { useCurrentUser } from '../../current-user'
 import { extractAuthorities } from '../../document-authorities'
 import { checkCrossReferences } from '../../document-cross-reference-check'
@@ -15,32 +18,52 @@ import {
   useDocumentModel,
   useEditDocument,
 } from '../../document-workspace-api'
-import { useRightSlotTarget } from '../../right-slot-portal'
+import { RightSlotHiddenTab, useRightSlotTarget } from '../../right-slot-portal'
+import { useMediaQuery } from '../../use-media-query'
 import { usePublishDocumentDirty } from './document-draft-status'
 import {
+  DocumentTabsNotices,
   checksLoad,
   DocxRightSlotTabs,
-  DocumentTabsNotices,
 } from './document-right-slot'
 import { useWorkspaceComments } from './use-workspace-comments'
 import {
   DocumentLoadError,
   LoadingBlock,
-  WorkspaceBanner,
   WorkspaceShell,
   type DocumentWorkspaceLayout,
 } from './workspace-chrome'
+import { itemChangeIds } from './review-items'
+import {
+  reviewCommentMarks,
+  reviewNavigation,
+  scriboReviewCounts,
+  scriboReviewRows,
+  type ScriboReviewRow,
+} from './scribo-review-model'
+import { ActiveChangeOutline } from './active-change-outline'
+import { BulkDecisionDialog } from './bulk-decision-dialog'
+import { ScriboReviewPanel } from './scribo-review-panel'
+import {
+  ScriboHiddenChangesWarning,
+  ScriboWorkspaceNotices,
+  scriboCommentReason,
+  scriboEditorSaveState,
+} from './scribo-workspace-notices'
+import { scriboReviewTools } from './scribo-review-tools'
 
 export function ScriboDocxWorkspace({
   documentId,
   matterId,
   filename,
   layout = 'page',
+  readOnly = false,
 }: {
   documentId: string
   matterId: string
   filename: string
   layout?: DocumentWorkspaceLayout
+  readOnly?: boolean
 }) {
   const modelQuery = useDocumentModel(documentId)
   const { data: me } = useCurrentUser()
@@ -65,6 +88,7 @@ export function ScriboDocxWorkspace({
           matterId={matterId}
           filename={filename}
           latest={loaded}
+          readOnly={readOnly}
           modelError={{ isError: modelQuery.isError, error: modelQuery.error }}
         />
       ) : (
@@ -85,6 +109,7 @@ function ScriboSession({
   userId,
   organisationId,
   reload,
+  readOnly,
   modelError,
 }: {
   documentId: string
@@ -94,18 +119,23 @@ function ScriboSession({
   userId: string
   organisationId: string
   reload: () => void
+  readOnly: boolean
   modelError: { isError: boolean; error: unknown }
 }) {
   const { data: me } = useCurrentUser()
   const commentsQuery = useDocumentComments(documentId)
   const [zoom, setZoom] = useState(100)
-  const [showRuler, setShowRuler] = useState(true)
+  const [showRuler, setShowRuler] = useState(false)
   const [openDraftId, setOpenDraftId] = useState<string>()
+  const narrowViewport = useMediaQuery('(max-width: 767px)')
+  const [activeCommentId, setActiveCommentId] = useState<string>()
+  const [composing, setComposing] = useState(false)
   const drafts = useScriboDrafts({ documentId, userId, organisationId }, latest)
   const { base, active, recovery } = drafts
   const { model, versionId, versionNumber } = base
   const pendingDrafts = active?.state.drafts ?? {}
   const [committed, setCommitted] = useState<number>()
+  const canEdit = !readOnly
   const edit = useEditDocument(documentId, matterId, (input, saved) => {
     if (active?.operations !== input.operations) return
     setCommitted(saved.versionNumber)
@@ -114,7 +144,30 @@ function ScriboSession({
   const waiting = committed !== undefined && latest.versionNumber < committed
   const conflict = edit.error instanceof ApiError && edit.error.status === 409
   const newer = latest.versionId !== versionId
-  const blocked = edit.isPending || waiting || newer || conflict
+  const review = useScriboReview({
+    documentId,
+    matterId,
+    base,
+    state: active?.state,
+    status:
+      edit.isPending || waiting
+        ? 'saving'
+        : newer || conflict
+          ? 'stale'
+          : !active
+            ? 'saved'
+            : edit.isError
+              ? 'failed'
+              : 'unsaved',
+    onSaved: setCommitted,
+    reload,
+    canEdit,
+  })
+  const clean = review.changesShown
+    ? null
+    : cleanView(model, active?.state ?? emptyDraftState())
+  const blocked =
+    edit.isPending || waiting || newer || conflict || review.pending || !canEdit
   const tooLarge = (active?.operations.length ?? 0) > 10_000
   const canSave = Boolean(active?.operations.length) && !blocked && !tooLarge
 
@@ -137,10 +190,125 @@ function ScriboSession({
   const comments = useWorkspaceComments({
     documentId,
     query: commentsQuery,
-    commentTarget: null,
+    commentTarget: review.commentTarget,
     currentUserId: me?.user.id,
     canModerate: me?.user.role === 'owner' || me?.user.role === 'admin',
-    revealCommentAnchor: () => undefined,
+    revealCommentAnchor: review.revealAnchor,
+  })
+  const rows = scriboReviewRows({
+    model,
+    changes: model.changes,
+    comments: comments.props.comments,
+    importedComments: comments.props.importedComments,
+    drafts: active?.state.drafts,
+  })
+  const counts = scriboReviewCounts(rows)
+  const editorComments = useMemo(
+    () =>
+      reviewCommentMarks(
+        comments.props.comments,
+        comments.props.importedComments,
+      ),
+    [comments.props.comments, comments.props.importedComments],
+  )
+  const activeChangeIds = review.changes.activeChangeIds
+  const activeRow = rows.find((row) =>
+    row.kind === 'change'
+      ? itemChangeIds(row.item).some((id) => activeChangeIds.includes(id))
+      : row.id === activeCommentId,
+  )
+  const navigation = reviewNavigation(rows, review.filter, activeRow?.rowId)
+  const visibleRows = navigation.visible
+  const currentRow = navigation.current
+  const canPreviousRow = navigation.canPrevious
+  const canNextRow = navigation.canNext
+
+  function selectRow(row: ScriboReviewRow) {
+    review.revealInPanel(row.kind)
+    setComposing(false)
+    if (row.kind === 'change') {
+      setActiveCommentId(undefined)
+      review.changes.selectItem(row.item)
+      return
+    }
+    review.changes.clearActive()
+    setActiveCommentId(row.id)
+    if (row.anchor) review.revealAnchor(row.anchor)
+  }
+
+  function stepRows(direction: -1 | 1) {
+    if (visibleRows.length === 0) return
+    const nextIndex =
+      navigation.index < 0
+        ? direction === 1
+          ? 0
+          : visibleRows.length - 1
+        : navigation.index + direction
+    const next = visibleRows[nextIndex]
+    if (next) selectRow(next)
+  }
+
+  function selectInlineChange(changeId: string) {
+    const row = rows.find(
+      (candidate) =>
+        candidate.kind === 'change' &&
+        itemChangeIds(candidate.item).includes(changeId),
+    )
+    if (row) selectRow(row)
+  }
+
+  function moveInlineChange(fromId: string, direction: -1 | 1) {
+    const changeRows = rows.filter(
+      (row): row is Extract<ScriboReviewRow, { kind: 'change' }> =>
+        row.kind === 'change',
+    )
+    const index = changeRows.findIndex((row) =>
+      itemChangeIds(row.item).includes(fromId),
+    )
+    if (index < 0) return
+    const next = changeRows[index + direction]
+    if (next) selectRow(next)
+  }
+
+  function selectInlineComment(commentId: string) {
+    const row = rows.find(
+      (candidate) => candidate.kind === 'comment' && candidate.id === commentId,
+    )
+    if (row) selectRow(row)
+  }
+
+  const commentReason = scriboCommentReason({
+    canEdit,
+    changesShown: review.changesShown,
+    edited: Boolean(review.selection?.edited),
+    hasTarget: Boolean(review.commentTarget),
+  })
+  const bulkReason = review.changes.bulkUnavailable
+  const addComment = () => {
+    if (commentReason) return
+    review.revealInPanel('comment')
+    setComposing(true)
+  }
+  const decideActive = (action: 'accept' | 'reject') => {
+    if (!canEdit || !activeRow || activeRow.kind !== 'change') return
+    review.changes.decideItem(action, activeRow.item)
+  }
+
+  const reviewTools = scriboReviewTools({
+    changesShown: review.changesShown,
+    onToggleChanges: review.toggleChanges,
+    commentReason,
+    onAddComment: addComment,
+    canPrevious: canPreviousRow,
+    canNext: canNextRow,
+    onStep: stepRows,
+    bulkReason,
+    pending: review.pending,
+    onDecideAll: (action) => {
+      if (bulkReason(action)) return
+      review.openPanel()
+      review.changes.requestBulkDecision(action)
+    },
   })
 
   usePublishDocumentDirty(Boolean(active || recovery?.items.length))
@@ -148,23 +316,37 @@ function ScriboSession({
     if (!active || !canSave) return
     edit.mutate({ baseVersionId: versionId, operations: active.operations })
   }
-  const hasNotice =
-    tooLarge ||
-    drafts.memoryOnly ||
-    (!edit.isPending && (newer || conflict)) ||
-    waiting ||
-    edit.isError
-  const statusBarText = edit.isPending
-    ? 'Saving…'
-    : waiting
-      ? 'Saved. Loading the saved version…'
-      : newer || conflict
-        ? 'Unsaved changes on an earlier version'
-        : active
-          ? 'Unsaved changes'
-          : recovery?.items.length
-            ? 'Unsaved drafts available'
-            : 'All changes saved'
+  const saveState = scriboEditorSaveState({
+    saving: edit.isPending || waiting,
+    newer: newer || conflict,
+    active: Boolean(active),
+    failed: edit.isError,
+    versionNumber,
+  })
+  const editorProps = {
+    title: filename,
+    showTitle: false,
+    zoom,
+    onZoomChange: setZoom,
+    showRuler,
+    onToggleRuler: () => setShowRuler((value) => !value),
+    onSave: save,
+    canSave,
+    saving: edit.isPending,
+    ...saveState,
+    unsaved: Boolean(active),
+    reviewTools,
+    defaultTab: 'review' as const,
+    initialView: narrowViewport ? ('web' as const) : ('print' as const),
+    externalComments: editorComments,
+    activeCommentId,
+    activeChangeIds,
+    onSelectChange: selectInlineChange,
+    onMoveChange: moveInlineChange,
+    onSelectComment: selectInlineComment,
+    reviewCounts: { changes: counts.changes, comments: counts.comments },
+    onOpenReview: review.openPanel,
+  }
 
   return (
     <>
@@ -173,129 +355,138 @@ function ScriboSession({
         checksFocus={null}
         authorities={authorities}
         onSelect={() => undefined}
-        comments={comments}
       />
+      <RightSlotHiddenTab tab="comments" />
       <div className="flex min-h-0 flex-1 flex-col">
-        {hasNotice ? (
-          <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
-            {tooLarge ? (
-              <WorkspaceBanner
-                tone="warning"
-                role="alert"
-                body="This draft exceeds 10,000 edits. Copy your work and undo some changes before saving in smaller groups."
-              />
-            ) : null}
-            {drafts.memoryOnly ? (
-              <WorkspaceBanner
-                tone="warning"
-                role="alert"
-                body="This browser cannot store your draft. Keep this tab open until you save."
-              />
-            ) : null}
-            {!edit.isPending && (newer || conflict) ? (
-              <WorkspaceBanner
-                tone="warning"
-                role="alert"
-                body="Someone saved a newer version. Your edits are still here. Review them before reapplying."
-              >
-                {newer ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      drafts.reviewLatest()
-                      edit.reset()
-                    }}
-                  >
-                    Open newer version to review
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={reload}>
-                    Load newer version
-                  </Button>
-                )}
-              </WorkspaceBanner>
-            ) : waiting ? (
-              <WorkspaceBanner tone="info" body="Saved.">
-                <Button size="sm" onClick={reload}>
-                  Reload saved version
-                </Button>
-              </WorkspaceBanner>
-            ) : edit.isError ? (
-              <WorkspaceBanner
-                tone="danger"
-                role="alert"
-                body={saveMessage(edit.error)}
-              />
-            ) : null}
-          </div>
-        ) : null}
-        {recovery && recovery.items.length > 0 ? (
-          <div className="flex shrink-0 flex-col gap-2 px-3 py-2">
-            {recovery.items.map((item) => (
-              <ScriboDraftReview
-                key={item.draftId}
-                item={item}
-                drafts={drafts}
-                documentId={documentId}
-                disabled={blocked}
-                open={openDraftId === item.draftId}
-                onOpenChange={(open) =>
-                  setOpenDraftId(open ? item.draftId : undefined)
-                }
-              />
-            ))}
-          </div>
-        ) : null}
+        <ScriboWorkspaceNotices
+          tooLarge={tooLarge}
+          memoryOnly={drafts.memoryOnly}
+          isPending={edit.isPending}
+          error={edit.error}
+          editingLost={!canEdit && Boolean(active)}
+          newer={newer}
+          conflict={conflict}
+          waiting={waiting}
+          drafts={drafts}
+          openDraftId={openDraftId}
+          onOpenDraftChange={(open, draftId) =>
+            setOpenDraftId(open ? draftId : undefined)
+          }
+          onOpenNewer={() => {
+            drafts.reviewLatest()
+            edit.reset()
+          }}
+          onReload={reload}
+          documentId={documentId}
+          disabled={blocked}
+          decisionError={review.panelOpen ? null : review.changes.error}
+          notices={review.panelOpen ? [] : review.notices}
+        />
+        <ScriboHiddenChangesWarning
+          show={!review.changesShown && Boolean(clean?.incomplete)}
+        />
         {recovery ? (
-          <ScriboEditor
-            key={versionId + ':' + String(drafts.generation)}
-            {...(active
-              ? {
-                  initialDraft: {
-                    editor: active.state,
-                    format: active.state.format,
-                  },
+          <div
+            className="scribo-review-layout"
+            onKeyDown={(event) => {
+              if (event.defaultPrevented) return
+              documentWorkspaceKeyDown(event, {
+                save,
+                review: {
+                  onAccept: () => decideActive('accept'),
+                  onReject: () => decideActive('reject'),
+                  onNext: () => stepRows(1),
+                  onPrevious: () => stepRows(-1),
+                },
+              })
+            }}
+          >
+            <div className="scribo-review-document">
+              <div
+                className={clean ? 'h-full print:hidden' : 'h-full'}
+                style={clean ? { visibility: 'hidden' } : undefined}
+                inert={clean !== null}
+              >
+                <ScriboEditor
+                  key={drafts.generation}
+                  {...(active
+                    ? {
+                        initialDraft: {
+                          editor: active.state,
+                          format: active.state.format,
+                        },
+                      }
+                    : {})}
+                  {...editorProps}
+                  readOnly={blocked || clean !== null}
+                  model={model}
+                  onApplyOperations={drafts.change}
+                  onSelectionChange={review.onSelectionChange}
+                />
+              </div>
+              {clean ? (
+                <div className="absolute inset-0">
+                  <ScriboEditor
+                    key={`${versionId}:${String(drafts.generation)}`}
+                    initialDraft={{
+                      editor: clean.state,
+                      format: clean.state.format,
+                    }}
+                    {...editorProps}
+                    readOnly
+                    model={clean.model}
+                  />
+                </div>
+              ) : null}
+              <ActiveChangeOutline
+                activeChangeIds={review.changesShown ? activeChangeIds : []}
+              />
+            </div>
+            {review.panelOpen ? (
+              <ScriboReviewPanel
+                review={review.changes}
+                rows={rows}
+                counts={counts}
+                filter={review.filter}
+                onFilterChange={review.setFilter}
+                activeRowId={activeRow?.rowId}
+                currentRowId={currentRow?.rowId}
+                visible={visibleRows}
+                canPrevious={canPreviousRow}
+                canNext={canNextRow}
+                onSelectRow={selectRow}
+                onStep={stepRows}
+                canEdit={canEdit}
+                comments={comments.props}
+                commentsLoadError={
+                  comments.load.status === 'error'
+                    ? comments.load.error instanceof ApiError
+                      ? comments.load.error.message
+                      : 'Comments could not be loaded. Reload the document to try again.'
+                    : null
                 }
-              : {})}
-            readOnly={blocked}
-            model={model}
-            title={filename}
-            showTitle={false}
-            zoom={zoom}
-            onZoomChange={setZoom}
-            showRuler={showRuler}
-            onToggleRuler={() => setShowRuler((value) => !value)}
-            onApplyOperations={drafts.change}
-            onSave={save}
-            canSave={canSave}
-            saving={edit.isPending}
-            versionLabel={`v${String(versionNumber)}`}
-            statusBarText={statusBarText}
-          />
+                commentQuote={review.selection?.text ?? ''}
+                composing={composing}
+                onCancelComposing={() => setComposing(false)}
+                onClose={() => {
+                  review.closePanel()
+                  setComposing(false)
+                }}
+                notices={review.notices}
+                undoDecision={review.undoDecision}
+                undoFailed={Boolean(review.undoFailed)}
+                onUndoDecision={() => review.undoDecision?.()}
+              />
+            ) : null}
+          </div>
         ) : (
           <LoadingBlock label="Checking for unsaved changes" />
         )}
       </div>
+      <BulkDecisionDialog
+        review={review.changes}
+        versionNumber={versionNumber}
+      />
     </>
   )
-}
-
-function saveMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    switch (error.status) {
-      case 400:
-      case 422:
-        return 'The document could not accept these edits. Undo the last change or copy your edits before reopening.'
-      case 401:
-        return 'Your session expired. Sign in again before saving.'
-      case 403:
-      case 404:
-        return 'You no longer have access to edit this document. Ask the matter owner for access.'
-      case 413:
-        return 'This save is too large. Copy your edits and save them in smaller groups.'
-      case 429:
-        return 'Too many save requests. Wait a moment, then save again.'
-    }
-  }
-  return 'The save could not be confirmed. Check your connection and save again. Your edits are still here.'
 }

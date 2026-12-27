@@ -16,9 +16,7 @@ import {
 import type { DocumentDetailResponse } from './documents'
 import { ApiError } from './api'
 
-const docs = vi.hoisted(() => ({
-  useDocument: vi.fn(),
-}))
+const docs = vi.hoisted(() => ({ useDocument: vi.fn() }))
 const matters = vi.hoisted(() => ({ useMatter: vi.fn() }))
 
 const documentsModule = { ...(await import('./documents')) }
@@ -39,8 +37,13 @@ mock.module('./components/document-workspace/workspace', () =>
       DocumentWorkspace: (props: {
         version?: { filename?: string } | null
         document?: { id?: string }
+        readOnly?: boolean
       }) => (
-        <div data-workspace-stub data-document={props.document?.id}>
+        <div
+          data-workspace-stub
+          data-document={props.document?.id}
+          data-read-only={String(props.readOnly)}
+        >
           {props.version?.filename}
         </div>
       ),
@@ -204,4 +207,53 @@ describe('DocumentDetailLayoutView — matter mismatch', () => {
       expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
     })
   })
+})
+
+describe('DocumentDetailLayoutView — access level', () => {
+  for (const [canEdit, readOnly] of [
+    [true, 'false'],
+    [false, 'true'],
+    [undefined, 'false'],
+  ] as const)
+    it(`opens with read-only ${readOnly} when canEdit is ${String(canEdit)}`, async () => {
+      docs.useDocument.mockReturnValue(
+        successQuery({ ...sampleDocumentDetail('mtr_1'), canEdit }),
+      )
+      const { container } = render(
+        <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+      )
+      await waitFor(() => {
+        expect(
+          container
+            .querySelector('[data-workspace-stub]')
+            ?.getAttribute('data-read-only'),
+        ).toBe(readOnly)
+      })
+    })
+})
+
+describe('DocumentDetailLayoutView — redaction runs', () => {
+  afterEach(() => localStorage.clear())
+
+  for (const [editor, fileType, shown] of [
+    ['scribo', 'docx', false],
+    ['scribo', 'pdf', true],
+    ['obiter', 'docx', true],
+  ] as const)
+    it(`${shown ? 'keeps' : 'leaves out'} the section for ${fileType} with ${editor}`, async () => {
+      localStorage.setItem('obiter.preferredEditor', editor)
+      const detail = sampleDocumentDetail('mtr_1')
+      if (detail.document.currentVersion)
+        detail.document.currentVersion.fileType = fileType
+      docs.useDocument.mockReturnValue(successQuery(detail))
+      const { container } = render(
+        <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+      )
+      await waitFor(() => {
+        expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+      })
+      expect(
+        screen.queryByRole('region', { name: 'Redaction runs' }) !== null,
+      ).toBe(shown)
+    })
 })

@@ -282,7 +282,9 @@ test('lists an undecidable move honestly and bulk-decides only supported changes
   const matter = `E9 undecidable ${String(Date.now())}`
   const listResponse = page.waitForResponse(
     (incoming) =>
-      /\/api\/documents\/[^/]+\/tracked-changes$/u.test(incoming.url()) &&
+      /\/api\/documents\/[^/]+\/tracked-changes(?:\?[^#]*)?$/u.test(
+        incoming.url(),
+      ) &&
       incoming.request().method() === 'GET' &&
       incoming.status() === 200,
   )

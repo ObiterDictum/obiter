@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TRACKED_DECISION_MAX_IDS,
   type DocumentChangeWire,
@@ -21,10 +21,15 @@ import {
   undecidableReason,
   type DecisionAction,
 } from './change-decisions'
-import { refocusCaretBeforeFlight } from './document-actions'
-import type { useDocumentSave } from './use-document-save'
+import {
+  itemChangeIds,
+  itemDecisionIds,
+  itemLead,
+  reviewItems,
+  type ReviewItem,
+} from './review-items'
+import type { SaveState } from './use-document-save'
 import type { useEditingStory } from './use-editing-story'
-import type { WorkspaceDrafts } from './use-workspace-drafts'
 
 type DecisionMutation = Pick<
   ReturnType<typeof useTrackedChangeDecision>,
@@ -32,6 +37,12 @@ type DecisionMutation = Pick<
 >
 
 export type ChangeReview = ReturnType<typeof useChangeReview>
+
+function changeSignature(changes: readonly DocumentChangeWire[]) {
+  return changes
+    .map((change) => `${change.id}:${change.kind}:${change.text}`)
+    .join('|')
+}
 
 export function useChangeReview({
   documentId,
@@ -45,6 +56,7 @@ export function useChangeReview({
   caret,
   onSaved,
   onNotice,
+  canEdit = true,
 }: {
   documentId: string
   model: DocumentModelWire | undefined
@@ -52,8 +64,18 @@ export function useChangeReview({
   baseVersionId: string
   trackChanges: boolean
   decision: DecisionMutation
-  drafts: WorkspaceDrafts
-  save: ReturnType<typeof useDocumentSave>
+  drafts: {
+    drafts: Record<string, string>
+    resetHistoryAfterDecision: (
+      versionId: string,
+      versionNumber: number,
+    ) => void
+  }
+  save: {
+    saveState: { status: SaveState['status'] }
+    editsPending: boolean
+    markStale: () => void
+  }
   caret: {
     editingKind: ReturnType<typeof useEditingStory>['editingKind']
     selectParagraph: (paragraphId: string, offset?: number) => void
@@ -67,6 +89,7 @@ export function useChangeReview({
   }
   onSaved: (versionId: string) => void
   onNotice: (message: string) => void
+  canEdit?: boolean
 }) {
   const [active, setActive] = useState<{ id: string; index: number } | null>(
     null,
@@ -75,6 +98,8 @@ export function useChangeReview({
     action: 'accept' | 'reject'
     changeIds: string[]
   } | null>(null)
+  const focusAfterDecision = useRef(false)
+  const focusSnapshot = useRef<string | null>(null)
   const documentRef = useRef(documentId)
   if (documentRef.current !== documentId) {
     documentRef.current = documentId
@@ -98,9 +123,17 @@ export function useChangeReview({
         change.paragraphId === caret.selectedParagraphId,
     )
 
+  const items = reviewItems(changes, model?.changeSubjects)
+  const itemFor = (changeId: string | undefined) =>
+    changeId
+      ? items.find((item) => itemChangeIds(item).includes(changeId))
+      : undefined
+  const activeItem = itemFor(activeChange?.id)
+  const currentItem = current ? itemFor(current.id) : undefined
   const status = save.saveState.status
-  const unavailable =
-    decision.isPending || status === 'saving'
+  const unavailable = !canEdit
+    ? 'This document is read-only.'
+    : decision.isPending || status === 'saving'
       ? 'A save or decision is still being committed.'
       : status === 'blocked'
         ? 'The edit history is blocked; resolve it before deciding changes.'
@@ -131,7 +164,7 @@ export function useChangeReview({
     supportedFor(action).length +
     leftForWord.reduce((total, { count }) => total + count, 0)
 
-  function bulkUnavailable(action: DecisionAction) {
+  function bulkUnavailable(action: DecisionAction): string | undefined {
     if (changes.length === 0) return nothingListed
     if (unavailable) return unavailable
     const supported = supportedFor(action)
@@ -206,6 +239,7 @@ export function useChangeReview({
   ) {
     const supported = new Set(supportedFor(action).map(({ id }) => id))
     if (
+      !canEdit ||
       unavailable ||
       !model ||
       changeIds.length === 0 ||
@@ -218,7 +252,6 @@ export function useChangeReview({
       action === 'reject'
         ? rejectedShellParagraphIds(model, changes, new Set(changeIds))
         : []
-    refocusCaretBeforeFlight()
     decision.mutate(
       {
         baseVersionId,
@@ -232,6 +265,8 @@ export function useChangeReview({
       },
       {
         onSuccess: (data) => {
+          focusAfterDecision.current = true
+          focusSnapshot.current = changeSignature(changes)
           drafts.resetHistoryAfterDecision(data.versionId, data.versionNumber)
           onSaved(data.versionId)
         },
@@ -243,9 +278,41 @@ export function useChangeReview({
     )
   }
 
+  function decideItem(action: 'accept' | 'reject', item: ReviewItem) {
+    const lead = itemLead(item)
+    const index = changes.findIndex((entry) => entry.id === lead.id)
+    if (index >= 0) setActive({ id: lead.id, index })
+    decide(action, itemDecisionIds(item))
+  }
+
+  const activeItemId = activeItem?.id
+  useEffect(() => {
+    if (!focusAfterDecision.current || decision.isPending) return undefined
+    if (changeSignature(changes) === focusSnapshot.current) return undefined
+    let frame = requestAnimationFrame(() => {
+      focusAfterDecision.current = false
+      focusSnapshot.current = null
+      const card = document.querySelector<HTMLElement>(
+        '[data-review-card-id][aria-current="true"]',
+      )
+      const panel = document.querySelector<HTMLElement>('[data-review-panel]')
+      const target =
+        card?.querySelector<HTMLElement>('button:not([disabled])') ??
+        card?.querySelector<HTMLElement>(
+          'input:not([disabled]), [tabindex="0"]',
+        ) ??
+        card ??
+        panel
+      target?.focus({ preventScroll: false })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [changes, activeItemId, decision.isPending])
+
   return {
     changes,
     activeChangeId: activeChange?.id,
+    activeItem,
+    activeChangeIds: activeItem ? itemChangeIds(activeItem) : [],
     inlineTabChangeId: (activeChange && paintedInline(activeChange, model)
       ? activeChange
       : changes.find((change) => paintedInline(change, model))
@@ -288,14 +355,27 @@ export function useChangeReview({
     },
     goToPrevious: () => goTo(activeIndex - 1),
     goToNext: () => goTo(activeIndex + 1),
+    selectItem: (item: ReviewItem) => {
+      const lead = itemLead(item)
+      const index = changes.findIndex((change) => change.id === lead.id)
+      if (index >= 0) goTo(index)
+    },
+    clearActive: () => setActive(null),
+    decideItem,
     decideChange: (action: 'accept' | 'reject', change: DocumentChangeWire) => {
-      const index = changes.findIndex((item) => item.id === change.id)
+      const item = itemFor(change.id)
+      const index = changes.findIndex((entry) => entry.id === change.id)
       if (index >= 0) setActive({ id: change.id, index })
-      decide(action, [change.id])
+      decide(action, item ? itemDecisionIds(item) : [change.id])
     },
     decideCurrent: (action: 'accept' | 'reject') => {
+      const item = activeItem ?? currentItem
+      if (item) {
+        decideItem(action, item)
+        return
+      }
       if (!current) return
-      const index = changes.findIndex((item) => item.id === current.id)
+      const index = changes.findIndex((entry) => entry.id === current.id)
       if (index >= 0) setActive({ id: current.id, index })
       decide(action, [current.id])
     },

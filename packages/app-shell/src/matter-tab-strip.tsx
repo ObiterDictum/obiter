@@ -47,10 +47,12 @@ type Statuses = Readonly<Record<string, DocumentTabStatus>>
 export function MatterTabStrip({
   platform,
   compact,
+  separated = false,
   onTabDrag,
 }: {
   platform: AppPlatform
   compact: boolean
+  separated?: boolean
   onTabDrag: (id: string | null) => void
 }) {
   const { tabs, activeId, matterId, close } = useMatterTabs()
@@ -68,7 +70,12 @@ export function MatterTabStrip({
       ? () => setDeletingId(activeDocumentId)
       : undefined
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 px-2">
+    <div
+      className={cn(
+        'flex h-11 shrink-0 items-center gap-1 px-2',
+        separated && 'border-b border-line',
+      )}
+    >
       {compact ? (
         <CompactTabs
           tabs={named}

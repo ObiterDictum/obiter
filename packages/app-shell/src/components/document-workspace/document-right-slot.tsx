@@ -149,7 +149,7 @@ export function DocxRightSlotTabs({
   checksFocus: LegalChecksFocus | null
   authorities: readonly AuthorityHit[]
   onSelect: (paragraphId: string) => void
-  comments: { load: PanelLoad; props: WorkspaceCommentsPanelProps }
+  comments?: { load: PanelLoad; props: WorkspaceCommentsPanelProps }
 }) {
   return (
     <>
@@ -161,9 +161,14 @@ export function DocxRightSlotTabs({
           onSelect={onSelect}
         />
       </RightSlotPortal>
-      <RightSlotPortal tab="comments">
-        <DocumentCommentsTab state={comments.load} comments={comments.props} />
-      </RightSlotPortal>
+      {comments ? (
+        <RightSlotPortal tab="comments">
+          <DocumentCommentsTab
+            state={comments.load}
+            comments={comments.props}
+          />
+        </RightSlotPortal>
+      ) : null}
     </>
   )
 }

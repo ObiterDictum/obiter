@@ -1,4 +1,7 @@
-import { documentEditBatches } from '@obiter/contracts'
+import {
+  documentEditBatches,
+  documentVersionRestoreResponseSchema,
+} from '@obiter/contracts'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
   DocumentCollaborationMergeRequest,
@@ -16,9 +19,10 @@ import type {
   DocumentMarkingsRequest,
   DocumentMarkingsResponse,
   DocumentPresenceUpdateRequest,
+  DocumentVersionRestoreRequest,
 } from '@obiter/contracts'
-import { apiFetch } from './api'
-import { documentsKeys } from './documents'
+import { ApiError, apiFetch } from './api'
+import { documentsKeys, type DocumentDetailResponse } from './documents'
 import { workspaceKeys } from './document-workspace-queries'
 
 function invalidateWorkspace(
@@ -44,6 +48,20 @@ function invalidateWorkspace(
     }),
     queryClient.invalidateQueries({ queryKey: workspaceKeys.sync(documentId) }),
   ])
+}
+
+function stopEditingWhenRefused(
+  queryClient: ReturnType<typeof useQueryClient>,
+  documentId: string,
+  error: Error,
+) {
+  if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) return
+  const queryKey = documentsKeys.detail(documentId)
+  queryClient.setQueryData<DocumentDetailResponse>(
+    queryKey,
+    (previous) => previous && { ...previous, canEdit: false },
+  )
+  void queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
 }
 
 export function useCreateDocumentComment(documentId: string) {
@@ -128,6 +146,7 @@ export function useEditDocument(
       onCommitted?.(input, saved)
       return invalidateWorkspace(queryClient, documentId, matterId)
     },
+    onError: (error) => stopEditingWhenRefused(queryClient, documentId, error),
   })
 }
 
@@ -153,6 +172,27 @@ export function useTrackedChangeDecision(documentId: string, matterId: string) {
       apiFetch<DocumentDecisionResponse>(
         `/api/documents/${documentId}/tracked-changes/decision${everything ? '?everything=true' : ''}`,
         { method: 'POST', body: JSON.stringify(input) },
+      ),
+    onSuccess: () => invalidateWorkspace(queryClient, documentId, matterId),
+    onError: (error) => stopEditingWhenRefused(queryClient, documentId, error),
+  })
+}
+
+export function useRestoreDocumentVersion(
+  documentId: string,
+  matterId: string,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      versionId,
+      ...request
+    }: DocumentVersionRestoreRequest & { versionId: string }) =>
+      documentVersionRestoreResponseSchema.parse(
+        await apiFetch(
+          `/api/documents/${documentId}/versions/${versionId}/restore`,
+          { method: 'POST', body: JSON.stringify(request) },
+        ),
       ),
     onSuccess: () => invalidateWorkspace(queryClient, documentId, matterId),
   })

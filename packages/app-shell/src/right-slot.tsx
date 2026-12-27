@@ -10,7 +10,7 @@ import {
 import { ChatText, Clock, Feather, ShieldCheck } from '@obiter/ui/icons'
 import { Suspense, lazy, type ComponentType, type ReactNode } from 'react'
 import { documentIdFromPath } from './navigation'
-import { RightSlotOutlet } from './right-slot-portal'
+import { RightSlotOutlet, useHiddenRightSlotTabs } from './right-slot-portal'
 
 export type RightSlotTabId = 'agent' | 'comments' | 'checks' | 'history'
 
@@ -80,7 +80,10 @@ export function RightSlot({
   tab: RightSlotTabId
   onTabChange: (tab: RightSlotTabId) => void
 }) {
-  const tabs = availableRightSlotTabs(pathname)
+  const hidden = useHiddenRightSlotTabs()
+  const tabs = availableRightSlotTabs(pathname).filter(
+    (item) => item.id === 'agent' || !hidden.has(item.id),
+  )
   const active = tabs.find((item) => item.id === tab) ?? tabs[0]
   if (!active) return null
   const Content = active.content

@@ -1,6 +1,7 @@
 import '@obiter/test-dom'
 import { useState, type PropsWithChildren } from 'react'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,7 +9,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import {
@@ -42,6 +47,7 @@ mock.module('../../current-user', () =>
   ),
 )
 
+const { documentsKeys } = await import('../../documents')
 const { ScriboDocxWorkspace } = await import('./scribo-docx-workspace')
 
 function paragraph(id: string, text: string) {
@@ -136,6 +142,22 @@ type MountOptions = {
   model?: DocumentModelWire
   comments?: DocumentComment[]
   rightSlot?: DocumentPanelTab
+  refuseSaves?: boolean
+}
+
+function OpenDocument() {
+  const { data } = useQuery<{ canEdit?: boolean }>({
+    queryKey: documentsKeys.detail('doc_1'),
+    enabled: false,
+  })
+  return (
+    <ScriboDocxWorkspace
+      documentId="doc_1"
+      matterId="mtr_1"
+      filename="brief.docx"
+      readOnly={data?.canEdit === false}
+    />
+  )
 }
 
 function mountScribo(options: MountOptions = {}) {
@@ -168,6 +190,17 @@ function mountScribo(options: MountOptions = {}) {
       })
     }
     if (path === '/api/documents/doc_1/edit' && init?.method === 'POST') {
+      if (options.refuseSaves)
+        return jsonResponse(
+          {
+            error: {
+              code: 'document_not_found',
+              message: 'Document not found.',
+              requestId: 'req_1',
+            },
+          },
+          404,
+        )
       const parsed = documentEditRequestSchema.parse(
         JSON.parse(String(init.body)),
       )
@@ -185,24 +218,20 @@ function mountScribo(options: MountOptions = {}) {
     }
     throw new Error(`unexpected request ${path}`)
   }) as typeof fetch)
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(documentsKeys.detail('doc_1'), { canEdit: true })
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <RightSlotHarness initial={options.rightSlot ?? null}>
         <DocumentDraftStatusProvider>
-          <ScriboDocxWorkspace
-            documentId="doc_1"
-            matterId="mtr_1"
-            filename="brief.docx"
-          />
+          <OpenDocument />
         </DocumentDraftStatusProvider>
       </RightSlotHarness>
     </QueryClientProvider>,
   )
-  return { editBodies, requests }
+  return { editBodies, requests, client }
 }
 
 function paragraphEditor() {
@@ -239,6 +268,7 @@ describe('ScriboDocxWorkspace', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     mountScribo()
     const field = await screen.findByLabelText('Paragraph text')
+    fireEvent.click(screen.getByRole('tab', { name: 'Format' }))
     fireEvent.click(screen.getByLabelText('More formatting'))
     fireEvent.change(field, { target: { value: 'Amended' } })
     expect(screen.getByLabelText('Move panel')).toBeTruthy()
@@ -274,8 +304,47 @@ describe('ScriboDocxWorkspace', () => {
       ],
     })
 
-    expect(await screen.findByText('v2')).toBeTruthy()
+    expect(await screen.findByText('Saved · v2')).toBeTruthy()
+    expect(screen.queryByText('All changes saved')).toBeNull()
     await waitFor(() => expect(paragraphEditor().value).toBe('Hello world'))
+  })
+
+  it('stops editing and keeps the typed text when the save is refused', async () => {
+    const { client } = mountScribo({ refuseSaves: true })
+    fireEvent.change(await screen.findByLabelText('Paragraph text'), {
+      target: { value: 'Hello kept' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'You no longer have access to edit this document.',
+    )
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Paragraph text')).toBeNull(),
+    )
+    expect(
+      document.querySelector('[data-document-desk]')?.textContent,
+    ).toContain('Hello kept')
+    expect(client.getQueryState(documentsKeys.detail('doc_1'))).toMatchObject({
+      data: { canEdit: false },
+      isInvalidated: true,
+    })
+  })
+
+  it('says why editing stopped when access is withdrawn before a save', async () => {
+    const { client } = mountScribo()
+    fireEvent.change(await screen.findByLabelText('Paragraph text'), {
+      target: { value: 'Hello kept' },
+    })
+    act(() => {
+      client.setQueryData(documentsKeys.detail('doc_1'), { canEdit: false })
+    })
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'You can no longer edit this document. Your unsaved edits are still here to copy.',
+    )
+    expect(screen.queryByLabelText('Paragraph text')).toBeNull()
+    expect(
+      document.querySelector('[data-document-desk]')?.textContent,
+    ).toContain('Hello kept')
   })
 
   it('undoes and redoes pending drafts locally without saving', async () => {
@@ -310,7 +379,19 @@ describe('ScriboDocxWorkspace', () => {
     ).toBeTruthy()
   })
 
-  it('lists document comments in the Comments tab', async () => {
+  it('keeps rulers off until View turns them on and keeps Ctrl+K without a toolbar button', async () => {
+    mountScribo()
+    const field = await screen.findByLabelText('Paragraph text')
+    expect(document.querySelector('[data-document-ruler]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'All commands' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'View' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ruler' }))
+    expect(document.querySelector('[data-document-ruler]')).not.toBeNull()
+    fireEvent.keyDown(field, { key: 'k', ctrlKey: true })
+    expect(document.querySelector('.scribo-dialog--palette')).not.toBeNull()
+  })
+
+  it('lists document comments in the changes and comments panel', async () => {
     const comment: DocumentComment = {
       id: 'cmt_1',
       documentId: 'doc_1',
@@ -325,12 +406,15 @@ describe('ScriboDocxWorkspace', () => {
       replies: [],
       anchorResolved: true,
     }
-    mountScribo({ comments: [comment], rightSlot: 'comments' })
-    const rightSlot = within(
-      screen.getByRole('complementary', { name: 'Right slot' }),
+    mountScribo({ comments: [comment] })
+    const panel = within(
+      await screen.findByRole('complementary', {
+        name: 'Changes and comments',
+      }),
     )
     expect(
-      await rightSlot.findByText('Confirm the commencement date.'),
+      await panel.findByText('Confirm the commencement date.'),
     ).toBeTruthy()
+    expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
   })
 })

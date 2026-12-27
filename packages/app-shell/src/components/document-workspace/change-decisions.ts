@@ -4,6 +4,12 @@ import type {
   DocumentTrackedChangeDecisionRequest,
 } from '@obiter/contracts'
 import { ApiError } from '../../api'
+import {
+  itemDecidable,
+  itemLead,
+  itemMembers,
+  type ReviewItem,
+} from './review-items'
 
 export type DecisionAction = DocumentTrackedChangeDecisionRequest['action']
 
@@ -66,6 +72,27 @@ export function undecidableReason(change: DocumentChangeWire) {
   return undefined
 }
 
+export function itemReason(
+  item: ReviewItem,
+  action: DecisionAction,
+  changeReason: (
+    change: DocumentChangeWire,
+    action: DecisionAction,
+  ) => string | undefined,
+) {
+  if (itemDecidable(item))
+    return itemMembers(item)
+      .map((change) => changeReason(change, action))
+      .find((reason) => reason !== undefined)
+  const lead = itemLead(item)
+  return (
+    undecidableReason(lead) ??
+    (lead.kind === 'move'
+      ? "This move's two halves could not be paired here, so it cannot be decided. It stays listed and unchanged in the document."
+      : 'This change cannot be decided here; it stays listed and unchanged in the document.')
+  )
+}
+
 export function refusedActions(model: DocumentModelWire | undefined) {
   return new Map(
     (model?.undecidableChanges ?? []).flatMap(({ changeId, decision }) =>
@@ -88,13 +115,30 @@ export function refusalReason(error: ApiError) {
   return error.reason && REFUSALS[error.reason]
 }
 
+const UNCONFIRMED =
+  "We couldn't confirm whether the decision was saved. Reload before deciding again."
+
+function statusFailure(status: number) {
+  if (status === 401)
+    return 'Your session expired. Sign in again before deciding changes.'
+  if (status === 403 || status === 404)
+    return 'You no longer have access to decide changes in this document.'
+  if (status === 409)
+    return 'The document changed before this decision was saved. Reload and review it again.'
+  if (status === 429)
+    return 'Too many decision requests. Wait a moment and try again.'
+  if (status === 400 || status === 422)
+    return 'This decision could not be applied, so nothing was changed.'
+  return UNCONFIRMED
+}
+
 export function decisionFailure(
   error: unknown,
   changes: readonly DocumentChangeWire[],
   changeIds: readonly string[],
 ) {
-  if (!(error instanceof ApiError) || error.code !== 'validation_failed')
-    return "Your decision wasn't saved. Try again."
+  if (!(error instanceof ApiError)) return UNCONFIRMED
+  if (error.code !== 'validation_failed') return statusFailure(error.status)
   const refusal = refusalReason(error)
   if (refusal) return refusal
   const chosen = changes.filter(({ id }) => changeIds.includes(id))

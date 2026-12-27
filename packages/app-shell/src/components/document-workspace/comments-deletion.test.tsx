@@ -117,3 +117,36 @@ it('reaches Delete thread by keyboard through the thread action menu', async () 
   )
   expect(onDelete).toHaveBeenCalledWith('c1')
 })
+
+it('asks before deleting an orphaned reply', () => {
+  const onDelete = mock(() => {})
+  render(
+    <DocumentCommentsPanel
+      {...props}
+      orphanedReplies={[
+        {
+          imported: false,
+          id: 'r1',
+          body: 'Orphan reply',
+          author: { id: 'u2', name: 'Sam' },
+          createdAt: '2026-11-05T10:00:00Z',
+        },
+      ]}
+      deletableCommentIds={['r1']}
+      onDelete={onDelete}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Delete reply' }))
+  expect(screen.getByRole('dialog').textContent).toContain('Delete reply?')
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+  )
+  expect(onDelete).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete reply' }))
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Delete reply',
+    }),
+  )
+  expect(onDelete).toHaveBeenCalledWith('r1')
+})
