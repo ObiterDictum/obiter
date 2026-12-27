@@ -74,8 +74,40 @@ span text, source text or original filename. `pdf` and `docx` are the schedule.
 
 `POST /api/redaction-runs/:runId/save-to-matter`
 
-Files a finalised standalone run's copy into any matter the caller may edit.
-There is no "redaction matter" concept.
+Files a finalised run's copy as a new, separate document. `matterId` may name any
+matter the caller may edit and defaults to the matter of the original. A run with
+no matter must name one. `name` defaults to "Redacted document", or
+"Pseudonymised document" for a pseudonymised copy, and never to the original's
+name. Filing again returns the copy the caller can already open. A run whose copy
+was returned to its document cannot also be filed.
+
+The copy is read-only: every request that would change it is refused with
+`document_read_only`. Its document record carries
+`redactedCopy: { kind, readOnly, disclosureSafe, source? }`. `disclosureSafe` is
+true only for the image-only redacted PDF, never for a Word, text or
+pseudonymised copy. `source` names the run and the original, and is present only
+when the caller can open them.
+
+`POST /api/documents/:documentId/editable-copy`
+
+Creates another separate, editable document from a read-only Word copy, in the
+same matter. A copy of a pseudonymised document keeps that label.
+`GET /api/documents/:documentId` returns `canMakeEditableCopy`, true only when the
+caller may do this.
+
+`GET /api/redacted-copies`
+
+Lists every finished redacted copy the caller can open:
+
+- `filed`: a separate document, with its matter
+- `not_filed`: a finished run with no filed copy the caller can open. `canSaveToMatter`
+  is false when the caller cannot file it, including older runs with no recorded
+  output hash
+- `returned`: a run whose copy became a version of the original
+
+Matter access rules apply to the run and to the filed copy separately. An entry
+never reveals that the other exists to someone who cannot open it. Pseudonymised
+copies are not listed.
 
 `POST /api/redaction-runs/:runId/return-to-document`
 
