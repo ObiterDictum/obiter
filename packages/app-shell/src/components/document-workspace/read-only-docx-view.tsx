@@ -1,19 +1,26 @@
-import { useState } from 'react'
+import { Suspense, lazy, useCallback, useState } from 'react'
 import {
   FileArrowDown,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
 } from '@obiter/ui/icons'
-import { ReadOnlyDocxPages } from './document-version-view'
 import { useDownloadOriginal } from './download-workspaces'
 import { EditorIconButton } from './editor-controls'
+import { useMediaQuery } from '../../use-media-query'
 import {
+  LoadingBlock,
   WorkspaceRibbon,
   WorkspaceShell,
   type DocumentWorkspaceLayout,
 } from './workspace-chrome'
 
-const MIN_ZOOM = 50
+const CopyPages = lazy(() =>
+  import('./read-only-copy-pages').then((module) => ({
+    default: module.ReadOnlyCopyPages,
+  })),
+)
+
+const MIN_ZOOM = 25
 const MAX_ZOOM = 200
 const ZOOM_STEP = 25
 
@@ -29,7 +36,13 @@ export function ReadOnlyDocxView({
   layout?: DocumentWorkspaceLayout
 }) {
   const [zoom, setZoom] = useState(100)
+  const [fitted, setFitted] = useState(false)
+  const narrow = useMediaQuery('(max-width: 767px)')
   const { downloadError, download } = useDownloadOriginal(documentId, filename)
+  const fit = useCallback((value: number) => {
+    setZoom(value)
+    setFitted(true)
+  }, [])
 
   return (
     <WorkspaceShell layout={layout}>
@@ -43,14 +56,24 @@ export function ReadOnlyDocxView({
             <EditorIconButton
               label="Zoom out"
               disabled={zoom <= MIN_ZOOM}
-              onClick={() => setZoom((value) => value - ZOOM_STEP)}
+              onClick={() => {
+                setZoom((value) =>
+                  Math.max(MIN_ZOOM, Math.round(value) - ZOOM_STEP),
+                )
+              }}
               icon={<MagnifyingGlassMinus size={16} aria-hidden />}
             />
-            <span className="w-10 text-center text-xs text-muted">{zoom}%</span>
+            <span className="w-10 text-center text-xs text-muted">
+              {Math.round(zoom)}%
+            </span>
             <EditorIconButton
               label="Zoom in"
               disabled={zoom >= MAX_ZOOM}
-              onClick={() => setZoom((value) => value + ZOOM_STEP)}
+              onClick={() => {
+                setZoom((value) =>
+                  Math.min(MAX_ZOOM, Math.round(value) + ZOOM_STEP),
+                )
+              }}
               icon={<MagnifyingGlassPlus size={16} aria-hidden />}
             />
           </div>
@@ -67,11 +90,16 @@ export function ReadOnlyDocxView({
           </p>
         ) : null}
       </WorkspaceRibbon>
-      <ReadOnlyDocxPages
-        documentId={documentId}
-        versionId={versionId}
-        zoom={zoom}
-      />
+      <Suspense fallback={<LoadingBlock label="Loading copy" />}>
+        <CopyPages
+          documentId={documentId}
+          versionId={versionId}
+          zoom={zoom}
+          fitOnOpen={narrow && !fitted}
+          minZoom={MIN_ZOOM}
+          onFit={fit}
+        />
+      </Suspense>
     </WorkspaceShell>
   )
 }
