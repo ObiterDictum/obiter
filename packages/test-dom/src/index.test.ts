@@ -51,23 +51,25 @@ it('reports no media query match so shell components render without layout', () 
   expect(query.media).toBe('(min-width: 900px)')
 })
 
-it('passes toBeNull only for exactly null', () => {
-  expect(null).toBeNull()
-  expect(undefined).not.toBeNull()
-})
+it.each([
+  ['toBeNull', (node: Element) => expect(node).toBeNull()],
+  ['toBe', (node: Element) => expect(node).toBe(document.body)],
+  ['toBeUndefined', (node: Element) => expect(node).toBeUndefined()],
+] as const)(
+  'a failed %s on an element reports a short summary, not the whole document',
+  (_matcher, assertion) => {
+    const element = document.createElement('div')
+    element.id = 'probe'
+    element.textContent = 'x'.repeat(500)
 
-it('summarises a jsdom element in a bounded failure message', () => {
-  const element = document.createElement('div')
-  element.id = 'probe'
-  element.textContent = 'x'.repeat(500)
+    let message = ''
+    try {
+      assertion(element)
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
 
-  let message = ''
-  try {
-    expect(element).toBeNull()
-  } catch (error) {
-    message = error instanceof Error ? error.message : String(error)
-  }
-
-  expect(message).toContain('<div#probe>')
-  expect(message.length).toBeLessThan(200)
-})
+    expect(message).toContain('<div#probe>')
+    expect(message.length).toBeLessThan(300)
+  },
+)

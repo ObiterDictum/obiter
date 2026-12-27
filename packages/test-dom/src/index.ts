@@ -1,6 +1,5 @@
 // oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./jsdom.d.ts" />
-import { expect } from 'bun:test'
 import { JSDOM } from 'jsdom'
 
 const runtimeGlobals = new Set([
@@ -104,38 +103,22 @@ async function install(): Promise<void> {
 
 await install()
 
-function describeValue(value: unknown): string {
-  if (typeof Node !== 'undefined' && value instanceof Node) {
-    if (
-      value.nodeType === 1 &&
-      typeof Element !== 'undefined' &&
-      value instanceof Element
-    ) {
-      const element = value
-      const id = element.id ? `#${element.id}` : ''
-      const role = element.getAttribute('role')
-      const text = (element.textContent ?? '').replace(/\s+/g, ' ').slice(0, 80)
-      const roleSuffix = role ? ` [role=${role}]` : ''
-      return `<${element.tagName.toLowerCase()}${id}${roleSuffix}> ${JSON.stringify(text)}`
-    }
-    return `#node(nodeType=${value.nodeType})`
-  }
-  try {
-    return Bun.inspect(value, { depth: 3, colors: false })
-  } catch {
-    return String(value)
-  }
+function describeNode(node: Node): string {
+  if (!(node instanceof Element)) return `#node(nodeType=${node.nodeType})`
+  const id = node.id ? `#${node.id}` : ''
+  const role = node.getAttribute('role')
+  const roleSuffix = role ? ` [role=${role}]` : ''
+  const text = (node.textContent ?? '').replace(/\s+/g, ' ').slice(0, 80)
+  return `<${node.tagName.toLowerCase()}${id}${roleSuffix}> ${JSON.stringify(text)}`
 }
 
-expect.extend({
-  toBeNull(received: unknown) {
-    const pass = received === null
-    return {
-      pass,
-      message: () =>
-        pass
-          ? 'expected value not to be null, received null'
-          : `expected null, received ${describeValue(received)}`,
-    }
+Object.defineProperty(
+  Node.prototype,
+  Symbol.for('nodejs.util.inspect.custom'),
+  {
+    configurable: true,
+    value(this: Node) {
+      return describeNode(this)
+    },
   },
-})
+)
