@@ -1,5 +1,11 @@
 import '@obiter/test-dom'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
@@ -56,7 +62,8 @@ function phoneScreen() {
     deskWidth,
     restore() {
       window.matchMedia = media
-      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
+      if (width)
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
       globalThis.ResizeObserver = ResizeObserver
     },
   }
