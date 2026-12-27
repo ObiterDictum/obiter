@@ -161,7 +161,6 @@ function Harness({
         setCaret(offset == null ? null : { paragraphId: id, offset })
       }}
       editing
-      onRunTextChange={() => undefined}
     />
   )
 }
@@ -186,7 +185,6 @@ function VerticalHarness({
   pages,
   wrapWidthPx = 4000,
   onWordEdit,
-  onRunTextChange,
 }: {
   model: DocumentModelWire
   startId: string
@@ -195,7 +193,6 @@ function VerticalHarness({
   pages?: DocumentParagraphWire[][]
   wrapWidthPx?: number
   onWordEdit?: (edit: ParagraphWordEdit) => void
-  onRunTextChange?: (runId: string, text: string) => void
 }) {
   const [selected, setSelected] = useState<string | null>(startId)
   const [caret, setCaret] = useState<{
@@ -223,7 +220,6 @@ function VerticalHarness({
           }}
           editing
           onWordEdit={onWordEdit}
-          onRunTextChange={onRunTextChange}
           verticalCaret={column}
         />
       ))}
@@ -239,7 +235,6 @@ describe('run formatting when the caret is elsewhere', () => {
         selectedParagraphId={null}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const text = screen.getByText('Alice Example bold')
@@ -273,7 +268,6 @@ describe('paragraph editor alignment', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
@@ -302,7 +296,6 @@ describe('paragraph editor alignment', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
@@ -339,7 +332,6 @@ describe('paragraph editor alignment', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
@@ -361,7 +353,6 @@ describe('run formatting on the caret paragraph', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const painted = document.querySelector('[data-caret-run-overlay] span')
@@ -381,7 +372,6 @@ describe('run formatting on the caret paragraph', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     expect(screen.getByText('Bold').style.fontWeight).toBe('700')
@@ -397,7 +387,6 @@ describe('run formatting on the caret paragraph', () => {
         selectedParagraphId={null}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const page = container.querySelector('[data-document-page]')
@@ -414,7 +403,6 @@ describe('run formatting on the caret paragraph', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const overlayPage = overlay.container.querySelector('[data-document-page]')
@@ -451,7 +439,6 @@ describe('run formatting on the caret paragraph', () => {
         selectedParagraphId={null}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const page = container.querySelector('[data-document-page]')
@@ -467,7 +454,6 @@ describe('run formatting on the caret paragraph', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const overlayPage = overlay.container.querySelector('[data-document-page]')
@@ -490,7 +476,6 @@ describe('click caret on a rendered paragraph', () => {
         selectedParagraphId={null}
         onSelectParagraph={(id, offset) => selected.push({ id, offset })}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const text = screen.getByText('Alice Example')
@@ -524,7 +509,6 @@ describe('click caret on a rendered paragraph', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 5 }}
         onSelectParagraph={(id, offset) => selected.push({ id, offset })}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
@@ -551,7 +535,6 @@ describe('click caret on a rendered paragraph', () => {
         selectedParagraphId={null}
         onSelectParagraph={(id, offset) => selected.push({ id, offset })}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const text = screen.getByText('Alice Example')
@@ -657,7 +640,6 @@ describe('arrow keys across paragraphs', () => {
           if (offset != null) moved.push(id)
         }}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     fireEvent.keyDown(field(), { key: 'ArrowDown' })
@@ -724,7 +706,7 @@ describe('arrow keys across paragraphs', () => {
   })
 
   it('does not split the paragraph on Enter during an IME composition', () => {
-    const inserted: string[] = []
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={two}
@@ -732,21 +714,18 @@ describe('arrow keys across paragraphs', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 3 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
-        onInsertParagraph={(id) => {
-          inserted.push(id)
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const node = field()
     fireEvent.compositionStart(node)
     fireEvent.keyDown(node, { key: 'Enter' })
     fireEvent.keyDown(node, { key: 'Enter', isComposing: true })
-    expect(inserted).toEqual([])
+    expect(edits).toEqual([])
   })
 
   it('does not join paragraphs on Backspace at the start during composition', () => {
-    const joined: string[] = []
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={two}
@@ -754,21 +733,17 @@ describe('arrow keys across paragraphs', () => {
         restoreCaret={{ paragraphId: 'p2', offset: 0 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
-        onJoinPrevious={(id) => {
-          joined.push(id)
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const node = field()
     fireEvent.compositionStart(node)
     fireEvent.keyDown(node, { key: 'Backspace' })
-    expect(joined).toEqual([])
+    expect(edits).toEqual([])
   })
 
-  it('emits no document edit or text change while navigating', () => {
+  it('emits no document edit while navigating', () => {
     const edits: unknown[] = []
-    const texts: unknown[] = []
     render(
       <DocumentModelPage
         model={two}
@@ -777,12 +752,10 @@ describe('arrow keys across paragraphs', () => {
         onSelectParagraph={() => undefined}
         editing
         onWordEdit={(edit) => edits.push(edit)}
-        onRunTextChange={(runId, text) => texts.push({ runId, text })}
       />,
     )
     fireEvent.keyDown(field(), { key: 'ArrowRight' })
     expect(edits).toEqual([])
-    expect(texts).toEqual([])
   })
 })
 
@@ -1093,7 +1066,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
   })
 
   it('navigation alone emits no document edit', () => {
-    const texts: unknown[] = []
     const edits: unknown[] = []
     render(
       <VerticalHarness
@@ -1101,7 +1073,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
         startId="p1"
         startOffset={40}
         column={sticky()}
-        onRunTextChange={(runId, text) => texts.push({ runId, text })}
         onWordEdit={(edit) => edits.push(edit)}
       />,
     )
@@ -1109,7 +1080,6 @@ describe('sticky desired column across consecutive vertical arrows', () => {
     down()
     up()
     down()
-    expect(texts).toEqual([])
     expect(edits).toEqual([])
   })
 })
@@ -1129,7 +1099,6 @@ describe('first-line indent and the paragraph opening block', () => {
         imageUrls={{}}
         styles={[]}
         editing
-        onRunTextChange={() => undefined}
         restoreCaret={{ paragraphId: 'p1', offset: from }}
         from={from}
         wrapWidthPx={wrapWidthPx}

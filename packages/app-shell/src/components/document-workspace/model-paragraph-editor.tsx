@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties } from 'react'
 import type { DocumentParagraphWire } from '@obiter/contracts'
 import type { ParagraphFace } from '../../document-page-style'
-import { deleteCharBeforeOffset, textDiff } from '../../document-model-text'
+import { textDiff } from '../../document-model-text'
 import type { ModelParagraph } from './model-paragraph-memo'
 import { ParagraphEditor } from './paragraph-editor'
 import { DEFAULT_TAB_STOP_PX } from '../../document-page-tabs'
@@ -31,6 +31,7 @@ export function ModelParagraphEditor({
   linePx,
   selected,
   restoreCaret,
+  unfocused,
   lines,
   previous,
   next,
@@ -44,16 +45,13 @@ export function ModelParagraphEditor({
   onTextSelection,
   onSelect,
   onWordEdit,
-  onRunTextChange,
-  onJoinPrevious,
-  onDeleteParagraph,
-  onInsertParagraph,
 }: Pick<
   ComponentProps<typeof ParagraphEditor>,
   | 'projection'
   | 'trackedDescription'
   | 'selected'
   | 'restoreCaret'
+  | 'unfocused'
   | 'lines'
   | 'previous'
   | 'next'
@@ -67,14 +65,7 @@ export function ModelParagraphEditor({
   | 'onTextSelection'
   | 'onSelect'
 > &
-  Pick<
-    ComponentProps<typeof ModelParagraph>,
-    | 'onWordEdit'
-    | 'onRunTextChange'
-    | 'onJoinPrevious'
-    | 'onDeleteParagraph'
-    | 'onInsertParagraph'
-  > & {
+  Pick<ComponentProps<typeof ModelParagraph>, 'onWordEdit'> & {
     paragraph: DocumentParagraphWire
     effective: DocumentParagraphWire
     fullText: string
@@ -87,6 +78,17 @@ export function ModelParagraphEditor({
     editorHeight: number
     linePx: number
   }) {
+  const edit = (type: ParagraphWordEdit['type'], offset: number) =>
+    onWordEdit?.({ type, paragraphId: paragraph.id, offset: start + offset })
+  const replace = (from: number, to: number, insert: string) =>
+    onWordEdit?.({
+      type: 'replace',
+      paragraphId: paragraph.id,
+      offset: start + from,
+      from: start + from,
+      to: start + to,
+      insert,
+    })
   return (
     <ParagraphEditor
       paragraphId={paragraph.id}
@@ -95,6 +97,7 @@ export function ModelParagraphEditor({
       trackedDescription={trackedDescription}
       selected={selected}
       restoreCaret={restoreCaret}
+      unfocused={unfocused}
       lines={lines}
       previous={previous}
       next={next}
@@ -124,100 +127,15 @@ export function ModelParagraphEditor({
         backgroundColor: 'transparent',
       }}
       onSelect={onSelect}
-      onChangeText={(next) => {
-        const diff = textDiff(sliceText, next)
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'replace',
-            paragraphId: paragraph.id,
-            offset: start + diff.from,
-            from: start + diff.from,
-            to: start + diff.to,
-            insert: diff.insert,
-          })
-          return
-        }
-        const first = effective.runs[0]
-        if (first) {
-          onRunTextChange?.(
-            first.id,
-            fullText.slice(0, start) + next + fullText.slice(end),
-          )
-        }
+      onChangeText={(next, caret) => {
+        const { from, to, insert } = textDiff(sliceText, next, caret)
+        replace(from, to, insert)
       }}
-      onBackspace={(local) => {
-        const offset = start + local
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'deleteBackward',
-            paragraphId: paragraph.id,
-            offset,
-          })
-          return
-        }
-        if (offset > 0) {
-          const next = deleteCharBeforeOffset(effective, undefined, offset)
-          if (next) onRunTextChange?.(next.runId, next.text)
-          return
-        }
-        if (onJoinPrevious?.(paragraph.id)) return
-        if (fullText.length === 0) onDeleteParagraph?.(paragraph.id)
-      }}
-      onDelete={(local) => {
-        const offset = start + local
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'deleteForward',
-            paragraphId: paragraph.id,
-            offset,
-          })
-          return
-        }
-        if (offset < fullText.length) {
-          const next = deleteCharBeforeOffset(effective, undefined, offset + 1)
-          if (next) onRunTextChange?.(next.runId, next.text)
-        }
-      }}
-      onEnter={(local) => {
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'split',
-            paragraphId: paragraph.id,
-            offset: start + local,
-          })
-          return
-        }
-        onInsertParagraph?.(paragraph.id)
-      }}
-      onLineBreak={(local) => {
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'lineBreak',
-            paragraphId: paragraph.id,
-            offset: start + local,
-          })
-        }
-      }}
-      onInsertTab={(from, to) => {
-        if (onWordEdit) {
-          onWordEdit({
-            type: 'replace',
-            paragraphId: paragraph.id,
-            offset: start + from,
-            from: start + from,
-            to: start + to,
-            insert: '\t',
-          })
-          return
-        }
-        const first = effective.runs[0]
-        if (first) {
-          onRunTextChange?.(
-            first.id,
-            `${fullText.slice(0, start + from)}\t${fullText.slice(start + to)}`,
-          )
-        }
-      }}
+      onBackspace={(offset) => edit('deleteBackward', offset)}
+      onDelete={(offset) => edit('deleteForward', offset)}
+      onEnter={(offset) => edit('split', offset)}
+      onLineBreak={(offset) => edit('lineBreak', offset)}
+      onInsertTab={(from, to) => replace(from, to, '\t')}
     />
   )
 }

@@ -32,6 +32,7 @@ import type { NoteKind } from '../../document-page-notes'
 import type { ParagraphSelectionRange } from './model-run'
 import { ModelParagraph } from './model-paragraph-memo'
 import type { ParagraphWordEdit } from './model-paragraph'
+import type { CaretPlacement } from './caret-lineage'
 import type { PictureInteraction } from './picture-frame'
 import type { ParagraphSelectionHandlers } from './paragraph-editor'
 import {
@@ -59,18 +60,14 @@ export type BlockContext = {
   ) => void
   drafts?: Record<string, string>
   emphasis?: readonly PendingEmphasis[]
-  onRunTextChange?: (runId: string, text: string) => void
   editing?: boolean
   presence?: DocumentPresence[]
   currentUserId?: string
   inserts: LocalInsert[]
   deletedParagraphIds: string[]
-  onInsertTextChange?: (clientId: string, text: string) => void
-  onInsertParagraph?: (afterParagraphId: string) => void
-  onDeleteParagraph?: (paragraphId: string) => void
-  onJoinPrevious?: (paragraphId: string) => boolean | void
   onWordEdit?: (edit: ParagraphWordEdit) => void
-  restoreCaret?: { paragraphId: string; offset: number } | null
+  restoreCaret?: CaretPlacement | null
+  paragraphKeys?: ReadonlyMap<string, string>
   verticalCaret?: VerticalCaretColumn
   imageUrls: Record<string, string>
   paragraphs: DocumentParagraphWire[]
@@ -125,7 +122,7 @@ export function renderBlock(
             )
             return [
               <ModelParagraph
-                key={paragraph.id}
+                key={ctx.paragraphKeys?.get(paragraph.id) ?? paragraph.id}
                 paragraph={effectiveParagraph(
                   paragraph,
                   {},
@@ -141,10 +138,6 @@ export function renderBlock(
                 onSelectParagraph={ctx.onSelectParagraph}
                 drafts={ctx.drafts}
                 emphasis={ctx.emphasis}
-                onRunTextChange={ctx.onRunTextChange}
-                onInsertParagraph={ctx.onInsertParagraph}
-                onDeleteParagraph={ctx.onDeleteParagraph}
-                onJoinPrevious={ctx.onJoinPrevious}
                 onWordEdit={ctx.onWordEdit}
                 onMoveCaret={ctx.onMoveCaret ?? ctx.onSelectParagraph}
                 onTextSelection={ctx.onTextSelection}
@@ -197,10 +190,6 @@ export function renderBlock(
         verticalCaret={ctx.verticalCaret}
         onSelect={(offset) => ctx.onSelectParagraph(insert.clientId, offset)}
         onPasteText={ctx.selectionHandlers?.onPasteText}
-        onTextChange={ctx.onInsertTextChange}
-        onInsertParagraph={ctx.onInsertParagraph}
-        onDeleteParagraph={ctx.onDeleteParagraph}
-        onJoinPrevious={ctx.onJoinPrevious}
         onWordEdit={ctx.onWordEdit}
         restoreCaret={ctx.restoreCaret}
       />,
@@ -208,7 +197,7 @@ export function renderBlock(
   }
   return [
     <ModelParagraph
-      key={`${paragraph.id}-${block.from ?? 0}`}
+      key={`${ctx.paragraphKeys?.get(paragraph.id) ?? paragraph.id}-${block.from ?? 0}`}
       paragraph={paragraph}
       changes={ctx.model.changes}
       pendingChanges={pendingParagraphChanges(
@@ -220,10 +209,6 @@ export function renderBlock(
       onSelectParagraph={ctx.onSelectParagraph}
       drafts={ctx.drafts}
       emphasis={ctx.emphasis}
-      onRunTextChange={ctx.onRunTextChange}
-      onInsertParagraph={ctx.onInsertParagraph}
-      onDeleteParagraph={ctx.onDeleteParagraph}
-      onJoinPrevious={ctx.onJoinPrevious}
       onWordEdit={ctx.onWordEdit}
       onMoveCaret={ctx.onMoveCaret ?? ctx.onSelectParagraph}
       onTextSelection={ctx.onTextSelection}

@@ -3,7 +3,6 @@ import { revisionOnlyParagraph } from './document-inline-index'
 import type { DocumentModelWire } from '@obiter/contracts'
 import {
   emptyDraftState,
-  isPendingBaselineId,
   type BlockedDraft,
   type DraftSlot,
   type DraftState,
@@ -32,7 +31,6 @@ export type SavePartition = {
   keep: DraftState
   covered: DraftSlot[]
   blocked: BlockedDraft[]
-  pending: number
   rejections: ResolvedRejection[]
 }
 
@@ -68,13 +66,8 @@ export function partitionDraftState(
   let covered: DraftSlot[] = []
   const blocked: BlockedDraft[] = []
   const keep = emptyDraftState()
-  let pending = 0
 
   for (const [runId, text] of Object.entries(state.drafts)) {
-    if (isPendingBaselineId(runId)) {
-      pending += 1
-      continue
-    }
     if (!runIds.has(runId)) {
       if (text.trim().length === 0) continue
       blocked.push({
@@ -156,10 +149,6 @@ export function partitionDraftState(
   }
 
   for (const paragraphId of state.deletedParagraphIds) {
-    if (isPendingBaselineId(paragraphId)) {
-      pending += 1
-      continue
-    }
     if (!paragraphIds.has(paragraphId)) {
       blocked.push({
         slot: { kind: 'delete', key: `delete:${paragraphId}`, paragraphId },
@@ -326,10 +315,6 @@ export function partitionDraftState(
   blocked.push(...format.blocked)
 
   state.format.emphasis.forEach((item) => {
-    if (item.runId !== undefined && isPendingBaselineId(item.runId)) {
-      pending += 1
-      return
-    }
     const addressable =
       item.runId !== undefined
         ? runIds.has(item.runId) || keptCellRunIds.has(item.runId)
@@ -385,5 +370,5 @@ export function partitionDraftState(
     })
   }
 
-  return { keep, covered, blocked, pending, rejections }
+  return { keep, covered, blocked, rejections }
 }

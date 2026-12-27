@@ -5,16 +5,13 @@ import type {
 } from '@obiter/contracts'
 import {
   emptyDraftState,
-  isPendingBaselineId,
   planDocumentSave,
   type DraftSlot,
   type DraftState,
 } from './document-save-plan'
 import {
-  hasUnresolvedBaselineIdentities,
   lineageCoversCoveredSlots,
   remapLiveDraftState,
-  resolveBaselineIdentities,
   translateSnapshot,
   type SaveBaseline,
 } from './document-history-baseline'
@@ -382,7 +379,7 @@ describe('translateSnapshot', () => {
     expect(translated?.drafts).toEqual({ r3: '' })
   })
 
-  it('holds an inserted run override as a pending identity until the model loads', () => {
+  it('restores the earlier text of an inserted paragraph on its stored run', () => {
     const sent: DraftState = {
       ...emptyDraftState(),
       inserts: [{ clientId: 'i1', afterParagraphId: 'p1', text: 'Second' }],
@@ -398,16 +395,9 @@ describe('translateSnapshot', () => {
         ...emptyDraftState(),
         inserts: [{ clientId: 'i1', afterParagraphId: 'p1', text: '' }],
       },
-      boundary,
-    )
-    const heldRun = Object.keys(translated?.drafts ?? {})[0] ?? ''
-    expect(isPendingBaselineId(heldRun)).toBe(true)
-
-    const resolved = resolveBaselineIdentities(
-      translated ?? emptyDraftState(),
       { ...boundary, toModel: savedModel },
     )
-    expect(resolved.drafts).toEqual({ r3: '' })
+    expect(translated?.drafts).toEqual({ r3: '' })
   })
 
   it('rebuilds a saved deletion as an insert after its surviving neighbour', () => {
@@ -910,7 +900,7 @@ describe('lineage-driven identity', () => {
     expect(translated?.extraRuns).toEqual({})
   })
 
-  it('never keeps a source run id when the lineage cannot address it', () => {
+  it('refuses to translate a run the lineage cannot address', () => {
     const sent: DraftState = {
       ...emptyDraftState(),
       drafts: { 'text-000001': 'Hello world' },
@@ -936,10 +926,7 @@ describe('lineage-driven identity', () => {
       lineage: noRunAddresses,
       versionId: 'ver_2',
     })
-    expect(Object.keys(translated?.drafts ?? {})).not.toContain('text-000001')
-    expect(
-      hasUnresolvedBaselineIdentities(translated ?? emptyDraftState()),
-    ).toBe(true)
+    expect(translated).toBeNull()
   })
 
   it('surfaces an uncovered base run the lineage does not name', () => {
@@ -1097,9 +1084,6 @@ describe('lineage-driven identity', () => {
     expect(translated?.trackedRejections).toEqual([
       { key: 'reject:0,1', ooxmlIds: ['0', '1'] },
     ])
-    expect(
-      hasUnresolvedBaselineIdentities(translated ?? emptyDraftState()),
-    ).toBe(false)
   })
 
   it('merges reversals two operations record against one run', () => {

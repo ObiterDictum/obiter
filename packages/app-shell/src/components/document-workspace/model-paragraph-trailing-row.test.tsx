@@ -74,7 +74,6 @@ function renderParagraph(
       }
       onSelectParagraph={() => undefined}
       editing
-      onRunTextChange={() => undefined}
     />,
   ).container
   return {

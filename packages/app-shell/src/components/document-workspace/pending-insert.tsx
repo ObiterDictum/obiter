@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { insertPlainText, type LocalInsert } from '../../document-edits'
 import { textDiff } from '../../document-model-text'
 import type { ParagraphWordEdit } from './model-paragraph'
+import type { CaretPlacement } from './caret-lineage'
 import {
   clearVerticalColumn,
   type VerticalCaretColumn,
@@ -16,10 +17,6 @@ export function PendingInsert({
   verticalCaret,
   onSelect,
   onPasteText,
-  onTextChange,
-  onInsertParagraph,
-  onDeleteParagraph,
-  onJoinPrevious,
   onWordEdit,
   restoreCaret,
 }: {
@@ -34,17 +31,24 @@ export function PendingInsert({
     from: number,
     to: number,
   ) => void
-  onTextChange?: (clientId: string, text: string) => void
-  onInsertParagraph?: (afterParagraphId: string) => void
-  onDeleteParagraph?: (paragraphId: string) => void
-  onJoinPrevious?: (paragraphId: string) => boolean | void
   onWordEdit?: (edit: ParagraphWordEdit) => void
-  restoreCaret?: { paragraphId: string; offset: number } | null
+  restoreCaret?: CaretPlacement | null
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const programmaticFocus = useRef(false)
   const clearColumn = () => clearVerticalColumn(verticalCaret)
   const text = insertPlainText(insert)
+  const edit = (type: ParagraphWordEdit['type'], offset: number) =>
+    onWordEdit?.({ type, paragraphId: insert.clientId, offset })
+  const replace = (from: number, to: number, inserted: string) =>
+    onWordEdit?.({
+      type: 'replace',
+      paragraphId: insert.clientId,
+      offset: from,
+      from,
+      to,
+      insert: inserted,
+    })
   const restore =
     restoreCaret?.paragraphId === insert.clientId
       ? restoreCaret.offset
@@ -52,10 +56,12 @@ export function PendingInsert({
   useEffect(() => {
     if (!selected) return
     const node = field.current
-    if (!node) return
-    programmaticFocus.current = true
-    node.focus({ preventScroll: true })
-    programmaticFocus.current = false
+    if (!node || node.dataset['composing'] !== undefined) return
+    if (!restoreCaret?.unfocused) {
+      programmaticFocus.current = true
+      node.focus({ preventScroll: true })
+      programmaticFocus.current = false
+    }
     if (restore != null) {
       const offset = Math.min(restore, node.value.length)
       node.setSelectionRange(offset, offset)
@@ -92,20 +98,9 @@ export function PendingInsert({
         rows={1}
         onChange={(event) => {
           clearColumn()
-          const next = event.target.value
-          if (onWordEdit) {
-            const diff = textDiff(text, next)
-            onWordEdit({
-              type: 'replace',
-              paragraphId: insert.clientId,
-              offset: diff.from,
-              from: diff.from,
-              to: diff.to,
-              insert: diff.insert,
-            })
-            return
-          }
-          onTextChange?.(insert.clientId, next)
+          const { value, selectionStart } = event.target
+          const diff = textDiff(text, value, selectionStart)
+          replace(diff.from, diff.to, diff.insert)
         }}
         onFocus={() => {
           clearColumn()
@@ -138,10 +133,18 @@ export function PendingInsert({
             event.currentTarget.selectionEnd,
           )
         }}
-        onCompositionStart={clearColumn}
-        onCompositionEnd={clearColumn}
+        onCompositionStart={(event) => {
+          clearColumn()
+          event.currentTarget.dataset['composing'] = ''
+        }}
+        onCompositionEnd={(event) => {
+          clearColumn()
+          delete event.currentTarget.dataset['composing']
+          onSelect(event.currentTarget.selectionStart)
+        }}
         onMouseDown={clearColumn}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
           clearColumn()
           const start = event.currentTarget.selectionStart
           const end = event.currentTarget.selectionEnd
@@ -150,53 +153,17 @@ export function PendingInsert({
             !event.currentTarget.closest('[data-table-cell]')
           ) {
             event.preventDefault()
-            if (event.shiftKey) return
-            if (onWordEdit) {
-              onWordEdit({
-                type: 'replace',
-                paragraphId: insert.clientId,
-                offset: start,
-                from: start,
-                to: end,
-                insert: '\t',
-              })
-              return
-            }
-            const next = `${text.slice(0, start)}\t${text.slice(end)}`
-            onTextChange?.(insert.clientId, next)
-            field.current?.setSelectionRange(start + 1, start + 1)
+            if (!event.shiftKey) replace(start, end, '\t')
             return
           }
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
-            if (onWordEdit) {
-              onWordEdit({
-                type: 'split',
-                paragraphId: insert.clientId,
-                offset: start,
-              })
-              return
-            }
-            onInsertParagraph?.(insert.clientId)
+            edit('split', start)
             return
           }
           if (event.key === 'Backspace' && start === end) {
-            if (onWordEdit) {
-              event.preventDefault()
-              onWordEdit({
-                type: 'deleteBackward',
-                paragraphId: insert.clientId,
-                offset: start,
-              })
-              return
-            }
-            if (start === 0) {
-              event.preventDefault()
-              if (onJoinPrevious?.(insert.clientId)) return
-              if (text.length === 0) {
-                onDeleteParagraph?.(insert.clientId)
-              }
-            }
+            event.preventDefault()
+            edit('deleteBackward', start)
             return
           }
           if (
@@ -205,11 +172,7 @@ export function PendingInsert({
             start === text.length
           ) {
             event.preventDefault()
-            onWordEdit?.({
-              type: 'deleteForward',
-              paragraphId: insert.clientId,
-              offset: start,
-            })
+            edit('deleteForward', start)
           }
         }}
         onClick={(event) => {

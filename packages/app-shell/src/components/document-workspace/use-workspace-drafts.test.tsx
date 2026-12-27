@@ -139,7 +139,7 @@ describe('draft edits queued across the save boundary', () => {
       )
     })
     expect(result.current.boundaryPending).toBe(true)
-    expect(result.current.drafts).toEqual({})
+    expect(result.current.drafts).toEqual({ r1: 'Hello world' })
 
     queued.current = { r1: 'Hello worldX' }
     rerender({ scope: scopeFor(model('Hello world'), 'ver_2', 2) })
@@ -340,7 +340,6 @@ it('retires saved text and track-changes intent before query refresh finishes', 
         matterId: 'mtr_1',
         model: scope.model,
         drafts,
-        modelVersionId: 'ver_1',
         baseVersionId: 'ver_1',
         trackChanges: drafts.trackChangesFlip ?? false,
         presence: [],

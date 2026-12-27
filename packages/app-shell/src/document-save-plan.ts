@@ -24,11 +24,7 @@ import {
   type ResolvedRejection,
 } from './document-save-partition'
 
-export {
-  emptyDraftState,
-  isPendingBaselineId,
-  PENDING_BASELINE_PREFIX,
-} from './document-draft-state'
+export { emptyDraftState } from './document-draft-state'
 export type {
   BlockedDraft,
   DraftSlot,
@@ -40,7 +36,6 @@ export type SavePlan = {
   operations: ReturnType<typeof collectEditOperations>
   covered: DraftSlot[]
   blocked: BlockedDraft[]
-  pending: number
   rejections: ResolvedRejection[]
 }
 
@@ -49,7 +44,7 @@ export function planDocumentSave(
   state: DraftState,
   trackChanges?: boolean,
 ): SavePlan {
-  const { keep, covered, blocked, pending, rejections } = partitionDraftState(
+  const { keep, covered, blocked, rejections } = partitionDraftState(
     model,
     state,
     trackChanges,
@@ -157,7 +152,6 @@ export function planDocumentSave(
     operations,
     covered,
     blocked,
-    pending,
     rejections,
   }
 }

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import type { DocumentModelWire } from '@obiter/contracts'
 import { layoutDocument } from '../../document-page-engine'
 import { DocumentModelPage } from './model-view'
+import type { ParagraphWordEdit } from './model-paragraph-editor'
 
 const model: DocumentModelWire = {
   version: 1,
@@ -949,7 +950,6 @@ describe('DocumentModelPage', () => {
         restoreCaret={{ paragraphId: 'p1', offset: 5 }}
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     const fields = screen.getAllByLabelText(
@@ -960,23 +960,22 @@ describe('DocumentModelPage', () => {
   })
 
   it('inserts a new paragraph when Enter is pressed in a run', () => {
-    const inserted: string[] = []
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={model}
         selectedParagraphId="p1"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
-        onInsertParagraph={(id) => inserted.push(id)}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     fireEvent.keyDown(screen.getByLabelText('Paragraph text'), { key: 'Enter' })
-    expect(inserted).toEqual(['p1'])
+    expect(edits).toEqual([{ type: 'split', paragraphId: 'p1', offset: 0 }])
   })
 
   it('places a caret on the first page click so Enter can insert a paragraph', () => {
-    const inserted: string[] = []
+    const edits: ParagraphWordEdit[] = []
     function Harness() {
       const [selected, setSelected] = useState<string | null>(null)
       const [caret, setCaret] = useState<{
@@ -993,8 +992,7 @@ describe('DocumentModelPage', () => {
             setCaret(offset == null ? null : { paragraphId: id, offset })
           }}
           editing
-          onRunTextChange={() => undefined}
-          onInsertParagraph={(id) => inserted.push(id)}
+          onWordEdit={(edit) => edits.push(edit)}
         />
       )
     }
@@ -1003,7 +1001,7 @@ describe('DocumentModelPage', () => {
     const field = screen.getByLabelText('Paragraph text')
     expect(document.activeElement).toBe(field)
     fireEvent.keyDown(field, { key: 'Enter' })
-    expect(inserted).toEqual(['p1'])
+    expect(edits).toEqual([{ type: 'split', paragraphId: 'p1', offset: 22 }])
   })
 
   it('selects a paragraph when its run is focused', () => {
@@ -1014,7 +1012,6 @@ describe('DocumentModelPage', () => {
         selectedParagraphId={null}
         onSelectParagraph={(id) => selected.push(id)}
         editing
-        onRunTextChange={() => undefined}
       />,
     )
     fireEvent.click(screen.getByText('Alice Example overview'))
@@ -1022,7 +1019,7 @@ describe('DocumentModelPage', () => {
   })
 
   it('deletes an empty run paragraph on Backspace', () => {
-    const deleted: string[] = []
+    const edits: ParagraphWordEdit[] = []
     const story = model.stories[0]
     if (!story) throw new Error('expected story')
     const empty: DocumentModelWire = {
@@ -1046,18 +1043,19 @@ describe('DocumentModelPage', () => {
         selectedParagraphId="p1"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
-        onDeleteParagraph={(id) => deleted.push(id)}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     fireEvent.keyDown(screen.getByLabelText('Paragraph text'), {
       key: 'Backspace',
     })
-    expect(deleted).toEqual(['p1'])
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'p1', offset: 0 },
+    ])
   })
 
   it('deletes an empty pending paragraph on Backspace and does not paint a side bar', () => {
-    const deleted: string[] = []
+    const edits: ParagraphWordEdit[] = []
     const insert = { clientId: 'ins1', afterParagraphId: 'p1', text: '' }
     render(
       <DocumentModelPage
@@ -1075,7 +1073,7 @@ describe('DocumentModelPage', () => {
         inserts={[insert]}
         selectedParagraphId="ins1"
         onSelectParagraph={() => undefined}
-        onDeleteParagraph={(id) => deleted.push(id)}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const pending = screen.getByLabelText('Pending paragraph')
@@ -1083,12 +1081,13 @@ describe('DocumentModelPage', () => {
     fireEvent.keyDown(screen.getByLabelText('Pending paragraph text'), {
       key: 'Backspace',
     })
-    expect(deleted).toEqual(['ins1'])
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'ins1', offset: 0 },
+    ])
   })
 
-  it('leaves a pending paragraph with text in place on Backspace away from the start', () => {
-    const deleted: string[] = []
-    const joined: string[] = []
+  it('deletes a character of a pending paragraph on Backspace away from the start', () => {
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={model}
@@ -1105,10 +1104,7 @@ describe('DocumentModelPage', () => {
         inserts={[{ clientId: 'ins1', afterParagraphId: 'p1', text: 'Hello' }]}
         selectedParagraphId="ins1"
         onSelectParagraph={() => undefined}
-        onDeleteParagraph={(id) => deleted.push(id)}
-        onJoinPrevious={(id) => {
-          joined.push(id)
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText(
@@ -1116,12 +1112,13 @@ describe('DocumentModelPage', () => {
     ) as HTMLTextAreaElement
     field.setSelectionRange(5, 5)
     fireEvent.keyDown(field, { key: 'Backspace' })
-    expect(deleted).toEqual([])
-    expect(joined).toEqual([])
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'ins1', offset: 5 },
+    ])
   })
 
   it('joins a pending paragraph into the previous one on Backspace at the start', () => {
-    const joined: string[] = []
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={model}
@@ -1138,9 +1135,7 @@ describe('DocumentModelPage', () => {
         inserts={[{ clientId: 'ins1', afterParagraphId: 'p1', text: 'Hello' }]}
         selectedParagraphId="ins1"
         onSelectParagraph={() => undefined}
-        onJoinPrevious={(id) => {
-          joined.push(id)
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText(
@@ -1148,13 +1143,15 @@ describe('DocumentModelPage', () => {
     ) as HTMLTextAreaElement
     field.setSelectionRange(0, 0)
     fireEvent.keyDown(field, { key: 'Backspace' })
-    expect(joined).toEqual(['ins1'])
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'ins1', offset: 0 },
+    ])
   })
 
   it('joins a paragraph into the previous one on Backspace at the start', () => {
     const story = model.stories[0]
     if (!story) throw new Error('expected story')
-    const joined: string[] = []
+    const edits: ParagraphWordEdit[] = []
     const two: DocumentModelWire = {
       ...model,
       stories: [
@@ -1181,22 +1178,21 @@ describe('DocumentModelPage', () => {
         selectedParagraphId="p2"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={() => undefined}
-        onJoinPrevious={(id) => {
-          joined.push(id)
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
     field.setSelectionRange(0, 0)
     fireEvent.keyDown(field, { key: 'Backspace' })
-    expect(joined).toEqual(['p2'])
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'p2', offset: 0 },
+    ])
   })
 
   it('deletes the previous run character on Backspace at the start of a later run', () => {
     const story = model.stories[0]
     if (!story) throw new Error('expected story')
-    const drafts: Record<string, string> = {}
+    const edits: ParagraphWordEdit[] = []
     const linked: DocumentModelWire = {
       ...model,
       stories: [
@@ -1221,21 +1217,21 @@ describe('DocumentModelPage', () => {
         selectedParagraphId="p1"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={(runId, text) => {
-          drafts[runId] = text
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
     field.setSelectionRange(5, 5)
     fireEvent.keyDown(field, { key: 'Backspace' })
-    expect(drafts).toEqual({ r1: 'with' })
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'p1', offset: 5 },
+    ])
   })
 
-  it('keeps a page-split fragment editable and splices the slice back into the run', () => {
+  it('keeps a page-split fragment editable and addresses its edits from the paragraph start', () => {
     const first = model.stories[0]?.paragraphs[0]
     if (!first) throw new Error('expected paragraph')
-    const drafts: Record<string, string> = {}
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={model}
@@ -1243,21 +1239,28 @@ describe('DocumentModelPage', () => {
         selectedParagraphId="p1"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={(runId, text) => {
-          drafts[runId] = text
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
     expect(field.value).toBe('Example overview')
     fireEvent.change(field, { target: { value: 'Example note' } })
-    expect(drafts).toEqual({ r1: 'Alice Example note' })
+    expect(edits).toEqual([
+      {
+        type: 'replace',
+        paragraphId: 'p1',
+        offset: 14,
+        from: 14,
+        to: 22,
+        insert: 'note',
+      },
+    ])
   })
 
   it('deletes the character before a continuation slice on Backspace at the start', () => {
     const first = model.stories[0]?.paragraphs[0]
     if (!first) throw new Error('expected paragraph')
-    const drafts: Record<string, string> = {}
+    const edits: ParagraphWordEdit[] = []
     render(
       <DocumentModelPage
         model={model}
@@ -1265,15 +1268,15 @@ describe('DocumentModelPage', () => {
         selectedParagraphId="p1"
         onSelectParagraph={() => undefined}
         editing
-        onRunTextChange={(runId, text) => {
-          drafts[runId] = text
-        }}
+        onWordEdit={(edit) => edits.push(edit)}
       />,
     )
     const field = screen.getByLabelText('Paragraph text') as HTMLTextAreaElement
     field.setSelectionRange(0, 0)
     fireEvent.keyDown(field, { key: 'Backspace' })
-    expect(drafts).toEqual({ r1: 'AliceExample overview' })
+    expect(edits).toEqual([
+      { type: 'deleteBackward', paragraphId: 'p1', offset: 6 },
+    ])
   })
 
   it('paints list markers and footnote marks from the model', () => {

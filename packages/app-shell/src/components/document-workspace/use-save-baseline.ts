@@ -3,13 +3,14 @@ import { useBrowserLayoutEffect } from './use-browser-layout-effect'
 import type { DocumentModelWire } from '@obiter/contracts'
 import {
   lineageCoversCoveredSlots,
-  paragraphMapFromLineage,
-  remapLiveDraftState,
+  rebaseLiveDraftState,
+  savedIdentities,
+  savedParagraphIds,
   translateSnapshot,
   type SaveBaseline,
 } from '../../document-history-baseline'
 import type { DraftSlot, DraftState } from '../../document-save-plan'
-import { pendingCellIdMap } from '../../document-pending-cell-map'
+import { caretOnScreen, type CaretCarry } from './caret-lineage'
 import type { useWorkspaceDraftHistory } from '../../document-editor-history'
 
 type DraftHistory = ReturnType<typeof useWorkspaceDraftHistory>
@@ -21,110 +22,101 @@ export type BaselineCommitResult = {
   reason?: BaselineBlockReason
 }
 
+export type ModelVersion = {
+  documentId: string
+  versionId: string | undefined
+  versionNumber: number | undefined
+  model: DocumentModelWire | undefined
+}
+
+const NO_KEYS: ReadonlyMap<string, string> = new Map()
+
 export function useSaveBaseline({
   history,
-  model,
-  modelVersionId,
-  modelVersionNumber,
+  arrived,
   modelError,
   state,
-  resolveState,
   onBlocked,
 }: {
   history: DraftHistory
-  model: DocumentModelWire | undefined
-  modelVersionId: string | undefined
-  modelVersionNumber: number | undefined
+  arrived: ModelVersion
   modelError: boolean
-  state: DraftState
-  resolveState: (update: (current: DraftState) => DraftState) => void
+  state: {
+    read: () => DraftState
+    write: (update: (current: DraftState) => DraftState) => void
+  }
   onBlocked: (reason: BaselineBlockReason | null) => void
 }) {
   const pending = useRef<SaveBaseline | null>(null)
+  const saveInFlight = useRef(false)
   const decisionPending = useRef<{
     versionId: string
     versionNumber: number | undefined
     fromVersionId: string | undefined
   } | null>(null)
   const [pendingVersion, setPendingVersion] = useState<string | null>(null)
-  const [paragraphRemap, setParagraphRemap] = useState<
-    ReadonlyMap<string, string>
-  >(new Map())
-  const stateRef = useRef(state)
-  stateRef.current = state
-  const resolveStateRef = useRef(resolveState)
-  resolveStateRef.current = resolveState
-  const onBlockedRef = useRef(onBlocked)
-  onBlockedRef.current = onBlocked
+  const [adopted, setAdopted] = useState(arrived)
+  const [caretCarry, setCaretCarry] = useState<CaretCarry | null>(null)
+  const [paragraphKeys, setParagraphKeys] = useState(NO_KEYS)
+  const shown =
+    adopted.model &&
+    adopted.documentId === arrived.documentId &&
+    adopted.versionId !== arrived.versionId
+      ? adopted
+      : arrived
 
   useBrowserLayoutEffect(() => {
-    const decision = decisionPending.current
-    if (decision) {
-      if (modelError) {
-        onBlockedRef.current('reload-failed')
-        return
-      }
-      if (!model) return
-      if (modelVersionId === decision.versionId) {
-        decisionPending.current = null
-        setPendingVersion(null)
-        onBlockedRef.current(null)
-        return
-      }
-      if (modelVersionId === decision.fromVersionId) return
-      if (
-        modelVersionNumber !== undefined &&
-        decision.versionNumber !== undefined &&
-        modelVersionNumber < decision.versionNumber
-      ) {
-        return
-      }
+    const boundary = pending.current
+    const expected = decisionPending.current ?? boundary
+    if (
+      !boundary &&
+      !saveInFlight.current &&
+      (!arrived.model !== !adopted.model ||
+        arrived.versionId !== adopted.versionId ||
+        arrived.documentId !== adopted.documentId)
+    )
+      setAdopted(arrived)
+    if (!expected) return
+    if (modelError) {
+      onBlocked('reload-failed')
+      return
+    }
+    if (!arrived.model) return
+    if (arrived.versionId !== expected.versionId) {
+      if (precedes(arrived, expected)) return
       decisionPending.current = null
       setPendingVersion(null)
-      onBlockedRef.current('newer-version')
+      onBlocked('newer-version')
       return
     }
-    const boundary = pending.current
-    if (!boundary || !boundary.versionId) return
-    if (modelError) {
-      onBlockedRef.current('reload-failed')
-      return
-    }
-    if (!model) return
-    if (modelVersionId === boundary.versionId) {
-      const resolved: SaveBaseline = { ...boundary, toModel: model }
-      history.translate(
-        (snapshot) => remapLiveDraftState(snapshot, resolved).state,
-      )
-      const { unresolved } = remapLiveDraftState(stateRef.current, resolved)
-      resolveStateRef.current(
-        (current) => remapLiveDraftState(current, resolved).state,
-      )
-      if (resolved.lineage) {
-        setParagraphRemap(
-          new Map([
-            ...paragraphMapFromLineage(resolved.lineage),
-            ...pendingCellIdMap(resolved.fromModel, resolved.sent, model),
-          ]),
-        )
-      }
-      pending.current = null
+    if (!boundary || expected !== boundary) {
+      decisionPending.current = null
       setPendingVersion(null)
-      onBlockedRef.current(unresolved ? 'lineage' : null)
+      onBlocked(null)
       return
     }
-    if (modelVersionId === boundary.fromVersionId) return
-    if (
-      modelVersionNumber !== undefined &&
-      boundary.versionNumber !== undefined &&
-      modelVersionNumber < boundary.versionNumber
-    ) {
-      return
-    }
+    const live = state.read()
+    const caret = caretOnScreen(boundary.fromModel, live)
+    if (caret?.composing) return
+    const resolved = { ...boundary, toModel: arrived.model }
+    const { state: rebased, unresolved } = rebaseLiveDraftState(live, resolved)
+    const { translated } = history.translate((snapshot) =>
+      translateSnapshot(snapshot, resolved),
+    )
+    const paragraphIds = savedParagraphIds(savedIdentities(resolved))
+    state.write(() => rebased)
+    setParagraphKeys(
+      (keys) =>
+        new Map(
+          [...paragraphIds].map(([from, to]) => [to, keys.get(from) ?? from]),
+        ),
+    )
+    setCaretCarry({ paragraphIds, caret })
+    setAdopted(arrived)
     pending.current = null
     setPendingVersion(null)
-    onBlockedRef.current('newer-version')
-  }, [model, modelVersionId, modelVersionNumber, modelError, pendingVersion])
+    onBlocked(unresolved || !translated ? 'lineage' : null)
+  })
 
   return {
     commit(
@@ -136,8 +128,6 @@ export function useSaveBaseline({
       versionId?: string,
       versionNumber?: number,
     ): BaselineCommitResult {
-      history.discardRedo()
-      if (covered.length === 0) return { resolved: true }
       const boundary: SaveBaseline = {
         covered,
         sent,
@@ -147,23 +137,18 @@ export function useSaveBaseline({
         versionId,
         versionNumber,
       }
-      if (!lineage || !versionId) {
+      saveInFlight.current = false
+      history.discardRedo()
+      if (
+        !lineage ||
+        !versionId ||
+        !lineageCoversCoveredSlots(lineage, boundary)
+      ) {
         pending.current = null
         setPendingVersion(null)
-        return { resolved: false, reason: 'lineage' }
-      }
-      if (!lineageCoversCoveredSlots(lineage, boundary)) {
-        pending.current = null
-        setPendingVersion(null)
-        return { resolved: false, reason: 'lineage' }
-      }
-      const { translated } = history.translate((snapshot) =>
-        translateSnapshot(snapshot, boundary),
-      )
-      if (!translated) {
-        pending.current = null
-        setPendingVersion(null)
-        return { resolved: false, reason: 'lineage' }
+        return covered.length === 0
+          ? { resolved: true }
+          : { resolved: false, reason: 'lineage' }
       }
       pending.current = boundary
       setPendingVersion(versionId)
@@ -173,17 +158,31 @@ export function useSaveBaseline({
       pending.current = null
       decisionPending.current = null
       setPendingVersion(null)
-      setParagraphRemap(new Map())
     },
     markDecisionCommitted(versionId: string, versionNumber?: number) {
       decisionPending.current = {
         versionId,
         versionNumber,
-        fromVersionId: modelVersionId,
+        fromVersionId: arrived.versionId,
       }
       setPendingVersion(versionId)
     },
     pendingVersion,
-    paragraphRemap,
+    caretCarry,
+    paragraphKeys,
+    saveInFlight,
+    shown,
   }
+}
+
+function precedes(
+  arrived: ModelVersion,
+  expected: Pick<SaveBaseline, 'fromVersionId' | 'versionNumber'>,
+) {
+  return (
+    arrived.versionId === expected.fromVersionId ||
+    (arrived.versionNumber !== undefined &&
+      expected.versionNumber !== undefined &&
+      arrived.versionNumber < expected.versionNumber)
+  )
 }

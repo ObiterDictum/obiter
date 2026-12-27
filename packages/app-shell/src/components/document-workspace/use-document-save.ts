@@ -25,7 +25,6 @@ import {
 } from '../../document-workspace-api'
 import { refocusCaretBeforeFlight } from './document-actions'
 import { blockedHistoryMessage, messageFor } from './document-save-messages'
-import { useBrowserLayoutEffect } from './use-browser-layout-effect'
 import type { WorkspaceDrafts } from './use-workspace-drafts'
 
 const MAX_ISOLATION_ATTEMPTS = 12
@@ -85,7 +84,6 @@ const EMPTY_PLAN: SavePlan = {
   operations: [],
   covered: [],
   blocked: [],
-  pending: 0,
   rejections: [],
 }
 
@@ -96,7 +94,6 @@ export function useDocumentSave({
   matterId,
   model,
   drafts,
-  modelVersionId,
   baseVersionId,
   trackChanges,
   presence,
@@ -108,7 +105,6 @@ export function useDocumentSave({
   matterId: string
   model: DocumentModelWire | undefined
   drafts: WorkspaceDrafts
-  modelVersionId: string | undefined
   baseVersionId: string
   trackChanges: boolean
   presence: DocumentPresence[]
@@ -120,8 +116,7 @@ export function useDocumentSave({
   const pendingBatch = useRef<{
     covered: readonly DraftSlot[]
     sent: DraftState
-    settle: (saved: SavedVersion) => void
-    saved?: SavedVersion
+    commit: (saved: SavedVersion) => void
   } | null>(null)
   function acknowledgeCommit(
     input: Pick<DocumentEditRequest, 'baseVersionId' | 'trackChanges'>,
@@ -129,17 +124,13 @@ export function useDocumentSave({
   ) {
     const batch = pendingBatch.current
     if (!batch) return
-    batch.saved = saved
     drafts.acknowledgeSave(batch.covered, batch.sent, input)
+    settleBatch(saved)
   }
   function settleBatch(saved: SavedVersion) {
-    pendingBatch.current?.settle(saved)
+    pendingBatch.current?.commit(saved)
     pendingBatch.current = null
   }
-  useBrowserLayoutEffect(() => {
-    const saved = pendingBatch.current?.saved
-    if (saved && saved.versionId === modelVersionId) settleBatch(saved)
-  }, [modelVersionId])
   const editDocument = useEditDocument(documentId, matterId, acknowledgeCommit)
   const mergeDocument = useCollaborationMerge(
     documentId,
@@ -167,7 +158,6 @@ export function useDocumentSave({
   const editsPending =
     plan.operations.length > 0 ||
     plan.rejections.length > 0 ||
-    plan.pending > 0 ||
     plan.blocked.length > 0 ||
     drafts.held.length > 0 ||
     drafts.recoverable.length > 0 ||
@@ -203,8 +193,7 @@ export function useDocumentSave({
     pendingBatch.current = {
       covered,
       sent,
-      settle: (saved) => {
-        onSaved(saved.versionId)
+      commit: (saved) => {
         if (model)
           drafts.commitSaveBoundary(
             covered,
@@ -217,6 +206,7 @@ export function useDocumentSave({
           )
       },
     }
+    drafts.saveInFlight.current = true
     const pendingFlip = drafts.pendingTrackFlip()
     const flip = pendingFlip === undefined ? {} : { trackChanges: pendingFlip }
     const collaborators = presence.some((item) => item.userId !== currentUserId)
@@ -252,6 +242,7 @@ export function useDocumentSave({
 
   function commit({ saved, merged }: { saved: SavedVersion; merged: boolean }) {
     settleBatch(saved)
+    onSaved(saved.versionId)
     setFailure(null)
     setStale(false)
     setRefused(null)
@@ -312,6 +303,7 @@ export function useDocumentSave({
     if (!flight.current) {
       flight.current = performSave().finally(() => {
         flight.current = null
+        drafts.saveInFlight.current = false
       })
     }
     return flight.current
@@ -409,11 +401,10 @@ export function useDocumentSave({
   function clean() {
     if (!model) return true
     if (drafts.lineageUnresolved) return false
-    const latest = planDocumentSave(model, drafts.latestState(), trackChanges)
+    const latest = planDocumentSave(model, drafts.unsavedState(), trackChanges)
     return (
       latest.operations.length === 0 &&
       latest.rejections.length === 0 &&
-      latest.pending === 0 &&
       !drafts.trackFlipPendingNow()
     )
   }

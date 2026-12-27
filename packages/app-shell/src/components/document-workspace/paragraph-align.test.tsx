@@ -52,7 +52,6 @@ describe('paragraph alignment while editing', () => {
           selectedParagraphId="p1"
           onSelectParagraph={() => undefined}
           editing
-          onRunTextChange={() => undefined}
         />,
       )
 
