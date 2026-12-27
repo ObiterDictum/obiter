@@ -46,7 +46,13 @@ const hooks = vi.hoisted(() => ({
     isPending: false,
     error: null,
   })),
-  useReturnToDocument: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useSaveToMatter: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+    error: null,
+    data: undefined,
+    reset: vi.fn(),
+  })),
 }))
 
 const sourcePreviewHooks = vi.hoisted(() => ({
@@ -209,6 +215,10 @@ beforeEach(() => {
     error: null,
   })
   hooks.useRedactionOutput.mockReturnValue({ isPending: false })
+  hooks.useRedactionDocumentText.mockReturnValue({
+    isPending: false,
+    data: { text: 'Jane (born 9 May 1988) filed.' },
+  })
 })
 
 export {

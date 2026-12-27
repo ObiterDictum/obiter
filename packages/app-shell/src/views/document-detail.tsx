@@ -208,12 +208,14 @@ function DocumentDetailBody({
   }
 
   const usingEmbeddedWord =
+    !loaded.document.redactedCopy?.readOnly &&
     !viewingHistorical &&
     preferredEditor === 'word' &&
     current?.documentStatus === 'ready' &&
     workspaceKind(current.fileType) === 'docx'
   const scriboDocument =
-    preferredEditor === 'scribo' &&
+    (preferredEditor === 'scribo' ||
+      loaded.document.redactedCopy?.readOnly === true) &&
     current?.documentStatus === 'ready' &&
     workspaceKind(current.fileType) === 'docx'
   const usingScribo = !viewingHistorical && scriboDocument
@@ -262,6 +264,7 @@ function DocumentDetailBody({
             onDocumentEdited={onDocumentEdited}
             headerLinks={{ matter: matterLink }}
             readOnly={loaded.canEdit === false}
+            canMakeEditableCopy={loaded.canMakeEditableCopy === true}
           />
         </div>
       </div>

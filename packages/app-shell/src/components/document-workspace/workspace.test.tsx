@@ -13,7 +13,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 
-import type { DocumentVersionRecord } from '../../documents'
+import type {
+  DocumentVersionRecord,
+  MatterDocumentRecord,
+} from '../../documents'
 import { setPreferredEditor } from '../../preferred-editor'
 
 const workspaceApi = vi.hoisted(() => ({
@@ -63,7 +66,9 @@ mock.module('./scribo-docx-workspace', () =>
   Object.assign(
     { ...scriboWorkspaceModuleKeys },
     (() => ({
-      ScriboDocxWorkspace: () => <div>Scribo workspace</div>,
+      ScriboDocxWorkspace: ({ readOnly }: { readOnly?: boolean }) => (
+        <div data-scribo-stub={String(readOnly)}>Scribo workspace</div>
+      ),
     }))(),
   ),
 )
@@ -154,6 +159,24 @@ function version(
   }
 }
 
+function documentRecord(
+  overrides: Partial<MatterDocumentRecord> = {},
+): MatterDocumentRecord {
+  return {
+    id: 'doc_1',
+    organisationId: 'org_1',
+    matterId: 'mtr_1',
+    currentVersionId: 'ver_1',
+    logicalKey: 'doc_1',
+    createdBy: 'usr_1',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    deletedAt: null,
+    deletedBy: null,
+    ...overrides,
+  }
+}
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -201,6 +224,52 @@ describe('DocumentWorkspace', () => {
       <DocumentWorkspace documentId="doc_1" version={version()} />,
     )
     expect(await screen.findByText('Scribo workspace')).toBeTruthy()
+  })
+
+  it('opens a read-only Word copy in Scribo, read-only, whatever editor is preferred', async () => {
+    setPreferredEditor('word')
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version()}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: false,
+          },
+        })}
+        readOnly
+      />,
+    )
+    const stub = await screen.findByText('Scribo workspace')
+    expect(stub.getAttribute('data-scribo-stub')).toBe('true')
+    expect(screen.getByRole('heading', { name: 'Redacted copy' })).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Make an editable copy' }),
+    ).toBeNull()
+  })
+
+  it('offers an editable copy of a read-only copy only when the server allows it', async () => {
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version()}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: false,
+          },
+        })}
+        canMakeEditableCopy
+      />,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Make an editable copy' }),
+    ).toBeTruthy()
   })
 
   it('opens the PDF layout view for a ready pdf version', () => {

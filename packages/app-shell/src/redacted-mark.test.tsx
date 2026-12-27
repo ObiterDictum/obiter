@@ -13,7 +13,10 @@ import type { VersionRedaction } from './documents'
 
 const producedAt = '2026-10-29T10:00:00.000Z'
 
-async function renderMark(redaction: VersionRedaction | null) {
+async function renderMark(
+  redaction: VersionRedaction | null,
+  kind?: 'redacted' | 'pseudonymised',
+) {
   const rootRoute = createRootRoute()
   const router = createRouter({
     routeTree: rootRoute.addChildren([
@@ -23,7 +26,11 @@ async function renderMark(redaction: VersionRedaction | null) {
         component: () => (
           <>
             <span>ready</span>
-            <RedactedMark redaction={redaction} producedAt={producedAt} />
+            <RedactedMark
+              redaction={redaction}
+              kind={kind}
+              producedAt={producedAt}
+            />
           </>
         ),
       }),
@@ -68,6 +75,15 @@ describe('RedactedMark', () => {
         'Produced by Redact on 29 Oct 2026 by another reviewer',
       ),
     ).toBeTruthy()
+  })
+
+  it('never marks a pseudonymised version as redacted', async () => {
+    await renderMark(
+      { runId: 'red_1', producedBy: 'A. Morgan', canOpen: false },
+      'pseudonymised',
+    )
+    expect(screen.getByText('Pseudonymised')).toBeTruthy()
+    expect(screen.queryByText('Redacted')).toBeNull()
   })
 
   it('renders nothing for an ordinary version', async () => {

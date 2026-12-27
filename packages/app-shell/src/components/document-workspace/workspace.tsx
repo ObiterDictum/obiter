@@ -8,18 +8,13 @@ import {
   type ReactNode,
 } from 'react'
 import { EmptyState } from '@obiter/ui'
-import { FileArrowDown } from '@obiter/ui/icons'
 import { usePreferredEditor } from '../../preferred-editor'
-import { downloadBlob, downloadPlainText } from '../../document-edits'
+import { downloadPlainText } from '../../document-edits'
 import { clampFindIndex, pdfFindHits } from '../../document-find'
 import { useFindState } from './use-workspace-find'
 import { workspaceKind } from '../../document-kind'
 import { documentWorkspaceKeyDown } from '../../document-workspace-keys'
-import {
-  fetchDocumentDownload,
-  useDocumentPdfView,
-  useDocumentText,
-} from '../../document-workspace-api'
+import { useDocumentPdfView } from '../../document-workspace-api'
 import {
   documentFilename,
   type DocumentVersionRecord,
@@ -39,9 +34,14 @@ import { VerificationDock } from '../verification/verification-dock'
 import { DocxWorkspace } from './docx-workspace'
 import { DocumentDesk } from './document-page'
 import { DocumentPdfPages } from './pdf-view'
-import { EditorIconButton } from './editor-controls'
 import { PdfWorkspaceToolbar } from './pdf-toolbar'
+import {
+  TxtWorkspace,
+  UnsupportedWorkspace,
+  useDownloadOriginal,
+} from './download-workspaces'
 import { RedactedMark } from '../../redacted-mark'
+import { RedactedCopyNotice } from './redacted-copy-notice'
 import { HighlightBubble } from '../../views/highlight-bubble'
 import {
   LoadingBlock,
@@ -71,6 +71,7 @@ type DocumentWorkspaceProps = {
   onDocumentEdited?: () => void
   verifyRequest?: VerifyPanelRequest | null
   readOnly?: boolean
+  canMakeEditableCopy?: boolean
 }
 
 export function DocumentWorkspace(props: DocumentWorkspaceProps) {
@@ -115,10 +116,22 @@ function DocumentWorkspaceBody({
   onDocumentEdited,
   verifyRequest,
   readOnly = false,
+  canMakeEditableCopy = false,
 }: DocumentWorkspaceProps) {
   const preferredEditor = usePreferredEditor()
   const kind = workspaceKind(version?.fileType)
   const ready = version?.documentStatus === 'ready'
+  const copy = document?.redactedCopy ?? null
+  const copyReadOnly = copy?.readOnly === true
+  const notice =
+    copy && version ? (
+      <RedactedCopyNotice
+        documentId={documentId}
+        fileType={version.fileType}
+        copy={copy}
+        canMakeEditableCopy={canMakeEditableCopy}
+      />
+    ) : null
 
   if (!version) return null
   if (version.documentStatus === 'failed') {
@@ -171,7 +184,7 @@ function DocumentWorkspaceBody({
   }
   if (kind === 'txt') {
     return (
-      <VerifiedViewer highlight={highlight}>
+      <VerifiedViewer highlight={highlight} notice={notice}>
         <TxtWorkspace
           documentId={documentId}
           filename={highlight.documentName}
@@ -179,6 +192,7 @@ function DocumentWorkspaceBody({
           mark={
             <RedactedMark
               redaction={version.redaction}
+              kind={copy?.kind}
               producedAt={version.createdAt}
             />
           }
@@ -188,7 +202,7 @@ function DocumentWorkspaceBody({
   }
   if (kind === 'pdf') {
     return (
-      <VerifiedViewer highlight={highlight}>
+      <VerifiedViewer highlight={highlight} notice={notice}>
         <PdfWorkspace
           documentId={documentId}
           filename={highlight.documentName}
@@ -196,6 +210,7 @@ function DocumentWorkspaceBody({
           mark={
             <RedactedMark
               redaction={version.redaction}
+              kind={copy?.kind}
               producedAt={version.createdAt}
             />
           }
@@ -203,9 +218,9 @@ function DocumentWorkspaceBody({
       </VerifiedViewer>
     )
   }
-  if (preferredEditor === 'word') {
+  if (!copyReadOnly && preferredEditor === 'word') {
     return (
-      <VerifiedViewer dock={false}>
+      <VerifiedViewer dock={false} notice={notice}>
         <Suspense fallback={<LoadingBlock label="Loading Word editor" />}>
           <EmbeddedWordWorkspace
             documentId={documentId}
@@ -220,23 +235,23 @@ function DocumentWorkspaceBody({
       </VerifiedViewer>
     )
   }
-  if (preferredEditor === 'scribo') {
+  if (copyReadOnly || preferredEditor === 'scribo') {
     return (
-      <VerifiedViewer dock={false}>
+      <VerifiedViewer dock={false} notice={notice}>
         <Suspense fallback={<LoadingBlock label="Loading Scribo editor" />}>
           <ScriboDocxWorkspace
             documentId={documentId}
             matterId={version.matterId}
             filename={highlight.documentName}
             layout={layout}
-            readOnly={readOnly}
+            readOnly={readOnly || copyReadOnly}
           />
         </Suspense>
       </VerifiedViewer>
     )
   }
   return (
-    <VerifiedViewer dock={false} highlight={highlight}>
+    <VerifiedViewer dock={false} highlight={highlight} notice={notice}>
       <DocxWorkspace
         documentId={documentId}
         verifyRequest={verifyRequest}
@@ -258,9 +273,11 @@ function VerifiedViewer({
   children,
   dock = true,
   highlight,
+  notice,
 }: {
   children: ReactNode
   dock?: boolean
+  notice?: ReactNode
   highlight?: {
     matterId: string
     documentId: string
@@ -271,6 +288,7 @@ function VerifiedViewer({
   const containerRef = useRef<HTMLDivElement>(null)
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {notice}
       {dock ? <VerificationDock /> : null}
       <div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
         {children}
@@ -285,128 +303,6 @@ function VerifiedViewer({
         />
       ) : null}
     </div>
-  )
-}
-
-async function downloadOriginal(documentId: string, filename: string) {
-  downloadBlob(filename, await fetchDocumentDownload(documentId))
-}
-
-function useDownloadOriginal(documentId: string, filename: string) {
-  const [error, setError] = useState<string | null>(null)
-
-  function download() {
-    setError(null)
-    void downloadOriginal(documentId, filename).catch((caught: unknown) =>
-      setError(caught instanceof Error ? caught.message : 'Download failed.'),
-    )
-  }
-
-  return { downloadError: error, download }
-}
-
-function DownloadRibbon({
-  onDownload,
-  note,
-  error,
-  mark,
-}: {
-  onDownload: () => void
-  note: string
-  error: string | null
-  mark?: ReactNode
-}) {
-  return (
-    <WorkspaceRibbon>
-      <div
-        className="flex flex-wrap items-center gap-1 px-3 py-2"
-        role="toolbar"
-        aria-label="Document tools"
-      >
-        <div className="flex items-center gap-1">
-          <EditorIconButton
-            label="Download"
-            onClick={onDownload}
-            icon={<FileArrowDown size={16} aria-hidden />}
-          />
-        </div>
-        {mark}
-        <span className="pl-2 text-xs text-muted">{note}</span>
-      </div>
-      {error ? (
-        <p className="px-3 pb-2 text-sm text-danger" role="status">
-          {error}
-        </p>
-      ) : null}
-    </WorkspaceRibbon>
-  )
-}
-
-function TxtWorkspace({
-  documentId,
-  filename,
-  layout,
-  mark,
-}: {
-  documentId: string
-  filename: string
-  layout: DocumentWorkspaceLayout
-  mark?: ReactNode
-}) {
-  const textQuery = useDocumentText(documentId)
-  const { downloadError, download } = useDownloadOriginal(documentId, filename)
-
-  return (
-    <WorkspaceShell layout={layout}>
-      <DownloadRibbon
-        note="Plain text, not editable"
-        error={downloadError}
-        onDownload={download}
-        mark={mark}
-      />
-      {textQuery.isLoading ? (
-        <LoadingBlock label="Loading document text" />
-      ) : textQuery.isError ? (
-        <QueryError
-          error={textQuery.error}
-          fallback="The document text could not be loaded."
-        />
-      ) : textQuery.data ? (
-        <DocumentDesk>
-          <pre className="mx-auto w-full max-w-3xl rounded bg-surface p-6 text-sm leading-relaxed whitespace-pre-wrap text-ink">
-            {textQuery.data.text}
-          </pre>
-        </DocumentDesk>
-      ) : null}
-    </WorkspaceShell>
-  )
-}
-
-function UnsupportedWorkspace({
-  documentId,
-  filename,
-  layout,
-}: {
-  documentId: string
-  filename: string
-  layout: DocumentWorkspaceLayout
-}) {
-  const { downloadError, download } = useDownloadOriginal(documentId, filename)
-
-  return (
-    <WorkspaceShell layout={layout}>
-      <DownloadRibbon
-        note="Download to open elsewhere"
-        error={downloadError}
-        onDownload={download}
-      />
-      <div className="flex flex-1 items-center justify-center p-6">
-        <EmptyState
-          title="No in-product viewer for this file type"
-          body="Word documents open in the model editor, PDFs open as a read-only layout view, and plain text opens as text. Download this file to open it elsewhere."
-        />
-      </div>
-    </WorkspaceShell>
   )
 }
 

@@ -9,7 +9,6 @@ import {
   useRedactionOutput,
   useRedactionOutputFile,
   useRedactionScheduleExport,
-  useReturnToDocument,
 } from './hooks'
 import { SaveToMatterDialog } from './save-to-matter-dialog'
 import {
@@ -137,15 +136,8 @@ export function FinalizedOutput({
   const outputBlob = () =>
     isFile && outputFile ? outputFile : output?.text != null ? textBlob() : null
 
-  const returnable =
-    run.documentId !== null &&
-    run.documentVersionId !== null &&
-    isDocx &&
-    !run.replacementRunId
   const returned = run.returnedDocumentVersionId ?? null
-  const returnToDocument = useReturnToDocument(run.id)
   const schedule = useRedactionScheduleExport(run.id)
-  const standalone = run.matterId === null && run.documentId === null
   const exportSchedule = (format: 'pdf' | 'docx' | 'json-shareable') =>
     schedule.mutate(format, {
       onSuccess: (blob) =>
@@ -183,22 +175,21 @@ export function FinalizedOutput({
               </Button>
             ) : null}
           </>
-        ) : standalone ? (
-          <SaveToMatterDialog run={run} onOpenDocument={onOpenDocument} />
-        ) : returnable ? (
-          <Button
-            variant="secondary"
-            loading={returnToDocument.isPending}
-            onClick={() =>
-              returnToDocument.mutate({
-                baseVersionId: run.documentVersionId!,
-              })
+        ) : (
+          <SaveToMatterDialog
+            runId={run.id}
+            defaultMatter={
+              run.matterId
+                ? {
+                    id: run.matterId,
+                    name: run.matterName ?? 'Original matter',
+                  }
+                : null
             }
-            iconStart={<FolderOpen size={16} aria-hidden="true" />}
-          >
-            Return to document
-          </Button>
-        ) : null
+            outputMode={run.summary.outputMode ?? 'redacted'}
+            onOpenDocument={onOpenDocument}
+          />
+        )
       }
     >
       {run.summary.outputDowngrade ? (
@@ -299,17 +290,9 @@ export function FinalizedOutput({
 
             {returned ? (
               <p className="text-meta text-muted" role="status">
-                Saved as version{' '}
-                {returnToDocument.data?.versionNumber ??
-                  run.returnedDocumentVersionNumber ??
-                  '—'}{' '}
+                Returned as version {run.returnedDocumentVersionNumber ?? '—'}{' '}
                 of the document in the matter; the original version is
                 unchanged.
-              </p>
-            ) : null}
-            {returnToDocument.error ? (
-              <p className="text-meta text-danger" role="alert">
-                {returnToDocument.error.message}
               </p>
             ) : null}
 
@@ -469,9 +452,9 @@ export function FinalizedOutput({
       </section>
 
       <p className="text-caption text-subtle">
-        The original document and the audit trail are unchanged. The redacted
-        copy becomes a version of a matter document only when it is saved to the
-        matter.
+        The original document and the audit trail are unchanged. Saving to a
+        matter creates a new, read-only document; the copy is never a version of
+        the original.
       </p>
     </PageScaffold>
   )

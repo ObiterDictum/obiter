@@ -221,7 +221,7 @@ test('markings commit as versions, persist, and ride both exports under a non-AS
   expect(share['word/settings.xml'] ?? '').not.toContain('trackRevisions')
 })
 
-test('a document redaction run returns its finalized copy as a new version', async ({
+test('a document redaction run saves its finalised copy as a separate document', async ({
   page,
   request,
 }) => {
@@ -230,6 +230,7 @@ test('a document redaction run returns its finalized copy as a new version', asy
     name: 'e12-return.docx',
     buffer: readFileSync(fixturePath()),
   })
+  const originalUrl = page.url()
 
   await runCommand(page, 'Redact this document')
   const region = page.getByRole('region', { name: 'Redaction runs' })
@@ -256,23 +257,24 @@ test('a document redaction run returns its finalized copy as a new version', asy
     .getByRole('button', { name: 'Finalise pseudonymised copy' })
     .click()
 
-  const returnButton = page.getByRole('button', {
-    name: 'Return to document',
-  })
-  await expect(returnButton).toBeVisible({ timeout: 60_000 })
-  await returnButton.click()
-  await expect(page.getByText('Saved to the matter')).toBeVisible({
-    timeout: 30_000,
-  })
-  await expect(page.getByText(/Saved as version \d+ of the/)).toBeVisible()
+  const saveButton = page.getByRole('button', { name: 'Save to matter' })
+  await expect(saveButton).toBeVisible({ timeout: 60_000 })
+  await saveButton.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Name')).toHaveValue('Pseudonymised document')
+  await dialog.getByRole('button', { name: 'Save to matter' }).click()
+  await expect(
+    page.getByText('Saved as version 1 of a new document in the matter.'),
+  ).toBeVisible({ timeout: 30_000 })
 
   await page.getByRole('button', { name: 'Open document' }).click()
   await expect(page).toHaveURL(/\/documents\/doc_/, { timeout: 20_000 })
+  expect(page.url()).not.toBe(originalUrl)
   await runCommand(page, 'Document information')
   const versionsPanel = page.getByRole('complementary', {
     name: 'Document information',
   })
-  await expect(versionsPanel.getByText('Version 2').first()).toBeVisible({
+  await expect(versionsPanel.getByText('Version 1').first()).toBeVisible({
     timeout: 30_000,
   })
   await expect(versionsPanel.getByText('Current version')).toBeVisible()

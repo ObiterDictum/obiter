@@ -5,6 +5,7 @@ import { vi } from '../../../scripts/test/vitest-compat'
 
 const hooks = vi.hoisted(() => ({
   useRedactionRuns: vi.fn(),
+  useRedactedCopies: vi.fn(),
   useCreateRedactionRun: vi.fn(),
   useCreateUploadedRedactionRun: vi.fn(),
   useDeleteRedactionRun: vi.fn(),
@@ -67,6 +68,11 @@ beforeEach(() => {
   hooks.useRedactionRuns.mockReturnValue({
     isPending: false,
     data: { runs: [] },
+  })
+  hooks.useRedactedCopies.mockReturnValue({
+    isPending: false,
+    error: null,
+    data: { copies: [] },
   })
   hooks.useCreateRedactionRun.mockReturnValue({ mutate: vi.fn() })
   hooks.useCreateUploadedRedactionRun.mockReturnValue({ mutate: vi.fn() })

@@ -139,6 +139,8 @@ export function ScriboWorkspaceNotices({
 
 function saveMessage(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.code === 'document_read_only')
+      return 'This copy is read-only. Make an editable copy to change it.'
     switch (error.status) {
       case 400:
       case 422:
