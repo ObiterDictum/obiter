@@ -125,7 +125,7 @@ export function useDocumentSave({
     const batch = pendingBatch.current
     if (!batch) return
     drafts.acknowledgeSave(batch.covered, batch.sent, input)
-    settleBatch(saved)
+    if (saved.lineage) settleBatch(saved)
   }
   function settleBatch(saved: SavedVersion) {
     pendingBatch.current?.commit(saved)
