@@ -68,6 +68,28 @@ describe('E45 unsaved drafts must survive a reload', () => {
     expect(screen.getByText(/earlier version of this document/i)).toBeTruthy()
   })
 
+  it('shows the text of a parked draft when its earlier version is refused', async () => {
+    mountSaveWorkspace({ editAsync: vi.fn() })
+    fireEvent.click(screen.getByText('Hello'))
+    fireEvent.change(bodyEditor(), { target: { value: 'Hello kept' } })
+
+    cleanup()
+    mountSaveWorkspace({
+      editAsync: vi.fn(),
+      versionId: 'ver_2',
+      body: 'Their text',
+      refusedVersionId: 'ver_1',
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review unsaved changes' }),
+    )
+    const text = await screen.findByRole('region', {
+      name: 'Text from your draft',
+    })
+    expect(text.textContent).toBe('Hello kept')
+    expect(screen.getByRole('button', { name: 'Copy text' })).toBeTruthy()
+  })
+
   it('restores a draft after the tab is closed and the document is reopened', async () => {
     mountSaveWorkspace({ editAsync: vi.fn() })
     fireEvent.click(screen.getByText('Hello'))

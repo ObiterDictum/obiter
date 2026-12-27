@@ -52,6 +52,7 @@ export type ChromeDrafts = Pick<
   | 'restoreRecoverable'
   | 'discardRecoverable'
   | 'discardStaleDraft'
+  | 'parkedDraftStates'
   | 'reviewParkedDraft'
   | 'applyParkedDraft'
   | 'documentId'
@@ -65,6 +66,7 @@ export function chromeDraftsOf(drafts: WorkspaceDrafts): ChromeDrafts {
     restoreRecoverable: drafts.restoreRecoverable,
     discardRecoverable: drafts.discardRecoverable,
     discardStaleDraft: drafts.discardStaleDraft,
+    parkedDraftStates: drafts.parkedDraftStates,
     reviewParkedDraft: drafts.reviewParkedDraft,
     applyParkedDraft: drafts.applyParkedDraft,
     documentId: drafts.documentId,
@@ -294,7 +296,7 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     setState,
     checkpoint,
   })
-  const { reviewParkedDraft, applyParkedDraft } = useParkedDraftReview({
+  const parkedReview = useParkedDraftReview({
     storage,
     storedScope,
     model: scope.model,
@@ -476,8 +478,7 @@ export function useWorkspaceDrafts(scope: WorkspaceDraftScope) {
     recoverable,
     restoreRecoverable,
     discardRecoverable,
-    reviewParkedDraft,
-    applyParkedDraft,
+    ...parkedReview,
     documentId: scope.documentId,
     undoDraft,
     redoDraft,

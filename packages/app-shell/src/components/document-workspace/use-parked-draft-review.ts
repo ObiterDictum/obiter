@@ -21,6 +21,15 @@ export function useParkedDraftReview({
   currentState: () => DraftState
   mergeAppliable: (appliable: ReturnType<typeof appliableParkedEdits>) => void
 }) {
+  function parkedDraftStates(draftId: string) {
+    const snapshot = storage
+      ? readDocumentDraftSnapshot(storage, storedScope(), draftId)
+      : undefined
+    return snapshot
+      ? [snapshot.state, ...snapshot.held.map((item) => item.state)]
+      : []
+  }
+
   function reviewParkedDraft(
     draftId: string,
     baseModel: DocumentModelWire | undefined,
@@ -54,5 +63,5 @@ export function useParkedDraftReview({
     return { applied: review.appliableCount, changed: review.changedCount }
   }
 
-  return { reviewParkedDraft, applyParkedDraft }
+  return { parkedDraftStates, reviewParkedDraft, applyParkedDraft }
 }
