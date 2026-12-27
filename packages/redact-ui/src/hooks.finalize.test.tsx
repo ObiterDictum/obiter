@@ -89,22 +89,31 @@ describe('detection jobs', () => {
     apiFetch
       .mockResolvedValueOnce({ run: { ...baseRun, status: 'detecting' } })
       .mockResolvedValue({ run: baseRun })
-    const view = renderHook(() => useRedactionRun('red_1'), {
-      wrapper: createWrapper(client),
-    })
-    await waitFor(() =>
-      expect(view.result.current.data?.status).toBe('detecting'),
-    )
-    await waitFor(
-      () => expect(view.result.current.data?.status).toBe('ready_for_review'),
-      { timeout: 4_000 },
-    )
-    const calls = apiFetch.mock.calls.length
-    await new Promise((resolve) => setTimeout(resolve, 2_100))
-    expect(apiFetch.mock.calls.length).toBe(calls)
-    view.unmount()
-    client.clear()
-  }, 10_000)
+    vi.useFakeTimers()
+    const passTime = (ms: number) =>
+      act(async () => {
+        for (let passed = 0; passed < ms; passed += 10) {
+          vi.advanceTimersByTime(10)
+          await Promise.resolve()
+        }
+      })
+    try {
+      const view = renderHook(() => useRedactionRun('red_1'), {
+        wrapper: createWrapper(client),
+      })
+      await passTime(100)
+      expect(view.result.current.data?.status).toBe('detecting')
+      await passTime(2_000)
+      expect(view.result.current.data?.status).toBe('ready_for_review')
+      expect(apiFetch).toHaveBeenCalledTimes(2)
+      await passTime(10_000)
+      expect(apiFetch).toHaveBeenCalledTimes(2)
+      view.unmount()
+      client.clear()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('replaces the failed detail cache with the queued run after retry', async () => {
     const client = new QueryClient()

@@ -238,23 +238,29 @@ test(
     const clientDir = join(sandbox, 'apps', 'web', 'dist', 'client')
     const refs = new Set()
 
-    for (const route of ROUTES) {
-      const response = await fetch(origin + route)
-      const contentType = response.headers.get('content-type') ?? ''
-      assert.match(contentType, /text\/html/, `${route} must answer with HTML`)
-      const cacheControl = response.headers.get('cache-control') ?? ''
-      assert.ok(
-        cacheControl.includes('private') && cacheControl.includes('no-store'),
-        `${route} must stay private, no-store (got "${cacheControl}")`,
-      )
-      const html = await response.text()
-      const found = stylesheetHrefs(html)
-      assert.ok(
-        found.length > 0,
-        `${route} must name a stylesheet; none found in the SSR response`,
-      )
-      for (const href of found) refs.add(href)
-    }
+    await Promise.all(
+      ROUTES.map(async (route) => {
+        const response = await fetch(origin + route)
+        const contentType = response.headers.get('content-type') ?? ''
+        assert.match(
+          contentType,
+          /text\/html/,
+          `${route} must answer with HTML`,
+        )
+        const cacheControl = response.headers.get('cache-control') ?? ''
+        assert.ok(
+          cacheControl.includes('private') && cacheControl.includes('no-store'),
+          `${route} must stay private, no-store (got "${cacheControl}")`,
+        )
+        const html = await response.text()
+        const found = stylesheetHrefs(html)
+        assert.ok(
+          found.length > 0,
+          `${route} must name a stylesheet; none found in the SSR response`,
+        )
+        for (const href of found) refs.add(href)
+      }),
+    )
 
     assert.ok(refs.size > 0, 'at least one stylesheet reference is required')
     for (const href of refs) {

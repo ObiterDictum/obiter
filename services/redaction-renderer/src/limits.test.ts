@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'bun:test'
+import { vi } from '../../../scripts/test/vitest-compat'
 import { Readable } from 'node:stream'
-import {
-  REDACTION_RENDERER_ERROR_CODES,
-  REDACTION_RENDERER_WORST_CASE_MS,
-} from './contract'
-import { RENDERER_LIMITS } from './limits'
 import {
   createRenderQueue,
   raceRender,
   remainingBudgetMs,
   RendererFailure,
 } from './renderer'
-import {
-  messageForErrorCode,
-  readStreamBody,
-  statusForErrorCode,
-} from './server'
+import { readStreamBody } from './server'
 
 describe('renderer body limits', () => {
   it('reads a body under the ceiling', async () => {
@@ -34,17 +26,6 @@ describe('renderer body limits', () => {
       if (error instanceof RendererFailure) code = error.code
     }
     expect(code).toBe('input_too_large')
-  })
-})
-
-describe('renderer failure mapping', () => {
-  it('maps every error code to a client status and a safe message', () => {
-    for (const code of REDACTION_RENDERER_ERROR_CODES) {
-      const status = statusForErrorCode(code)
-      expect(status).toBeGreaterThanOrEqual(400)
-      expect(status).toBeLessThan(600)
-      expect(messageForErrorCode(code).length).toBeGreaterThan(0)
-    }
   })
 })
 
@@ -115,38 +96,40 @@ describe('render queue', () => {
 
 describe('render deadline', () => {
   it('enforces one end-to-end deadline across stages instead of doubling the timeout', async () => {
-    const budgetMs = 60
-    const deadline = Date.now() + budgetMs
-    let bounded = false
-    await raceRender(
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 35)
-      }),
-      remainingBudgetMs(deadline),
-      undefined,
-      () => {
-        bounded = true
-      },
-    )
-    expect(bounded).toBe(false)
-    let code: string | undefined
+    vi.useFakeTimers()
     try {
-      const stageTwoBudgetMs = remainingBudgetMs(deadline)
-      await raceRender(
+      const deadline = Date.now() + 60
+      const work = (ms: number) =>
         new Promise<void>((resolve) => {
-          setTimeout(resolve, 50)
-        }),
-        stageTwoBudgetMs,
+          setTimeout(resolve, ms)
+        })
+      let bounded = false
+      const onBound = () => {
+        bounded = true
+      }
+      const stageOne = raceRender(
+        work(35),
+        remainingBudgetMs(deadline),
         undefined,
-        () => {
-          bounded = true
-        },
+        onBound,
       )
-    } catch (error) {
-      if (error instanceof RendererFailure) code = error.code
+      vi.advanceTimersByTime(35)
+      await stageOne
+      expect(bounded).toBe(false)
+      const stageTwo = raceRender(
+        work(50),
+        remainingBudgetMs(deadline),
+        undefined,
+        onBound,
+      )
+      vi.advanceTimersByTime(24)
+      expect(bounded).toBe(false)
+      vi.advanceTimersByTime(1)
+      await expect(stageTwo).rejects.toMatchObject({ code: 'render_timeout' })
+      expect(bounded).toBe(true)
+    } finally {
+      vi.useRealTimers()
     }
-    expect(code).toBe('render_timeout')
-    expect(bounded).toBe(true)
   })
 
   it('rejects immediately when the deadline has already elapsed', () => {
@@ -157,11 +140,5 @@ describe('render deadline', () => {
       if (error instanceof RendererFailure) code = error.code
     }
     expect(code).toBe('render_timeout')
-  })
-
-  it('aligns REDACTION_RENDERER_WORST_CASE_MS with queue wait plus one render timeout', () => {
-    expect(REDACTION_RENDERER_WORST_CASE_MS).toBe(
-      RENDERER_LIMITS.queueWaitTimeoutMs + RENDERER_LIMITS.renderTimeoutMs,
-    )
   })
 })

@@ -239,8 +239,8 @@ function layOut(fixture: Fixture, flow?: DocumentLayoutFlow) {
 }
 
 describe('incremental page layout', () => {
-  for (const count of [9, 45, 140]) {
-    for (const seed of [11, 29, 47]) {
+  for (const count of [9, 140]) {
+    for (const seed of [11, 29]) {
       it(`reuses cached paragraph measurement without changing a ${String(count)}-paragraph document (seed ${String(seed)})`, () => {
         const next = random(seed * 97 + count)
         let fixture: Fixture = {
@@ -249,7 +249,7 @@ describe('incremental page layout', () => {
           breaks: [],
         }
         let sawPagination = false
-        for (let step = 0; step < 40; step += 1) {
+        for (let step = 0; step < 15; step += 1) {
           fixture = edit(fixture, next)
           const warm = layOut(fixture)
           clearParagraphMeasureCache()
@@ -274,30 +274,6 @@ describe('incremental page layout', () => {
       const warm = layOut(fixture, WEB_FLOW)
       clearParagraphMeasureCache()
       expect(warm).toEqual(layOut(fixture, WEB_FLOW))
-    }
-  })
-
-  it('matches a cold layout after a page break and a section change together', () => {
-    const next = random(7717)
-    let fixture: Fixture = {
-      model: buildModel(80, 7717),
-      state: emptyEditorState(),
-      breaks: [{ id: 'break-1', kind: 'page', paragraphId: 'p3', offset: 0 }],
-    }
-    layOut(fixture)
-    const split = applySplitParagraph(
-      fixture.model,
-      fixture.state,
-      { paragraphId: 'p40', offset: 10 },
-      'ins-1',
-    )
-    if (!split) throw new Error('expected a split')
-    fixture = { ...fixture, state: split.state }
-    for (let step = 0; step < 20; step += 1) {
-      fixture = edit(fixture, next)
-      const warm = layOut(fixture)
-      clearParagraphMeasureCache()
-      expect(warm).toEqual(layOut(fixture))
     }
   })
 

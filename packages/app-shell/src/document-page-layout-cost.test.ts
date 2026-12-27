@@ -1,5 +1,5 @@
 import '@obiter/test-dom'
-import { beforeAll, expect, it } from 'bun:test'
+import { expect, it } from 'bun:test'
 import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
 import { layoutDocument } from './document-page-engine'
 import { storyBlocks } from './document-page-tables'
@@ -66,33 +66,21 @@ async function measure(
         (_, index) => `<w:footnote w:id="${index + 1}"><w:p/></w:footnote>`,
       ),
     })
-  const start = performance.now()
-  const pages = layoutDocument(model)
-  const cold = performance.now() - start
+  layoutDocument(model)
   const run = body.paragraphs[200]?.runs[0]
   if (!run) throw new Error('Missing edited run')
   const reads: number[] = []
-  const times = Array.from({ length: 10 }, (_, index) => {
+  for (let index = 0; index < 10; index += 1) {
     const drafts = {
       [keystroke.draftKey?.(run.id) ?? run.id]:
         keystroke.draft?.(run.text, index) ?? `${run.text}${index}`,
     }
     textReads = 0
-    const start = performance.now()
     layoutDocument(model, drafts)
     reads.push(textReads)
-    return performance.now() - start
-  }).sort((a, b) => a - b)
-  const median = times[5] ?? Infinity
-  const medianReads = reads.sort((a, b) => a - b)[5] ?? Infinity
-  console.log({ noteCount, pages: pages.length, cold, median, medianReads })
-  return medianReads
+  }
+  return reads.sort((a, b) => a - b)[5] ?? Infinity
 }
-
-beforeAll(async () => {
-  await measure(0)
-  await measure(40)
-})
 
 it('bounds 400-paragraph keystroke text reads to 1.25 times the dev no-footnote budget', async () => {
   expect(await measure(0)).toBeLessThanOrEqual(
