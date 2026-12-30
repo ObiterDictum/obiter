@@ -28,6 +28,7 @@ export {
 } from './document-edit-request'
 export * from './output-mode'
 export * from './redacted-copies'
+export * from './redaction-page-check'
 export * from './redaction-word-layout'
 export * from './document-name'
 export * from './legal-search'
@@ -375,9 +376,19 @@ export const redactionFinalizeInputSchema = z.object({
   outputMode: outputModeSchema,
   degradedDetectionAcknowledged: z.boolean().optional(),
   unknownDetectionAcknowledged: z.boolean().optional(),
+  supportsPageCheck: z.boolean().optional(),
 })
 export type RedactionFinalizeInput = z.infer<
   typeof redactionFinalizeInputSchema
+>
+
+export const redactionSpanDecisionRequestSchema = z.object({
+  decision: spanDecisionSchema,
+  applyToSameText: z.boolean().optional(),
+  cancelPageCheck: z.boolean().optional(),
+})
+export type RedactionSpanDecisionRequest = z.infer<
+  typeof redactionSpanDecisionRequestSchema
 >
 
 export const redactionOutputResponseSchema = z.object({

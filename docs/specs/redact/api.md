@@ -62,6 +62,32 @@ leaves the run unfinalized with no output. `outputMode: "pseudonymised"` remains
 separate editable output with consistent category tokens and an audited token map.
 Overlapping spans become one token, named after the longest span.
 
+## Check pages before release
+
+The shapes are in `packages/contracts/src/redaction-page-check.ts`. The API does
+not serve them yet.
+
+A finished PDF copy that contains pictures is held until a person has looked at
+the pages the API lists. A client that has the screen sends
+`supportsPageCheck: true` when it finalises. If the copy needs checking, the
+response is `check_required` with the list, or `too_large` with suggested page
+ranges when the file has more than 50 pages or 100 different small pictures to
+check. The run is not finalised, so nothing can be downloaded or filed.
+
+- Every answer names one page or one picture and the SHA-256 of the image the
+  person was shown. An answer about an image that has since changed is refused
+  with `redaction_page_check_changed`.
+- `something_showing` reopens a page or picture that already had an answer.
+- Covering adds boxes to a page, as fractions of its width and height, or hides a
+  small picture everywhere it appears. The changed pages must be checked again.
+- Release is refused with `redaction_page_check_incomplete` until every page and
+  picture has an answer. It then releases the copy that was checked.
+- Changing a decision while a copy is held is refused with
+  `redaction_page_check_in_progress` unless the request sends
+  `cancelPageCheck: true`, which discards the held copy.
+
+## Finished copies
+
 `GET /api/redaction-runs/:runId/output`
 
 `GET /api/redaction-runs/:runId/output/file`

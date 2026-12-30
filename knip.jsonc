@@ -80,6 +80,7 @@
         "src/organisation.ts": ["exports", "types"],
         "src/playbooks.ts": ["types"],
         "src/redacted-copies.ts": ["types"],
+        "src/redaction-page-check.ts": ["exports", "types"],
         "src/saved-sources.ts": ["types"],
         "src/tabular-review.ts": ["types"],
         "src/verification.ts": ["exports", "types"],
