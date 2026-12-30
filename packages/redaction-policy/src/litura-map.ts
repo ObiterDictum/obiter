@@ -137,6 +137,19 @@ const UPPERCASE_HEADING =
   /^(?=[^\r\n]*\p{Lu})[\p{Lu}\p{M}\p{N}\p{P}\p{Zs}\t]+$/u
 const PURE_UPPERCASE_FULL_NAME =
   /^\p{Lu}[\p{Lu}\p{M}'’-]+(?:[ \t]+\p{Lu}[\p{Lu}\p{M}'’.-]*)+$/u
+const NAME_WORD =
+  "(?:[\\p{Lu}\\p{Lo}][\\p{L}\\p{M}]{0,2}\\.|(?:\\p{Lu}\\.)+|(?:(?:al|el|ul)-|d['’])?[\\p{Lu}\\p{Lo}][\\p{L}\\p{M}'’-]*)"
+const NAME_PARTICLE =
+  '(?:da|de|del|della|den|der|di|dos|du|la|le|ten|ter|van|von|al|ap|bin|bint|el|ibn|y)'
+const NAME_BREAK = '[ \\t]*\\r?\\n[ \\t]*'
+const NAME_RUN = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:(?:${NAME_WORD}|${NAME_PARTICLE})(?:[ \\t]+|${NAME_BREAK}))*${NAME_WORD}(?![\\p{L}\\p{M}\\p{N}])`,
+  'gu',
+)
+const FULL_NAME = new RegExp(
+  `^${NAME_WORD}[ \\t]+(?:(?:${NAME_WORD}|${NAME_PARTICLE})[ \\t]+)*${NAME_WORD}$`,
+  'u',
+)
 const JUDICIAL_PREFIX =
   /^(?:the[ \t]+)?(?:(?:his|her)[ \t]+honour|(?:deputy[ \t]+)?(?:district|circuit|high[ \t]+court)[ \t]+judge|chief[ \t]+justice)(?=$|[ \t.,])[ \t.,]*/iu
 
@@ -162,43 +175,75 @@ function isDeniedPersonName(text: string) {
   const normalized = text.trim().toLowerCase()
   if (normalized.length === 0) return true
   if (PERSON_NAME_DENYLIST.has(normalized)) return true
-  if (/\n/.test(text)) return true
   return false
+}
+
+interface TextRange {
+  start: number
+  end: number
+}
+
+function namesAcrossLines(text: string): TextRange[] {
+  if (!text.includes('\n')) return [{ start: 0, end: text.length }]
+  const onlyNames = !/[\p{L}\p{N}]/u.test(text.replace(NAME_RUN, ''))
+  return [...text.matchAll(NAME_RUN)]
+    .filter(({ 0: run, index }) => onlyNames || index === 0 || /\s/u.test(run))
+    .flatMap(({ 0: run, index }) => {
+      const lines = [...run.matchAll(/\S(?:[^\r\n]*\S)?/gu)].map((line) => ({
+        start: index + line.index,
+        end: index + line.index + line[0].length,
+      }))
+      const separate =
+        lines.length > 2 ||
+        lines.every(({ start, end }) => FULL_NAME.test(text.slice(start, end)))
+      return separate ? lines : [{ start: index, end: index + run.length }]
+    })
 }
 
 export function normalizePersonDetections<T extends RampartSpanInput>(
   text: string,
   spans: readonly T[],
 ): T[] {
-  const kept: T[] = []
-  for (const span of spans) {
-    const label = span.label ?? span.entity
-    if (label !== 'PERSON') {
-      kept.push(span)
-      continue
-    }
-    const start = trimLeadingTitles(text, span.start, span.end)
-    const end =
-      span.end -
-      (JUDICIAL_SUFFIX.exec(text.slice(start, span.end))?.[0].length ?? 0)
-    const trimmed = text.slice(start, end)
-    if (isDeniedPersonName(trimmed)) continue
-    if ((span.score ?? 0) < 0.98 && UPPERCASE_HEADING.test(trimmed)) {
-      const lineStart = text.lastIndexOf('\n', start - 1) + 1
-      const nextBreak = text.indexOf('\n', end)
-      const line = text.slice(
-        lineStart,
-        nextBreak === -1 ? text.length : nextBreak,
+  return spans.flatMap((span) => {
+    if ((span.label ?? span.entity) !== 'PERSON') return [span]
+    const { start, end } = withoutTitles(text, span)
+    return namesAcrossLines(text.slice(start, end))
+      .map((name) =>
+        withoutTitles(text, {
+          start: start + name.start,
+          end: start + name.end,
+        }),
       )
-      const looksLikeSignatureName =
-        (span.score ?? 0) >= 0.8 &&
-        PURE_UPPERCASE_FULL_NAME.test(trimmed) &&
-        PURE_UPPERCASE_FULL_NAME.test(line.trim())
-      if (!looksLikeSignatureName && UPPERCASE_HEADING.test(line)) continue
-    }
-    kept.push({ ...span, start, end, text: trimmed })
-  }
-  return kept
+      .filter((name) => isPersonName(text, name, span.score ?? 0))
+      .map((name) => ({
+        ...span,
+        ...name,
+        text: text.slice(name.start, name.end),
+      }))
+  })
+}
+
+function withoutTitles(text: string, range: TextRange): TextRange {
+  const start = trimLeadingTitles(text, range.start, range.end)
+  const suffix = JUDICIAL_SUFFIX.exec(text.slice(start, range.end))?.[0] ?? ''
+  return { start, end: range.end - suffix.length }
+}
+
+function isPersonName(text: string, { start, end }: TextRange, score: number) {
+  const name = text.slice(start, end)
+  if (isDeniedPersonName(name)) return false
+  const onOneLine = name.replace(/\s*\n\s*/u, ' ')
+  if (score >= 0.98 || !UPPERCASE_HEADING.test(onOneLine)) return true
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  const nextBreak = text.indexOf('\n', end)
+  const line = text
+    .slice(lineStart, nextBreak === -1 ? text.length : nextBreak)
+    .replace(/\s*\n\s*/u, ' ')
+  const looksLikeSignatureName =
+    score >= 0.8 &&
+    PURE_UPPERCASE_FULL_NAME.test(onOneLine) &&
+    PURE_UPPERCASE_FULL_NAME.test(line.trim())
+  return looksLikeSignatureName || !UPPERCASE_HEADING.test(line)
 }
 
 export function mapRampartSpans(output: RampartOutput): RedactionSpan[] {

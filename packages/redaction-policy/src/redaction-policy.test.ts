@@ -161,17 +161,72 @@ describe('redaction policy', () => {
     ])
   })
 
-  it('still trims a lone honorific and still denies lone heading glue', () => {
+  it('still trims a lone honorific', () => {
     expect(
       mapNormalized('Mr. Smith attended.', [
         { start: 0, end: 9, label: 'PERSON', score: 0.9 },
       ]).map((span) => span.text),
     ).toEqual(['Smith'])
-    expect(
-      mapNormalized('Jones\nLaw', [
-        { start: 0, end: 9, label: 'PERSON', score: 0.9 },
-      ]),
-    ).toEqual([])
+  })
+
+  const person = (text: string, score = 0.9) =>
+    mapNormalized(text, [
+      { start: 0, end: text.length, label: 'PERSON', score },
+    ]).map((span) => span.text)
+
+  it.each([
+    'Amara\nFairbairn',
+    'Amara\r\nFairbairn',
+    'Amara \n  Fairbairn',
+    'Amara Jane\nFairbairn',
+    'Ludwig van\nder Berg',
+    'Fatima\nal-Sayed',
+    "Siobhán\nO'Rourke",
+    'J.\nSmith',
+    'J.R.\nSmith',
+    'Ashdown-\nPike',
+    'AMARA\nFAIRBAIRN',
+    'Jones\nLaw',
+  ])('keeps a name written over two lines: %j', (text) => {
+    expect(person(text)).toEqual([text])
+  })
+
+  it.each([
+    ['Amara Fairbairn\ndisagreed', ['Amara Fairbairn']],
+    ['Fairbairn\ndisagreed', ['Fairbairn']],
+    ['Amara Fairbairn,\nhabite', ['Amara Fairbairn']],
+    ['Amara Fairbairn   \n   |', ['Amara Fairbairn']],
+    ['Amara\nFairbairn arguing', ['Amara\nFairbairn']],
+    ['Amara Fairbairn and Zoë\nMarsh', ['Amara Fairbairn', 'Zoë\nMarsh']],
+    [
+      'Amara Fairbairn met Dr Zoë Marsh\nlater',
+      ['Amara Fairbairn', 'Zoë Marsh'],
+    ],
+    ['Fairbairn\nMarsh\nNg', ['Fairbairn', 'Marsh', 'Ng']],
+    ['Amara\n\nFairbairn', ['Amara', 'Fairbairn']],
+    ['Amara Fairbairn\nZoë Marsh', ['Amara Fairbairn', 'Zoë Marsh']],
+    ['Amara Jane\r\nZoë van der Berg', ['Amara Jane', 'Zoë van der Berg']],
+    ['Amara Jane\nde Vere', ['Amara Jane\nde Vere']],
+    ['0820.\nEmail case135. Username: jsmith659', []],
+    ['the claimant\nand another', []],
+  ])('keeps the names in a detection over several lines: %j', (text, names) => {
+    const before = 'Seen by '
+    const spans = mapNormalized(before + text, [
+      {
+        start: before.length,
+        end: before.length + text.length,
+        label: 'PERSON',
+        score: 0.9,
+      },
+    ])
+    expect(spans.map((span) => span.text)).toEqual(names)
+    for (const { start, end, text: name } of spans)
+      expect((before + text).slice(start, end)).toBe(name)
+  })
+
+  it('drops a low-confidence all-caps heading written over two lines', () => {
+    expect(person('SKELETON\nARGUMENT', 0.7)).toEqual([])
+    expect(person('SKELETON\nARGUMENT 2', 0.7)).toEqual([])
   })
 
   it('maps an already-normalised union without re-applying person heuristics', () => {
