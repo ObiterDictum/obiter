@@ -5,7 +5,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type {
-  RedactionReturnResponse,
+  RedactedCopyListResponse,
+  RedactionSaveToMatterRequest,
   RedactionSaveToMatterResponse,
 } from '@obiter/contracts'
 import {
@@ -26,6 +27,7 @@ import type {
 
 const runKey = (runId: string) => ['redaction-run', runId] as const
 const runsKey = ['redaction-runs'] as const
+const redactedCopiesKey = ['redacted-copies'] as const
 
 export function redactionRunsQueryOptions() {
   return queryOptions({
@@ -221,40 +223,38 @@ export function useRedetectRun(runId: string) {
   })
 }
 
-export function useReturnToDocument(runId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { baseVersionId: string }) =>
-      apiFetch<RedactionReturnResponse>(
-        `/api/redaction-runs/${runId}/return-to-document`,
-        { method: 'POST', body: JSON.stringify(input) },
-      ),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: runKey(runId) })
-      void queryClient.invalidateQueries({ queryKey: runsKey })
-      void queryClient.invalidateQueries({
-        queryKey: ['document-redaction-runs'],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: documentsKeys.detail(result.documentId),
-      })
-    },
+export function redactedCopiesQueryOptions() {
+  return queryOptions({
+    queryKey: redactedCopiesKey,
+    queryFn: () => apiFetch<RedactedCopyListResponse>('/api/redacted-copies'),
+    staleTime: 30_000,
+  })
+}
+
+export function useRedactedCopies(options?: { enabled?: boolean }) {
+  return useQuery({
+    ...redactedCopiesQueryOptions(),
+    enabled: options?.enabled ?? true,
   })
 }
 
 export function useSaveToMatter(runId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (matterId: string) =>
+    mutationFn: (input: RedactionSaveToMatterRequest) =>
       apiFetch<RedactionSaveToMatterResponse>(
         `/api/redaction-runs/${runId}/save-to-matter`,
-        { method: 'POST', body: JSON.stringify({ matterId }) },
+        { method: 'POST', body: JSON.stringify(input) },
       ),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: runKey(runId) })
       void queryClient.invalidateQueries({ queryKey: runsKey })
+      void queryClient.invalidateQueries({ queryKey: redactedCopiesKey })
       void queryClient.invalidateQueries({
         queryKey: documentsKeys.detail(result.documentId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: documentsKeys.byMatter(result.matterId),
       })
     },
   })

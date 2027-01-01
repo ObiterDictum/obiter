@@ -104,6 +104,12 @@ function DesktopRedactionRunsRoute() {
         onOpenRun={(runId) =>
           navigate({ to: '/redact/$runId', params: { runId } })
         }
+        onOpenDocument={({ matterId, documentId }) => {
+          void navigate({
+            to: '/matters/$matterId/documents/$documentId',
+            params: { matterId, documentId },
+          })
+        }}
       />
     </Suspense>
   )

@@ -2,12 +2,14 @@ import '@obiter/test-dom'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
+import { ApiError } from '@obiter/app-shell'
 import {
   baseRun,
   hooks,
   onOpenRun,
   renderView,
   scheduleFile,
+  shell,
   summary,
   RedactionReviewView,
 } from './finalized-output.test-fixture'
@@ -105,7 +107,7 @@ describe('redaction schedule', () => {
   })
 })
 
-describe('return to document', () => {
+describe('save to matter', () => {
   const docxOutput = {
     outputMimeType:
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -116,6 +118,8 @@ describe('return to document', () => {
   function documentBoundRun(overrides: Record<string, unknown> = {}) {
     return {
       ...baseRun,
+      matterId: 'mtr_1',
+      matterName: 'Okafor v Lumen Logistics',
       documentId: 'doc_1',
       documentVersionId: 'ver_1',
       summary: summary(docxOutput),
@@ -124,6 +128,10 @@ describe('return to document', () => {
   }
 
   beforeEach(() => {
+    hooks.useRedactionRun.mockReturnValue({
+      isPending: false,
+      data: documentBoundRun(),
+    })
     hooks.useRedactionOutput.mockReturnValue({
       isPending: false,
       data: {
@@ -143,31 +151,107 @@ describe('return to document', () => {
     })
   })
 
-  it('sends the version the run redacted as the stale base', () => {
+  it("never prefills the original's name", () => {
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    const name = screen.getByLabelText('Name') as HTMLInputElement
+    expect(name.value).toBe('Redacted document')
+    expect(name.value).not.toContain('brief')
+  })
+
+  it('names a pseudonymised copy as a pseudonymised document', () => {
+    hooks.useRedactionRun.mockReturnValue({
+      isPending: false,
+      data: documentBoundRun({
+        summary: summary({ ...docxOutput, outputMode: 'pseudonymised' }),
+      }),
+    })
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Pseudonymised document',
+    )
+  })
+
+  it("defaults the matter to the original's and warns before another one", () => {
+    shell.useMattersList.mockReturnValue({
+      isPending: false,
+      error: null,
+      data: [
+        { id: 'mtr_1', name: 'Okafor v Lumen Logistics' },
+        { id: 'mtr_2', name: 'Ellison v Meridian' },
+      ],
+    })
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(
+      screen.queryByText('People with access to that matter may be different.'),
+    ).toBeNull()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Matter' }))
+    const other = screen.getByRole('option', { name: 'Ellison v Meridian' })
+    fireEvent.focus(other)
+    fireEvent.click(other)
+    expect(
+      screen.getByText('People with access to that matter may be different.'),
+    ).toBeTruthy()
+  })
+
+  it('files the copy into the default matter under its own name', () => {
     const mutate = vi.fn()
-    hooks.useReturnToDocument.mockReturnValue({
+    hooks.useSaveToMatter.mockReturnValue({
       mutate,
       isPending: false,
       error: null,
+      data: undefined,
+      reset: vi.fn(),
     })
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      data: documentBoundRun(),
-    })
-
     renderView()
-    fireEvent.click(screen.getByRole('button', { name: 'Return to document' }))
-    expect(mutate).toHaveBeenCalledWith({ baseVersionId: 'ver_1' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(mutate).toHaveBeenCalledWith(
+      { matterId: 'mtr_1', name: 'Redacted document' },
+      expect.anything(),
+    )
   })
 
-  it('shows the returned badge and an open-document path once returned', () => {
-    const onOpenDocument = vi.fn()
-    hooks.useReturnToDocument.mockReturnValue({
-      mutate: vi.fn(),
+  it('closes the dialog once the copy is saved, leaving the result on the run', () => {
+    hooks.useSaveToMatter.mockReturnValue({
+      mutate: vi.fn(
+        (_input: unknown, options: { onSuccess: (result: unknown) => void }) =>
+          options.onSuccess({
+            status: 'saved',
+            matterId: 'mtr_1',
+            documentId: 'doc_9',
+            versionId: 'ver_9',
+            versionNumber: 1,
+          }),
+      ),
       isPending: false,
       error: null,
-      data: { documentId: 'doc_1', versionId: 'ver_9', versionNumber: 9 },
+      reset: vi.fn(),
     })
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('asks for a new redaction when the copy was already returned to the original', () => {
+    hooks.useSaveToMatter.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      reset: vi.fn(),
+      error: new ApiError('conflict_detected', 'Conflict', 409, 'req'),
+    })
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Redact the document again to make a copy you can file.',
+    )
+  })
+
+  it('keeps a returned run on its badge instead of offering a second copy', () => {
     hooks.useRedactionRun.mockReturnValue({
       isPending: false,
       data: documentBoundRun({
@@ -177,95 +261,17 @@ describe('return to document', () => {
         returnedDocumentVersionNumber: 9,
       }),
     })
-
     render(
       <RedactionReviewView
         runId="red_1"
         onOpenRun={onOpenRun}
-        onOpenDocument={onOpenDocument}
+        onOpenDocument={vi.fn()}
       />,
     )
     expect(screen.getByText('Saved to the matter')).toBeTruthy()
-    expect(screen.getByText(/Saved as version 9 of the/u)).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: 'Return to document' }),
-    ).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Open document' }))
-    expect(onOpenDocument).toHaveBeenCalledWith({
-      matterId: 'mtr_1',
-      documentId: 'doc_1',
-    })
-  })
-
-  it('surfaces a stale-head refusal instead of pretending the return landed', () => {
-    hooks.useReturnToDocument.mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-      error: {
-        message:
-          'The document changed after this run redacted it. Reload the document before returning the output.',
-      },
-    })
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      data: documentBoundRun(),
-    })
-
-    renderView()
-    expect(screen.getByRole('alert').textContent).toContain(
-      'document changed after this run redacted it',
-    )
-  })
-
-  it('offers saving to a matter only for a run that belongs to none', () => {
-    for (const data of [
-      { ...baseRun, summary: summary(docxOutput) },
-      {
-        ...baseRun,
-        documentId: 'doc_1',
-        documentVersionId: 'ver_1',
-        summary: summary(),
-      },
-      {
-        ...baseRun,
-        documentId: 'doc_1',
-        documentVersionId: 'ver_1',
-        replacementRunId: 'red_2',
-        summary: summary(docxOutput),
-      },
-    ]) {
-      hooks.useRedactionRun.mockReturnValue({ isPending: false, data })
-      const { unmount } = renderView()
-      expect(
-        screen.queryByRole('button', { name: 'Return to document' }),
-      ).toBeNull()
-      unmount()
-    }
-  })
-
-  it('files a standalone run into a matter and opens the document it became', () => {
-    const onOpenDocument = vi.fn()
-    const mutate = vi.fn()
-    hooks.useSaveToMatter.mockReturnValue({
-      mutate,
-      isPending: false,
-      error: null,
-      data: undefined,
-      reset: vi.fn(),
-    })
-    render(
-      <RedactionReviewView
-        runId="red_1"
-        onOpenRun={onOpenRun}
-        onOpenDocument={onOpenDocument}
-      />,
-    )
-    expect(screen.getByText('Not filed in a matter')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
-    expect(
-      screen.getByRole('heading', { name: 'Save this copy to a matter' }),
+      screen.getByText(/Saved as version 9 of a new document/u),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save to matter' }))
-    expect(mutate).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Save to matter' })).toBeNull()
   })
 })

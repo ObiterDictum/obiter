@@ -6,6 +6,7 @@ export {
   clearServerRequestGetter,
 } from './lib/server-request'
 export { declaredFileType } from './file-type'
+export { workspaceKind } from './document-kind'
 export {
   authClient,
   useAuth,

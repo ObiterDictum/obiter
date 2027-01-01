@@ -4,11 +4,18 @@ import { beforeEach, mock } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 import type { PdfPreviewStatus } from './pdf-document-preview'
 
-interface ReturnToDocumentFixture {
+interface SaveToMatterFixture {
   mutate: ReturnType<typeof vi.fn>
   isPending: boolean
   error?: { message: string } | null
-  data?: { documentId: string; versionId: string; versionNumber: number }
+  data?: {
+    status: 'saved' | 'already_saved'
+    matterId: string
+    documentId: string
+    versionId: string
+    versionNumber: number
+  }
+  reset: ReturnType<typeof vi.fn>
 }
 
 const hooks = vi.hoisted(() => ({
@@ -27,7 +34,7 @@ const hooks = vi.hoisted(() => ({
     isPending: false,
     error: null,
   })),
-  useSaveToMatter: vi.fn(() => ({
+  useSaveToMatter: vi.fn((): SaveToMatterFixture => ({
     mutate: vi.fn(),
     isPending: false,
     error: null,
@@ -37,10 +44,6 @@ const hooks = vi.hoisted(() => ({
   useSpanDecision: vi.fn(() => ({})),
   useFinalizeRun: vi.fn(() => ({})),
   useRedetectRun: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  useReturnToDocument: vi.fn((): ReturnToDocumentFixture => ({
-    mutate: vi.fn(),
-    isPending: false,
-  })),
 }))
 
 const sourcePreviewHooks = vi.hoisted(() => ({
@@ -90,32 +93,40 @@ mock.module('./pdf-document-preview', () => ({
     return <div data-testid="pdf-preview" />
   },
 }))
-mock.module('@obiter/app-shell', () => ({
-  useCurrentUser: () => ({ data: { user: { id: 'usr_me' } } }),
-  useMattersList: () => ({
-    isPending: false,
-    data: [{ id: 'mtr_1', name: 'Okafor v Lumen Logistics' }],
-    error: null,
-  }),
-  PageScaffold: ({
-    title,
-    description,
-    actions,
-    children,
-  }: {
-    title: string
-    description?: string
-    actions?: React.ReactNode
-    children: React.ReactNode
-  }) => (
-    <div>
-      <h1>{title}</h1>
-      {description ? <p>{description}</p> : null}
-      {actions}
-      {children}
-    </div>
+const shell = vi.hoisted(() => ({ useMattersList: vi.fn() }))
+
+const appShellModule = { ...(await import('@obiter/app-shell')) }
+const appShellModuleKeys = Object.fromEntries(
+  Object.keys(await import('@obiter/app-shell')).map((key) => [key, undefined]),
+)
+mock.module('@obiter/app-shell', () =>
+  Object.assign(
+    { ...appShellModuleKeys },
+    (() => ({
+      ...appShellModule,
+      useCurrentUser: () => ({ data: { user: { id: 'usr_me' } } }),
+      useMattersList: shell.useMattersList,
+      PageScaffold: ({
+        title,
+        description,
+        actions,
+        children,
+      }: {
+        title: string
+        description?: string
+        actions?: React.ReactNode
+        children: React.ReactNode
+      }) => (
+        <div>
+          <h1>{title}</h1>
+          {description ? <p>{description}</p> : null}
+          {actions}
+          {children}
+        </div>
+      ),
+    }))(),
   ),
-}))
+)
 
 const { RedactionReviewView } = await import('./review')
 
@@ -208,9 +219,16 @@ beforeEach(() => {
     data: scheduleFile,
     error: null,
   })
-  hooks.useReturnToDocument.mockReturnValue({
+  hooks.useSaveToMatter.mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
+    error: null,
+    data: undefined,
+    reset: vi.fn(),
+  })
+  shell.useMattersList.mockReturnValue({
+    isPending: false,
+    data: [{ id: 'mtr_1', name: 'Okafor v Lumen Logistics' }],
     error: null,
   })
 })
@@ -224,6 +242,7 @@ export {
   renderView,
   scheduleFile,
   setPreview,
+  shell,
   summary,
   RedactionReviewView,
 }

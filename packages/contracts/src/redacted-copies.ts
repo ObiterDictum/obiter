@@ -102,3 +102,11 @@ export const editableCopyResponseSchema = z.object({
   versionNumber: z.number().int().positive(),
 })
 export type EditableCopyResponse = z.infer<typeof editableCopyResponseSchema>
+
+export const documentCopyPermissionsSchema = z.object({
+  canEdit: z.boolean(),
+  canMakeEditableCopy: z.boolean(),
+})
+export type DocumentCopyPermissions = z.infer<
+  typeof documentCopyPermissionsSchema
+>

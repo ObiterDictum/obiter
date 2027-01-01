@@ -3,10 +3,14 @@ import { queryOptions } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import type {
   CitationTargetsResponse,
+  DocumentCopyPermissions,
   DocumentRenameResponse,
   DocumentOpenResponse,
+  EditableCopyRequest,
+  EditableCopyResponse,
   PersonAttribution,
   RecentlyOpenedDocumentResponse,
+  RedactedCopy,
 } from '@obiter/contracts'
 import { apiFetch, ApiError } from './api'
 import { useSignedIn } from './auth'
@@ -59,16 +63,16 @@ export interface MatterDocumentRecord {
   deletedAt: string | null
   deletedBy: string | null
   currentVersion?: DocumentVersionRecord | null
+  redactedCopy?: RedactedCopy | null
 }
 
 interface MatterDocumentsResponse {
   documents: MatterDocumentRecord[]
 }
 
-export interface DocumentDetailResponse {
+export interface DocumentDetailResponse extends Partial<DocumentCopyPermissions> {
   document: MatterDocumentRecord
   versions: DocumentVersionRecord[]
-  canEdit?: boolean
 }
 
 export interface DocumentUploadResponse {
@@ -204,6 +208,29 @@ export function useDocument(
   return useQuery({
     ...documentQueryOptions(documentId),
     enabled: options?.enabled ?? true,
+  })
+}
+
+export function useMakeEditableCopy(documentId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: EditableCopyRequest = {}) =>
+      apiFetch<EditableCopyResponse>(
+        `/api/documents/${documentId}/editable-copy`,
+        { method: 'POST', body: JSON.stringify(input) },
+      ),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({
+        queryKey: documentsKeys.detail(documentId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: documentsKeys.detail(result.documentId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: documentsKeys.byMatter(result.matterId),
+      })
+      void queryClient.invalidateQueries({ queryKey: ['redacted-copies'] })
+    },
   })
 }
 

@@ -38,11 +38,13 @@ mock.module('./components/document-workspace/workspace', () =>
         version?: { filename?: string } | null
         document?: { id?: string }
         readOnly?: boolean
+        canMakeEditableCopy?: boolean
       }) => (
         <div
           data-workspace-stub
           data-document={props.document?.id}
           data-read-only={String(props.readOnly)}
+          data-can-make-editable-copy={String(props.canMakeEditableCopy)}
         >
           {props.version?.filename}
         </div>
@@ -230,6 +232,59 @@ describe('DocumentDetailLayoutView — access level', () => {
         ).toBe(readOnly)
       })
     })
+})
+
+describe('DocumentDetailLayoutView — read-only redacted copies', () => {
+  afterEach(() => localStorage.clear())
+
+  it('opens a Word copy in Scribo even when Word is the preferred editor', async () => {
+    localStorage.setItem('obiter.preferredEditor', 'word')
+    const detail = sampleDocumentDetail('mtr_1')
+    if (detail.document.currentVersion)
+      detail.document.currentVersion.fileType = 'docx'
+    detail.document.redactedCopy = {
+      kind: 'redacted',
+      readOnly: true,
+      disclosureSafe: false,
+    }
+    detail.canEdit = false
+    docs.useDocument.mockReturnValue(successQuery(detail))
+    const { container } = render(
+      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+    )
+    await waitFor(() => {
+      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+    })
+    expect(screen.queryByRole('region', { name: 'Redaction runs' })).toBeNull()
+    expect(
+      container
+        .querySelector('[data-workspace-stub]')
+        ?.getAttribute('data-read-only'),
+    ).toBe('true')
+  })
+
+  it('passes the permission to make an editable copy from the server to the editor', async () => {
+    const detail = sampleDocumentDetail('mtr_1')
+    detail.document.redactedCopy = {
+      kind: 'redacted',
+      readOnly: true,
+      disclosureSafe: false,
+    }
+    detail.canEdit = false
+    detail.canMakeEditableCopy = true
+    docs.useDocument.mockReturnValue(successQuery(detail))
+    const { container } = render(
+      <RouterProvider router={buildRouter('mtr_1', 'doc_1')} />,
+    )
+    await waitFor(() => {
+      expect(container.querySelector('[data-workspace-stub]')).not.toBeNull()
+    })
+    expect(
+      container
+        .querySelector('[data-workspace-stub]')
+        ?.getAttribute('data-can-make-editable-copy'),
+    ).toBe('true')
+  })
 })
 
 describe('DocumentDetailLayoutView — redaction runs', () => {

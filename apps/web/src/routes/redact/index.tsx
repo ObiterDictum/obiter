@@ -1,5 +1,8 @@
 import { RedactionRunsView } from '@obiter/redact-ui'
-import { redactionRunsQueryOptions } from '@obiter/redact-ui/hooks'
+import {
+  redactedCopiesQueryOptions,
+  redactionRunsQueryOptions,
+} from '@obiter/redact-ui/hooks'
 import { currentUserQueryOptions, guardAuth } from '@obiter/app-shell'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
@@ -10,6 +13,7 @@ export const Route = createFileRoute('/redact/')({
       context.queryClient.ensureQueryData(currentUserQueryOptions()),
     )
     await context.queryClient.prefetchQuery(redactionRunsQueryOptions())
+    await context.queryClient.prefetchQuery(redactedCopiesQueryOptions())
   },
   component: RedactionRunsRoute,
 })
@@ -21,6 +25,12 @@ function RedactionRunsRoute() {
       onOpenRun={(runId) =>
         navigate({ to: '/redact/$runId', params: { runId } })
       }
+      onOpenDocument={({ matterId, documentId }) => {
+        void navigate({
+          to: '/matters/$matterId/documents/$documentId',
+          params: { matterId, documentId },
+        })
+      }}
     />
   )
 }

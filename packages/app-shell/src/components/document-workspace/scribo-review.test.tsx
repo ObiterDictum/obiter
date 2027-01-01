@@ -674,6 +674,27 @@ describe('accepting and rejecting tracked changes', () => {
     expect(toolbarButton('Reject all').disabled).toBe(true)
     expect(toolbarButton('Add comment').disabled).toBe(true)
   }, 20_000)
+
+  it('leaves a read-only copy with no field to type, paste or drop text into', async () => {
+    await mount({ readOnly: true })
+    expect(
+      document
+        .querySelector('[data-document-desk]')
+        ?.querySelectorAll('textarea').length,
+    ).toBe(0)
+    const paragraph = paragraphs()[0]
+    if (!paragraph) throw new Error('The document has no paragraph to aim at')
+    fireEvent.paste(paragraph, {
+      clipboardData: { getData: () => 'pasted text' },
+    })
+    fireEvent.drop(paragraph, {
+      dataTransfer: { getData: () => 'dropped text' },
+    })
+    fireEvent.keyDown(paragraph, { key: 'a' })
+    expect(posts).toHaveLength(0)
+    expect(paragraph.textContent).not.toContain('pasted text')
+    expect(paragraph.textContent).not.toContain('dropped text')
+  }, 20_000)
 })
 
 describe('deciding every change', () => {

@@ -5,9 +5,11 @@ import { vi } from '../../../scripts/test/vitest-compat'
 
 const hooks = vi.hoisted(() => ({
   useRedactionRuns: vi.fn(),
+  useRedactedCopies: vi.fn(),
   useCreateRedactionRun: vi.fn(),
   useCreateUploadedRedactionRun: vi.fn(),
   useDeleteRedactionRun: vi.fn(),
+  useSaveToMatter: vi.fn(),
 }))
 
 const hooksModuleKeys = Object.fromEntries(
@@ -29,7 +31,10 @@ mock.module('@obiter/ui', () =>
   ),
 )
 
-const shell = vi.hoisted(() => ({ useCurrentUser: vi.fn() }))
+const shell = vi.hoisted(() => ({
+  useCurrentUser: vi.fn(),
+  useMattersList: vi.fn(),
+}))
 const obiterAppShellModule = { ...(await import('@obiter/app-shell')) }
 const obiterAppShellModuleKeys = Object.fromEntries(
   Object.keys(await import('@obiter/app-shell')).map((key) => [key, undefined]),
@@ -40,6 +45,7 @@ mock.module('@obiter/app-shell', () =>
     (() => ({
       ...obiterAppShellModule,
       useCurrentUser: shell.useCurrentUser,
+      useMattersList: shell.useMattersList,
     }))(),
   ),
 )
@@ -68,10 +74,27 @@ beforeEach(() => {
     isPending: false,
     data: { runs: [] },
   })
+  hooks.useRedactedCopies.mockReturnValue({
+    isPending: false,
+    error: null,
+    data: { copies: [] },
+  })
   hooks.useCreateRedactionRun.mockReturnValue({ mutate: vi.fn() })
   hooks.useCreateUploadedRedactionRun.mockReturnValue({ mutate: vi.fn() })
   hooks.useDeleteRedactionRun.mockReturnValue({ mutateAsync: vi.fn() })
+  hooks.useSaveToMatter.mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+    error: null,
+    data: undefined,
+    reset: vi.fn(),
+  })
   ui.useToast.mockReturnValue({ toast: vi.fn() })
+  shell.useMattersList.mockReturnValue({
+    isPending: false,
+    error: null,
+    data: [{ id: 'mtr_1', name: 'Okafor v Lumen Logistics' }],
+  })
   shell.useCurrentUser.mockReturnValue({
     data: {
       user: {
@@ -117,6 +140,39 @@ describe('RedactionRunsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose a document' }))
 
     expect(openPicker).toHaveBeenCalled()
+  })
+
+  it('keeps the Redacted list above the help text, straight after the recent runs', () => {
+    hooks.useRedactedCopies.mockReturnValue({
+      isPending: false,
+      error: null,
+      data: {
+        copies: [
+          {
+            state: 'not_filed',
+            runId: 'red_1',
+            sourceFilename: 'statement.pdf',
+            matterId: null,
+            matterName: null,
+            canSaveToMatter: true,
+            fileType: 'pdf',
+            disclosureSafe: true,
+            createdAt: '2026-12-21T10:00:00.000Z',
+          },
+        ],
+      },
+    })
+    render(<RedactionRunsView onOpenRun={vi.fn()} />)
+
+    const runs = screen.getByRole('heading', { name: 'Recent runs' })
+    const redacted = screen.getByRole('heading', { name: 'Redacted' })
+    const help = screen.getByRole('heading', { name: 'Before you start' })
+    expect(
+      runs.compareDocumentPosition(redacted) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      redacted.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('describes the schedule as a list of decisions that never reproduces the removed words', () => {

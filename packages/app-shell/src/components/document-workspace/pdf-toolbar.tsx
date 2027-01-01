@@ -11,10 +11,10 @@ export function PdfWorkspaceToolbar({
   onDownload,
   mark,
 }: {
-  zoom: number
-  onZoom: (next: number) => void
+  zoom?: number
+  onZoom?: (next: number) => void
   find?: DocumentFindToolbar
-  onExportText: () => void
+  onExportText?: () => void
   onDownload?: () => void
   mark?: ReactNode
 }) {
@@ -24,21 +24,25 @@ export function PdfWorkspaceToolbar({
       role="toolbar"
       aria-label="Document tools"
     >
-      <EditorIconButton
-        label="Zoom out"
-        disabled={zoom <= 50}
-        onClick={() => onZoom(zoom - 10)}
-        icon={<span aria-hidden>−</span>}
-      />
-      <span className="min-w-12 text-center text-caption text-muted tabular-nums">
-        {zoom}%
-      </span>
-      <EditorIconButton
-        label="Zoom in"
-        disabled={zoom >= 200}
-        onClick={() => onZoom(zoom + 10)}
-        icon={<span aria-hidden>+</span>}
-      />
+      {zoom !== undefined && onZoom ? (
+        <>
+          <EditorIconButton
+            label="Zoom out"
+            disabled={zoom <= 50}
+            onClick={() => onZoom(zoom - 10)}
+            icon={<span aria-hidden>−</span>}
+          />
+          <span className="min-w-12 text-center text-caption text-muted tabular-nums">
+            {zoom}%
+          </span>
+          <EditorIconButton
+            label="Zoom in"
+            disabled={zoom >= 200}
+            onClick={() => onZoom(zoom + 10)}
+            icon={<span aria-hidden>+</span>}
+          />
+        </>
+      ) : null}
       {find ? (
         <input
           id="document-find"
@@ -80,12 +84,16 @@ export function PdfWorkspaceToolbar({
           />
         </>
       ) : null}
-      <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-      <EditorIconButton
-        label="Export"
-        onClick={onExportText}
-        icon={<DownloadSimple size={16} aria-hidden />}
-      />
+      {onExportText ? (
+        <>
+          <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+          <EditorIconButton
+            label="Export"
+            onClick={onExportText}
+            icon={<DownloadSimple size={16} aria-hidden />}
+          />
+        </>
+      ) : null}
       {onDownload ? (
         <EditorIconButton
           label="Download"

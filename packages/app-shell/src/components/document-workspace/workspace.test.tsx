@@ -13,7 +13,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 
-import type { DocumentVersionRecord } from '../../documents'
+import type {
+  DocumentVersionRecord,
+  MatterDocumentRecord,
+} from '../../documents'
 import { setPreferredEditor } from '../../preferred-editor'
 
 const workspaceApi = vi.hoisted(() => ({
@@ -63,7 +66,34 @@ mock.module('./scribo-docx-workspace', () =>
   Object.assign(
     { ...scriboWorkspaceModuleKeys },
     (() => ({
-      ScriboDocxWorkspace: () => <div>Scribo workspace</div>,
+      ScriboDocxWorkspace: ({ readOnly }: { readOnly?: boolean }) => (
+        <div data-scribo-stub={String(readOnly)}>Scribo workspace</div>
+      ),
+    }))(),
+  ),
+)
+
+const readOnlyViewModuleKeys = Object.fromEntries(
+  Object.keys(await import('./read-only-docx-view')).map((key) => [
+    key,
+    undefined,
+  ]),
+)
+mock.module('./read-only-docx-view', () =>
+  Object.assign(
+    { ...readOnlyViewModuleKeys },
+    (() => ({
+      ReadOnlyDocxView: ({
+        documentId,
+        versionId,
+      }: {
+        documentId: string
+        versionId: string
+      }) => (
+        <div data-read-only-copy={`${documentId}:${versionId}`}>
+          Read-only pages
+        </div>
+      ),
     }))(),
   ),
 )
@@ -154,6 +184,24 @@ function version(
   }
 }
 
+function documentRecord(
+  overrides: Partial<MatterDocumentRecord> = {},
+): MatterDocumentRecord {
+  return {
+    id: 'doc_1',
+    organisationId: 'org_1',
+    matterId: 'mtr_1',
+    currentVersionId: 'ver_1',
+    logicalKey: 'doc_1',
+    createdBy: 'usr_1',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    deletedAt: null,
+    deletedBy: null,
+    ...overrides,
+  }
+}
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -203,6 +251,54 @@ describe('DocumentWorkspace', () => {
     expect(await screen.findByText('Scribo workspace')).toBeTruthy()
   })
 
+  it('opens a read-only Word copy in the read-only pages, whatever editor is preferred', async () => {
+    setPreferredEditor('word')
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version()}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: false,
+          },
+        })}
+        readOnly
+      />,
+    )
+    const copy = await screen.findByText('Read-only pages')
+    expect(copy.getAttribute('data-read-only-copy')).toBe('doc_2:ver_1')
+    expect(screen.queryByText('Scribo workspace')).toBeNull()
+    expect(screen.queryByText('Word workspace')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Redacted copy' })).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Make an editable copy' }),
+    ).toBeNull()
+  })
+
+  it('offers an editable copy of a read-only copy only when the server allows it', async () => {
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version()}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: false,
+          },
+        })}
+        canMakeEditableCopy
+      />,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Make an editable copy' }),
+    ).toBeTruthy()
+  })
+
   it('opens the PDF layout view for a ready pdf version', () => {
     workspaceApi.useDocumentPdfView.mockReturnValue({
       isLoading: false,
@@ -238,6 +334,36 @@ describe('DocumentWorkspace', () => {
     expect(screen.getByText('View only, not editable')).toBeTruthy()
     expect(screen.getByText('Judgment text')).toBeTruthy()
     expect(command('Download')).toBeTruthy()
+  })
+
+  it('hides the page tools when a PDF copy has no pages to show', () => {
+    workspaceApi.useDocumentPdfView.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: new Error('pdf-view failed'),
+      data: undefined,
+    })
+    renderWorkspace(
+      <DocumentWorkspace
+        documentId="doc_2"
+        version={version({ filename: 'redacted.pdf', fileType: 'pdf' })}
+        document={documentRecord({
+          id: 'doc_2',
+          redactedCopy: {
+            kind: 'redacted',
+            readOnly: true,
+            disclosureSafe: true,
+          },
+        })}
+      />,
+    )
+    expect(
+      screen.getByText('The pages of this copy cannot be shown here'),
+    ).toBeTruthy()
+    expect(screen.getByText('Download the PDF')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+    expect(screen.queryByLabelText('Find in document')).toBeNull()
   })
 
   it('shows the PDF evidence page and opens it from the verification dock', async () => {
