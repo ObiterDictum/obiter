@@ -29,7 +29,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 - Fewest files possible, shortest working diff. Deletion over addition, boring over clever.
 - Fewest lines that stay readable: no verbose ceremony, no wrapper around a wrapper, no comments. Brevity never beats clarity — if shorter is harder to trace, keep the longer version.
 - Authentication must always use a real server-side session and `GET /api/me`. No development auto-login, synthetic sessions, default credentials, or client-side auth bypasses. Fixtures must not provide runtime auth context; test fixtures may remain clearly isolated.
-- No comments in code. The only exceptions: a URL to an upstream issue, RFC or spec that explains a workaround; licence headers; a legal or regulatory constraint prefixed `Legal:`; the `SAFETY:` justifications oxlint requires; tool directives. A rule worth explaining is a test whose name states it (see TESTING.md). `bun scripts/lint/check-comments.mjs` enforces this.
+- No comments in code. The only exceptions: a URL to an upstream issue, RFC or spec that explains a workaround; licence headers; a legal or regulatory constraint prefixed `Legal:`; the `SAFETY:` justifications oxlint requires; tool directives. A rule that guards against serious harm is a test whose name states it (see TESTING.md). `bun scripts/lint/check-comments.mjs` enforces this.
 
 ## Architecture
 
@@ -66,7 +66,7 @@ Only load [PR.md](PR.md) when writing a PR summary. Only load [TESTING.md](TESTI
 - This repository is public. PR titles and descriptions, commit messages, review comments and issues never mention private repositories: not their names, PRs, branches, file paths, stages or plans. Describe server-side work as "the API" or "a later change", and add no new references to private repositories in docs. The single exception is the private evidence repository: links produced by `scripts/pr-evidence.sh` point into it by design, as described in [PR.md](PR.md).
 - PR evidence never goes in this public repository or its branches. Use the private evidence workflow in [PR.md](PR.md); public PR text may link evidence in the private `ObiterDictum/pr-evidence` repository, never a public evidence media URL.
 - Work only in your own worktree or clone. Never check out, reset, stash or commit in a checkout you did not create.
-- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Before every push, run `bun run check` (types, lint, dead code, formatting, both builds and their size limits) and targeted tests, and report exact observed pass/fail counts rather than unverified claims. Details in [TESTING.md](TESTING.md).
+- Verify proportionate to risk; legal-critical paths need happy path plus failure path. Add very few tests: see [Which tests to keep](TESTING.md#which-tests-to-keep). Before every push, run `bun run check` (types, lint, dead code, formatting, both builds and their size limits) and targeted tests, and report exact observed pass/fail counts rather than unverified claims. Details in [TESTING.md](TESTING.md).
 
 ## Quality bar
 

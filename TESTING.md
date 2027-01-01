@@ -10,14 +10,30 @@ Use this file to decide what verification is required before considering a chang
 - Verification should be proportionate to risk.
 - Legal-critical paths need stronger verification than cosmetic changes.
 
+## Which tests to keep
+
+Write very few tests. Keep or add one only if it guards against:
+
+- private or hidden text showing
+- wrong law
+- lost work
+- the wrong person getting access
+- a security hole
+- a main feature breaking
+
+Name the fault each new test catches. If it catches none of these, do not write
+it, and an existing one may be removed. One test per fault, at the level where the
+fault would happen. Changes still need verifying: run the product or the check
+that shows they work.
+
 ## Tests Are the Specification
 
-The code has no comments (RULES.md), so its rules live in test names.
+The code has no comments (RULES.md), so the rules worth guarding live in test names.
 
 - Each test name states one rule in plain English, as a line of the spec would: `decodes &amp; last so an encoded entity is never decoded twice`, `a grantee with view access cannot save a source`. Never `works`, `handles X`, `edge case` or a ticket number alone.
 - Group a behaviour's rules under a `describe` named for it.
 - Before changing a file, read the test names beside it: `grep -n "it(\|test(\|describe(" <file>.test.ts`.
-- A new rule gets a test named after it; a test that proves a rule gets a name that says so. A rule nothing can test (performance, an external service) goes in `docs/specs`.
+- A test that proves a rule gets a name that says so. A new rule gets a test only if it passes [Which tests to keep](#which-tests-to-keep). A rule nothing can test (performance, an external service) goes in `docs/specs`.
 
 ## Minimum Standard
 
