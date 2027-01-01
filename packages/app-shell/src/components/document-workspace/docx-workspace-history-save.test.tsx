@@ -11,6 +11,7 @@ import {
   mountWorkspace,
   rerenderWorkspace,
   selectBodyParagraph,
+  staleConflict,
   command,
   commandOrNull,
 } from './docx-workspace-harness'
@@ -692,6 +693,33 @@ describe('undo across a successful save', () => {
     })
     await waitFor(() => expect(saveState()).toBe('saved'))
     expect(persistedText(document.paragraphs)).toEqual(['Hello'])
+  })
+
+  it('saves every change while a colleague is in the document or has just saved', async () => {
+    for (const participants of [[{ userId: 'usr_2', cursor: null }], []]) {
+      const document = await server(['Alpha', 'Beta'])
+      const mergeAsync = vi.fn(document.editAsync)
+      const view = mountWorkspace({
+        editAsync: vi.fn().mockRejectedValue(staleConflict),
+        mergeAsync,
+        modelFor: document.modelFor,
+        participants,
+      })
+      clickParagraph('para-000001', 0)
+      fireEvent.change(field(), { target: { value: 'Alpha one' } })
+      clickParagraph('para-000002', 0)
+      fireEvent.change(field(), { target: { value: 'Beta two' } })
+      await clickSaveAndSettle(
+        { editAsync: mergeAsync, waitForSave: document.waitForSave },
+        1,
+      )
+      await waitFor(() => expect(saveState()).toBe('saved'))
+      expect(persistedText(document.paragraphs)).toEqual([
+        'Alpha one',
+        'Beta two',
+      ])
+      view.unmount()
+    }
   })
 
   it('blocks when a newer version replaces the expected reload', async () => {

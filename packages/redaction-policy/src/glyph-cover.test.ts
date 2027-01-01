@@ -96,3 +96,29 @@ describe('coverRectsForSpan', () => {
     expect(covers[0]!.x).toBeCloseTo(49.2, 5)
   })
 })
+
+it('keeps one bar to one page and one column', () => {
+  const bars = (x: number, pageIndex: number) =>
+    coverRectsForSpan({
+      segments: [
+        {
+          start: 0,
+          end: 1,
+          pageIndex: 0,
+          x: 40,
+          y: 100,
+          width: 40,
+          height: 12,
+        },
+        { start: 2, end: 3, pageIndex, x, y: 100, width: 40, height: 12 },
+      ],
+      spanStart: 0,
+      spanEnd: 3,
+      spanText: 'A B',
+      mergeWhitespace: true,
+    })
+
+  expect(bars(83, 0)).toHaveLength(1)
+  expect(bars(83, 1)).toHaveLength(2)
+  expect(bars(200, 0)).toHaveLength(2)
+})

@@ -284,6 +284,7 @@ export function mountWorkspace(
     editAsync?: ReturnType<typeof vi.fn>
     refetched?: Promise<void>
     mergeAsync?: ReturnType<typeof vi.fn>
+    participants?: import('@obiter/contracts').DocumentPresence[]
     decideAsync?: ReturnType<typeof vi.fn>
     decideError?: Error | null
     decided?: { versionId: string; undecidedIds?: string[] }
@@ -372,7 +373,7 @@ export function mountWorkspace(
   hooks.useDocumentCollaborationSync.mockReturnValue({
     data: {
       changed: false,
-      participants: [],
+      participants: options.participants ?? [],
       currentVersionId:
         options.modelFor?.(options.documentId ?? 'doc_1').versionId ?? 'ver_1',
     },

@@ -57,7 +57,7 @@ function renderBanner(onVersionIngested = vi.fn()) {
 
 function installDesktopBridge() {
   let saveListener: ((event: WordRoundtripSaveEvent) => void) | null = null
-  const openInWord = vi.fn(async () => ({
+  const openInWord = vi.fn(async (_request: { bytesBase64: string }) => ({
     sessionId: 'sess_1',
     documentId: 'doc_1',
     baseVersionId: 'ver_1',
@@ -105,6 +105,11 @@ describe('WordRoundtripBanner', () => {
     setPreferredEditor('word')
     const { openInWord, emitSave } = installDesktopBridge()
     const onIngested = vi.fn()
+    const opened = Buffer.from(
+      Uint8Array.from({ length: 70_000 }, (_, index) => (index * 31) % 251),
+    )
+    const edited = Buffer.from(opened).reverse()
+    let uploaded: Promise<ArrayBuffer> | undefined
 
     vi.spyOn(globalThis, 'fetch').mockImplementation((async (
       input: RequestInfo | URL,
@@ -112,7 +117,7 @@ describe('WordRoundtripBanner', () => {
     ) => {
       const url = String(input)
       if (url.includes('/download')) {
-        return new Response(new Blob(['docx-v1']), { status: 200 })
+        return new Response(opened, { status: 200 })
       }
       if (
         url.endsWith('/api/documents/doc_1') &&
@@ -134,6 +139,7 @@ describe('WordRoundtripBanner', () => {
         url.endsWith('/api/matters/mtr_1/documents') &&
         init?.method === 'POST'
       ) {
+        uploaded = ((init.body as FormData).get('file') as File).arrayBuffer()
         return new Response(
           JSON.stringify({
             document: { id: 'doc_1', currentVersionId: 'ver_2' },
@@ -159,6 +165,9 @@ describe('WordRoundtripBanner', () => {
       expect(screen.getByText(/watching for saves/i)).toBeTruthy(),
     )
     expect(openInWord).toHaveBeenCalledTimes(1)
+    expect(openInWord.mock.calls[0]?.[0].bytesBase64).toBe(
+      opened.toString('base64'),
+    )
 
     emitSave({
       sessionId: 'sess_1',
@@ -167,7 +176,7 @@ describe('WordRoundtripBanner', () => {
       baseSha256: 'sha_v1',
       newSha256: 'sha_v2',
       filename: 'Claim.docx',
-      bytesBase64: btoa('docx-v2'),
+      bytesBase64: edited.toString('base64'),
       savedAt: '2026-04-01T10:05:00.000Z',
     })
 
@@ -175,6 +184,7 @@ describe('WordRoundtripBanner', () => {
       expect(screen.getByText(/last saved as v2/i)).toBeTruthy(),
     )
     expect(onIngested).toHaveBeenCalledTimes(1)
+    expect(edited.equals(Buffer.from(await uploaded!))).toBe(true)
   })
 
   it('detects SHA-256 version conflict and refuses silent overwrite until user confirms', async () => {
