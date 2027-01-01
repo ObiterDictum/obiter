@@ -7,7 +7,6 @@ import {
   choose,
   openFormatting,
   ribbonCommand,
-  runCommand,
   selectedValue,
   setTrackChanges,
 } from './editor-chrome'

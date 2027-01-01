@@ -3,15 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  COMPRESSIBLE_EXTENSIONS,
   IMMUTABLE_CACHE_CONTROL,
   REVALIDATE_CACHE_CONTROL,
   WEB_CONTENT_SECURITY_POLICY,
-  acceptsGzip,
   cacheControlFor,
   cacheControlRank,
   mergeVary,
-  negotiateEncoding,
   strictestCacheControl,
 } from './http-policy.mjs'
 

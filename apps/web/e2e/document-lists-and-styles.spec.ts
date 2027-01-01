@@ -14,10 +14,6 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const STYLED_FIXTURE = path.resolve(HERE, 'fixtures/e4-lists-styles.docx')
-const PLAIN_FIXTURE = path.resolve(
-  HERE,
-  '../../../data/evals/redact/demo-fixture.docx',
-)
 const shots = process.env.E4_E2E_SHOTS
 
 function shot(page: Page, name: string) {

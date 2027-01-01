@@ -86,10 +86,6 @@ export function negotiateEncoding(header) {
   return { br: brQ > 0, gzip: gzipQ > 0, identity: identityQ > 0 }
 }
 
-export function acceptsGzip(header) {
-  return negotiateEncoding(header).gzip
-}
-
 export function cacheControlFor(hashed) {
   return hashed ? IMMUTABLE_CACHE_CONTROL : REVALIDATE_CACHE_CONTROL
 }

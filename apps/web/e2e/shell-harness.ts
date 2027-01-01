@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createAccount } from './document-journey'
 import { resolveJourneyTargets } from '../journey-target.mjs'
 
@@ -78,11 +78,4 @@ export async function mockSession(page: Page) {
 
 export function workspaceNav(page: Page) {
   return page.getByRole('navigation', { name: 'Workspace' })
-}
-
-export function documentWidths(page: Page) {
-  return page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }))
 }

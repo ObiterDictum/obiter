@@ -3,13 +3,7 @@ import { saveAndWait } from './e13-support'
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  documentPanelTab,
-  openFormatting,
-  ribbonCommand,
-  runCommand,
-  saveButton,
-} from './editor-chrome'
+import { documentPanelTab, ribbonCommand, runCommand } from './editor-chrome'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.resolve(
@@ -27,7 +21,6 @@ function shot(page: Page, name: string) {
 
 const editor = (page: Page) =>
   page.getByLabel('Paragraph text', { exact: true })
-const save = (page: Page) => saveButton(page)
 async function reviewCommand(page: Page, name: string) {
   await runCommand(page, name)
   if (name === 'Check defined terms' || name === 'Check cross-references') {
@@ -45,7 +38,6 @@ async function reviewCommand(page: Page, name: string) {
   }
 }
 const markedText = (page: Page) => page.locator('[data-defined-term]')
-const fieldMarkers = (page: Page) => page.locator('[data-field-marker]')
 const authoritiesPanel = (page: Page) =>
   page.getByRole('complementary', { name: 'Authorities' })
 const checksPanel = (page: Page) =>

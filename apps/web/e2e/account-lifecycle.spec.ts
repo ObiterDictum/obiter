@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { homedir } from 'node:os'
-import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { resolveJourneyTargets } from '../journey-target.mjs'
 import { createAccount } from './document-journey'
 import { signIn } from './e13-support'
 
 const { databaseName } = resolveJourneyTargets()
-const SHOTS = path.join(homedir(), 'lifecycle-shots')
 
 function sql(statement: string) {
   if (!/_(test|e2e)$/.test(databaseName))

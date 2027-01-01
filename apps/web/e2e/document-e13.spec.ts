@@ -1,14 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  createAccount,
-  editor,
-  focusParagraph,
-  HEADING,
-  openDocx,
-  openMatterDocument,
-  signIn,
-} from './e13-support'
-import { chooseStyle, runCommand } from './editor-chrome'
+import { createAccount, openMatterDocument, signIn } from './e13-support'
 
 function escapePdfText(value: string) {
   return value

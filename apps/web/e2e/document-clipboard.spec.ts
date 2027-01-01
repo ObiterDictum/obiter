@@ -7,12 +7,6 @@ import {
 } from '@playwright/test'
 import path from 'node:path'
 import { resolveJourneyTargets } from '../journey-target.mjs'
-import {
-  commandRefusal,
-  ribbonCommand,
-  runCommand,
-  undoButton,
-} from './editor-chrome'
 import { fixturePath, openMatter, verifyEmailInDb } from './support'
 import { saveAndWait } from './e13-support'
 
@@ -98,13 +92,7 @@ async function openFixtureDocument(
 
 const editor = (page: Page) =>
   page.getByLabel('Paragraph text', { exact: true })
-async function clipboardRow(page: Page, name: 'Copy' | 'Cut' | 'Paste') {
-  return ribbonCommand(page, name)
-}
 
-async function clipboardDescription(page: Page, name: 'Copy' | 'Cut') {
-  return commandRefusal(page, name)
-}
 const paragraph = (page: Page, text: string) =>
   page.locator('[data-paragraph-id]', { hasText: text }).first()
 
@@ -119,13 +107,6 @@ async function focusParagraph(page: Page, text: string) {
     if (focused) return
   }
   throw new Error(`could not focus the paragraph containing "${text}"`)
-}
-
-async function selectFirst(page: Page, units: number) {
-  await page.keyboard.press('Home')
-  for (let step = 0; step < units; step += 1) {
-    await page.keyboard.press('Shift+ArrowRight')
-  }
 }
 
 test.use({

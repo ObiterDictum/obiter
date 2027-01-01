@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import {
   assertLaneTargets,
-  commonDirectory,
   resolveLaneTargets,
-  SHARED_API_PORT,
-  SHARED_WEB_PORT,
   verifyServedCheckout,
-  WORKTREE_ROOT,
 } from './lane-target.mjs'
-import { resolveLocalEnvFile } from '@obiter/config/local-env'
 
 const tempDirs = []
 
@@ -36,7 +30,6 @@ async function laneWorktree(env) {
 const LANE_ENV = 'OBITER_WEB_PORT=3004\nPORT=8791\n'
 const SHA = 'a'.repeat(40)
 const OTHER_CHECKOUT = join(tmpdir(), 'obiter-other-lane')
-const OTHER_ENV_FILE = join(OTHER_CHECKOUT, '.env')
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

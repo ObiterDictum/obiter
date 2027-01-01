@@ -5,7 +5,6 @@ import {
   editor,
   openDocx,
   saveAndWait,
-  saveState,
 } from './e13-support'
 import { runCommand } from './editor-chrome'
 import {

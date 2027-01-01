@@ -6,7 +6,7 @@ import {
 } from '@playwright/test'
 import { createAccount } from './document-journey'
 import { signIn } from './e13-support'
-import { documentWidths, mockSession, workspaceNav } from './shell-harness'
+import { mockSession, workspaceNav } from './shell-harness'
 
 const RUN_ID = 'vrun_6f2ffddc-4c20-4df5-b981-44ea5e1bd4dc'
 const VERSION_ID = 'ver_9a6135fb-0000-4000-8000-000000000003'

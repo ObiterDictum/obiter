@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  applyDevServerApiOrigin,
-  resolveDevApiOrigin,
-} from './dev-api-origin.mjs'
-
-const SHARED_WEB_PORT = 3000
-const SHARED_API_ORIGIN = 'http://localhost:8787'
+import { resolveDevApiOrigin } from './dev-api-origin.mjs'
 
 test('refuses an unconfigured non-shared dev server instead of the shared API', () => {
   assert.throws(

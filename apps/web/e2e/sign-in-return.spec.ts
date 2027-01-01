@@ -33,15 +33,6 @@ async function submitPassword(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
-function unauthorisedRequests(page: Page): string[] {
-  const failures: string[] = []
-  page.on('response', (response) => {
-    if (response.status() === 401)
-      failures.push(new URL(response.url()).pathname)
-  })
-  return failures
-}
-
 test('signed-out search, judgment and legislation links redirect to sign-in', async ({
   page,
 }) => {

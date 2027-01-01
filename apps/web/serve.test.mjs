@@ -6,10 +6,8 @@ import { brotliCompressSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  DEFAULT_PORT,
   applyResponseHeaders,
   createRequestHandler,
-  parsePort,
   resolveBaseUrl,
 } from './serve.mjs'
 import {

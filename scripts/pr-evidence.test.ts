@@ -1,15 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { truncate, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { evidenceBlock, parseArgs } from './pr-evidence'
-import {
-  evidenceFileByteLimit,
-  normaliseArtifactName,
-  uploadEvidence,
-} from './pr-evidence-storage'
+import { uploadEvidence } from './pr-evidence-storage'
 
 process.env.GIT_AUTHOR_NAME = 'Evidence Test'
 process.env.GIT_AUTHOR_EMAIL = 'evidence-test@example.test'
@@ -19,8 +14,6 @@ process.env.GIT_COMMITTER_EMAIL = 'evidence-test@example.test'
 const roots: string[] = []
 const fixedNow = new Date('2026-01-02T03:04:05.000Z')
 const fixedRandom = () => '12345678-0000-4000-8000-000000000000'
-const evidenceId = '20260102T030405Z-12345678-0000-4000-8000-000000000000'
-const webUrl = 'https://github.com/ObiterDictum/pr-evidence'
 
 function root(): string {
   const directory = mkdtempSync(path.join(tmpdir(), 'obiter-pr-evidence-test-'))
