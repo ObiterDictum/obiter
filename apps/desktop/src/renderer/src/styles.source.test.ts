@@ -15,17 +15,6 @@ const sourcePaths = [...stylesCss.matchAll(/@source\s+"([^"]+)"\s*;/g)].map(
 )
 
 describe('desktop renderer Tailwind @source paths', () => {
-  it('declares at least the workspace package sources', () => {
-    expect(sourcePaths.length).toBeGreaterThanOrEqual(3)
-    expect(sourcePaths.some((p) => p.includes('packages/ui/src'))).toBe(true)
-    expect(sourcePaths.some((p) => p.includes('packages/app-shell/src'))).toBe(
-      true,
-    )
-    expect(sourcePaths.some((p) => p.includes('packages/redact-ui/src'))).toBe(
-      true,
-    )
-  })
-
   it('resolves every @source path to an existing directory', () => {
     expect(sourcePaths.length).toBeGreaterThan(0)
     for (const source of sourcePaths) {

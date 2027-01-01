@@ -42,10 +42,6 @@ export function modifierLabels(isMac = isMacPlatform()) {
   return isMac ? MODIFIER_LABELS.mac : MODIFIER_LABELS.other
 }
 
-export function primaryModifierLabel(isMac = isMacPlatform()): string {
-  return modifierLabels(isMac).primary
-}
-
 export function shortcutLabels(
   keys: readonly string[],
   isMac = isMacPlatform(),

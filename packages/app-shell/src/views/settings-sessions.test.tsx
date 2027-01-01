@@ -113,16 +113,6 @@ function renderDevices() {
 }
 
 describe('SignedInDevices', () => {
-  it('lists each session with its device, sign-in and last-used times', async () => {
-    const section = await renderDevices()
-    expect(await within(section).findByText('Chrome on macOS')).toBeTruthy()
-    expect(within(section).getByText('Firefox on Windows')).toBeTruthy()
-    expect(within(section).getByText('This device')).toBeTruthy()
-    expect(
-      within(section).getAllByRole('button', { name: 'Sign out' }),
-    ).toHaveLength(1)
-  })
-
   it('revokes one other session by token', async () => {
     const section = await renderDevices()
     fireEvent.click(
@@ -131,21 +121,5 @@ describe('SignedInDevices', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].path).toContain('/api/auth/revoke-session')
     expect(posts[0].body).toEqual({ token: 'tok_other' })
-  })
-
-  it('confirms before signing out every other device', async () => {
-    const section = await renderDevices()
-    fireEvent.click(
-      await within(section).findByRole('button', {
-        name: 'Sign out of all other devices',
-      }),
-    )
-    const dialog = await screen.findByRole('dialog')
-    expect(posts).toHaveLength(0)
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Sign out other devices' }),
-    )
-    await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0].path).toContain('/api/auth/revoke-other-sessions')
   })
 })

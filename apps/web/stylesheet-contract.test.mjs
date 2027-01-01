@@ -152,6 +152,7 @@ function rawRequest(port, path) {
 let sandbox
 let server
 let port
+let origin
 
 after(async () => {
   if (server && server.exitCode === null) {
@@ -167,94 +168,98 @@ after(async () => {
   if (sandbox) await rm(sandbox, { recursive: true, force: true })
 })
 
-test(
-  'builds the real web artifact without .gitignore, .git or NODE_ENV (the image build condition)',
-  { timeout: 300_000 },
-  async () => {
-    sandbox = await mkdtemp(join(tmpdir(), 'obiter-stylesheet-'))
-    await mirror(join(repoRoot, 'packages'), join(sandbox, 'packages'))
-    await mirror(
-      join(repoRoot, 'vendor', 'scribo', 'packages'),
-      join(sandbox, 'vendor', 'scribo', 'packages'),
-    )
-    await copyFile(
-      join(repoRoot, 'vendor', 'scribo', 'tsconfig.base.json'),
-      join(sandbox, 'vendor', 'scribo', 'tsconfig.base.json'),
-    )
-    await mirror(join(repoRoot, 'apps', 'web'), join(sandbox, 'apps', 'web'))
-    await mirror(join(repoRoot, 'node_modules'), join(sandbox, 'node_modules'))
-    await symlink(
-      join(repoRoot, 'node_modules', '.bun'),
-      join(sandbox, 'node_modules', '.bun'),
-      'dir',
-    )
-    for (const name of ROOT_FILES) {
-      await copyFile(join(repoRoot, name), join(sandbox, name))
+let started
+const startServer = () => (started ??= buildAndServe())
+
+async function buildAndServe() {
+  sandbox = await mkdtemp(join(tmpdir(), 'obiter-stylesheet-'))
+  await mirror(join(repoRoot, 'packages'), join(sandbox, 'packages'))
+  await mirror(
+    join(repoRoot, 'vendor', 'scribo', 'packages'),
+    join(sandbox, 'vendor', 'scribo', 'packages'),
+  )
+  await copyFile(
+    join(repoRoot, 'vendor', 'scribo', 'tsconfig.base.json'),
+    join(sandbox, 'vendor', 'scribo', 'tsconfig.base.json'),
+  )
+  await mirror(join(repoRoot, 'apps', 'web'), join(sandbox, 'apps', 'web'))
+  await mirror(join(repoRoot, 'node_modules'), join(sandbox, 'node_modules'))
+  await symlink(
+    join(repoRoot, 'node_modules', '.bun'),
+    join(sandbox, 'node_modules', '.bun'),
+    'dir',
+  )
+  for (const name of ROOT_FILES) {
+    await copyFile(join(repoRoot, name), join(sandbox, name))
+  }
+  const buildOutput = await run(
+    'bun',
+    ['--bun', 'run', '--filter', '@obiter/web', 'build'],
+    { cwd: sandbox, env: buildEnv(), timeoutMs: 280_000 },
+  )
+  assert.match(buildOutput, /build provenance/)
+  port = await freePort()
+  server = spawn('bun', ['serve.mjs'], {
+    cwd: join(sandbox, 'apps', 'web'),
+    env: {
+      ...buildEnv(),
+      NODE_ENV: 'production',
+      HOST: '127.0.0.1',
+      PORT: String(port),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let serverLog = ''
+  server.stdout.on('data', (chunk) => (serverLog += chunk))
+  server.stderr.on('data', (chunk) => (serverLog += chunk))
+
+  origin = `http://127.0.0.1:${port}`
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    if (server.exitCode !== null) {
+      assert.fail(`serve.mjs exited early:\n${serverLog}`)
     }
-    const buildOutput = await run(
-      'bun',
-      ['--bun', 'run', '--filter', '@obiter/web', 'build'],
-      { cwd: sandbox, env: buildEnv(), timeoutMs: 280_000 },
-    )
-    assert.match(buildOutput, /build provenance/)
-  },
-)
+    try {
+      const probe = await fetch(`${origin}/sign-in`)
+      if (probe.status > 0) break
+    } catch {}
+    if (Date.now() > deadline)
+      assert.fail(`serve.mjs never became ready:\n${serverLog}`)
+    await new Promise((done) => setTimeout(done, 250))
+  }
+}
 
 test(
   'every stylesheet an SSR response names exists and serves real CSS',
-  { timeout: 120_000 },
+  { timeout: 360_000 },
   async () => {
-    assert.ok(sandbox, 'the build test must run first')
-    port = await freePort()
-    server = spawn('bun', ['serve.mjs'], {
-      cwd: join(sandbox, 'apps', 'web'),
-      env: {
-        ...buildEnv(),
-        NODE_ENV: 'production',
-        HOST: '127.0.0.1',
-        PORT: String(port),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let serverLog = ''
-    server.stdout.on('data', (chunk) => (serverLog += chunk))
-    server.stderr.on('data', (chunk) => (serverLog += chunk))
-
-    const origin = `http://127.0.0.1:${port}`
-    const deadline = Date.now() + 60_000
-    for (;;) {
-      if (server.exitCode !== null) {
-        assert.fail(`serve.mjs exited early:\n${serverLog}`)
-      }
-      try {
-        const probe = await fetch(`${origin}/sign-in`)
-        if (probe.status > 0) break
-      } catch {}
-      if (Date.now() > deadline)
-        assert.fail(`serve.mjs never became ready:\n${serverLog}`)
-      await new Promise((done) => setTimeout(done, 250))
-    }
-
+    await startServer()
     const clientDir = join(sandbox, 'apps', 'web', 'dist', 'client')
     const refs = new Set()
 
-    for (const route of ROUTES) {
-      const response = await fetch(origin + route)
-      const contentType = response.headers.get('content-type') ?? ''
-      assert.match(contentType, /text\/html/, `${route} must answer with HTML`)
-      const cacheControl = response.headers.get('cache-control') ?? ''
-      assert.ok(
-        cacheControl.includes('private') && cacheControl.includes('no-store'),
-        `${route} must stay private, no-store (got "${cacheControl}")`,
-      )
-      const html = await response.text()
-      const found = stylesheetHrefs(html)
-      assert.ok(
-        found.length > 0,
-        `${route} must name a stylesheet; none found in the SSR response`,
-      )
-      for (const href of found) refs.add(href)
-    }
+    await Promise.all(
+      ROUTES.map(async (route) => {
+        const response = await fetch(origin + route)
+        const contentType = response.headers.get('content-type') ?? ''
+        assert.match(
+          contentType,
+          /text\/html/,
+          `${route} must answer with HTML`,
+        )
+        const cacheControl = response.headers.get('cache-control') ?? ''
+        assert.ok(
+          cacheControl.includes('private') && cacheControl.includes('no-store'),
+          `${route} must stay private, no-store (got "${cacheControl}")`,
+        )
+        const html = await response.text()
+        const found = stylesheetHrefs(html)
+        assert.ok(
+          found.length > 0,
+          `${route} must name a stylesheet; none found in the SSR response`,
+        )
+        for (const href of found) refs.add(href)
+      }),
+    )
 
     assert.ok(refs.size > 0, 'at least one stylesheet reference is required')
     for (const href of refs) {
@@ -296,9 +301,9 @@ test(
 
 test(
   'traversal requests never serve files from disk',
-  { timeout: 30_000 },
+  { timeout: 360_000 },
   async () => {
-    assert.ok(port, 'the server test must run first')
+    await startServer()
     for (const path of [
       '/assets/../../../package.json',
       '/assets/../../../bun.lock',

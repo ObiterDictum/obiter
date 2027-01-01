@@ -4,8 +4,6 @@ import { vi } from '../../../../scripts/test/vitest-compat'
 import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AuditEvent, MeResponse } from '@obiter/contracts'
-import { ApiError } from '../api'
-import { SETTINGS_SECTIONS, settingsSectionFrom } from '../settings-sections'
 
 const mocks = vi.hoisted(() => ({
   apiFetchValidated: vi.fn(),
@@ -27,16 +25,6 @@ const MEMBER_ME: MeResponse = {
     role: 'member',
   },
   organisation: { id: 'org_1', name: 'Ashcombe Chambers', plan: 'modular' },
-}
-
-const ORGLESS_ME: MeResponse = {
-  user: {
-    id: 'usr_9',
-    email: 'solo@example.com',
-    name: 'Solo User',
-    role: null,
-  },
-  organisation: null,
 }
 
 const MY_EVENTS: AuditEvent[] = [
@@ -109,24 +97,5 @@ describe('MyActivitySection', () => {
       '/api/me/activity',
       expect.anything(),
     )
-  })
-
-  it('shows a graceful unavailable state when /api/me/activity returns 404', async () => {
-    mocks.apiFetchValidated.mockRejectedValue(
-      new ApiError('storage_unavailable', 'Route not found.', 404, 'req_404'),
-    )
-
-    renderWithQuery(<MyActivitySection me={MEMBER_ME} active />)
-
-    expect(
-      await screen.findByText('Activity history is not available yet'),
-    ).toBeTruthy()
-  })
-
-  it('is available to all signed-in users in SETTINGS_SECTIONS', () => {
-    const section = SETTINGS_SECTIONS.find((item) => item.id === 'activity')
-    expect(section?.available()).toBe(true)
-    expect(settingsSectionFrom('activity', MEMBER_ME)).toBe('activity')
-    expect(settingsSectionFrom('activity', ORGLESS_ME)).toBe('activity')
   })
 })

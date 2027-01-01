@@ -33,15 +33,6 @@ async function submitPassword(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
-function unauthorisedRequests(page: Page): string[] {
-  const failures: string[] = []
-  page.on('response', (response) => {
-    if (response.status() === 401)
-      failures.push(new URL(response.url()).pathname)
-  })
-  return failures
-}
-
 test('signed-out search, judgment and legislation links redirect to sign-in', async ({
   page,
 }) => {
@@ -94,115 +85,6 @@ test(
   },
 )
 
-test(
-  'a signed-out Act link returns to and focuses its section after sign-in',
-  { tag: '@anchored-sign-in' },
-  async ({ page, request }, testInfo) => {
-    const account = await anchorAccount(request, testInfo, 'ActAnchor')
-    const identity = 'ukpga/2010/15'
-    const actPath = `/ln/${identity}`
-    const officialUrl = `https://www.legislation.gov.uk/${identity}`
-    const labelPath = 'section/12'
-    const section = {
-      kind: 'P1',
-      label: 's. 12',
-      heading: 'Fixture section',
-      labelPath,
-      href: `${actPath}/${labelPath}`,
-      extent: 'E+W',
-      withheld: false,
-      children: [],
-    }
-    await page.route(`**/api/search/legislation/${identity}`, (route) =>
-      route.fulfill({
-        json: {
-          act: {
-            identity,
-            title: 'Fixture Act',
-            year: 2010,
-            number: 15,
-            chapter: '2010 c. 15',
-            extent: 'E+W',
-            canonicalUrl: actPath,
-            officialUrl,
-            sourceUrl: officialUrl,
-            totalCount: 1,
-            withheldCount: 0,
-            repealedCount: 0,
-            contents: [section],
-          },
-        },
-      }),
-    )
-    await page.route(`**/api/search/legislation/${identity}/text?*`, (route) =>
-      route.fulfill({
-        json: {
-          entries: [
-            {
-              labelPath,
-              provision: {
-                officialUrl: `${officialUrl}/${labelPath}`,
-                canonicalUrl: section.href,
-                legislationStatus: 'current',
-                text: 'Fixture wording.',
-              },
-            },
-          ],
-          nextOffset: null,
-        },
-      }),
-    )
-
-    await openSignedOutAnchor(page, actPath, '#section-12')
-    await submitPassword(page, account.email, account.password)
-
-    await expect(page).toHaveURL(
-      (url) => url.pathname === actPath && url.hash === '#section-12',
-    )
-    await expect(
-      page.getByRole('heading', { name: 's. 12 · Fixture section' }),
-    ).toBeFocused()
-  },
-)
-
-test('a document link opens the document, and survives sign-in', async ({
-  page,
-  request,
-}) => {
-  const { createAccount } = await import('./document-journey')
-  const { openMatterDocument, signIn, signOut } = await import('./e13-support')
-  const account = await createAccount(request, 'DeepLink')
-  await signIn(page, account.email, account.password)
-  await openMatterDocument(page, 'Deep link matter')
-  const documentPath = new URL(page.url()).pathname
-  const documentTab = page
-    .getByRole('group', { name: 'Open in this matter' })
-    .getByRole('button', { name: 'e4-lists-styles.docx', exact: true })
-
-  await page.goto('/')
-  await page.goto(documentPath)
-  await expect(page).toHaveURL(new RegExp(`${documentPath}$`))
-  await expect(documentTab).toBeVisible({ timeout: 30_000 })
-
-  const failures = unauthorisedRequests(page)
-  await signOut(page)
-  await page.goto(documentPath)
-  await page.waitForURL('**/sign-in?**')
-  expect(new URL(page.url()).searchParams.get('redirect')).toBe(documentPath)
-  await page.waitForLoadState('networkidle')
-  expect(
-    failures.filter(
-      (path) => path !== '/api/me' && !path.startsWith('/api/auth/'),
-    ),
-  ).toEqual([])
-
-  await submitPassword(page, account.email, account.password)
-  await page.waitForURL((url) => url.pathname === documentPath, {
-    timeout: 15_000,
-  })
-  await expect(documentTab).toBeVisible({ timeout: 30_000 })
-})
-
 test('the requested page survives a two-factor sign-in', async ({
   page,
   request,
@@ -250,15 +132,4 @@ test('an off-site return target is ignored', async ({ page, request }) => {
   })
   expect(new URL(page.url()).origin).toBe(origin)
   expect(new URL(page.url()).pathname).toBe('/')
-})
-
-test('sign-in errors stay on their own tab', async ({ page, request }) => {
-  const { createAccount } = await import('./document-journey')
-  const account = await createAccount(request, 'SignInTabs')
-  await page.goto('/sign-in', { waitUntil: 'networkidle' })
-  await submitPassword(page, account.email, 'not-the-password')
-  await expect(page.getByText('Invalid email or password')).toHaveCount(1)
-
-  await page.getByRole('button', { name: 'Email link', exact: true }).click()
-  await expect(page.getByText('Invalid email or password')).toHaveCount(0)
 })

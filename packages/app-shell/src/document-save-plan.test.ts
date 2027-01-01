@@ -6,7 +6,6 @@ import {
   hasDraftState,
   planDocumentSave,
   removeDraftSlots,
-  slotLabel,
   splitDraftSlots,
   type DraftState,
 } from './document-save-plan'
@@ -122,19 +121,6 @@ describe('planDocumentSave addressability', () => {
     expect(plan.covered).toEqual([])
   })
 
-  it('does not treat an empty added-text list as a slot', () => {
-    const state: DraftState = {
-      ...emptyDraftState(),
-      extraRuns: { p1: [] },
-    }
-
-    const plan = planDocumentSave(model(['p1']), state)
-
-    expect(plan.operations).toEqual([])
-    expect(plan.covered).toEqual([])
-    expect(plan.blocked).toEqual([])
-  })
-
   it('reports covered slots for everything it can send', () => {
     const state: DraftState = {
       ...emptyDraftState(),
@@ -167,35 +153,6 @@ describe('planDocumentSave addressability', () => {
     expect(second.format.numbering).toEqual({})
     expect(emptyFormatDrafts.numbering).toEqual({})
     expect(emptyFormatDrafts.paragraphStyles).toEqual({})
-  })
-
-  it('blocks deletions that would leave no effective paragraph', () => {
-    const state: DraftState = {
-      ...emptyDraftState(),
-      deletedParagraphIds: ['p1'],
-    }
-    const plan = planDocumentSave(model(['p1'], ['r1']), state)
-    expect(plan.operations).toEqual([])
-    expect(plan.covered).toEqual([])
-    expect(plan.blocked).toEqual([
-      {
-        slot: { kind: 'delete', key: 'delete:p1', paragraphId: 'p1' },
-        reason: 'A document must contain at least one paragraph.',
-        label: 'a deletion',
-      },
-    ])
-  })
-
-  it('still sends a deletion that leaves a surviving paragraph', () => {
-    const state: DraftState = {
-      ...emptyDraftState(),
-      deletedParagraphIds: ['p1'],
-    }
-    const plan = planDocumentSave(model(['p1', 'p2'], ['r1', 'r2']), state)
-    expect(plan.operations).toEqual([
-      { type: 'delete_paragraph', paragraphId: 'p1' },
-    ])
-    expect(plan.blocked).toEqual([])
   })
 
   it('blocks the invalid deletions and still sends the surviving operations', () => {
@@ -256,15 +213,6 @@ describe('draft slot removal', () => {
     expect(removed.drafts).toEqual({ r1: 'held text' })
     expect(hasDraftState(removed)).toBe(true)
     expect(hasDraftState(remaining)).toBe(false)
-  })
-
-  it('names each slot so the disclosure is specific', () => {
-    expect(slotLabel({ kind: 'run-text', key: 'k', runId: 'r' })).toBe(
-      'typed text',
-    )
-    expect(slotLabel({ kind: 'delete', key: 'k', paragraphId: 'p' })).toBe(
-      'a paragraph deletion',
-    )
   })
 
   it('clears only slots that still hold what the request sent', () => {

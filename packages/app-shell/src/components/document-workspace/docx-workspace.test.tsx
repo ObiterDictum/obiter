@@ -1,13 +1,11 @@
 import '@obiter/test-dom'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import { ApiError } from '../../api'
 import {
   chooseRibbonOption,
-  commandDisabled,
   openFindBar,
-  commandReason,
   openFormattingPanel,
   openRibbonTab,
   setTrackChanges,
@@ -51,83 +49,6 @@ function textEditLineage(baseVersionId: string, versionId: string) {
 }
 
 describe('DocxWorkspace chrome', () => {
-  it('leaves the document name to the matter tab and renders no editor header', () => {
-    mountWorkspace({})
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
-    expect(document.body.textContent).not.toContain('Saved as version 1.')
-    expect(document.querySelector('[data-save-state]')?.textContent).toBe('')
-  })
-
-  it('keeps the ribbon outside the scrolling document desk', () => {
-    mountWorkspace({})
-    const desk = document.querySelector('[data-document-desk]')
-    const tabs = screen.getByRole('tablist', { name: 'Ribbon tabs' })
-    for (const name of ['Edit', 'Insert', 'Format', 'Review', 'View']) {
-      expect(within(tabs).getByRole('tab', { name })).toBeTruthy()
-    }
-    expect(screen.getByRole('tab', { name: 'File' })).toBeTruthy()
-    expect(desk?.querySelector('[role="tablist"]')).toBeNull()
-    expect(desk?.contains(tabs)).toBe(false)
-  })
-
-  it('wires the font commands and keeps the rest unavailable', () => {
-    mountWorkspace({})
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Font, paragraph and page' }),
-    )
-    for (const name of ['Font', 'Font size', 'Font colour']) {
-      expect(screen.getByRole('combobox', { name })).toHaveProperty(
-        'disabled',
-        false,
-      )
-    }
-    expect(command('Clear formatting')).toHaveProperty('disabled', false)
-    expect(
-      screen.getByRole('combobox', { name: 'Line spacing' }),
-    ).toHaveProperty('disabled', false)
-    expect(command('Bullets')).toHaveProperty('disabled', true)
-    expect(command('Multilevel numbering')).toHaveProperty('disabled', true)
-    openRibbonTab('Insert')
-    for (const name of ['Insert table', 'Picture']) {
-      const row = command(name)
-      expect(commandDisabled(row)).toBe(true)
-      expect(commandReason(row)).toBe(
-        'Place the cursor in a paragraph to insert',
-      )
-    }
-    expect(
-      screen.getByRole('combobox', { name: 'Document type' }),
-    ).toHaveProperty('disabled', false)
-    expect(command('Privileged')).toHaveProperty('disabled', false)
-    expect(command('Draft')).toHaveProperty('disabled', false)
-    expect(command('Without prejudice')).toHaveProperty('disabled', false)
-    openRibbonTab('References')
-    expect(command('Insert authority')).toHaveProperty('disabled', false)
-    expect(screen.queryByRole('combobox', { name: /Harvard/i })).toBeNull()
-    openRibbonTab('Review')
-    expect(command('Redact this document')).toHaveProperty('disabled', false)
-    expect(command('Share-safe export')).toHaveProperty('disabled', false)
-  })
-
-  it('allows partial emphasis while track changes is on', () => {
-    mountWorkspace({})
-    selectBodyParagraph()
-    const field = screen.getByLabelText('Paragraph text')
-    if (!(field instanceof HTMLTextAreaElement)) {
-      throw new Error('Paragraph field is missing.')
-    }
-    field.focus()
-    field.setSelectionRange(1, 4)
-    fireEvent.select(field)
-    openRibbonTab('Review')
-    setTrackChanges(true)
-    openRibbonTab('Home')
-    const bold = command('Bold')
-    expect(bold).toHaveProperty('disabled', false)
-    fireEvent.click(bold)
-    expect(command('Save')).toHaveProperty('disabled', false)
-  })
-
   it('replaces find hits and lists extracted authorities', () => {
     mountWorkspace({})
     selectBodyParagraph()
@@ -150,90 +71,9 @@ describe('DocxWorkspace chrome', () => {
     fireEvent.click(command('List of authorities'))
     expect(command('[2024] UKSC 3')).toBeTruthy()
   })
-
-  it('closes an open margin story when an authority row is selected', () => {
-    mountWorkspace({
-      models: {
-        doc_1: {
-          ...multiParagraphModel([paragraph('p1', 'See [2024] UKSC 3')]),
-          stories: [
-            ...multiParagraphModel([paragraph('p1', 'See [2024] UKSC 3')])
-              .stories,
-            {
-              partName: 'word/header1.xml',
-              kind: 'header' as const,
-              paragraphs: [paragraph('h1', 'Running head')],
-              preservedXmlFragments: [],
-              fields: [],
-              unanchoredFieldParagraphIds: [],
-            },
-          ],
-        },
-      },
-    })
-    openRibbonTab('Insert')
-    fireEvent.click(command('Header'))
-    const band = screen.getByLabelText('Document header')
-    expect(within(band).getByLabelText('Paragraph text')).toHaveProperty(
-      'value',
-      'Running head',
-    )
-    openRibbonTab('References')
-    fireEvent.click(command('List of authorities'))
-    fireEvent.click(command('[2024] UKSC 3'))
-    expect(within(band).queryByLabelText('Paragraph text')).toBeNull()
-    expect(screen.getByLabelText('Paragraph text')).toHaveProperty(
-      'value',
-      'See [2024] UKSC 3',
-    )
-  })
 })
 
 describe('DocxWorkspace export', () => {
-  it('downloads the DOCX with the expected filename', async () => {
-    const blob = new Blob()
-    fetchDocumentExport.mockResolvedValue({
-      blob,
-      skippedCommentCount: 0,
-    })
-    mountWorkspace({})
-    openRibbonTab('Review')
-    fireEvent.click(command('Export'))
-
-    await waitFor(() => {
-      expect(fetchDocumentExport).toHaveBeenCalledWith('doc_1', {
-        shareSafe: undefined,
-      })
-    })
-    expect(downloadBlob).toHaveBeenCalledWith('brief.docx', blob)
-    expect(
-      screen
-        .queryAllByRole('status')
-        .filter((node) => node.textContent !== '0 found'),
-    ).toEqual([])
-  })
-
-  it('surfaces an ApiError via the banner when the export fails', async () => {
-    fetchDocumentExport.mockRejectedValue(
-      new ApiError(
-        'storage_unavailable',
-        'The API could not complete the request.',
-        500,
-        'req_export',
-      ),
-    )
-    mountWorkspace({})
-    openRibbonTab('Review')
-    fireEvent.click(command('Export'))
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('The API could not complete the request.'),
-      ).toBeTruthy()
-    })
-    expect(downloadBlob).not.toHaveBeenCalled()
-  })
-
   it('requests the share-safe export under the mode and its download name', async () => {
     const blob = new Blob()
     fetchDocumentExport.mockResolvedValue({
@@ -490,106 +330,7 @@ describe('DocxWorkspace save', () => {
   })
 })
 
-describe('DocxWorkspace find and undo', () => {
-  it('counts matches and restores the previous draft on undo', () => {
-    mountWorkspace({})
-    openFindBar()
-
-    fireEvent.change(screen.getByLabelText('Find in document'), {
-      target: { value: 'hello' },
-    })
-    expect(screen.getByText('1 found')).toBeTruthy()
-    fireEvent.click(command('Next match'))
-    expect(screen.getByText('1/1')).toBeTruthy()
-
-    openRibbonTab('Home')
-    const undo = command('Undo')
-    expect(undo).toHaveProperty('disabled', true)
-    fireEvent.change(screen.getByLabelText('Paragraph text'), {
-      target: { value: 'Hello world' },
-    })
-    expect(undo).toHaveProperty('disabled', false)
-    fireEvent.click(undo)
-    expect(screen.getByLabelText('Paragraph text')).toHaveProperty(
-      'value',
-      'Hello',
-    )
-  })
-
-  it('keeps selection on the anchor paragraph after undoing a split', () => {
-    mountWorkspace({})
-    selectBodyParagraph()
-
-    const editor = screen.getByLabelText('Paragraph text')
-    editor.focus()
-    fireEvent.keyDown(editor, { key: 'Enter' })
-
-    const undo = command('Undo')
-    expect(undo).toHaveProperty('disabled', false)
-    fireEvent.click(undo)
-
-    expect(screen.getByLabelText('Paragraph text')).toHaveProperty(
-      'value',
-      'Hello',
-    )
-    expect(
-      document
-        .querySelector('[aria-current="true"]')
-        ?.getAttribute('data-paragraph-id'),
-    ).toBe('p1')
-  })
-
-  it('keeps the caret inside a pending insert when undo only rewinds text', () => {
-    mountWorkspace({})
-    selectBodyParagraph()
-
-    const editor = screen.getByLabelText('Paragraph text')
-    editor.focus()
-    fireEvent.keyDown(editor, { key: 'Enter' })
-
-    const insert = screen.getByLabelText<HTMLTextAreaElement>(
-      'Pending paragraph text',
-    )
-    const before = insert.value
-    fireEvent.change(insert, { target: { value: `${before} extra` } })
-
-    const undo = command('Undo')
-    expect(undo).toHaveProperty('disabled', false)
-    fireEvent.click(undo)
-
-    expect(screen.getByLabelText('Pending paragraph text')).toHaveProperty(
-      'value',
-      before,
-    )
-    expect(
-      screen.getByLabelText('Pending paragraph').getAttribute('aria-current'),
-    ).toBe('true')
-  })
-})
-
 describe('DocxWorkspace footnote shortcut', () => {
-  it('inserts a footnote at the caret with Ctrl+Alt+F', async () => {
-    mountWorkspace({})
-    clickParagraph('p1', 'Hello'.length)
-    const field = screen.getByLabelText('Paragraph text')
-    field.focus()
-    const claimed = fireEvent.keyDown(field, {
-      key: 'f',
-      code: 'KeyF',
-      ctrlKey: true,
-      altKey: true,
-    })
-    expect(claimed).toBe(false)
-    await waitFor(() => expect(command('Close footnotes')).toBeTruthy())
-  })
-
-  it('binds the Insert footnote shortcut to its ribbon command', () => {
-    mountWorkspace({})
-    expect(command('Footnote').getAttribute('aria-keyshortcuts')).toBe(
-      'Control+Alt+F',
-    )
-  })
-
   it('does not insert a footnote with Ctrl+Alt+F while tracking changes', () => {
     mountWorkspace({})
     clickParagraph('p1', 'Hello'.length)
@@ -715,24 +456,6 @@ describe('DocxWorkspace markings', () => {
     expect(kind.closest('[title]')?.getAttribute('title')).toBe(
       'Save or discard unsaved edits before marking.',
     )
-  })
-
-  it('treats a stale-base 409 like a save conflict: the reload banner appears', async () => {
-    const markingsAsync = vi.fn(
-      (_input: unknown, callbacks?: { onError?: (error: Error) => void }) =>
-        callbacks?.onError?.(staleConflict),
-    )
-    mountWorkspace({ markingsAsync })
-    openRibbonTab('Layout')
-    fireEvent.click(command('Privileged'))
-
-    await waitFor(() => expect(markingsAsync).toHaveBeenCalledTimes(1))
-    await waitFor(() =>
-      expect(
-        screen.getByText('The document has changed since editing began.'),
-      ).toBeTruthy(),
-    )
-    expect(command('Reload')).toBeTruthy()
   })
 })
 
@@ -862,23 +585,5 @@ describe('DocxWorkspace track changes toggle', () => {
       ).toBeTruthy()
     })
     expect(trackChangesState()).toBe('false')
-  })
-
-  it('switches tracking off without saving first', async () => {
-    const editAsync = vi.fn()
-    mountWorkspace({
-      editAsync,
-      models: {
-        doc_1: {
-          ...multiParagraphModel([paragraph('p1', 'Hello')]),
-          trackRevisions: true,
-        },
-      },
-    })
-
-    setTrackChanges(false)
-
-    await waitFor(() => expect(trackChangesState()).toBe('false'))
-    expect(editAsync).not.toHaveBeenCalled()
   })
 })

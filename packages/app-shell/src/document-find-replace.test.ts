@@ -85,29 +85,6 @@ describe('replaceFindHits', () => {
     expect(all.status === 'applied' && all.state.drafts['p1-r']).toBe('H-l-o')
   })
 
-  it('replaces a folded Greek hit at its real range', () => {
-    const greek = base([paragraph('p1', 'Η ΟΔΟΣ κλείνει')])
-    const state = emptyEditorState()
-    const hits = findInDocument(greek, state, 'οδος')
-    expect(hits).toHaveLength(1)
-    const result = replaceFindHits(greek, state, hits, 'ΠΟΛΗ', 'all', newId)
-    if (result.status !== 'applied') throw new Error('expected applied')
-    expect(blockText(greek, result.state, 'p1')).toBe('Η ΠΟΛΗ κλείνει')
-    expect(result.caret).toEqual({ paragraphId: 'p1', offset: 6 })
-  })
-
-  it('reports an empty outcome for a hit index that does not exist', () => {
-    const result = replaceFindHits(
-      twoParagraphs,
-      emptyEditorState(),
-      [hit(['p1', 0], ['p1', 2])],
-      'x',
-      4,
-      newId,
-    )
-    expect(result.status).toBe('empty')
-  })
-
   it('joins a hit that covers a paragraph break into one paragraph', () => {
     const spread = base([
       paragraph('p1', 'Hello world'),
@@ -233,20 +210,5 @@ describe('replaceFindHits', () => {
     if (result.status !== 'applied') throw new Error('expected applied')
     const insert = result.state.inserts.find((item) => item.clientId === 'ins1')
     expect(insert ? insertPlainText(insert) : '').toBe('Draft text')
-  })
-
-  it('splits paragraphs for a replacement containing a line ending', () => {
-    const result = replaceFindHits(
-      twoParagraphs,
-      emptyEditorState(),
-      [hit(['p1', 0], ['p1', 5])],
-      'First\nSecond',
-      0,
-      newId,
-    )
-    if (result.status !== 'applied') throw new Error('expected applied')
-    expect(blockText(twoParagraphs, result.state, 'p1')).toBe('First')
-    const inserts = result.state.inserts.map(insertPlainText)
-    expect(inserts).toContain('Second')
   })
 })

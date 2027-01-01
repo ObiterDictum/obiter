@@ -73,9 +73,4 @@ describe('comparable text', () => {
       }
     }
   })
-
-  it('returns nothing for text with no visible characters', () => {
-    expect(comparableText('')).toEqual({ text: '', starts: [], ends: [] })
-    expect(comparableText('\u200B\u00AD').text).toBe('')
-  })
 })

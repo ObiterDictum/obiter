@@ -101,15 +101,6 @@ export function toggleParagraphListOnTargets(
   return { ...format, numbering }
 }
 
-export function toggleParagraphList(
-  format: FormatDrafts,
-  model: DocumentModelWire,
-  paragraph: DocumentParagraphWire,
-  kind: ListKind,
-): FormatDrafts {
-  return toggleParagraphListOnTargets(format, model, [paragraph], kind)
-}
-
 function compareNumberingIds(left: string, right: string) {
   const leftNumber = Number(left)
   const rightNumber = Number(right)

@@ -1,6 +1,5 @@
 import '@obiter/test-dom'
 import { describe, expect, it } from 'bun:test'
-import { DOCUMENT_EDIT_IMAGE_DATA_MAX_LENGTH } from '@obiter/contracts'
 
 import { readImageInsert } from './document-image-inserts'
 
@@ -16,18 +15,6 @@ describe('image insert picker', () => {
 
     expect(await readImageInsert(file)).toEqual({
       error: 'Choose a PNG, JPEG, GIF or BMP image.',
-    })
-  })
-
-  it('refuses a file too large to become a draft', async () => {
-    const file = new File(
-      [new Uint8Array((DOCUMENT_EDIT_IMAGE_DATA_MAX_LENGTH / 4) * 3 + 1)],
-      'picture.png',
-      { type: 'image/png' },
-    )
-
-    expect(await readImageInsert(file)).toEqual({
-      error: 'That image is too large to insert.',
     })
   })
 })

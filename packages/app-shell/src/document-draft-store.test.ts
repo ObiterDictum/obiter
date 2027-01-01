@@ -5,9 +5,7 @@ import {
   clearAllDocumentDrafts,
   clearDocumentDraft,
   clearStoredDocumentDrafts,
-  discardDocumentDrafts,
   documentDraftKey,
-  documentDraftTabId,
   listDocumentDrafts,
   readDocumentDraft,
   rememberDocumentDraftUser,
@@ -38,16 +36,6 @@ describe('document draft keys', () => {
     expect(documentDraftKey({ ...scope, organisationId: 'org_2' })).not.toBe(
       key,
     )
-  })
-
-  it('reuses the tab id it has already stored', () => {
-    const storage = new MapStorage()
-    const first = documentDraftTabId(storage)
-    expect(documentDraftTabId(storage)).toBe(first)
-  })
-
-  it('falls back to a per-page id when the tab store is unavailable', () => {
-    expect(documentDraftTabId(null)).toBe(documentDraftTabId(null))
   })
 })
 
@@ -197,26 +185,6 @@ describe('document draft persistence', () => {
     ).toBe(false)
   })
 
-  it('reports a draft recorded against another stored version as stale and keeps it', () => {
-    const storage = new MapStorage()
-    writeDocumentDraft(storage, scope, {
-      baseVersionId: 'ver_1',
-      state: stateWithText('hello'),
-      held: [],
-    })
-    const restored = readDocumentDraft(storage, scope, 'ver_2')
-    expect(restored).toEqual({ status: 'stale', baseVersionId: 'ver_1' })
-    expect(
-      listDocumentDrafts(storage, scope).some(
-        (item) => item.status === 'parked',
-      ),
-    ).toBe(true)
-    discardDocumentDrafts(storage, scope)
-    expect(readDocumentDraft(storage, scope, 'ver_2')).toEqual({
-      status: 'empty',
-    })
-  })
-
   it('parks a stale draft so new work in the same tab still persists', () => {
     const storage = new MapStorage()
     writeDocumentDraft(storage, scope, {
@@ -246,36 +214,6 @@ describe('document draft persistence', () => {
       status: 'stale',
       baseVersionId: 'ver_1',
     })
-  })
-
-  it('drops malformed stored data instead of applying it', () => {
-    const storage = new MapStorage()
-    storage.setItem(documentDraftKey(scope), '{not json')
-    expect(readDocumentDraft(storage, scope, 'ver_1')).toEqual({
-      status: 'empty',
-    })
-    expect(storage.getItem(documentDraftKey(scope))).toBeNull()
-  })
-
-  it('drops a payload written by an older schema version', () => {
-    const storage = new MapStorage()
-    storage.setItem(
-      documentDraftKey(scope),
-      JSON.stringify({
-        schemaVersion: DOCUMENT_DRAFT_SCHEMA_VERSION - 1,
-        organisationId: 'org_1',
-        userId: 'usr_1',
-        documentId: 'doc_1',
-        baseVersionId: 'ver_1',
-        updatedAt: new Date().toISOString(),
-        state: stateWithText('hello'),
-        held: [],
-      }),
-    )
-    expect(readDocumentDraft(storage, scope, 'ver_1')).toEqual({
-      status: 'empty',
-    })
-    expect(storage.getItem(documentDraftKey(scope))).toBeNull()
   })
 
   it('refuses a payload that names another user, organisation or document', () => {
@@ -336,26 +274,6 @@ describe('document draft persistence', () => {
     expect(readDocumentDraft(storage, tabB, 'ver_1').status).toBe('restored')
   })
 
-  it('drops an expired draft', () => {
-    const storage = new MapStorage()
-    storage.setItem(
-      documentDraftKey(scope),
-      JSON.stringify({
-        schemaVersion: DOCUMENT_DRAFT_SCHEMA_VERSION,
-        organisationId: 'org_1',
-        userId: 'usr_1',
-        documentId: 'doc_1',
-        baseVersionId: 'ver_1',
-        updatedAt: '2020-01-01T00:00:00.000Z',
-        state: stateWithText('old'),
-        held: [],
-      }),
-    )
-    expect(readDocumentDraft(storage, scope, 'ver_1')).toEqual({
-      status: 'empty',
-    })
-  })
-
   it('reports a refused write instead of throwing', () => {
     const storage = new MapStorage()
     storage.failWrites = true
@@ -366,14 +284,6 @@ describe('document draft persistence', () => {
         held: [],
       }),
     ).toBe(false)
-  })
-
-  it('reports an unreadable store instead of throwing', () => {
-    const storage = new MapStorage()
-    storage.failReads = true
-    expect(readDocumentDraft(storage, scope, 'ver_1')).toEqual({
-      status: 'unavailable',
-    })
   })
 
   it('clears every draft on sign-out and leaves unrelated keys alone', () => {

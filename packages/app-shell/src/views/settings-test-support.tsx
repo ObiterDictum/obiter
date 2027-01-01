@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -13,16 +13,6 @@ import { SettingsContents } from '../contents-sections'
 import { validateSettingsSearch } from '../settings-sections'
 import { SettingsRouteView } from './settings'
 import { CommandPaletteContext } from '../command-palette'
-
-export const ORGLESS_ME: MeResponse = {
-  user: {
-    id: 'usr_2',
-    email: 'new@obiter.dev',
-    name: 'New User',
-    role: null,
-  },
-  organisation: null,
-}
 
 export const OWNER_ME: MeResponse = {
   user: {
@@ -82,10 +72,6 @@ export function renderSettings(path = '/settings') {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-}
-
-export function readOnlyValue(scope: HTMLElement, label: string) {
-  return within(scope).getByText(label).nextElementSibling?.textContent
 }
 
 export async function openSection(

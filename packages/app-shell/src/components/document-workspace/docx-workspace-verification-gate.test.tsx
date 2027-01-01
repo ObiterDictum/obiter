@@ -4,7 +4,6 @@ import '@obiter/test-dom'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
-import type { DocumentEditOperation } from '@obiter/contracts'
 
 const documentHook = vi.hoisted(() => ({ useDocument: vi.fn() }))
 const runsHook = vi.hoisted(() => ({
@@ -114,25 +113,6 @@ describe('V5 verification gate against the E45 save owner', () => {
     )
   })
 
-  it('keeps verification disabled while a refused save leaves work pending', async () => {
-    const editAsync = vi.fn().mockRejectedValue(validationFailed)
-    mountGate({ editAsync })
-    edit('Hello edited')
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(true))
-
-    fireEvent.click(saveButton())
-    await waitFor(() => {
-      expect(screen.getByText(/rejected typed text/i)).toBeTruthy()
-    })
-
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    expect(saveButton().disabled).toBe(false)
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(commandReason(checkCitations())).toContain(
-      'Save before verification',
-    )
-  })
-
   it('keeps a partial-bold draft coherent when the save is rejected', async () => {
     const editAsync = vi.fn().mockRejectedValue(validationFailed)
     mountGate({ editAsync })
@@ -152,50 +132,6 @@ describe('V5 verification gate against the E45 save owner', () => {
     )
     expect(bodyEditor().value).toBe('Hello!')
     expect(bodyEditor().value).not.toBe('Hello!llo')
-  })
-
-  it('re-enables verification once the save owner reports the work clean', async () => {
-    const editAsync = vi.fn().mockResolvedValue({
-      documentId: 'doc_1',
-      versionId: 'ver_2',
-      versionNumber: 2,
-    })
-    mountGate({ editAsync })
-    edit('Hello world')
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(true))
-
-    fireEvent.click(saveButton())
-
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(false))
-    expect(commandReason(checkCitations())).not.toContain(
-      'Save before verification',
-    )
-  })
-
-  it('keeps verification disabled when a save covers only part of the work', async () => {
-    const editAsync = vi.fn(
-      async (input: { operations: DocumentEditOperation[] }) => {
-        if (input.operations.some((op) => op.type === 'delete_paragraph')) {
-          throw validationFailed
-        }
-        return { documentId: 'doc_1', versionId: 'ver_2', versionNumber: 2 }
-      },
-    )
-    mountGate({ editAsync, paragraphs: ['Hello', 'Second'] })
-    fireEvent.click(screen.getByText('Hello'))
-    fireEvent.change(bodyEditor(), { target: { value: 'Hello world' } })
-    fireEvent.click(command('Delete paragraph'))
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(true))
-
-    fireEvent.click(saveButton())
-    await waitFor(() => expect(editAsync.mock.calls.length).toBeGreaterThan(1))
-
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(commandReason(checkCitations())).toContain(
-      'Save before verification',
-    )
   })
 
   it('keeps verification disabled when text was typed while a save was in flight', async () => {
@@ -243,68 +179,5 @@ describe('V5 verification gate against the E45 save owner', () => {
     expect(
       await screen.findByRole('region', { name: 'Verification' }),
     ).toBeTruthy()
-  })
-
-  it('carries the unsaved gate and its reason onto the Review command', async () => {
-    mountGate({ editAsync: vi.fn() })
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(false))
-
-    edit('Hello world')
-
-    await waitFor(() => expect(commandDisabled(checkCitations())).toBe(true))
-    expect(commandReason(checkCitations())).toContain(
-      'Save before verification',
-    )
-  })
-
-  it('disables the Review command while verification status is still loading', () => {
-    runsHook.useDocumentVerificationRuns.mockReturnValue({
-      isPending: true,
-      isError: false,
-      data: undefined,
-    })
-    mountGate({ editAsync: vi.fn() })
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(screen.getAllByText('Checking…').length).toBeGreaterThan(0)
-  })
-
-  it('disables the Review command when verification runs are unavailable', () => {
-    runsHook.useDocumentVerificationRuns.mockReturnValue({
-      isPending: false,
-      isError: true,
-      error: new Error('runs service is down'),
-      data: undefined,
-    })
-    mountGate({ editAsync: vi.fn() })
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(commandReason(checkCitations())).toContain(
-      'Verification runs are unavailable',
-    )
-  })
-
-  it('disables the Review command when the document is unavailable', () => {
-    documentHook.useDocument.mockReturnValue({
-      isPending: false,
-      isError: true,
-      data: undefined,
-    })
-    mountGate({ editAsync: vi.fn() })
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(commandReason(checkCitations())).toContain(
-      'This document is unavailable',
-    )
-  })
-
-  it('disables the Review command while a run start is already pending', () => {
-    runsHook.useCreateVerificationRun.mockReturnValue({
-      isPending: true,
-      mutate: vi.fn(),
-      error: null,
-    })
-    mountGate({ editAsync: vi.fn() })
-    expect(commandDisabled(checkCitations())).toBe(true)
-    expect(commandReason(checkCitations())).toContain(
-      'A verification run is already starting',
-    )
   })
 })

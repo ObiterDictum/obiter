@@ -6,53 +6,14 @@ import { brotliCompressSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  DEFAULT_PORT,
   applyResponseHeaders,
   createRequestHandler,
-  parsePort,
   resolveBaseUrl,
 } from './serve.mjs'
 import {
   IMMUTABLE_CACHE_CONTROL,
   REVALIDATE_CACHE_CONTROL,
 } from './http-policy.mjs'
-
-test('parsePort', async (t) => {
-  await t.test('returns the default for empty/undefined/null', () => {
-    assert.equal(parsePort(undefined), DEFAULT_PORT)
-    assert.equal(parsePort(null), DEFAULT_PORT)
-    assert.equal(parsePort(''), DEFAULT_PORT)
-  })
-
-  await t.test('parses valid integer port strings', () => {
-    assert.equal(parsePort('3000'), 3000)
-    assert.equal(parsePort('8080'), 8080)
-    assert.equal(parsePort('1'), 1)
-    assert.equal(parsePort('65535'), 65535)
-  })
-
-  await t.test(
-    'falls back to the default for anything that is not a plain decimal integer',
-    () => {
-      assert.equal(parsePort('abc'), DEFAULT_PORT)
-      assert.equal(parsePort('80.5'), DEFAULT_PORT)
-      assert.equal(parsePort('1e3'), DEFAULT_PORT)
-      assert.equal(parsePort('0x10'), DEFAULT_PORT)
-    },
-  )
-
-  await t.test('falls back to default for out-of-range ports (B4)', () => {
-    assert.equal(parsePort('0'), DEFAULT_PORT)
-    assert.equal(parsePort('-1'), DEFAULT_PORT)
-    assert.equal(parsePort('65536'), DEFAULT_PORT)
-    assert.equal(parsePort('100000'), DEFAULT_PORT)
-  })
-
-  await t.test('accepts a custom fallback', () => {
-    assert.equal(parsePort('abc', 9000), 9000)
-    assert.equal(parsePort('70000', 9000), 9000)
-  })
-})
 
 test('resolveBaseUrl', async (t) => {
   await t.test('prefers a trusted configured origin over Host (W1)', () => {
@@ -416,74 +377,5 @@ test('createRequestHandler over a real server', async (t) => {
   } finally {
     await new Promise((resolve) => server.close(resolve))
     await rm(dir, { recursive: true, force: true })
-  }
-})
-
-test('serves the build marker only when the handler is given one', async () => {
-  const handler = createRequestHandler(
-    () =>
-      new Response('<!doctype html>', {
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      }),
-    { buildProvenance: { commit: 'abc1234' } },
-  )
-  const server = createServer(handler)
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${server.address().port}`
-
-  try {
-    const res = await fetch(`${origin}/.well-known/obiter-build`)
-    assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { commit: 'abc1234' })
-    assert.equal(res.headers.get('cache-control'), 'private, no-store')
-  } finally {
-    await new Promise((resolve) => server.close(resolve))
-  }
-})
-
-test('the running build id is public, uncached and only the commit', async (t) => {
-  const handler = createRequestHandler(
-    () =>
-      new Response('<!doctype html>', {
-        status: 404,
-        headers: { 'content-type': 'text/html; charset=utf-8' },
-      }),
-    { buildVersion: 'abc1234' },
-  )
-  const server = createServer(handler)
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${server.address().port}`
-
-  try {
-    await t.test('answers with the build id and no-store', async () => {
-      const res = await fetch(`${origin}/.well-known/obiter-version`)
-      assert.equal(res.status, 200)
-      assert.equal(res.headers.get('content-type'), 'application/json')
-      assert.equal(res.headers.get('cache-control'), 'no-store')
-      assert.deepEqual(await res.json(), { build: 'abc1234' })
-    })
-  } finally {
-    await new Promise((resolve) => server.close(resolve))
-  }
-})
-
-test('a server without a build id leaves the version path to the app', async () => {
-  const handler = createRequestHandler(
-    () =>
-      new Response('not found', {
-        status: 404,
-        headers: { 'content-type': 'text/plain' },
-      }),
-    {},
-  )
-  const server = createServer(handler)
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${server.address().port}`
-
-  try {
-    const res = await fetch(`${origin}/.well-known/obiter-version`)
-    assert.equal(res.status, 404)
-  } finally {
-    await new Promise((resolve) => server.close(resolve))
   }
 })

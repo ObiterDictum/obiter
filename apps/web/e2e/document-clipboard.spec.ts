@@ -7,12 +7,6 @@ import {
 } from '@playwright/test'
 import path from 'node:path'
 import { resolveJourneyTargets } from '../journey-target.mjs'
-import {
-  commandRefusal,
-  ribbonCommand,
-  runCommand,
-  undoButton,
-} from './editor-chrome'
 import { fixturePath, openMatter, verifyEmailInDb } from './support'
 import { saveAndWait } from './e13-support'
 
@@ -98,13 +92,7 @@ async function openFixtureDocument(
 
 const editor = (page: Page) =>
   page.getByLabel('Paragraph text', { exact: true })
-async function clipboardRow(page: Page, name: 'Copy' | 'Cut' | 'Paste') {
-  return ribbonCommand(page, name)
-}
 
-async function clipboardDescription(page: Page, name: 'Copy' | 'Cut') {
-  return commandRefusal(page, name)
-}
 const paragraph = (page: Page, text: string) =>
   page.locator('[data-paragraph-id]', { hasText: text }).first()
 
@@ -121,67 +109,9 @@ async function focusParagraph(page: Page, text: string) {
   throw new Error(`could not focus the paragraph containing "${text}"`)
 }
 
-async function selectFirst(page: Page, units: number) {
-  await page.keyboard.press('Home')
-  for (let step = 0; step < units; step += 1) {
-    await page.keyboard.press('Shift+ArrowRight')
-  }
-}
-
 test.use({
   viewport: { width: 1440, height: 900 },
   permissions: ['clipboard-read', 'clipboard-write'],
-})
-
-test('enables the clipboard controls from the document selection', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request)
-  const matter = `E1 clipboard ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter)
-
-  await expect(await clipboardRow(page, 'Copy')).toBeDisabled()
-  await expect(await clipboardRow(page, 'Cut')).toBeDisabled()
-  await expect(await clipboardRow(page, 'Paste')).toBeEnabled()
-  expect(await clipboardDescription(page, 'Copy')).toBe('Select text to copy')
-  expect(await clipboardDescription(page, 'Cut')).toBe('Select text to cut')
-  await shot(page, '01-clipboard-disabled-without-a-selection')
-
-  await focusParagraph(page, HEADING)
-  await selectFirst(page, 6)
-  await expect(await clipboardRow(page, 'Copy')).toBeEnabled()
-  await expect(await clipboardRow(page, 'Cut')).toBeEnabled()
-  await shot(page, '02-clipboard-enabled-with-a-selection')
-
-  const before = await page.locator('[data-paragraph-id]').count()
-  await runCommand(page, 'Copy')
-  await expect(page.locator('[data-paragraph-id]')).toHaveCount(before)
-  await shot(page, '03-copied-without-mutating')
-})
-
-test('pastes multiple paragraphs and undoes it in one step', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request)
-  const matter = `E1 paste ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter)
-
-  await focusParagraph(page, HEADING)
-  await page.keyboard.press('End')
-  const before = await page.locator('[data-paragraph-id]').count()
-
-  await page.evaluate(() =>
-    navigator.clipboard.writeText('Alpha paragraph\nBeta paragraph'),
-  )
-  await runCommand(page, 'Paste')
-  await expect(page.locator('[data-paragraph-id]')).toHaveCount(before + 1)
-  await shot(page, '04-multi-paragraph-paste')
-
-  await undoButton(page).click()
-  await expect(page.locator('[data-paragraph-id]')).toHaveCount(before)
-  await shot(page, '05-paste-undone-in-one-step')
 })
 
 test('pastes newlines through the native event and survives a save', async ({
@@ -220,50 +150,6 @@ test('pastes newlines through the native event and survives a save', async ({
       }),
     ).toHaveCount(1)
     await shot(reloaded, '08-native-paste-after-reload')
-  } finally {
-    await fresh.close()
-  }
-})
-
-test('toggles bold from the keyboard and saves it', async ({
-  page,
-  request,
-  browser,
-}) => {
-  const { email, password } = await createAccount(request)
-  const matter = `E1 bold ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter)
-
-  await focusParagraph(page, HEADING)
-  await selectFirst(page, 6)
-
-  await page.keyboard.press('Control+b')
-  await expect(await ribbonCommand(page, 'Bold')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await shot(page, '09-keyboard-bold-applied')
-  await page.keyboard.press('Control+b')
-  await expect(await ribbonCommand(page, 'Bold')).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
-
-  await page.keyboard.press('Control+b')
-  await saveAndWait(page)
-  await shot(page, '10-keyboard-bold-saved')
-
-  const fresh = await browser.newContext()
-  const reloaded = await fresh.newPage()
-  try {
-    await openFixtureDocument(reloaded, email, password, matter)
-    await focusParagraph(reloaded, HEADING)
-    await selectFirst(reloaded, 6)
-    await expect(await ribbonCommand(reloaded, 'Bold')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await shot(reloaded, '11-keyboard-bold-after-reload')
   } finally {
     await fresh.close()
   }

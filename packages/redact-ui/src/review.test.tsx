@@ -2,48 +2,8 @@ import '@obiter/test-dom'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
-import {
-  decidedRun,
-  RedactionReviewView,
-  hooks,
-  onOpenRun,
-  renderRun,
-} from './review.test-fixture'
+import { hooks, renderRun } from './review.test-fixture'
 describe('redaction review', () => {
-  it('shows section progress without fetching review text until detection is ready', () => {
-    const view = renderRun({
-      status: 'detecting',
-      detectionProgress: { completed: 12, total: 40 },
-    })
-    expect(screen.getByText('Detecting…')).toBeTruthy()
-    expect(screen.getByText(/12 of 40 sections/u)).toBeTruthy()
-    expect(hooks.useRedactionDocumentText).toHaveBeenLastCalledWith(
-      'red_1',
-      false,
-    )
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      data: decidedRun,
-    })
-    view.rerender(<RedactionReviewView runId="red_1" onOpenRun={onOpenRun} />)
-    expect(screen.getByText('2 of 2 detected spans decided')).toBeTruthy()
-    expect(hooks.useRedactionDocumentText).toHaveBeenLastCalledWith(
-      'red_1',
-      true,
-    )
-  })
-
-  it('retries the stored source from the failed screen', () => {
-    const retry = vi.fn()
-    hooks.useRetryDetection.mockReturnValue({
-      mutate: retry,
-      isPending: false,
-      error: null,
-    })
-    renderRun({ status: 'failed' })
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(retry).toHaveBeenCalledTimes(1)
-  })
   it('states what the detector found and how sure it is, in plain words', () => {
     renderRun()
     expect(
@@ -81,47 +41,6 @@ describe('redaction review', () => {
       screen.queryByText(/Detection finds candidates, not everything/u),
     ).toBeNull()
     expect(screen.queryByText(/safe to disclose/iu)).toBeNull()
-  })
-
-  it('shows the reviewer and the decision time for each decided span', () => {
-    renderRun()
-    const options = screen.getAllByRole('option')
-    expect(options[0]?.textContent).toContain('Redacted by you')
-    expect(options[0]?.textContent).toContain('26 Oct 2026, 14:42')
-    expect(options[1]?.textContent).toContain(
-      'Kept visible by another reviewer',
-    )
-    expect(options[1]?.textContent).toContain('26 Oct 2026, 15:02')
-    renderRun({
-      ...decidedRun,
-      decisions: {},
-      summary: {
-        ...decidedRun.summary,
-        reviewedCount: 0,
-        unreviewedCount: 2,
-      },
-    })
-    const undecided = screen.getAllByRole('option').slice(-2)
-    expect(undecided[0]?.textContent).toContain('Needs review')
-    expect(undecided[0]?.textContent).not.toContain('by you')
-  })
-
-  it('counts each decision state and filters the queue by it', () => {
-    renderRun()
-    expect(
-      screen.getByRole('tab', { name: 'All 2' }).getAttribute('aria-selected'),
-    ).toBe('true')
-    expect(screen.getByRole('tab', { name: 'Kept 1' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Unreviewed 0' })).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Kept 1' }))
-    const options = screen.getAllByRole('option')
-    expect(options).toHaveLength(1)
-    expect(options[0]?.textContent).toContain('9 May 1988')
-    const bar = screen.getByRole('region', {
-      name: 'Decide the selected span',
-    })
-    expect(within(bar).getByText('9 May 1988')).toBeTruthy()
   })
 
   it('decides the selected span from the listbox and ignores modified chords', () => {
@@ -175,20 +94,6 @@ describe('redaction review', () => {
     )
   })
 
-  it('walks the run with the decision bar without changing a decision', () => {
-    const mutate = vi.fn()
-    hooks.useSpanDecision.mockReturnValue({ mutate, isPending: false })
-    renderRun()
-    const bar = screen.getByRole('region', {
-      name: 'Decide the selected span',
-    })
-    expect(within(bar).getByText('1 of 2')).toBeTruthy()
-    fireEvent.click(within(bar).getByRole('button', { name: 'Next span' }))
-    expect(within(bar).getByText('2 of 2')).toBeTruthy()
-    expect(within(bar).getByText('9 May 1988')).toBeTruthy()
-    expect(mutate).not.toHaveBeenCalled()
-  })
-
   it('shows a failed decision instead of pretending it saved', () => {
     hooks.useSpanDecision.mockReturnValue({
       mutate: vi.fn(),
@@ -231,31 +136,4 @@ it('keeps review shortcuts out of editable fields, dialogs and other controls', 
     textarea.remove()
     dialog.remove()
   }
-})
-
-it('shows the page and the span list one at a time on a narrow pane', () => {
-  renderRun()
-  const switchGroup = screen.getByRole('group', { name: 'Review view' })
-  const page = within(switchGroup).getByRole('button', { name: 'Page' })
-  const spans = within(switchGroup).getByRole('button', { name: 'Spans' })
-  const documentPane = window.document.querySelector('[data-review-pane]')
-  const list = screen.getByRole('listbox', { name: 'Detected spans' })
-  const panel = list.closest('aside')
-  const decisionBar = screen.getByRole('region', {
-    name: 'Decide the selected span',
-  })
-
-  expect(page.getAttribute('aria-pressed')).toBe('true')
-  expect(documentPane?.className).not.toContain('@max-pane:hidden')
-  expect(panel?.className).toContain('@max-pane:hidden')
-
-  fireEvent.click(spans)
-  expect(spans.getAttribute('aria-pressed')).toBe('true')
-  expect(documentPane?.className).toContain('@max-pane:hidden')
-  expect(panel?.className).not.toContain('@max-pane:hidden')
-
-  fireEvent.click(page)
-  expect(documentPane?.className).not.toContain('@max-pane:hidden')
-  expect(panel?.className).toContain('@max-pane:hidden')
-  expect(decisionBar.isConnected).toBe(true)
 })

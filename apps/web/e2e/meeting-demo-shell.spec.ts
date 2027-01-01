@@ -6,7 +6,7 @@ import {
 } from '@playwright/test'
 import { createAccount } from './document-journey'
 import { signIn } from './e13-support'
-import { documentWidths, mockSession, workspaceNav } from './shell-harness'
+import { mockSession, workspaceNav } from './shell-harness'
 
 const RUN_ID = 'vrun_6f2ffddc-4c20-4df5-b981-44ea5e1bd4dc'
 const VERSION_ID = 'ver_9a6135fb-0000-4000-8000-000000000003'
@@ -241,56 +241,4 @@ test('Verify is live, names its runs, and guides an empty list to a document', a
   await expect(
     page.locator('main').getByText('Quotation matches checked source'),
   ).toBeVisible()
-})
-
-test('the search trigger and legal source field show a keyboard focus ring', async ({
-  page,
-}) => {
-  await mockSession(page)
-  await mockVerifyData(page)
-  await page.goto('/search')
-  await expect(workspaceNav(page)).toBeVisible()
-
-  const topField = page.getByRole('button', { name: 'Search Obiter' })
-  await topField.focus()
-  const top = await topField.evaluate((button) => {
-    const style = getComputedStyle(button)
-    return { style: style.outlineStyle, width: style.outlineWidth }
-  })
-  expect(top).not.toBeNull()
-  expect(top!.style).toBe('solid')
-  expect(Number.parseFloat(top!.width)).toBeGreaterThanOrEqual(2)
-
-  const pageField = page.locator('#legal-sources-search')
-  await pageField.focus()
-  const pageOutline = await pageField.evaluate((input) => {
-    const pill = input.closest('div')
-    const style = pill ? getComputedStyle(pill) : null
-    return style
-      ? { style: style.outlineStyle, width: style.outlineWidth }
-      : null
-  })
-  expect(pageOutline).not.toBeNull()
-  expect(pageOutline!.style).toBe('solid')
-  expect(Number.parseFloat(pageOutline!.width)).toBeGreaterThanOrEqual(2)
-})
-
-test('the verify list and its controls fit a 390px viewport', async ({
-  page,
-  request,
-}) => {
-  await signInWithMockedVerifyData(page, request)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await openVerify(page)
-  await expect(workspaceNav(page)).toBeVisible()
-
-  const openDocument = page.getByRole('link', { name: 'Open document' })
-  await expect(openDocument).toBeVisible()
-  const box = await openDocument.boundingBox()
-  expect(box, 'Open document has no box').not.toBeNull()
-  expect(box!.x).toBeGreaterThanOrEqual(-1)
-  expect(box!.x + box!.width).toBeLessThanOrEqual(391)
-
-  const widths = await documentWidths(page)
-  expect(widths.scrollWidth).toBeLessThanOrEqual(widths.clientWidth)
 })

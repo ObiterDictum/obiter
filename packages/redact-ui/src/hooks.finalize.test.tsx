@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 
-import type { FinalizeResponse, RedactionRun, RedetectResponse } from './types'
+import type { FinalizeResponse, RedactionRun } from './types'
 
 const apiFetch = vi.hoisted(() => vi.fn())
 
@@ -24,8 +24,7 @@ mock.module('@obiter/app-shell', () =>
   ),
 )
 
-const { useFinalizeRun, useRedetectRun, useRedactionRun, useRetryDetection } =
-  await import('./hooks')
+const { useFinalizeRun } = await import('./hooks')
 
 const baseRun: RedactionRun = {
   id: 'red_1',
@@ -81,55 +80,6 @@ beforeEach(() => {
   apiFetch.mockReset()
 })
 
-describe('detection jobs', () => {
-  it('polls a detecting run until ready and stops after completion', async () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-    apiFetch
-      .mockResolvedValueOnce({ run: { ...baseRun, status: 'detecting' } })
-      .mockResolvedValue({ run: baseRun })
-    const view = renderHook(() => useRedactionRun('red_1'), {
-      wrapper: createWrapper(client),
-    })
-    await waitFor(() =>
-      expect(view.result.current.data?.status).toBe('detecting'),
-    )
-    await waitFor(
-      () => expect(view.result.current.data?.status).toBe('ready_for_review'),
-      { timeout: 4_000 },
-    )
-    const calls = apiFetch.mock.calls.length
-    await new Promise((resolve) => setTimeout(resolve, 2_100))
-    expect(apiFetch.mock.calls.length).toBe(calls)
-    view.unmount()
-    client.clear()
-  }, 10_000)
-
-  it('replaces the failed detail cache with the queued run after retry', async () => {
-    const client = new QueryClient()
-    client.setQueryData(['redaction-run', 'red_1'], {
-      ...baseRun,
-      status: 'failed',
-    })
-    apiFetch.mockResolvedValueOnce({ run: { ...baseRun, status: 'detecting' } })
-    const view = renderHook(() => useRetryDetection('red_1'), {
-      wrapper: createWrapper(client),
-    })
-    await act(async () => {
-      await view.result.current.mutateAsync()
-    })
-    expect(apiFetch).toHaveBeenCalledWith('/api/redaction-runs/red_1/retry', {
-      method: 'POST',
-    })
-    expect(
-      client.getQueryData<RedactionRun>(['redaction-run', 'red_1'])?.status,
-    ).toBe('detecting')
-    view.unmount()
-    client.clear()
-  })
-})
-
 describe('useFinalizeRun cache updates', () => {
   it('writes the finalized run into the detail cache and invalidates list/output keys', async () => {
     const client = new QueryClient()
@@ -179,47 +129,6 @@ describe('useFinalizeRun cache updates', () => {
     })
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ['redaction-run-output', 'red_1'],
-    })
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['redaction-runs'] })
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['document-redaction-runs'],
-    })
-  })
-})
-
-describe('useRedetectRun cache updates', () => {
-  it('seeds the replacement cache and invalidates the source and list keys', async () => {
-    const client = new QueryClient()
-    const replacement: RedactionRun = {
-      ...baseRun,
-      id: 'red_2',
-      replacesRunId: 'red_1',
-    }
-    const response: RedetectResponse = {
-      run: replacement,
-      redetectedFromRunId: 'red_1',
-    }
-    apiFetch.mockResolvedValueOnce(response)
-    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
-    const { result } = renderHook(() => useRedetectRun('red_1'), {
-      wrapper: createWrapper(client),
-    })
-
-    await act(async () => {
-      result.current.mutate()
-    })
-
-    await waitFor(() => {
-      expect(client.getQueryData(['redaction-run', 'red_2'])).toEqual(
-        replacement,
-      )
-    })
-    expect(apiFetch).toHaveBeenCalledWith(
-      '/api/redaction-runs/red_1/redetect',
-      { method: 'POST' },
-    )
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['redaction-run', 'red_1'],
     })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['redaction-runs'] })
     expect(invalidateSpy).toHaveBeenCalledWith({

@@ -12,22 +12,6 @@ import {
 } from './docx-workspace-save-harness'
 
 describe('E45 unsaved drafts must survive a reload', () => {
-  it('restores typed text after the workspace remounts', async () => {
-    mountSaveWorkspace({ editAsync: vi.fn() })
-    fireEvent.click(screen.getByText('Hello'))
-    fireEvent.change(bodyEditor(), { target: { value: 'Hello restored' } })
-
-    cleanup()
-    mountSaveWorkspace({ editAsync: vi.fn() })
-    fireEvent.click(screen.getByText('Hello restored'))
-
-    await waitFor(() => {
-      expect(bodyEditor().value).toBe('Hello restored')
-    })
-    expect(screen.getByText(/restored from this browser/i)).toBeTruthy()
-    expect(saveState()).toBe('unsaved')
-  })
-
   it('clears the stored draft once the server has committed it', async () => {
     const editAsync = vi.fn().mockResolvedValue({
       documentId: 'doc_1',

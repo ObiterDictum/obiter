@@ -84,18 +84,6 @@ export function paragraphRunStart(
   return 0
 }
 
-export function spliceRunSlice(
-  runText: string,
-  runStart: number,
-  from: number,
-  to: number,
-  slice: string,
-): string {
-  const fromInRun = Math.max(0, from - runStart)
-  const toInRun = Math.min(runText.length, Math.max(0, to - runStart))
-  return runText.slice(0, fromInRun) + slice + runText.slice(toInRun)
-}
-
 export type TextDiff = {
   from: number
   to: number
@@ -148,38 +136,6 @@ export type RunSlice = {
   from: number
 }
 
-export function sliceParagraphRuns(
-  paragraph: DocumentParagraphWire,
-  from: number,
-  to: number,
-  drafts?: Record<string, string>,
-): RunSlice[] {
-  const slices: RunSlice[] = []
-  let cursor = 0
-  for (const run of paragraph.runs) {
-    const text = drafts?.[run.id] ?? run.text
-    const start = cursor
-    const end = cursor + text.length
-    cursor = end
-    if (end <= from || start >= to) continue
-    const sliceFrom = start + Math.max(0, from - start)
-    slices.push({
-      run,
-      text: text.slice(Math.max(0, from - start), Math.max(0, to - start)),
-      from: sliceFrom,
-    })
-  }
-  return slices
-}
-
-export function modelPlainText(model: DocumentModelWire): string {
-  const story = documentStory(model)
-  if (!story) return ''
-  return story.paragraphs
-    .map((paragraph) => paragraphPlainText(paragraph))
-    .join('\n')
-}
-
 export function runChangeKinds(
   changes: DocumentChangeWire[],
   runId: string,
@@ -189,15 +145,6 @@ export function runChangeKinds(
     if (change.runId === runId) kinds.add(change.kind)
   }
   return kinds
-}
-
-export function paragraphHasUnmodelled(
-  paragraph: DocumentParagraphWire,
-): boolean {
-  return (
-    paragraph.preservedXmlFragments.length > 0 ||
-    paragraph.runs.some((run) => run.preservedXmlFragments.length > 0)
-  )
 }
 
 export function cursorForSelection(

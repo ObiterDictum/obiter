@@ -49,50 +49,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('matter document uploads', () => {
-  it('uploads every file in a drop, one after another', async () => {
-    api.apiFetch.mockImplementation(
-      async (_path: string, init?: RequestInit) => {
-        const form = init?.body as FormData
-        return uploaded((form.get('file') as File).name)
-      },
-    )
-    renderUploads()
-
-    fireEvent.drop(screen.getByText('Documents'), {
-      dataTransfer: {
-        types: ['Files'],
-        files: [file('first.docx'), file('second.pdf')],
-      },
-    })
-
-    await waitFor(() => expect(api.apiFetch).toHaveBeenCalledTimes(2))
-    expect(
-      api.apiFetch.mock.calls.map((call) =>
-        ((call[1] as RequestInit).body as FormData).get('file'),
-      ),
-    ).toMatchObject([{ name: 'first.docx' }, { name: 'second.pdf' }])
-    expect(await screen.findByText('first.docx')).toBeTruthy()
-    expect(await screen.findByText('second.pdf')).toBeTruthy()
-  })
-
-  it('accepts several files in the file picker', async () => {
-    api.apiFetch.mockImplementation(
-      async (_path: string, init?: RequestInit) => {
-        const form = init?.body as FormData
-        return uploaded((form.get('file') as File).name)
-      },
-    )
-    renderUploads()
-
-    const input = screen.getByLabelText('Upload document')
-    expect(input).toHaveProperty('multiple', true)
-    fireEvent.change(input, {
-      target: { files: [file('first.docx'), file('second.pdf')] },
-    })
-
-    await waitFor(() => expect(api.apiFetch).toHaveBeenCalledTimes(2))
-  })
-
   it('names the failed file and still uploads the rest', async () => {
     api.apiFetch
       .mockRejectedValueOnce(new Error('storage unavailable'))

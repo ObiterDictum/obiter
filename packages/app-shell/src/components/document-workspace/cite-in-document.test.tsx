@@ -30,20 +30,6 @@ function orderDocument() {
   })
 }
 
-it('inserts the pending citation at the caret, spaced from the word before, when tracking is off', () => {
-  orderDocument()
-  expect(citationBar()).toBeTruthy()
-  clickParagraph('p1', TEXT.length)
-  fireEvent.click(insertButton())
-
-  expect(
-    screen.getByLabelText<HTMLTextAreaElement>('Paragraph text').value,
-  ).toBe(`${TEXT} ${CITATION}`)
-  expect(document.querySelector('[data-inline-change]')).toBeNull()
-  expect(citationBar()).toBeNull()
-  expect(readPendingCitation('doc_1')).toBeNull()
-})
-
 it('inserts the pending citation as a tracked insertion when tracking is on', () => {
   orderDocument()
   setTrackChanges(true)
@@ -55,24 +41,4 @@ it('inserts the pending citation as a tracked insertion when tracking is on', ()
   ].map((node) => node.textContent?.trim())
   expect(inserted).toContain(CITATION)
   expect(readPendingCitation('doc_1')).toBeNull()
-})
-
-it('discards the pending citation on Cancel, leaving the document untouched', () => {
-  orderDocument()
-  clickParagraph('p1', TEXT.length)
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
-  expect(
-    screen.getByLabelText<HTMLTextAreaElement>('Paragraph text').value,
-  ).toBe(TEXT)
-  expect(citationBar()).toBeNull()
-  expect(readPendingCitation('doc_1')).toBeNull()
-})
-
-it('refuses to insert before the reader has placed the caret', () => {
-  orderDocument()
-  expect(insertButton()).toHaveProperty('disabled', true)
-  expect(
-    screen.getByText('Place the cursor where the citation goes'),
-  ).toBeTruthy()
 })

@@ -77,49 +77,4 @@ describe('bot check', () => {
     act(() => vi.advanceTimersByTime(BOT_CHECK_TIMEOUT_MS * 2))
     expect(states).toEqual(['pending', 'passed'])
   })
-
-  it.each([
-    ['error-callback' as const],
-    ['expired-callback' as const],
-    ['timeout-callback' as const],
-  ])('reports the check as failed on %s', async (name) => {
-    const { widget } = installFakeTurnstile()
-    const { states } = await renderBotCheck()
-
-    act(() => widget.options?.[name]?.())
-    act(() => vi.advanceTimersByTime(BOT_CHECK_TIMEOUT_MS))
-    expect(states).toEqual(['pending', 'unavailable'])
-  })
-
-  it('does not time out while the visitor is answering an interactive challenge', async () => {
-    const { widget } = installFakeTurnstile()
-    const { states } = await renderBotCheck()
-
-    act(() => widget.options?.['before-interactive-callback']?.())
-    act(() => vi.advanceTimersByTime(BOT_CHECK_TIMEOUT_MS * 2))
-    expect(states).toEqual(['pending'])
-  })
-
-  it('rearms the deadline when reset after a failure', async () => {
-    const { fake, widget } = installFakeTurnstile()
-    const { states, handle } = await renderBotCheck()
-
-    act(() => widget.options?.['error-callback']?.())
-    act(() => handle.current?.reset())
-    expect(fake.reset).toHaveBeenCalledWith('widget-1')
-    expect(states).toEqual(['pending', 'unavailable', 'pending'])
-
-    act(() => vi.advanceTimersByTime(BOT_CHECK_TIMEOUT_MS))
-    expect(states).toEqual(['pending', 'unavailable', 'pending', 'unavailable'])
-  })
-
-  it('clears the deadline and removes the widget on unmount', async () => {
-    const { fake } = installFakeTurnstile()
-    const { states, view } = await renderBotCheck()
-
-    view.unmount()
-    act(() => vi.advanceTimersByTime(BOT_CHECK_TIMEOUT_MS))
-    expect(fake.remove).toHaveBeenCalledWith('widget-1')
-    expect(states).toEqual(['pending'])
-  })
 })

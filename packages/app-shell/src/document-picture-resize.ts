@@ -9,7 +9,6 @@ export {
   pictureSizeDraftId,
   pictureSizeRefusal,
   pxFromCentimetres,
-  resizedPictureXml,
   type PictureSize,
   type PictureTarget,
 } from '@scribo/core'

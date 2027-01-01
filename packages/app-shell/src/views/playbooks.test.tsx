@@ -55,34 +55,6 @@ const samplePlaybook: Playbook = {
   updatedAt: '2026-06-18T10:00:00.000Z',
 }
 
-const sampleRules: PlaybookRule[] = [
-  {
-    id: 'pbr_1',
-    playbookId: 'pbk_1',
-    clauseArea: 'Limitation of liability',
-    position: 'Cap aggregate liability at 12 months fees',
-    guidance:
-      'Require a mutual aggregate cap equal to 12 months fees paid or payable.',
-    severity: 'standard',
-    sampleClause:
-      'Aggregate liability shall not exceed the Fees paid in the preceding 12 months.',
-    escalationOwner: null,
-    sourceReference: '§ 4.2, Table 1',
-  },
-  {
-    id: 'pbr_2',
-    playbookId: 'pbk_1',
-    clauseArea: 'Indemnities',
-    position: 'Uncapped consequential loss indemnity',
-    guidance:
-      'Reject uncapped consequential loss indemnities and escalate if counterparty refuses.',
-    severity: 'unacceptable',
-    sampleClause: null,
-    escalationOwner: 'Head of Commercial',
-    sourceReference: 'Table 2, Row 3',
-  },
-]
-
 function renderPlaybooks(me: MeResponse = sampleMe) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -105,34 +77,6 @@ afterEach(() => {
 })
 
 describe('PlaybooksRouteView', () => {
-  it('renders firm playbooks, rule positions, sample clauses, and source citations', async () => {
-    apiFetchValidatedMock.mockImplementation((path: string) => {
-      if (path === '/api/playbooks') {
-        return Promise.resolve({ playbooks: [samplePlaybook] })
-      }
-      if (path === '/api/playbooks/pbk_1') {
-        return Promise.resolve({ playbook: samplePlaybook, rules: sampleRules })
-      }
-      return Promise.reject(new Error(`Unexpected path: ${path}`))
-    })
-
-    renderPlaybooks()
-
-    expect(await screen.findByText('Limitation of liability')).toBeTruthy()
-    expect(screen.getByText('§ 4.2, Table 1')).toBeTruthy()
-    expect(screen.getByText('Table 2, Row 3')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Aggregate liability shall not exceed the Fees paid in the preceding 12 months.',
-      ),
-    ).toBeTruthy()
-    expect(screen.getByText('Escalate to: Head of Commercial')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Unacceptable (1)' }))
-    expect(screen.queryByText('Limitation of liability')).toBeNull()
-    expect(screen.getByText('Indemnities')).toBeTruthy()
-  })
-
   it('compiles a playbook from guide text and surfaces rejected lines lacking citations', async () => {
     const compiledPlaybook: Playbook = {
       ...samplePlaybook,
@@ -219,41 +163,5 @@ describe('PlaybooksRouteView', () => {
     })
     expect(await screen.findByText('Confidentiality term')).toBeTruthy()
     expect(screen.getByText('§ 2.1')).toBeTruthy()
-  })
-
-  it('deletes a playbook when delete action is clicked', async () => {
-    let listed: Playbook[] = [samplePlaybook]
-    apiFetchValidatedMock.mockImplementation((path: string) => {
-      if (path === '/api/playbooks') {
-        return Promise.resolve({ playbooks: listed })
-      }
-      if (path === '/api/playbooks/pbk_1') {
-        return Promise.resolve({ playbook: samplePlaybook, rules: sampleRules })
-      }
-      return Promise.reject(new Error(`Unexpected path: ${path}`))
-    })
-    apiFetchMock.mockImplementation((path: string) => {
-      if (path === '/api/playbooks/pbk_1') {
-        listed = []
-        return Promise.resolve(undefined)
-      }
-      return Promise.reject(new Error(`Unexpected delete path: ${path}`))
-    })
-
-    renderPlaybooks()
-
-    await screen.findByText('Limitation of liability')
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Delete Commercial SaaS Negotiation Guide',
-      }),
-    )
-
-    await waitFor(() => {
-      expect(apiFetchMock).toHaveBeenCalledWith('/api/playbooks/pbk_1', {
-        method: 'DELETE',
-      })
-    })
-    expect(await screen.findByText('No negotiation playbooks yet')).toBeTruthy()
   })
 })

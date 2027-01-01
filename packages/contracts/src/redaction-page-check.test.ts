@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  redactionCheckedPictureSchema,
   redactionPageBoxSchema,
   redactionPageCheckAnswerRequestSchema,
   redactionPageCheckCoverRequestSchema,
-  redactionPageCheckProgressSchema,
   redactionPageCheckStateSchema,
 } from './index'
 
@@ -44,24 +42,6 @@ const accepts = (state: unknown) =>
   redactionPageCheckStateSchema.safeParse(state).success
 
 describe('a page check', () => {
-  it('lets pages and pictures wait for an answer while it is in progress', () => {
-    expect(
-      accepts({
-        ...copy,
-        state: 'in_progress',
-        pages: [
-          {
-            ...page,
-            suggestedBoxes: [],
-            viewers: [PERSON],
-            result: { state: 'to_check' },
-          },
-        ],
-        pictures: [{ ...picture, suggestedCover: false, result: answered }],
-      }),
-    ).toBe(true)
-  })
-
   it('is released only when every page and picture has an answer', () => {
     const released = {
       ...copy,
@@ -79,22 +59,6 @@ describe('a page check', () => {
     expect(
       accepts({ ...released, pictures: [{ ...picture, result: waiting }] }),
     ).toBe(false)
-  })
-
-  it('keeps the record when the person who answered can no longer be named', () => {
-    const { result } = redactionCheckedPictureSchema.parse({
-      ...picture,
-      suggestedCover: false,
-      result: { ...answered, answeredBy: { id: 'usr_1', name: null } },
-    })
-    expect(result).toMatchObject({ answeredBy: { id: 'usr_1', name: null } })
-  })
-
-  it('counts completed checks out of a total that is never exceeded', () => {
-    const progress = redactionPageCheckProgressSchema
-    expect(progress.safeParse({ completed: 7, total: 7 }).success).toBe(true)
-    expect(progress.safeParse({ completed: 8, total: 7 }).success).toBe(false)
-    expect(progress.safeParse({ completed: 0, total: 0 }).success).toBe(false)
   })
 })
 

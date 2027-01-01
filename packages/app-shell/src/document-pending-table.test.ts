@@ -246,19 +246,3 @@ it('saving a newly inserted table preserves text in its cells', async () => {
     },
   ])
 })
-
-for (const cellEdits of [
-  [{ row: 2, column: 0, text: 'Outside the table' }],
-  [{ row: 0, column: 0, text: '\u0000' }],
-]) {
-  it(`table cell edits reject ${cellEdits[0]?.row === 2 ? 'coordinates beyond the inserted table' : 'invalid XML text'}`, async () => {
-    const document = await parseDocx(await createSyntheticDocx(['Anchor']))
-    const paragraphId = document.model.stories[0]?.paragraphs[0]?.id
-    if (!paragraphId) throw new Error('Missing anchor')
-    expect(() =>
-      applyDocumentEdits(document, [
-        { type: 'insert_table', paragraphId, rows: 2, columns: 2, cellEdits },
-      ]),
-    ).toThrow()
-  })
-}

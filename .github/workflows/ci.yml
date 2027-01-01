@@ -222,18 +222,48 @@ jobs:
         run: bun --bun playwright test --config apps/web/playwright.judgment-notices.config.ts
 
       - name: Test
-        run: bun --bun run test
+        run: bun --bun run test:obiter
+
+  scribo-tests:
+    name: Scribo tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cache bun install store
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test
+        run: bun --bun run test:scribo
 
   checks:
     name: Typecheck, format, lint, test
-    needs: [static, builds, tests]
+    needs: [static, builds, tests, scribo-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify required CI jobs succeeded
         run: |
-          if [ "${{ needs.static.result }}" != "success" ] || [ "${{ needs.builds.result }}" != "success" ] || [ "${{ needs.tests.result }}" != "success" ]; then
-            echo "CI gate failed: static=${{ needs.static.result }} builds=${{ needs.builds.result }} tests=${{ needs.tests.result }}" >&2
+          if [ "${{ needs.static.result }}" != "success" ] || [ "${{ needs.builds.result }}" != "success" ] || [ "${{ needs.tests.result }}" != "success" ] || [ "${{ needs.scribo-tests.result }}" != "success" ]; then
+            echo "CI gate failed: static=${{ needs.static.result }} builds=${{ needs.builds.result }} tests=${{ needs.tests.result }} scribo-tests=${{ needs.scribo-tests.result }}" >&2
             exit 1
           fi
 

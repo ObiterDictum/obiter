@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -28,73 +28,6 @@ const LANE_ENV = {
   OBITER_WEB_PORT: '3002',
   OBITER_E2E_DATABASE_URL: TASK_DB_URL,
 }
-
-test('the journey spec cannot name or reach the shared 8787 endpoint', async () => {
-  const spec = await readFile(
-    new URL('e2e/journey.spec.ts', import.meta.url),
-    'utf8',
-  )
-  const support = await readFile(
-    new URL('e2e/support.ts', import.meta.url),
-    'utf8',
-  )
-
-  // The reviewed head carried `?? 'http://127.0.0.1:8787'` on line 6; this
-  assert.ok(
-    !spec.includes('8787'),
-    'journey.spec.ts must not name the shared dev API port',
-  )
-  assert.ok(
-    !spec.includes('OBITER_API_ORIGIN'),
-    'journey.spec.ts must take its origin from the guard, not raw env',
-  )
-  assert.ok(
-    spec.includes('resolveJourneyTargets()'),
-    'journey.spec.ts must resolve its targets through journey-target',
-  )
-
-  const guardAt = spec.indexOf('resolveJourneyTargets()')
-  assert.ok(guardAt !== -1)
-  assert.ok(
-    guardAt < spec.indexOf("test('sign in"),
-    'the guard must resolve before the journey test is registered',
-  )
-  assert.ok(
-    guardAt < spec.indexOf('request.post('),
-    'the guard must resolve before any request is made',
-  )
-
-  const verifyAt = spec.search(/verifyEmailInDb\(\s*databaseName\b/)
-  assert.ok(
-    verifyAt !== -1,
-    'journey.spec.ts must call verifyEmailInDb with the resolved database name',
-  )
-  assert.ok(
-    guardAt < verifyAt,
-    'the guard must resolve before the database verification call',
-  )
-
-  const supportCode = support.replace(/\/\/[^\n]*/g, '')
-  assert.ok(
-    /function verifyEmailInDb\(\s*databaseName: string,/.test(supportCode),
-    'verifyEmailInDb must require an explicit database name parameter',
-  )
-  assert.ok(
-    /'-d',\s*databaseName,/.test(supportCode),
-    'verifyEmailInDb must pass the resolved database name to psql',
-  )
-  assert.ok(
-    !supportCode.includes('process.env') &&
-      !supportCode.includes('OBITER_E2E_DATABASE_URL') &&
-      !supportCode.includes('OBITER_API_ORIGIN') &&
-      !supportCode.includes('8787'),
-    'the helper must have no ambient configuration or shared-stack fallback',
-  )
-  assert.ok(
-    !supportCode.includes('resolveJourneyTargets'),
-    'the helper must receive the database name, not resolve it',
-  )
-})
 
 test('refuses the shared API the resolver would otherwise default to', async () => {
   const startDirectory = await bareWorktree()

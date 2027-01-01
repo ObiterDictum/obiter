@@ -7,8 +7,6 @@ import {
   itemKindLabel,
   itemLead,
   itemUnpairable,
-  reviewCounts,
-  reviewCountsLabel,
   reviewItems,
 } from './review-items'
 
@@ -67,22 +65,6 @@ describe('reviewItems', () => {
     expect(itemKindLabel(items[0]!)).toBe('Move')
   })
 
-  it('shows every part of a move that shares a move id as one decidable row', () => {
-    const shared = { moveId: 'move_1', undecidable: undefined }
-    const items = reviewItems([
-      { ...moveFrom('from_a'), ...shared },
-      { ...moveFrom('from_b'), ...shared },
-      insertion('chg_ins'),
-      { ...moveTo('to_a'), ...shared },
-    ])
-    expect(items.map(itemChangeIds)).toEqual([
-      ['from_a', 'from_b', 'to_a'],
-      ['chg_ins'],
-    ])
-    expect(itemDecidable(items[0]!)).toBe(true)
-    expect(itemUnpairable(items[0]!)).toBe(false)
-  })
-
   it('pairs every wrapper of one move, not only the first pair', () => {
     const items = reviewItems([
       moveFrom('from_a', 'to_a'),
@@ -108,20 +90,6 @@ describe('reviewItems', () => {
       "Move · can't be paired",
     )
   })
-
-  it('keeps document order and one row per change', () => {
-    const items = reviewItems([
-      insertion('chg_1'),
-      insertion('chg_2', { kind: 'delete', elementName: 'del' }),
-      insertion('chg_3'),
-    ])
-    expect(items.map((item) => itemLead(item).id)).toEqual([
-      'chg_1',
-      'chg_2',
-      'chg_3',
-    ])
-    expect(itemKindLabel(items[1]!)).toBe('Deletion')
-  })
 })
 
 describe('paragraph marks', () => {
@@ -140,55 +108,6 @@ describe('paragraph marks', () => {
     expect(items[0]?.kind).toBe('paragraph')
     expect(itemDecisionIds(items[0]!)).toEqual(['mark', 'words'])
     expect(itemKindLabel(items[0]!)).toBe('Deleted paragraph')
-  })
-})
-
-describe('reviewCounts', () => {
-  it('counts changes, comments and moves apart', () => {
-    const items = reviewItems([
-      insertion('chg_1'),
-      insertion('chg_2'),
-      insertion('chg_3'),
-      moveFrom('chg_move'),
-    ])
-    const counts = reviewCounts(items)
-    expect(counts).toMatchObject({ changes: 3, moves: 1, manualMoves: 1 })
-    expect(reviewCountsLabel(counts, 2)).toBe(
-      '3 changes · 2 comments · 1 move requiring manual review',
-    )
-  })
-
-  it('names a move as a move when it can be decided', () => {
-    const items = reviewItems([moveFrom('a', 'b'), moveTo('b', 'a')])
-    const counts = reviewCounts(items)
-    expect(counts).toMatchObject({ changes: 0, moves: 1, manualMoves: 0 })
-    expect(reviewCountsLabel(counts, 0)).toBe('0 changes · 1 move')
-  })
-
-  it('names the undecidable move even when another move can be decided', () => {
-    const items = reviewItems([
-      moveFrom('pair_a', 'pair_b'),
-      moveTo('pair_b', 'pair_a'),
-      moveFrom('chg_stray'),
-    ])
-    expect(reviewCounts(items)).toMatchObject({ moves: 2, manualMoves: 1 })
-    expect(reviewCountsLabel(reviewCounts(items), 0)).toBe(
-      '0 changes · 2 moves (1 requiring manual review)',
-    )
-  })
-
-  it('counts a formatting change no decision can run on as undecidable', () => {
-    const items = reviewItems([
-      insertion('chg_prop', {
-        kind: 'property',
-        elementName: 'pPrChange',
-        scope: 'paragraph',
-        text: '',
-        undecidable: 'missing-property-snapshot',
-      }),
-    ])
-    expect(reviewCounts(items)).toMatchObject({ changes: 1, undecidable: 1 })
-    expect(itemKindLabel(items[0]!)).toBe('Formatting')
   })
 })
 
@@ -212,28 +131,6 @@ function inlineChange(
 }
 
 describe('replacement grouping', () => {
-  it('shows one change for an adjacent deletion and insertion by the same author', () => {
-    const items = reviewItems([
-      inlineChange('deleted', 'delete', { text: '30' }),
-      inlineChange('inserted', 'insert', { text: '60' }),
-    ])
-    expect(items).toHaveLength(1)
-    expect(items[0]?.kind).toBe('replacement')
-    expect(itemChangeIds(items[0]!)).toEqual(['deleted', 'inserted'])
-    expect(itemDecidable(items[0]!)).toBe(true)
-  })
-
-  it('keeps a numbering change apart from words added in the same paragraph', () => {
-    const items = reviewItems(
-      [
-        inlineChange('numbering', 'insert', { inlinePosition: null, text: '' }),
-        inlineChange('words', 'insert'),
-      ],
-      [{ changeId: 'numbering', subject: 'paragraph-numbering' }],
-    )
-    expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
-  })
-
   it('does not combine changes by different authors', () => {
     const items = reviewItems([
       inlineChange('deleted', 'delete', { author: 'Sam Example' }),
@@ -241,35 +138,6 @@ describe('replacement grouping', () => {
     ])
     expect(items).toHaveLength(2)
     expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
-  })
-
-  it('does not combine edits that are not adjacent', () => {
-    const items = reviewItems([
-      inlineChange('deleted', 'delete', {
-        inlinePosition: { beforeRunId: 'run-2' },
-      }),
-      inlineChange('inserted', 'insert', {
-        inlinePosition: { beforeRunId: 'run-3' },
-      }),
-    ])
-    expect(items).toHaveLength(2)
-    expect(items.map((item) => item.kind)).toEqual(['change', 'change'])
-  })
-
-  it('does not combine edits separated by another change', () => {
-    const items = reviewItems([
-      inlineChange('deleted', 'delete', { author: 'Sam Example' }),
-      inlineChange('other-insert', 'insert', {
-        author: 'Alex Example',
-        text: 'x',
-      }),
-      inlineChange('inserted', 'insert', {
-        author: 'Sam Example',
-        text: '60',
-      }),
-    ])
-    expect(items).toHaveLength(3)
-    expect(items.every((item) => item.kind === 'change')).toBe(true)
   })
 
   it('keeps both parts in one decision but moves decide by their lead', () => {

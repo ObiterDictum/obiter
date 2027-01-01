@@ -1,18 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createAccount } from './document-journey'
 import { resolveJourneyTargets } from '../journey-target.mjs'
-
-export const WIDTHS = [320, 390, 768, 1024, 1440]
-export const MODULES = [
-  { name: 'Home', path: '/' },
-  { name: 'Search', path: '/search' },
-  { name: 'Matters', path: '/matters' },
-  { name: 'Verify', path: '/verify' },
-  { name: 'Redact', path: '/redact' },
-] as const
-
-export const LONG_NAME = 'Alexandra-Cassandra Montgomery-Fitzwilliam III'
-export const LONG_ORG = 'Montgomery, Fitzwilliam and Partners International LLP'
 
 export async function signInShellAccount(
   page: Page,
@@ -90,42 +78,4 @@ export async function mockSession(page: Page) {
 
 export function workspaceNav(page: Page) {
   return page.getByRole('navigation', { name: 'Workspace' })
-}
-
-export async function gotoMatters(page: Page) {
-  await page.goto('/search')
-  await expect(workspaceNav(page)).toBeVisible()
-  await workspaceNav(page)
-    .getByRole('link', { name: /^Matters/ })
-    .click()
-  await expect(page).toHaveURL(/\/matters$/)
-}
-
-export function sidebar(page: Page) {
-  return page.locator('#app-shell-sidebar')
-}
-
-export function documentWidths(page: Page) {
-  return page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }))
-}
-
-export async function asideWidth(aside: Locator) {
-  return aside.evaluate((element) => element.getBoundingClientRect().width)
-}
-
-export function sidebarToggle(page: Page) {
-  return page.getByRole('button', {
-    name: /(Collapse|Expand) sidebar/,
-  })
-}
-
-export async function gotoOtherMode(page: Page) {
-  await page.goto('/search')
-  await expect(workspaceNav(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: 'Account settings' }).click()
-  await expect(page).toHaveURL(/\/settings\?section=account$/)
 }

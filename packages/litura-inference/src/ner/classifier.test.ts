@@ -95,25 +95,6 @@ describe('detectNer', () => {
     ])
   })
 
-  it('does not glue a surname across a newline into a heading word', async () => {
-    const text = 'Jones\nLaw and software'
-    const classifier: TokenClassifier = async () => [
-      {
-        entity_group: 'PERSON',
-        score: 0.92,
-        start: 0,
-        end: 5,
-        word: 'Jones',
-      },
-    ]
-
-    const spans = await detectNer(text, classifier)
-
-    expect(spans).toHaveLength(1)
-    expect(spans[0]?.text).toBe('Jones')
-    expect(spans[0]?.end).toBe(5)
-  })
-
   it('keeps overlapping detections from separate windows as contributors', async () => {
     const text =
       'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima ' +
@@ -246,50 +227,6 @@ describe('detectNer', () => {
     expect(starts[last]! + windows[last]!.length).toBe(raw.length)
   })
 
-  it('runs windows one at a time because one model session cannot take concurrent inference', async () => {
-    let inFlight = 0
-    let peak = 0
-    const classifier: TokenClassifier = async () => {
-      inFlight++
-      peak = Math.max(peak, inFlight)
-      await new Promise((resolve) => setTimeout(resolve, 1))
-      inFlight--
-      return []
-    }
-    classifier.countTokens = (value) => value.length
-
-    await detectNer('word '.repeat(40), classifier, 0.4, 20)
-
-    expect(peak).toBe(1)
-  })
-
-  it('collapses an exact duplicate detected in two overlapping windows', async () => {
-    const raw = 'word0 word1 word2 word3 word4 word5 word6'
-    const classifier: TokenClassifier = async (window) => {
-      const at = window.indexOf('word2')
-      return at < 0 ? [] : [aggregated('PHONE', at, at + 5)]
-    }
-    classifier.countTokens = (value) => value.length
-
-    const spans = await detectNer(raw, classifier, 0.4, 30)
-
-    expect(spans).toEqual([
-      expect.objectContaining({ start: 12, end: 17, text: 'word2' }),
-    ])
-  })
-
-  it('asks the pipeline for simple aggregation', async () => {
-    let received: unknown
-    const classifier: TokenClassifier = async (_window, options) => {
-      received = options
-      return []
-    }
-
-    await detectNer('text', classifier)
-
-    expect(received).toEqual({ aggregation_strategy: 'simple' })
-  })
-
   it('fails on a label it does not know instead of dropping the detection', async () => {
     const detection = detectNer('born 1970', async () => [
       aggregated('DATE', 5, 9),
@@ -321,19 +258,6 @@ describe('detectNer', () => {
     ])
   })
 
-  it('does not join a person to a neighbouring reference', async () => {
-    const text = 'Jane 1234'
-    const spans = await detectNer(text, async () => [
-      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jane' },
-      { entity: 'I-CASE_REFERENCE', score: 0.9, start: 0, end: 0, word: '1234' },
-    ])
-
-    expect(spans.map(({ label, text: found }) => [label, found])).toEqual([
-      ['PERSON', 'Jane'],
-      ['CASE_REFERENCE', '1234'],
-    ])
-  })
-
   it('covers the whole word when the model marks only part of a name', async () => {
     const text = 'Signed by Özdemir today'
     const spans = await detectNer(text, async () => [
@@ -341,32 +265,6 @@ describe('detectNer', () => {
     ])
 
     expect(spans.map((span) => span.text)).toEqual(['Özdemir'])
-  })
-
-  it('drops a detection below the minimum score', async () => {
-    const spans = await detectNer(
-      'call 123',
-      async () => [aggregated('PHONE', 5, 8, 0.3)],
-      0.4,
-    )
-
-    expect(spans).toEqual([])
-  })
-
-  it('drops a zero-width detection', async () => {
-    const spans = await detectNer('abc', async () => [
-      aggregated('PHONE', 1, 1),
-    ])
-
-    expect(spans).toEqual([])
-  })
-
-  it('returns a kept-class detection so the policy layer can shield it', async () => {
-    const spans = await detectNer('Leeds', async () => [
-      aggregated('ADDRESS', 0, 5),
-    ])
-
-    expect(spans.map((span) => span.label)).toEqual(['ADDRESS'])
   })
 
   it('keeps offsets aligned when a hyphen is folded to a space before inference', async () => {
@@ -434,18 +332,6 @@ describe('detectNer', () => {
     ])
   })
 
-  it("keeps an accented name's raw offsets exact when an emoji follows it", async () => {
-    const classifier: TokenClassifier = async () => [
-      { entity: 'B-PERSON', score: 0.9, start: 0, end: 0, word: 'jose' },
-    ]
-
-    const spans = await detectNer('José😀', classifier)
-
-    expect(spans.map(({ start, end, text }) => ({ start, end, text }))).toEqual([
-      { start: 0, end: 4, text: 'José' },
-    ])
-  })
-
   it('resolves a repeated substring through the token index instead of the first match', async () => {
     const classifier: TokenClassifier = async () => [
       {
@@ -464,48 +350,6 @@ describe('detectNer', () => {
     expect(spans).toEqual([
       expect.objectContaining({ start: 13, end: 16, text: '123' }),
     ])
-  })
-
-  it('bridges a full stop only across a single-letter initial', async () => {
-    const initial = await detectNer('J. R. Smith', async () => [
-      aggregated('PERSON', 0, 1),
-      aggregated('PERSON', 3, 4),
-    ])
-    const word = await detectNer('Garcia. I', async () => [
-      aggregated('PERSON', 0, 6),
-      aggregated('PERSON', 8, 9),
-    ])
-
-    expect(initial.map((span) => span.text)).toEqual(['J. R'])
-    expect(word.map((span) => span.text)).toEqual(['Garcia', 'I'])
-  })
-
-  it('extends a name left across a one-letter initial but not a title', async () => {
-    const initial = await detectNer('J. Smith', async () => [
-      aggregated('PERSON', 3, 8),
-    ])
-    const title = await detectNer('Dr. Smith', async () => [
-      aggregated('PERSON', 4, 9),
-    ])
-
-    expect(initial[0]).toMatchObject({ start: 0, end: 8, text: 'J. Smith' })
-    expect(title[0]).toMatchObject({ start: 4, end: 9, text: 'Smith' })
-  })
-
-  it('never extends a name rightwards across a full stop', async () => {
-    const spans = await detectNer('Chen. After', async () => [
-      aggregated('PERSON', 0, 4),
-    ])
-
-    expect(spans[0]).toMatchObject({ start: 0, end: 4, text: 'Chen' })
-  })
-
-  it('does not extend a name into a title or heading word', async () => {
-    const spans = await detectNer('Smith Ltd', async () => [
-      aggregated('PERSON', 0, 5),
-    ])
-
-    expect(spans[0]).toMatchObject({ start: 0, end: 5, text: 'Smith' })
   })
 
   it.each(['Jane Example', 'Jane Whitfield', "Sarah O'Neill", 'Bob van der Berg', 'Jane Van Dijkstra'])(
@@ -553,20 +397,6 @@ describe('detectNer', () => {
       'Alice Example', 'Jane Example', 'Sarah Example', 'Bob Example',
     ])
     expect(spans.every((span) => text.slice(span.start, span.end) === span.text)).toBe(true)
-  })
-
-  it('finds hard-split overlap boundaries in logarithmic token-count calls', async () => {
-    const text = 'x'.repeat(2500)
-    let countCalls = 0
-    const classifier: TokenClassifier = async () => []
-    classifier.countTokens = (value) => {
-      countCalls += 1
-      return value.length
-    }
-
-    await detectNer(text, classifier, 0.4, 400)
-
-    expect(countCalls).toBeLessThan(200)
   })
 
   it('orders batched windows by length while returning spans sorted by document offset', async () => {

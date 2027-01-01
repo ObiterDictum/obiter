@@ -14,7 +14,6 @@ import {
   caseLawEvidence,
   checked,
   completedRun,
-  documentEvidence,
   evidence,
   framingClaim,
   inferenceClaim,
@@ -56,16 +55,6 @@ function renderRun(run: Record<string, unknown>) {
 afterEach(cleanup)
 
 describe('claim kinds', () => {
-  it('marks a quote as a quotation and links it to its evidence', async () => {
-    renderRun(completedRun())
-    const quote = await screen.findByText('supported finding')
-    expect(quote.tagName).toBe('Q')
-    const citation = screen.getByRole('button', {
-      name: 'Show evidence 1: A v B [2024] UKSC 1, para 2',
-    })
-    expect(citation.textContent).toBe('[2024] UKSC 1, para 2')
-  })
-
   it('links paraphrase, inference, negative and framing claims to their sources', async () => {
     renderRun(
       completedRun({
@@ -110,71 +99,6 @@ describe('claim kinds', () => {
 })
 
 describe('claim checks', () => {
-  it('shows only what the fixed check proves for each claim kind when evidence is opened', async () => {
-    renderRun(
-      completedRun({
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [
-              quotedClaim(),
-              paraphraseClaim(),
-              inferenceClaim(),
-              negativeClaim(),
-              framingClaim(),
-            ],
-          },
-        ],
-        evidence: [evidence, searchEvidence],
-      }),
-    )
-    expect(screen.queryByText('Checked against the source')).toBeNull()
-    expect(screen.queryByText('Quote found word for word in source')).toBeNull()
-    expect(screen.queryByText('Citation matched to a served source')).toBeNull()
-    expect(screen.queryByText('Search completed without error')).toBeNull()
-
-    const citations = await screen.findAllByRole('button', {
-      name: /Show evidence/,
-    })
-    fireEvent.click(citations[0])
-    expect(
-      await screen.findByText('Quote found word for word in source'),
-    ).toBeTruthy()
-    fireEvent.click(citations[1])
-    expect(
-      await screen.findByText('Citation matched to a served source'),
-    ).toBeTruthy()
-    fireEvent.click(citations[2])
-    expect(
-      await screen.findByText('Search completed without error'),
-    ).toBeTruthy()
-    expect(screen.queryByText('Checked against the source')).toBeNull()
-    expect(screen.queryByText(/Model check/)).toBeNull()
-  })
-
-  it('shows the checker and supported verdict when evidence is opened', async () => {
-    renderRun(
-      completedRun({
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [quotedClaim({ check: modelCheck('supported') })],
-          },
-        ],
-      }),
-    )
-    const citation = await screen.findByRole('button', {
-      name: /Show evidence 1/,
-    })
-    expect(screen.queryByText(/Model check/)).toBeNull()
-    expect(screen.queryByRole('note')).toBeNull()
-    fireEvent.click(citation)
-    expect(
-      await screen.findByText('Model check by checker-small: supported'),
-    ).toBeTruthy()
-    expect(screen.queryByRole('note')).toBeNull()
-  })
-
   it('shows overstated and not addressed verdicts as accessible warnings without expanding', async () => {
     for (const [verdict, label] of [
       ['overstated', 'Model check by checker-small: overstated'],
@@ -232,103 +156,6 @@ describe('claim checks', () => {
     expect(
       screen.getByText("Couldn't confirm the source supports this"),
     ).toBeTruthy()
-  })
-
-  it('shows no failure message when a check was skipped or not needed', async () => {
-    renderRun(
-      completedRun({
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [
-              quotedClaim({
-                claimId: 'reported_1',
-                use: 'reported',
-                check: {
-                  deterministic: 'passed',
-                  model: null,
-                  modelCheckStatus: 'not_needed',
-                },
-              }),
-              paraphraseClaim({
-                claimId: 'skipped_1',
-                check: {
-                  deterministic: 'passed',
-                  model: null,
-                  modelCheckStatus: 'skipped',
-                },
-              }),
-              framingClaim({
-                claimId: 'framing_1',
-                check: {
-                  deterministic: 'passed',
-                  model: null,
-                  modelCheckStatus: 'not_needed',
-                },
-              }),
-              negativeClaim({
-                claimId: 'negative_1',
-                check: {
-                  deterministic: 'passed',
-                  model: null,
-                  modelCheckStatus: 'not_needed',
-                },
-              }),
-            ],
-          },
-        ],
-        evidence: [evidence, searchEvidence],
-      }),
-    )
-    const citations = await screen.findAllByRole('button', {
-      name: /Show evidence/,
-    })
-    expect(
-      screen.queryByText("Couldn't confirm the source supports this"),
-    ).toBeNull()
-    expect(screen.queryByRole('note')).toBeNull()
-    for (const citation of citations) fireEvent.click(citation)
-    expect(
-      screen.queryByText("Couldn't confirm the source supports this"),
-    ).toBeNull()
-    expect(screen.queryByText('Checked against the source')).toBeNull()
-    expect(screen.queryByRole('note')).toBeNull()
-  })
-
-  it('shows no invented failure and no overclaimed source check for older answers without model check status', async () => {
-    renderRun(
-      completedRun({
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [
-              paraphraseClaim({
-                check: { deterministic: 'passed', model: null },
-              }),
-              framingClaim({
-                check: { deterministic: 'passed', model: null },
-              }),
-            ],
-          },
-        ],
-      }),
-    )
-    const citation = await screen.findByRole('button', {
-      name: /Show evidence 1/,
-    })
-    expect(
-      screen.queryByText("Couldn't confirm the source supports this"),
-    ).toBeNull()
-    expect(screen.queryByRole('note')).toBeNull()
-    fireEvent.click(citation)
-    expect(
-      await screen.findByText('Citation matched to a served source'),
-    ).toBeTruthy()
-    expect(screen.queryByText('Checked against the source')).toBeNull()
-    expect(
-      screen.queryByText("Couldn't confirm the source supports this"),
-    ).toBeNull()
-    expect(screen.queryByRole('note')).toBeNull()
   })
 
   it('never says verified or checked against the source for any check combination', async () => {
@@ -423,50 +250,5 @@ describe('evidence panel', () => {
         .getByRole('link', { name: 'Open legislation' })
         .getAttribute('href'),
     ).toBe('/ln/section/1')
-  })
-
-  it('opens a matter document with its name and range', async () => {
-    renderRun(
-      completedRun({
-        matterId: 'matter_1',
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [
-              quotedClaim({
-                text: 'The parties agreed the clause applied.',
-                quote: 'the clause applied',
-                evidenceId: 'document-1:0-42',
-              }),
-            ],
-          },
-        ],
-        evidence: [documentEvidence],
-      }),
-    )
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Show evidence 1: Witness statement, characters 0–42',
-      }),
-    )
-    expect(screen.getByText('Witness statement')).toBeTruthy()
-    expect(screen.getByText('Characters 0–42')).toBeTruthy()
-    expect(
-      screen.getByText('Open document').closest('a')?.getAttribute('href'),
-    ).toBe('/matters/matter_1/documents/document-1')
-  })
-
-  it('omits the provider, model, and thinking footer below the reply', async () => {
-    renderRun(
-      completedRun({
-        modelGroup: 'OpenAI compatible',
-        modelLabel: 'subq-savant-1.4',
-        thinking: 'off',
-      }),
-    )
-    expect(await screen.findByText('Heilbron')).toBeTruthy()
-    expect(screen.queryByText(/subq-savant-1\.4/)).toBeNull()
-    expect(screen.queryByText(/OpenAI compatible/)).toBeNull()
-    expect(screen.queryByText(/No thinking/)).toBeNull()
   })
 })

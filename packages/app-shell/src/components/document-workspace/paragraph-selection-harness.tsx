@@ -32,18 +32,6 @@ function firstText(root: HTMLElement): Text {
   return node
 }
 
-export function renderedLines(paragraphId: string): Array<{
-  from: number
-  to: number
-}> {
-  const root = document.querySelector(`[data-paragraph-id="${paragraphId}"]`)
-  if (!root) return []
-  return [...root.querySelectorAll('[data-line-from]')].map((node) => ({
-    from: Number(node.getAttribute('data-line-from') ?? '0'),
-    to: Number(node.getAttribute('data-line-to') ?? '0'),
-  }))
-}
-
 export function bodyField(): HTMLTextAreaElement {
   const node = screen.getByLabelText('Paragraph text')
   if (!(node instanceof HTMLTextAreaElement)) {

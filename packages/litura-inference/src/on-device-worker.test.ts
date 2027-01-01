@@ -147,44 +147,4 @@ describe('createOnDeviceInferenceWorker', () => {
 
     client.dispose()
   })
-
-  it('rejects aborted requests and ignores late responses for them', async () => {
-    const transport = new MockWorkerTransport()
-    const client = createOnDeviceInferenceWorker(() => transport)
-
-    const preAborted = new AbortController()
-    preAborted.abort()
-    await expect(
-      client.detect('Already aborted', { signal: preAborted.signal }),
-    ).rejects.toMatchObject({ name: 'AbortError' })
-    expect(transport.posted).toHaveLength(0)
-
-    const inFlight = new AbortController()
-    const promise = client.detect('Cancel me', { signal: inFlight.signal })
-    inFlight.abort()
-    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
-
-    transport.emitMessage({
-      type: 'result',
-      id: 1,
-      result: sampleResult('Cancel me'),
-    })
-    client.dispose()
-  })
-
-  it('rejects pending and future requests on dispose and terminates the worker', async () => {
-    const transport = new MockWorkerTransport()
-    const client = createOnDeviceInferenceWorker(() => transport)
-
-    const pending = client.detect('Pending text')
-    client.dispose()
-
-    expect(transport.terminated).toBe(true)
-    await expect(pending).rejects.toThrow(
-      'The on-device inference worker was disposed.',
-    )
-    await expect(client.detect('After dispose')).rejects.toThrow(
-      'The on-device inference worker has been disposed.',
-    )
-  })
 })

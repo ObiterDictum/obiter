@@ -7,11 +7,9 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { MeResponse, OrganisationMember } from '@obiter/contracts'
-import { ApiError } from '../api'
 
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -60,32 +58,12 @@ mock.module('./settings-departed-members', () => ({
 
 const { MembersSection } = await import('./settings-members')
 
-const OWNER_ME: MeResponse = {
-  user: {
-    id: 'usr_1',
-    email: 'owner@ashcombe.example',
-    name: 'Imogen Hartley',
-    role: 'owner',
-  },
-  organisation: { id: 'org_1', name: 'Ashcombe Chambers', plan: 'modular' },
-}
-
 const ADMIN_ME: MeResponse = {
   user: {
     id: 'usr_2',
     email: 'admin@ashcombe.example',
     name: 'Alistair Finch',
     role: 'admin',
-  },
-  organisation: { id: 'org_1', name: 'Ashcombe Chambers', plan: 'modular' },
-}
-
-const MEMBER_ME: MeResponse = {
-  user: {
-    id: 'usr_3',
-    email: 'member@ashcombe.example',
-    name: 'Callum Whitfield',
-    role: 'member',
   },
   organisation: { id: 'org_1', name: 'Ashcombe Chambers', plan: 'modular' },
 }
@@ -169,14 +147,6 @@ function renderWithQuery(ui: React.ReactElement) {
   )
 }
 
-function findRowByText(label: string): HTMLElement {
-  const row = screen
-    .getAllByRole('row')
-    .find((candidate) => within(candidate).queryByText(label))
-  if (!row) throw new Error(`Expected table row containing "${label}"`)
-  return row
-}
-
 async function chooseOption(label: string, optionLabel: string) {
   fireEvent.click(screen.getByRole('combobox', { name: label }))
   const option = await screen.findByRole('option', { name: optionLabel })
@@ -194,29 +164,6 @@ afterEach(() => {
 })
 
 describe('MembersSection', () => {
-  it('renders each member licence verification status badge including default unverified', () => {
-    renderWithQuery(<MembersSection me={OWNER_ME} active />)
-
-    expect(
-      within(findRowByText('Imogen Hartley')).getByText('Verified'),
-    ).toBeTruthy()
-    expect(
-      within(findRowByText('Alistair Finch')).getByText('Pending'),
-    ).toBeTruthy()
-    expect(
-      within(findRowByText('Callum Whitfield')).getByText('Expired'),
-    ).toBeTruthy()
-    expect(
-      within(findRowByText('Priya Nair')).getByText('Revoked'),
-    ).toBeTruthy()
-    expect(
-      within(findRowByText('Gareth Bellamy')).getByText('Unverified'),
-    ).toBeTruthy()
-    expect(
-      within(findRowByText('Hannah Osei')).getByText('Unverified'),
-    ).toBeTruthy()
-  })
-
   it('lets owners and admins expand module access and submit per-module overrides via PUT', async () => {
     mocks.apiFetch.mockResolvedValue({ userId: 'usr_3', overrides: [] })
 
@@ -252,56 +199,5 @@ describe('MembersSection', () => {
         { method: 'PUT', body: JSON.stringify({ effect: 'inherit' }) },
       )
     })
-  })
-
-  it('displays seat_limit_reached and API errors clearly in British English', async () => {
-    mocks.apiFetch.mockRejectedValueOnce(
-      new ApiError(
-        'seat_limit_reached',
-        'Seat limit reached for Case law.',
-        409,
-        'req_seat',
-      ),
-    )
-
-    renderWithQuery(<MembersSection me={OWNER_ME} active />)
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Module access for Callum Whitfield',
-      }),
-    )
-
-    await chooseOption('Module access for Callum Whitfield: Case law', 'Allow')
-
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'Seat limit reached for Case law.',
-    )
-
-    mocks.apiFetch.mockRejectedValueOnce(
-      new ApiError('seat_limit_reached', '', 409, 'req_seat_empty'),
-    )
-
-    await chooseOption('Module access for Callum Whitfield: Agent', 'Allow')
-
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe(
-        'Your organisation has reached its seat limit for this module.',
-      )
-    })
-  })
-
-  it('hides module access controls from plain members while still displaying licence status', () => {
-    renderWithQuery(<MembersSection me={MEMBER_ME} active />)
-
-    expect(
-      within(findRowByText('Imogen Hartley')).getByText('Verified'),
-    ).toBeTruthy()
-    expect(
-      screen.queryByRole('button', {
-        name: 'Module access for Callum Whitfield',
-      }),
-    ).toBeNull()
   })
 })

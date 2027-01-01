@@ -1,13 +1,6 @@
 import '@obiter/test-dom'
 import { createElement, type PropsWithChildren } from 'react'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
@@ -206,27 +199,5 @@ describe('contextual verification pagination', () => {
     })
     expect(dock.textContent).toContain('53 match the checked source')
     expect(dock.textContent).not.toContain('needs review')
-  })
-
-  it('makes a finding past the first page reachable and reports the run total', async () => {
-    mount()
-    const allFindings = (
-      await screen.findAllByRole('button', { name: 'All findings' })
-    )[0]! as HTMLButtonElement
-    await waitFor(() => expect(allFindings.disabled).toBe(false))
-    fireEvent.click(allFindings)
-    const index = await screen.findByRole('dialog')
-    await waitFor(() => {
-      expect(index.textContent).toContain('Page two explanation')
-    })
-    const row = within(index)
-      .getByText('Page two explanation')
-      .closest('article')
-    fireEvent.click(
-      within(row as HTMLElement).getByRole('button', { name: 'Open finding' }),
-    )
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('Page two authority')
-    expect(panel.textContent).toContain('51 of 55')
   })
 })

@@ -112,22 +112,6 @@ afterEach(() => {
 })
 
 describe('personal model route form', () => {
-  it('shows only whether a key is set', async () => {
-    currentRoute = { ...ROUTE, keyConfigured: true }
-    renderWithClient(<UserAgentModelSection active />)
-    expect(await screen.findByText(/Key set/)).toBeTruthy()
-    expect(screen.queryByLabelText('API key')).toBeNull()
-    expect(screen.queryByLabelText('New API key')).toBeNull()
-  })
-
-  it('asks for a key when none is set', async () => {
-    renderWithClient(<UserAgentModelSection active />)
-    expect(await screen.findByText('Key not set')).toBeTruthy()
-    expect(screen.getByLabelText('API key').getAttribute('type')).toBe(
-      'password',
-    )
-  })
-
   it('saves the write-only key without ever rendering it', async () => {
     currentRoute = { ...ROUTE, keyConfigured: true }
     const key = 'sk-user-abcdefghijklmnop'

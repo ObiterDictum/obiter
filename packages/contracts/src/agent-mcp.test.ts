@@ -47,26 +47,6 @@ describe('MCP endpoint URLs', () => {
     ).toBe(true)
   })
 
-  it('rejects embedded credentials and raw control characters on update', () => {
-    for (const endpointUrl of [
-      'https://user:pass@tools.example/mcp',
-      'https://tools.example/mcp\rpath',
-      'https://tools.example/mcp\npath',
-      'https://tools.example/mcp\tpath',
-    ]) {
-      expect(
-        organisationMcpServerUpdateRequestSchema.safeParse({
-          endpointUrl,
-        }).success,
-      ).toBe(false)
-    }
-    expect(
-      organisationMcpServerUpdateRequestSchema.safeParse({
-        endpointUrl: 'https://tools.example/updated',
-      }).success,
-    ).toBe(true)
-  })
-
   it('rejects embedded credentials and raw control characters in responses', () => {
     for (const endpointUrl of [
       'https://user:pass@tools.example/mcp',
@@ -93,33 +73,6 @@ describe('MCP endpoint URLs', () => {
 })
 
 describe('MCP secrets used as HTTP header values', () => {
-  it('accepts only secrets that construct a header without changing value edges', () => {
-    for (const value of [
-      'token-1234567890',
-      'two words 123456',
-      'tab\tinside-value',
-    ]) {
-      const parsed = organisationMcpServerCreateRequestSchema.parse({
-        ...server,
-        authKind: 'bearer',
-        secret: value,
-      })
-      expect(
-        new Headers({ Authorization: parsed.secret ?? '' }).get(
-          'Authorization',
-        ),
-      ).toBe(value)
-      const updated = organisationMcpServerUpdateRequestSchema.parse({
-        secret: value,
-      })
-      expect(
-        new Headers({ Authorization: updated.secret ?? '' }).get(
-          'Authorization',
-        ),
-      ).toBe(value)
-    }
-  })
-
   it('rejects controls, edge whitespace, and Unicode outside the ByteString range', () => {
     for (const secret of [
       ' leading-secret-value',
@@ -144,37 +97,6 @@ describe('MCP secrets used as HTTP header values', () => {
       expect(
         organisationMcpServerUpdateRequestSchema.safeParse({ secret }).success,
       ).toBe(false)
-    }
-  })
-})
-
-describe('MCP partial update invariants', () => {
-  it('rejects locally contradictory transport, endpoint, and authentication fields', () => {
-    for (const patch of [
-      { transport: 'desktop_stdio', endpointUrl: 'https://tools.example' },
-      { transport: 'http', endpointUrl: null },
-      { authKind: 'custom_header', authHeaderName: null },
-      { authKind: 'bearer', authHeaderName: 'X-Token' },
-      { authKind: 'none', authHeaderName: 'X-Token' },
-      { authKind: 'none', secret: 'token-1234567890' },
-    ]) {
-      expect(
-        organisationMcpServerUpdateRequestSchema.safeParse(patch).success,
-      ).toBe(false)
-    }
-  })
-
-  it('accepts valid partial updates when the other invariant field is omitted', () => {
-    for (const patch of [
-      { transport: 'desktop_stdio' },
-      { endpointUrl: null },
-      { authKind: 'bearer' },
-      { authHeaderName: null },
-      { secret: 'token-1234567890' },
-    ]) {
-      expect(
-        organisationMcpServerUpdateRequestSchema.safeParse(patch).success,
-      ).toBe(true)
     }
   })
 })

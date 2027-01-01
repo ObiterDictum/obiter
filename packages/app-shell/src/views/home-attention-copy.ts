@@ -85,30 +85,6 @@ export function attentionTitle(item: AttentionItem): string {
   }
 }
 
-export interface AttentionStatus {
-  label: string
-  tone: 'info' | 'warning' | 'danger'
-}
-
-export function attentionStatus(item: AttentionItem): AttentionStatus {
-  const kind = item.kind
-  switch (kind) {
-    case 'verify_flagged':
-      return { label: 'Flagged', tone: 'danger' }
-    case 'verify_review':
-      return { label: 'Needs review', tone: 'warning' }
-    case 'redact_decision':
-      return { label: 'In review', tone: 'info' }
-    case 'verify_failed':
-    case 'redact_failed':
-      return { label: 'Failed', tone: 'danger' }
-    default: {
-      const unhandled: never = kind
-      return unhandled
-    }
-  }
-}
-
 export function attentionExplanation(
   item: AttentionItem,
   finding?: VerificationFindingView | null,

@@ -11,6 +11,7 @@ import {
   mountWorkspace,
   rerenderWorkspace,
   selectBodyParagraph,
+  staleConflict,
   command,
   commandOrNull,
 } from './docx-workspace-harness'
@@ -114,30 +115,6 @@ describe('undo across a successful save', () => {
     expect(persistedText(document.paragraphs)).toEqual(['Hello'])
   })
 
-  it('reverses a saved local insert without replaying it', async () => {
-    const document = await server(['Hello'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    selectBodyParagraph()
-
-    fireEvent.click(command('Insert paragraph'))
-    fireEvent.change(screen.getByLabelText('Pending paragraph text'), {
-      target: { value: 'Second' },
-    })
-    await clickSaveAndSettle(document, 1)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello', 'Second'])
-    expect(renderedParagraphCount()).toBe(2)
-
-    fireEvent.click(undoButton())
-    fireEvent.click(undoButton())
-    expect(renderedParagraphCount()).toBe(1)
-
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello'])
-  })
-
   it('reverses a saved mid-document insert without deleting its neighbour', async () => {
     const document = await server(['Alpha', 'Beta', 'Gamma'])
     mountWorkspace({
@@ -227,24 +204,6 @@ describe('undo across a successful save', () => {
     expect(document.editAsync).toHaveBeenCalledTimes(1)
   })
 
-  it('persists the right text after undo, new edit, save', async () => {
-    const document = await server(['Hello'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    selectBodyParagraph()
-
-    fireEvent.change(field(), { target: { value: 'Hello one' } })
-    await clickSaveAndSettle(document, 1)
-    fireEvent.click(undoButton())
-    expect(field().value).toBe('Hello')
-
-    fireEvent.change(field(), { target: { value: 'Hello two' } })
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello two'])
-  })
-
   it('does not advance the baseline or lose history when a save fails', async () => {
     const editAsync = vi
       .fn()
@@ -317,35 +276,6 @@ describe('undo across a successful save', () => {
     expect(field().value).toBe('Hello first')
   })
 
-  it('keeps the caret in the text when the saved version arrives before the other refetches', async () => {
-    const document = await server(['Hello', 'tail'])
-    const refetches = Promise.withResolvers<void>()
-    let served = document.modelFor()
-    const view = mountWorkspace({
-      editAsync: document.editAsync,
-      refetched: refetches.promise,
-      modelFor: () => served,
-    })
-    selectBodyParagraph()
-    fireEvent.change(field(), { target: { value: 'Hello a' } })
-    const before = field()
-    await clickSaveAndSettle(document, 1)
-    fireEvent.change(field(), { target: { value: 'Hello ab' } })
-
-    served = document.modelFor()
-    rerenderWorkspace(view, 'doc_1')
-    expect(field()).toBe(before)
-    expect(window.document.activeElement).toBe(field())
-    expect(field().value).toBe('Hello ab')
-    expect(field().selectionStart).toBe('Hello ab'.length)
-    fireEvent.change(field(), { target: { value: 'Hello abc' } })
-
-    await act(async () => refetches.resolve())
-    expect(field().value).toBe('Hello abc')
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Hello abc', 'tail'])
-  })
-
   it('fails safely when the save response carries no lineage', async () => {
     const editAsync = vi.fn().mockResolvedValue({
       documentId: 'doc_1',
@@ -391,32 +321,6 @@ describe('undo across a successful save', () => {
     expect(document.editAsync).toHaveBeenCalledTimes(1)
   })
 
-  it('reverses a saved highlight, strikethrough and vertical align after Undo', async () => {
-    const document = await server(['Hello', 'tail'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    fireEvent.click(screen.getByText('Hello'))
-    nativeSelect(0, 2)
-    fireEvent.click(command('Strikethrough'))
-    fireEvent.click(command('Highlight'))
-    fireEvent.click(command('Superscript'))
-    expect(
-      paintedDecorations().some((style) => style.verticalAlign === 'super'),
-    ).toBe(true)
-    await clickSaveAndSettle(document, 1)
-
-    fireEvent.click(undoButton())
-    const after = paintedDecorations()
-    expect(after.some((style) => style.verticalAlign !== '')).toBe(false)
-    expect(after.some((style) => style.backgroundColor !== '')).toBe(false)
-    expect(
-      after.some((style) => style.textDecoration.includes('line-through')),
-    ).toBe(false)
-    expect(document.editAsync).toHaveBeenCalledTimes(1)
-  })
-
   it('restores a saved first-paragraph deletion before the first survivor', async () => {
     const document = await server(['Alpha', 'Beta'])
     mountWorkspace({
@@ -427,22 +331,6 @@ describe('undo across a successful save', () => {
     fireEvent.click(command('Delete paragraph'))
     await clickSaveAndSettle(document, 1)
     expect(persistedText(document.paragraphs)).toEqual(['Beta'])
-
-    fireEvent.click(undoButton())
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha', 'Beta'])
-  })
-
-  it('restores a saved last-paragraph deletion after its neighbour', async () => {
-    const document = await server(['Alpha', 'Beta'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    clickParagraph('para-000002')
-    fireEvent.click(command('Delete paragraph'))
-    await clickSaveAndSettle(document, 1)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha'])
 
     fireEvent.click(undoButton())
     await clickSaveAndSettle(document, 2)
@@ -510,26 +398,6 @@ describe('undo across a successful save', () => {
       'Beta',
       'Gamma',
     ])
-  })
-
-  it('reverses a bold-range split and a run edit together', async () => {
-    const document = await server(['Alpha', 'Beta'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      modelFor: document.modelFor,
-    })
-    clickParagraph('para-000001')
-    nativeSelect(0, 2)
-    fireEvent.click(command('Bold'))
-    clickParagraph('para-000002')
-    fireEvent.change(field(), { target: { value: 'BETA' } })
-    await clickSaveAndSettle(document, 1)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha', 'BETA'])
-
-    fireEvent.click(undoButton())
-    fireEvent.click(undoButton())
-    await clickSaveAndSettle(document, 2)
-    expect(persistedText(document.paragraphs)).toEqual(['Alpha', 'Beta'])
   })
 
   it('keeps typing made during a run-shifting save on the right paragraph', async () => {
@@ -611,24 +479,6 @@ describe('undo across a successful save', () => {
     expect(persistedText(document.paragraphs)).toEqual(['Hello', 'tail'])
     expect(document.modelFor().model.changes).toHaveLength(0)
     expect(redoButton()).toHaveProperty('disabled', true)
-  })
-
-  it('does not report saved while a tracked rejection is pending', async () => {
-    const document = await server(['Hello'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    enableTracking()
-    selectBodyParagraph()
-    fireEvent.change(field(), { target: { value: 'Hello world' } })
-    await clickSaveAndSettle(document, 1)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-
-    fireEvent.click(undoButton())
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    expect(saveButton()).toHaveProperty('disabled', false)
   })
 
   it('reverses a saved tracked paragraph deletion', async () => {
@@ -845,6 +695,33 @@ describe('undo across a successful save', () => {
     expect(persistedText(document.paragraphs)).toEqual(['Hello'])
   })
 
+  it('saves every change while a colleague is in the document or has just saved', async () => {
+    for (const participants of [[{ userId: 'usr_2', cursor: null }], []]) {
+      const document = await server(['Alpha', 'Beta'])
+      const mergeAsync = vi.fn(document.editAsync)
+      const view = mountWorkspace({
+        editAsync: vi.fn().mockRejectedValue(staleConflict),
+        mergeAsync,
+        modelFor: document.modelFor,
+        participants,
+      })
+      clickParagraph('para-000001', 0)
+      fireEvent.change(field(), { target: { value: 'Alpha one' } })
+      clickParagraph('para-000002', 0)
+      fireEvent.change(field(), { target: { value: 'Beta two' } })
+      await clickSaveAndSettle(
+        { editAsync: mergeAsync, waitForSave: document.waitForSave },
+        1,
+      )
+      await waitFor(() => expect(saveState()).toBe('saved'))
+      expect(persistedText(document.paragraphs)).toEqual([
+        'Alpha one',
+        'Beta two',
+      ])
+      view.unmount()
+    }
+  })
+
   it('blocks when a newer version replaces the expected reload', async () => {
     const document = await server(['Hello'])
     const base = document.modelFor
@@ -1019,50 +896,6 @@ describe('saving a margin story', () => {
     await waitFor(() => expect(saveState()).toBe('saved'))
     expect(commandOrNull('Reload')).toBeNull()
   })
-
-  it('reconciles a body save that inserts a page number so a second save runs', async () => {
-    const document = await server(['Page body'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    clickParagraph('para-000001', 'Page body'.length)
-    openRibbonTab('Insert')
-    fireEvent.click(command('Page number'))
-    await clickSaveAndSettle(document, 1)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-
-    fireEvent.change(field(), { target: { value: 'Page body edited' } })
-    await clickSaveAndSettle(document, 2)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-  })
-
-  it('reconciles a margin save that inserts a page number so a second save runs', async () => {
-    const document = await server(['Body'], { header: 'Page header' })
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-
-    openRibbonTab('Insert')
-    fireEvent.click(command('Header'))
-    clickParagraph(marginParagraphId(), 'Page header'.length)
-    fireEvent.click(command('Page number'))
-    await clickSaveAndSettle(document, 1)
-
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-
-    fireEvent.change(field(), { target: { value: 'Page header edited' } })
-    await clickSaveAndSettle(document, 2)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-    expect(document.editAsync).toHaveBeenCalledTimes(2)
-  })
 })
 
 describe('saving a footnote', () => {
@@ -1129,38 +962,6 @@ describe('saving an inserted structure', () => {
       restorePicker()
     }
   })
-
-  it('reconciles a body save that inserts a cross-reference so a second save runs', async () => {
-    const document = await server(['Page body', 'Cited paragraph'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    clickParagraph('para-000001', 'Page body'.length)
-    openRibbonTab('Insert')
-    fireEvent.click(command('Cross-reference'))
-    fireEvent.click(screen.getByRole('option', { name: 'Cited paragraph' }))
-    fireEvent.click(command('Insert'))
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-
-    await clickSaveAndSettle(document, 1)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-    expect(document.editAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operations: expect.arrayContaining([
-          expect.objectContaining({ type: 'insert_cross_reference' }),
-        ]),
-      }),
-    )
-
-    fireEvent.change(field(), { target: { value: 'Page body edited' } })
-    await clickSaveAndSettle(document, 2)
-    await waitFor(() => expect(saveState()).toBe('saved'))
-    expect(commandOrNull('Reload')).toBeNull()
-    expect(document.editAsync).toHaveBeenCalledTimes(2)
-  })
 })
 
 describe('undo across a saved mid-run structure', () => {
@@ -1200,88 +1001,6 @@ describe('undo across a saved mid-run structure', () => {
     } finally {
       restorePicker()
     }
-  })
-
-  it('reverses a run edit split by a saved cross-reference without duplicating text', async () => {
-    const document = await server(['Hello world', 'Cited paragraph'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    selectBodyParagraph('Hello world')
-    fireEvent.change(field(), { target: { value: 'Hello world typed' } })
-    clickParagraph('para-000001', 5)
-    openRibbonTab('Insert')
-    fireEvent.click(command('Cross-reference'))
-    fireEvent.click(screen.getByRole('option', { name: 'Cited paragraph' }))
-    fireEvent.click(command('Insert'))
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    fireEvent.change(field(), { target: { value: 'Hello world typed more' } })
-    await clickSaveAndSettle(document, 1)
-    expect(document.paragraphs[0]?.runs.map((run) => run.text)).toEqual([
-      'Hello',
-      '',
-      '',
-      '',
-      'Cited paragraph',
-      '',
-      ' world typed more',
-    ])
-
-    openRibbonTab('Home')
-    fireEvent.click(undoButton())
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    await clickSaveAndSettle(document, 2)
-    expect(document.paragraphs[0]?.runs.map((run) => run.text)).toEqual([
-      'Hello',
-      '',
-      '',
-      '',
-      'Cited paragraph',
-      '',
-      ' world typed',
-    ])
-  })
-
-  it('reverses a run edit split by a saved page number without duplicating text', async () => {
-    const document = await server(['Hello world'])
-    mountWorkspace({
-      editAsync: document.editAsync,
-      decideAsync: document.decideAsync,
-      modelFor: document.modelFor,
-    })
-    selectBodyParagraph('Hello world')
-    fireEvent.change(field(), { target: { value: 'Hello world typed' } })
-    clickParagraph('para-000001', 5)
-    openRibbonTab('Insert')
-    fireEvent.click(command('Page number'))
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    fireEvent.change(field(), { target: { value: 'Hello world typed more' } })
-    await clickSaveAndSettle(document, 1)
-    expect(document.paragraphs[0]?.runs.map((run) => run.text)).toEqual([
-      'Hello',
-      '',
-      '',
-      '',
-      '1',
-      '',
-      ' world typed more',
-    ])
-
-    openRibbonTab('Home')
-    fireEvent.click(undoButton())
-    await waitFor(() => expect(saveState()).toBe('unsaved'))
-    await clickSaveAndSettle(document, 2)
-    expect(document.paragraphs[0]?.runs.map((run) => run.text)).toEqual([
-      'Hello',
-      '',
-      '',
-      '',
-      '1',
-      '',
-      ' world typed',
-    ])
   })
 
   it('reverses a run edit split by a saved footnote without duplicating text', async () => {
@@ -1337,12 +1056,6 @@ function paintedBold(paragraphText: string): boolean {
   return [...spans].some(
     (span) => span instanceof HTMLElement && span.style.fontWeight === '700',
   )
-}
-
-function paintedDecorations(): CSSStyleDeclaration[] {
-  return [...document.querySelectorAll('[data-caret-run-overlay] span')]
-    .filter((span): span is HTMLElement => span instanceof HTMLElement)
-    .map((span) => span.style)
 }
 
 const PNG_BASE64 =

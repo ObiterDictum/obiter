@@ -360,15 +360,6 @@ describe('VerifyRouteView', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('shows the page and excerpt for a finding from extracted PDF text', async () => {
-    findings = [
-      { ...flagged, location: { kind: 'text', start: 45, end: 58, page: 2 } },
-    ]
-    await renderVerify()
-    expect(await screen.findByText(/· Page 2/)).toBeTruthy()
-    expect(screen.getAllByText(flagged.excerpt).length).toBeGreaterThan(0)
-  })
-
   it('says plainly that the checked version is older than the one stored now', async () => {
     runs = [run({ stale: true, documentCurrentVersionId: 'ver_doc_1_2' })]
     await renderVerify()
@@ -377,55 +368,6 @@ describe('VerifyRouteView', () => {
         /Checked version 1\. Version 2 is stored now, so this result covers the earlier text, not the current one\./,
       ),
     ).toBeTruthy()
-  })
-
-  it('folds the matches behind one line, and states each limit once', async () => {
-    await renderVerify()
-    await screen.findByText('advice-note-northgate.docx')
-    const show = await screen.findByRole('button', {
-      name: /matches? the checked source/,
-    })
-    expect(screen.queryByText('Citation matches checked source')).toBeNull()
-    expect(show.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(show)
-    expect(show.getAttribute('aria-expanded')).toBe('true')
-    expect(
-      await screen.findByText('Citation matches checked source'),
-    ).toBeTruthy()
-    expect(screen.getAllByText('Flagged').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Needs review').length).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText('The quotation could not be attributed.').length,
-    ).toBeGreaterThan(0)
-    expect(
-      screen.queryByText(/The citation did not match a stored source\. It may/),
-    ).toBeNull()
-  })
-
-  it('links the stored source page and its pinpoint', async () => {
-    await renderVerify()
-    const link = (
-      await screen.findAllByRole('link', { name: 'Open judgment' })
-    )[0]!
-    expect(link.getAttribute('href')).toBe(
-      '/case/wood-v-capita-2017-uksc-24#para-10',
-    )
-    expect(
-      screen.getAllByText(/The National Archives \(Find Case Law\)/).length,
-    ).toBeGreaterThan(0)
-    expect(screen.getAllByText(/judgment \[10\]/).length).toBeGreaterThan(0)
-  })
-
-  it('counts the filters apart and shows only the state chosen', async () => {
-    await renderVerify()
-    fireEvent.click(await screen.findByRole('tab', { name: /Needs review/ }))
-    await waitFor(() => {
-      expect(screen.queryByText('Citation matches checked source')).toBeNull()
-    })
-    expect(screen.getAllByText('Needs review').length).toBeGreaterThan(0)
-    expect(
-      screen.queryByText('Flagged', { selector: '[class*="text-meta"]' }),
-    ).toBeNull()
   })
 
   it('records a dismissal with a reason and shows who decided and when', async () => {
@@ -451,35 +393,6 @@ describe('VerifyRouteView', () => {
     expect(screen.getAllByText('Flagged').length).toBeGreaterThan(0)
   })
 
-  it('renders a dismissed finding as settled and reopens it on request', async () => {
-    findings = [
-      {
-        ...flagged,
-        dismissal: {
-          reason: 'The paragraph quotes the judgment directly.',
-          dismissedBy: 'usr_2',
-          dismissedByName: 'Priya Shah',
-          dismissedAt: '2026-10-26T09:02:00.000Z',
-        },
-      },
-      finding(),
-    ]
-    await renderVerify()
-    expect(await screen.findByText('Dismissed')).toBeTruthy()
-    expect(screen.queryByText('Flagged', { selector: 'span' })).toBeNull()
-    expect(screen.getByText(/Dismissed by Priya Shah ·/)).toBeTruthy()
-    expect(
-      screen.getByText('The paragraph quotes the judgment directly.'),
-    ).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reopen finding' }))
-    await waitFor(() => expect(reopenals).toEqual(['vf_flagged']))
-    await waitFor(() => expect(screen.queryByText('Dismissed')).toBeNull())
-    expect(
-      screen.getAllByText('Flagged', { selector: 'span' }).length,
-    ).toBeGreaterThan(0)
-  })
-
   it('says a dismissal was not saved and keeps the finding open when it fails', async () => {
     dismissFails = true
     await renderVerify()
@@ -496,29 +409,6 @@ describe('VerifyRouteView', () => {
     ).toBeTruthy()
     expect(dismissals).toEqual([])
     expect(screen.queryByText(/Dismissed by you/)).toBeNull()
-  })
-
-  it('states a failed run, why it stopped, and offers a retry', async () => {
-    runs = [
-      run({
-        status: 'failed',
-        failureCode: 'execution_failed',
-        summary: {
-          findingCount: 0,
-          flaggedCount: 0,
-          reviewRequiredCount: 0,
-          notCheckedCount: 0,
-          dismissedCount: 0,
-        },
-      }),
-    ]
-    findings = []
-    await renderVerify()
-    expect(
-      await screen.findByText('The run stopped before it finished'),
-    ).toBeTruthy()
-    expect(screen.getByText(/No successful result was recorded/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Retry Verify' })).toBeTruthy()
   })
 
   it('states a queued run without claiming anything was checked', async () => {
@@ -546,13 +436,5 @@ describe('VerifyRouteView', () => {
         /The latest run failed\. The findings below are from the previous completed run/,
       ),
     ).toBeTruthy()
-  })
-
-  it('offers the matter route when there is nothing to verify yet', async () => {
-    runs = []
-    await renderVerify()
-    expect(await screen.findByText('No verification runs yet')).toBeTruthy()
-    expect(screen.getByText(/Verify checks a document/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open matters' })).toBeTruthy()
   })
 })

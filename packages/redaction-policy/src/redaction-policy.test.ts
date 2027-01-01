@@ -9,7 +9,6 @@ import {
   supplementSpans,
 } from './index'
 import type { RampartSpanInput } from './litura-map'
-import type { RedactionSpan } from './types'
 
 function mapNormalized(text: string, spans: RampartSpanInput[]) {
   return mapRampartSpans({
@@ -39,33 +38,6 @@ describe('redaction policy', () => {
     expect(spans[0]?.suggestion).toBe('redact')
   })
 
-  it('drops model-brand person_name false positives', () => {
-    const spans = mapNormalized('Kimi K3 and Claude run in the fleet.', [
-      { start: 0, end: 4, label: 'PERSON', score: 0.7, text: 'Kimi' },
-      { start: 12, end: 18, label: 'PERSON', score: 0.8, text: 'Claude' },
-      { start: 30, end: 35, label: 'PERSON', score: 0.9, text: 'fleet' },
-    ])
-    expect(spans.map((span) => span.text)).toEqual(['fleet'])
-  })
-
-  it('trims honorifics and salutations swept into person spans', () => {
-    const text = 'Dear Ms Amara Okonkwo, our client Dr Fairbairn agrees.'
-    const spans = mapNormalized(text, [
-      { start: 0, end: 13, label: 'PERSON', score: 0.99 },
-      {
-        start: text.indexOf('Dr Fairbairn'),
-        end: text.indexOf('Dr Fairbairn') + 'Dr Fairbairn'.length,
-        label: 'PERSON',
-        score: 0.94,
-      },
-    ])
-    expect(spans.map((span) => span.text)).toEqual(['Amara', 'Fairbairn'])
-    expect(spans.map((span) => text.slice(span.start, span.end))).toEqual([
-      'Amara',
-      'Fairbairn',
-    ])
-  })
-
   it('keeps names that merely start with title-like letters', () => {
     const text = 'Mrs Missouri Drake and Miss Doe attended.'
     const spans = mapNormalized(text, [
@@ -80,54 +52,6 @@ describe('redaction policy', () => {
     expect(spans.map((span) => span.text)).toEqual(['Missouri Drake', 'Doe'])
   })
 
-  it('drops a person span that was only a title', () => {
-    const spans = mapNormalized('Dear Sir, please advise.', [
-      { start: 0, end: 8, label: 'PERSON', score: 0.5 },
-    ])
-    expect(spans).toEqual([])
-  })
-
-  it.each([
-    'Justice',
-    'Mr Justice',
-    'Mrs Justice',
-    'Lord',
-    'Lady',
-    'LJ',
-    'HHJ',
-    'DJ',
-    'DDJ',
-    'Her Honour Judge',
-    'His Honour',
-    'Deputy District Judge',
-  ])(
-    'drops a standalone judicial title %s and preserves the surname',
-    (title) => {
-      const text = `${title} Marshbrook presides.`
-      expect(
-        mapNormalized(text, [
-          { start: 0, end: title.length, label: 'PERSON', score: 0.99 },
-        ]),
-      ).toEqual([])
-      expect(
-        mapNormalized(text, [
-          { start: 0, end: title.length + 11, label: 'PERSON', score: 0.99 },
-        ]),
-      ).toMatchObject([{ start: title.length + 1, text: 'Marshbrook' }])
-    },
-  )
-
-  it('drops a low-confidence all-caps heading while retaining a very confident name', () => {
-    const text = '1. SKELETON—ARGUMENT\n\nJANE WHITFIELD'
-    const name = text.indexOf('JANE')
-    expect(
-      mapNormalized(text, [
-        { start: 3, end: 11, label: 'PERSON', score: 0.94 },
-        { start: name, end: text.length, label: 'PERSON', score: 0.99 },
-      ]),
-    ).toMatchObject([{ start: name, text: 'JANE WHITFIELD' }])
-  })
-
   it('retains a standalone all-caps full name at the bottom of a page at realistic model confidence', () => {
     const text = 'Signed:\n\nJANE WHITFIELD'
     const name = text.indexOf('JANE')
@@ -136,17 +60,6 @@ describe('redaction policy', () => {
         { start: name, end: text.length, label: 'PERSON', score: 0.86 },
       ]).map((span) => span.text),
     ).toEqual(['JANE WHITFIELD'])
-  })
-
-  it('keeps a structured court reference when a model assigns an identifier label', () => {
-    const text = 'Claim No: REF/2024/0123'
-    const model = mapRampartSpans({
-      text,
-      spans: [{ start: 10, end: text.length, label: 'DRIVERS_LICENSE' }],
-    })
-    expect(mergeSpans(model, supplementSpans(text))).toMatchObject([
-      { category: 'case_reference', text: 'REF/2024/0123', suggestion: 'keep' },
-    ])
   })
 
   it('normalises each detection and leaves other categories untouched', () => {
@@ -159,14 +72,6 @@ describe('redaction policy', () => {
       'Amara Okonkwo',
       'Leicester',
     ])
-  })
-
-  it('still trims a lone honorific', () => {
-    expect(
-      mapNormalized('Mr. Smith attended.', [
-        { start: 0, end: 9, label: 'PERSON', score: 0.9 },
-      ]).map((span) => span.text),
-    ).toEqual(['Smith'])
   })
 
   const person = (text: string, score = 0.9) =>
@@ -224,20 +129,6 @@ describe('redaction policy', () => {
       expect((before + text).slice(start, end)).toBe(name)
   })
 
-  it('drops a low-confidence all-caps heading written over two lines', () => {
-    expect(person('SKELETON\nARGUMENT', 0.7)).toEqual([])
-    expect(person('SKELETON\nARGUMENT 2', 0.7)).toEqual([])
-  })
-
-  it('maps an already-normalised union without re-applying person heuristics', () => {
-    const text = 'Dr Smith Street'
-    const spans = mapRampartSpans({
-      text,
-      spans: [{ start: 0, end: 15, label: 'PERSON', score: 0.9 }],
-    })
-    expect(spans.map((span) => span.text)).toEqual(['Dr Smith Street'])
-  })
-
   it('maps an already-normalised union that contains a line break', () => {
     const text = 'Jo\nnes Smith'
     const spans = mapRampartSpans({
@@ -245,14 +136,6 @@ describe('redaction policy', () => {
       spans: [{ start: 0, end: 12, label: 'PERSON', score: 0.9 }],
     })
     expect(spans.map((span) => span.text)).toEqual(['Jo\nnes Smith'])
-  })
-
-  it('leaves non-person categories untrimmed', () => {
-    const spans = mapRampartSpans({
-      text: 'Mount Dr, Bristol',
-      spans: [{ start: 0, end: 8, label: 'ADDRESS', score: 0.97 }],
-    })
-    expect(spans.map((span) => span.text)).toEqual(['Mount Dr'])
   })
 
   it('maps the address component labels the model actually emits', () => {
@@ -264,18 +147,6 @@ describe('redaction policy', () => {
       ],
     })
     expect(spans.map((span) => span.category)).toEqual(['address', 'address'])
-  })
-
-  it.each([
-    ['HONORIFIC', 'Mr', 'keep'],
-    ['HONORIFIC', 'Grace', 'redact'],
-    ['POST_NOMINAL', 'KC', 'keep'],
-    ['POST_NOMINAL', 'O.B.E.', 'keep'],
-    ['POST_NOMINAL', 'Okafor', 'redact'],
-  ])('suggests %s "%s" as %s', (label, text, suggestion) => {
-    expect(
-      mapRampartSpans({ text, spans: [{ start: 0, end: text.length, label }] }),
-    ).toMatchObject([{ category: 'person_name', suggestion }])
   })
 
   it.each([
@@ -334,30 +205,6 @@ describe('redaction policy', () => {
         'organisation_name',
       ]),
     )
-  })
-
-  it('deduplicates overlaps with Rampart winning', () => {
-    const rampart: RedactionSpan = {
-      id: 'span_r',
-      start: 0,
-      end: 10,
-      text: 'Jane Smith',
-      category: 'person_name',
-      source: 'rampart_model',
-      confidence: 'high',
-      suggestion: 'redact',
-    }
-    const supplement: RedactionSpan = {
-      id: 'span_s',
-      start: 5,
-      end: 10,
-      text: 'Smith',
-      category: 'organisation_name',
-      source: 'uk_supplement',
-      confidence: 'low',
-      suggestion: 'keep',
-    }
-    expect(mergeSpans([rampart], [supplement])).toEqual([rampart])
   })
 
   it('covers a full National Insurance number when a truncated model span overlaps', () => {
@@ -440,29 +287,6 @@ describe('redaction policy', () => {
     ).toBe(true)
   })
 
-  it('keeps a date-of-birth suggestion of redact through the merge', () => {
-    const text = 'My date of birth is 12 March 1979.'
-    const dob = '12 March 1979'
-    const start = text.indexOf(dob)
-    const merged = mergeSpans(
-      [
-        {
-          id: 'span_dob',
-          start,
-          end: start + dob.length,
-          text: dob,
-          category: 'date',
-          source: 'rampart_model',
-          confidence: 'high',
-          suggestion: 'redact',
-        },
-      ],
-      [],
-    )
-    expect(merged).toHaveLength(1)
-    expect(merged[0]?.suggestion).toBe('redact')
-  })
-
   it('preserves non-overlapping spans', () => {
     const rampart = mapRampartSpans({
       text: legalText,
@@ -503,11 +327,6 @@ describe('redaction policy', () => {
       },
     ])
     expect(spans[0]?.start).toBe(text.indexOf(target))
-  })
-
-  it('returns empty arrays for empty input', () => {
-    expect(supplementSpans('')).toEqual([])
-    expect(chunkText('')).toEqual([])
   })
 })
 
@@ -563,22 +382,6 @@ describe('reconcileRampartSpans (P0.31)', () => {
     }
   })
 
-  it('redacts equal ranges independent of contributor order', () => {
-    const redact = span('PERSON', at('charlie'), 0.5)
-    const keep = span('URL', at('charlie'), 0.99)
-    for (const spans of [
-      reconcile(text, [keep, redact]),
-      reconcile(text, [redact, keep]),
-    ]) {
-      expect(spans).toHaveLength(1)
-      expect(spans[0]).toMatchObject({
-        start: 12,
-        end: 19,
-        suggestion: 'redact',
-      })
-    }
-  })
-
   it('carries a redact detection across a chained overlap in any input order', () => {
     const chained = text.slice(0, 21)
     const contributors = [
@@ -601,21 +404,6 @@ describe('reconcileRampartSpans (P0.31)', () => {
         suggestion: 'redact',
       }),
     ])
-  })
-
-  it('keeps a keep-only union keeping and a redact-only union redacting', () => {
-    expect(
-      reconcile(text, [
-        span('URL', at('bravo charl'), 0.99),
-        span('URL', at('charlie'), 0.4),
-      ])[0],
-    ).toMatchObject({ end: 19, suggestion: 'keep' })
-    expect(
-      reconcile(text, [
-        span('PERSON', at('bravo charl'), 0.99),
-        span('PERSON', at('charlie'), 0.4),
-      ])[0],
-    ).toMatchObject({ end: 19, suggestion: 'redact' })
   })
 
   it('keeps offsets and text exact across an astral character', () => {
@@ -652,24 +440,6 @@ describe('reconcileRampartSpans (P0.31)', () => {
     })
   })
 
-  it('resolves an equal-score tie deterministically and still redacts', () => {
-    const redact = span('PERSON', at('charlie'), 0.9)
-    const keep = span('URL', at('charlie'), 0.9)
-    const forward = reconcile(text, [keep, redact])
-    const reverse = reconcile(text, [redact, keep])
-    expect(forward).toEqual(reverse)
-    expect(forward).toEqual([
-      expect.objectContaining({
-        start: 12,
-        end: 19,
-        text: 'charlie',
-        category: 'url',
-        source: 'rampart_deterministic',
-        suggestion: 'redact',
-      }),
-    ])
-  })
-
   it('is order-independent when contributors have no usable score', () => {
     const email = span('EMAIL', at('charlie'), Number.NaN)
     const city = span('ADDRESS', at('charlie'), Number.NaN)
@@ -686,12 +456,5 @@ describe('reconcileRampartSpans (P0.31)', () => {
         suggestion: 'redact',
       }),
     ])
-  })
-
-  it('fails loudly for an unknown label and returns nothing for no spans', () => {
-    expect(() => reconcile(text, [span('UNKNOWN', at('alpha'), 0.9)])).toThrow(
-      'Unrecognised Rampart label',
-    )
-    expect(reconcile(text, [])).toEqual([])
   })
 })

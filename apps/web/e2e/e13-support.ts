@@ -12,7 +12,6 @@ export { saveButton }
 const { apiOrigin, webOrigin, databaseName } = resolveJourneyTargets()
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.resolve(HERE, 'fixtures/e4-lists-styles.docx')
-export const HEADING = 'E4 Heading'
 export const BODY = 'Delta paragraph'
 
 export async function createAccount(request: APIRequestContext) {

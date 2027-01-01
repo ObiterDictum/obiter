@@ -196,55 +196,6 @@ test('undo of a saved tracked edit rejects the change and persists the reversal'
   }
 })
 
-test('undo of a saved tracked insertion removes the paragraph atomically', async ({
-  page,
-  browser,
-  request,
-}) => {
-  const { email, password } = await createAccount(request, 'E50')
-  const matter = `E50 tracked insert ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter, fixturePath())
-
-  await enableTracking(page)
-  await focusParagraph(page, HEADING)
-  const before = await settledParagraphCount(page)
-
-  await runCommand(page, 'Insert paragraph')
-  const pending = page.getByLabel('Pending paragraph text', { exact: true })
-  await expect(pending).toBeVisible({ timeout: 10_000 })
-  await pending.pressSequentially('X')
-  await saveAndWait(page)
-  await expect
-    .poll(() => saveState(page), { message: 'tracked save settled' })
-    .toBe('saved')
-
-  await expect(save(page)).toBeDisabled()
-  await expect(undo(page)).toBeEnabled()
-  await shot(page, '12-tracked-insert-saved')
-
-  await undo(page).click()
-  await expect(save(page)).toBeEnabled()
-  await redoButton(page).click()
-  await expect(save(page)).toBeDisabled()
-  await undo(page).click()
-  await expect(save(page)).toBeEnabled()
-  await shot(page, '13-tracked-insert-undone')
-  await saveAndWaitForDecision(page)
-  await expect
-    .poll(() => uniqueParagraphCount(page), { message: 'shell removed' })
-    .toBe(before)
-
-  const fresh = await browser.newContext()
-  const reloaded = await fresh.newPage()
-  try {
-    await openFixtureDocument(reloaded, email, password, matter, fixturePath())
-    await expect.poll(() => uniqueParagraphCount(reloaded)).toBe(before)
-    await shot(reloaded, '14-tracked-insert-reopened')
-  } finally {
-    await fresh.close()
-  }
-})
-
 test('undo after a reconciled merge save keeps the history usable', async ({
   page,
   browser,

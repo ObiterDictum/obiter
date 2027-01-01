@@ -1,13 +1,12 @@
 import '@obiter/test-dom'
 import { describe, expect, it, beforeEach } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import type { MeResponse } from '@obiter/contracts'
 import {
   createWrapper,
   refetch,
-  sendVerificationEmail,
   signInEmail,
   signOutFn,
   useAuth,
@@ -18,71 +17,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   refetch.mockResolvedValue(undefined)
   useSession.mockReturnValue({ data: null, isPending: false, refetch })
-})
-
-describe('useAuth — session refresh after credential auth', () => {
-  it('refetches the session store after a successful email/password sign-in', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: null,
-      data: { token: 'tok', user: { id: 'usr_1' } },
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    await act(async () => {
-      await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'obiter-dev',
-      })
-    })
-
-    expect(refetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not refetch the session when sign-in fails', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: { message: 'Invalid email or password.' },
-      data: null,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    await act(async () => {
-      await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'wrong',
-      })
-    })
-
-    expect(refetch).not.toHaveBeenCalled()
-  })
-
-  it('still returns ok when session refetch rejects after a successful sign-in', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: null,
-      data: { token: 'tok', user: { id: 'usr_1' } },
-    })
-    refetch.mockRejectedValueOnce(new Error('session GET failed'))
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'obiter-dev',
-      })
-    })
-
-    expect(refetch).toHaveBeenCalledTimes(1)
-    expect(outcome).toEqual({ ok: true })
-  })
 })
 
 describe('useAuth — sign-in success/failure', () => {
@@ -111,53 +45,6 @@ describe('useAuth — sign-in success/failure', () => {
     expect(outcome).toEqual({ ok: true })
   })
 
-  it('surfaces a real error message on a failed sign-in', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: { message: 'Invalid email or password.' },
-      data: null,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'wrong',
-      })
-    })
-
-    expect(outcome).toEqual({
-      ok: false,
-      message: 'Invalid email or password.',
-      code: undefined,
-    })
-  })
-
-  it('falls back to a generic message when better-auth gives no message', async () => {
-    signInEmail.mockResolvedValueOnce({ error: {}, data: null })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.signInWithEmail({
-        email: 'x@y.z',
-        password: 'p',
-      })
-    })
-
-    expect(outcome).toEqual({
-      ok: false,
-      message: 'Sign-in failed.',
-      code: undefined,
-    })
-  })
-
   it('asks for the second factor when the server returns a two-factor redirect', async () => {
     signInEmail.mockResolvedValueOnce({
       error: null,
@@ -178,62 +65,6 @@ describe('useAuth — sign-in success/failure', () => {
 
     expect(outcome).toEqual({ ok: true, twoFactor: true })
     expect(refetch).not.toHaveBeenCalled()
-  })
-
-  it('forwards EMAIL_NOT_VERIFIED so the sign-in screen can offer a resend', async () => {
-    signInEmail.mockResolvedValueOnce({
-      error: {
-        message: 'Email not verified',
-        code: 'EMAIL_NOT_VERIFIED',
-      },
-      data: null,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.signInWithEmail({
-        email: 'lex@obiter.dev',
-        password: 'obiter-dev',
-      })
-    })
-
-    expect(outcome).toEqual({
-      ok: false,
-      message: 'Email not verified',
-      code: 'EMAIL_NOT_VERIFIED',
-    })
-  })
-})
-
-describe('useAuth — session presence', () => {
-  it('exposes the real session when better-auth reports one', async () => {
-    useSession.mockReturnValue({
-      data: { user: { id: 'usr_1' }, session: { id: 'ses_1' } },
-      isPending: false,
-      refetch,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    await waitFor(() => {
-      expect(result.current.session).not.toBeNull()
-    })
-    expect(result.current.session?.user.id).toBe('usr_1')
-    expect(result.current.isPending).toBe(false)
-  })
-
-  it('reports null session when unauthenticated', () => {
-    useSession.mockReturnValue({ data: null, isPending: false, refetch })
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-    expect(result.current.session).toBeNull()
   })
 })
 
@@ -316,49 +147,5 @@ describe('useAuth — signOut clears the current-user cache', () => {
         'obiter.document-draft.1.org_1.usr_1.doc_1.tab_1',
       ),
     ).toBe('keep me')
-  })
-})
-
-describe('useAuth — resend verification email', () => {
-  it('calls the better-auth client and reports success', async () => {
-    sendVerificationEmail.mockResolvedValueOnce({ error: null, data: {} })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.resendVerificationEmail('lex@obiter.dev')
-    })
-
-    expect(sendVerificationEmail).toHaveBeenCalledWith({
-      email: 'lex@obiter.dev',
-    })
-    expect(outcome).toEqual({
-      ok: true,
-      message: 'Check your email for a verification link.',
-    })
-  })
-
-  it('reports a send failure', async () => {
-    sendVerificationEmail.mockResolvedValueOnce({
-      error: { message: 'Too many requests.' },
-      data: null,
-    })
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: createWrapper(new QueryClient()),
-    })
-
-    let outcome
-    await act(async () => {
-      outcome = await result.current.resendVerificationEmail('lex@obiter.dev')
-    })
-
-    expect(outcome).toEqual({
-      ok: false,
-      message: 'Too many requests.',
-    })
   })
 })

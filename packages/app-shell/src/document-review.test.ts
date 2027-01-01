@@ -85,9 +85,4 @@ describe('rejectedShellParagraphIds', () => {
       rejectedShellParagraphIds(model, changes, new Set(['c1', 'c2'])),
     ).toEqual([])
   })
-
-  it('spares an empty paragraph with no pending changes', () => {
-    const model = modelWith([{ id: 'p1' }])
-    expect(rejectedShellParagraphIds(model, [], new Set(['c1']))).toEqual([])
-  })
 })

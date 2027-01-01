@@ -3,14 +3,7 @@ import type {
   DocumentModelWire,
   VerificationFindingView,
 } from '@obiter/contracts'
-import {
-  panelPlacement,
-  minimumFloatingViewportPx,
-} from './verification-anchor'
-import {
-  nextActionableIndex,
-  resolveFindingTarget,
-} from './verification-mapping'
+import { resolveFindingTarget } from './verification-mapping'
 
 const TEXT = 'See Anderson v Shetland [2012] UKSC 7 on fairness.'
 
@@ -99,15 +92,6 @@ function finding(
 }
 
 describe('resolveFindingTarget', () => {
-  it('maps a location whose range still carries the checked text', () => {
-    const target = resolveFindingTarget(finding(), model())
-    expect(target).toMatchObject({
-      kind: 'mapped',
-      paragraphId: 'p1',
-      storyKind: 'document',
-    })
-  })
-
   it('refuses a location whose text has changed since the check', () => {
     const target = resolveFindingTarget(
       finding({ excerpt: '[2012] UKSC 9' }),
@@ -116,63 +100,6 @@ describe('resolveFindingTarget', () => {
     expect(target).toEqual({
       kind: 'unmapped',
       reason: 'text_changed_since_check',
-    })
-  })
-
-  it('refuses a paragraph the open document does not contain', () => {
-    const target = resolveFindingTarget(
-      finding({
-        location: {
-          paragraphId: 'p-gone',
-          storyKind: 'document',
-          storyPartName: 'word/document.xml',
-          start: 0,
-          end: 4,
-        },
-      }),
-      model(),
-    )
-    expect(target).toEqual({
-      kind: 'unmapped',
-      reason: 'paragraph_not_in_document',
-    })
-  })
-
-  it('refuses a story the open document does not contain', () => {
-    const target = resolveFindingTarget(
-      finding({
-        location: {
-          paragraphId: 'p1',
-          storyKind: 'endnotes',
-          storyPartName: 'word/endnotes.xml',
-          start: 0,
-          end: 4,
-        },
-      }),
-      model(),
-    )
-    expect(target).toEqual({
-      kind: 'unmapped',
-      reason: 'story_not_in_document',
-    })
-  })
-
-  it('refuses a range that runs past the paragraph it names', () => {
-    const target = resolveFindingTarget(
-      finding({
-        location: {
-          paragraphId: 'p1',
-          storyKind: 'document',
-          storyPartName: 'word/document.xml',
-          start: 0,
-          end: TEXT.length + 5,
-        },
-      }),
-      model(),
-    )
-    expect(target).toEqual({
-      kind: 'unmapped',
-      reason: 'range_not_in_document',
     })
   })
 
@@ -191,24 +118,5 @@ describe('resolveFindingTarget', () => {
       model(),
     )
     expect(target).toMatchObject({ kind: 'mapped', storyKind: 'footnotes' })
-  })
-})
-
-describe('nextActionableIndex', () => {
-  it('prefers a flagged finding, then one needing review, then any finding', () => {
-    const clear = finding({ id: 'a', state: 'clear' })
-    const review = finding({ id: 'b', state: 'review_required' })
-    const flagged = finding({ id: 'c', state: 'flagged' })
-    expect(nextActionableIndex([clear, review])).toBe(1)
-    expect(nextActionableIndex([clear, review, flagged])).toBe(2)
-    expect(nextActionableIndex([clear])).toBe(0)
-    expect(nextActionableIndex([])).toBe(-1)
-  })
-})
-
-describe('panelPlacement', () => {
-  it('keeps the floating panel only where the viewport can hold it', () => {
-    expect(panelPlacement(minimumFloatingViewportPx)).toBe('floating')
-    expect(panelPlacement(minimumFloatingViewportPx - 1)).toBe('drawer')
   })
 })

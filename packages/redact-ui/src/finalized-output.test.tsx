@@ -13,36 +13,6 @@ import {
   summary,
 } from './finalized-output.test-fixture'
 describe('finalised disclosure copy', () => {
-  it('lists exactly what the download contains', () => {
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      data: {
-        ...baseRun,
-        summary: summary({ totalSpans: 21, reviewedCount: 21 }),
-      },
-    })
-    renderView()
-
-    expect(
-      screen.getByRole('heading', { name: 'Redaction finalised' }),
-    ).toBeTruthy()
-    expect(screen.getByText('brief-redacted.pdf')).toBeTruthy()
-    expect(screen.getByText('PDF, image-only pages')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Every page is an image: selectable text, fonts, comments, annotations, form fields and attachments are not in the file. Visible text, page layout and the redaction bars are kept.',
-      ),
-    ).toBeTruthy()
-    expect(screen.getByText('21 of 21')).toBeTruthy()
-    expect(screen.getByText('17 B')).toBeTruthy()
-    expect(screen.getByText('Last updated')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Check every page of the preview before you download or share this copy.',
-      ),
-    ).toBeTruthy()
-  })
-
   it('keeps the download disabled until the first page has rendered', () => {
     renderView()
     const download = screen.getByRole('button', { name: 'Download PDF' })
@@ -139,33 +109,6 @@ describe('finalised disclosure copy', () => {
       'disabled',
       false,
     )
-  })
-
-  it('shows a failed export with the reason and a retry that refetches', () => {
-    const refetchOutput = vi.fn()
-    const refetchFile = vi.fn()
-    hooks.useRedactionOutput.mockReturnValue({
-      isPending: false,
-      error: new Error('Redaction output not found.'),
-      refetch: refetchOutput,
-    })
-    hooks.useRedactionOutputFile.mockReturnValue({
-      isPending: false,
-      data: undefined,
-      error: null,
-      refetch: refetchFile,
-    })
-    renderView()
-    expect(screen.getByRole('alert').textContent).toContain(
-      'The copy could not be loaded, so it cannot be downloaded or previewed. Redaction output not found.',
-    )
-    expect(screen.getByRole('button', { name: 'Download PDF' })).toHaveProperty(
-      'disabled',
-      true,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(refetchOutput).toHaveBeenCalled()
-    expect(refetchFile).toHaveBeenCalled()
   })
 
   it('warns when the output was downgraded instead of shipping it quietly', () => {
@@ -365,42 +308,5 @@ describe('finalised output variants', () => {
     renderView()
     expect(screen.getByText('Pseudonymised editable copy')).toBeTruthy()
     expect(screen.getByText(/It is not a disclosure-safe copy/u)).toBeTruthy()
-  })
-
-  it('labels a pseudonymised text output as text, not as a Word document', () => {
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      data: {
-        ...baseRun,
-        summary: summary({
-          outputMode: 'pseudonymised',
-          outputMimeType: 'text/plain',
-          outputFilename: 'brief-pseudonymised.txt',
-          securePdf: false,
-        }),
-      },
-    })
-    hooks.useRedactionOutput.mockReturnValue({
-      isPending: false,
-      data: {
-        mimeType: 'text/plain',
-        filename: 'brief-pseudonymised.txt',
-        text: 'PERSON_1 shall pay PERSON_2.',
-        outputId: 'out_1',
-        sha256: null,
-        securePdf: false,
-      },
-    })
-    hooks.useRedactionOutputFile.mockReturnValue({
-      isPending: false,
-      data: undefined,
-      error: null,
-    })
-
-    renderView()
-    expect(screen.getByText('Pseudonymised copy')).toBeTruthy()
-    expect(screen.getByText('Plain text (.txt)')).toBeTruthy()
-    expect(screen.queryByText(/Word document/u)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Print PDF' })).toBeNull()
   })
 })

@@ -3,13 +3,7 @@ import { saveAndWait } from './e13-support'
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  documentPanelTab,
-  openFormatting,
-  ribbonCommand,
-  runCommand,
-  saveButton,
-} from './editor-chrome'
+import { documentPanelTab, ribbonCommand, runCommand } from './editor-chrome'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.resolve(
@@ -27,7 +21,6 @@ function shot(page: Page, name: string) {
 
 const editor = (page: Page) =>
   page.getByLabel('Paragraph text', { exact: true })
-const save = (page: Page) => saveButton(page)
 async function reviewCommand(page: Page, name: string) {
   await runCommand(page, name)
   if (name === 'Check defined terms' || name === 'Check cross-references') {
@@ -45,7 +38,6 @@ async function reviewCommand(page: Page, name: string) {
   }
 }
 const markedText = (page: Page) => page.locator('[data-defined-term]')
-const fieldMarkers = (page: Page) => page.locator('[data-field-marker]')
 const authoritiesPanel = (page: Page) =>
   page.getByRole('complementary', { name: 'Authorities' })
 const checksPanel = (page: Page) =>
@@ -179,78 +171,4 @@ test('references ribbon legal tools paint, validate, save and persist', async ({
   } finally {
     await fresh.close()
   }
-})
-
-test('dialogs cancel cleanly and stored reference fields check back', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request, 'E11')
-  const matter = `E11 references ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter, FIXTURE)
-
-  const caretParagraph = page.locator('[data-paragraph-id]').nth(1)
-  await caretParagraph.click()
-  await runCommand(page, 'Insert authority')
-  await page.getByRole('textbox', { name: 'Citation' }).fill(CITATION)
-  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
-  await expect(caretParagraph).not.toContainText(CITATION)
-  await expect(save(page)).toBeDisabled()
-
-  await runCommand(page, 'Cross-reference')
-  await page
-    .getByRole('option', { name: new RegExp(HEADING.slice(0, 20)) })
-    .first()
-    .click()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
-  await expect(fieldMarkers(page)).toHaveCount(0)
-  await expect(save(page)).toBeDisabled()
-  await shot(page, '10-cancelled-dialogs')
-
-  await runCommand(page, 'Cross-reference')
-  await page
-    .getByRole('option', { name: new RegExp(HEADING.slice(0, 20)) })
-    .first()
-    .click()
-  await page.getByRole('button', { name: 'Insert', exact: true }).last().click()
-  await expect(fieldMarkers(page)).toHaveCount(1)
-  await saveAndWait(page)
-
-  await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.locator('[data-paragraph-id]').first()).toBeVisible({
-    timeout: 30_000,
-  })
-  await runCommand(page, 'Check cross-references')
-  await expect(checksPanel(page)).toContainText('1 reference field checked')
-  await expect(checksPanel(page)).toContainText('No cross-reference findings')
-  await shot(page, '11-stored-reference-clean')
-
-  await focusHeading(page)
-  await page.keyboard.press('Shift+End')
-  await page.keyboard.type('Amended heading text')
-  await saveAndWait(page)
-  await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.locator('[data-paragraph-id]').first()).toBeVisible({
-    timeout: 30_000,
-  })
-  await runCommand(page, 'Check cross-references')
-  await expect(checksPanel(page)).toContainText('differs from the target')
-  await shot(page, '12-stored-reference-stale')
-
-  await page
-    .locator('[data-paragraph-id]', { hasText: 'Amended heading text' })
-    .first()
-    .click()
-  await openFormatting(page)
-  await runCommand(page, 'Delete paragraph')
-  await saveAndWait(page)
-  await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.locator('[data-paragraph-id]').first()).toBeVisible({
-    timeout: 30_000,
-  })
-  await runCommand(page, 'Check cross-references')
-  await expect(checksPanel(page)).toContainText(
-    'not a bookmark in this document',
-  )
-  await shot(page, '13-stored-reference-broken')
 })

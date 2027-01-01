@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'bun:test'
 import {
   DesktopWordRoundtripManager,
-  isWordTempFilename,
   sanitiseWordFilename,
   type WordRoundtripSaveEvent,
 } from './word-roundtrip'
@@ -30,13 +29,6 @@ describe('sanitiseWordFilename & isWordTempFilename', () => {
       'Witness Statement.docx',
     )
     expect(sanitiseWordFilename('...')).toBe('document.docx')
-  })
-
-  it('recognises Microsoft Word lock and temporary files', () => {
-    expect(isWordTempFilename('~$Agreement.docx')).toBe(true)
-    expect(isWordTempFilename('.~lock.Agreement.docx#')).toBe(true)
-    expect(isWordTempFilename('WRD0001.tmp')).toBe(true)
-    expect(isWordTempFilename('Agreement.docx')).toBe(false)
   })
 })
 

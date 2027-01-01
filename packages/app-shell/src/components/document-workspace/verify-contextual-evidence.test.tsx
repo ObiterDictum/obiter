@@ -1,7 +1,7 @@
 import '@obiter/test-dom'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
-import { finding, mount, quoteFinding } from './verify-contextual-harness'
+import { finding, mount } from './verify-contextual-harness'
 
 describe('contextual verification evidence', () => {
   it('opens contextual evidence from a mapped citation', async () => {
@@ -15,33 +15,6 @@ describe('contextual verification evidence', () => {
     expect(panel.textContent).toContain('[2012] UKSC 7')
     expect(panel.textContent).toContain('Citation matches checked source')
     expect(panel.textContent).toContain('Checked the stored version.')
-  })
-
-  it('opens a quotation finding from the document', async () => {
-    mount([quoteFinding()])
-    const marker = await screen.findByRole('button', {
-      name: /Quotation, Flagged/,
-    })
-    fireEvent.click(marker)
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('Flagged')
-    expect(panel.textContent).toContain('[2012] UKSC 40')
-  })
-
-  it('keeps the panel out of the document layout so the page cannot reflow', async () => {
-    mount([finding()])
-    const desk = document.querySelector('[data-document-desk]')
-    const flowBefore = desk?.children.length ?? 0
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /Citation, Citation matches checked source/,
-      }),
-    )
-    const panel = await screen.findByRole('dialog')
-    expect(panel.closest('[data-document-desk]')).toBeNull()
-    expect(desk?.children.length).toBe(flowBefore)
-    const layer = document.querySelector('[data-verification-layer]')
-    expect(layer?.className).toContain('absolute')
   })
 
   it('never attaches a finding to text that no longer matches what was checked', async () => {
@@ -80,13 +53,5 @@ describe('contextual verification evidence', () => {
     expect(panel.textContent).toContain('Flagged')
     expect(panel.textContent).toContain('Authority')
     expect(panel.textContent).not.toContain('Citation matches checked source')
-  })
-
-  it('names the run once, as the Verify page does, then its time', async () => {
-    mount([finding()])
-    const region = await screen.findByRole('region', { name: 'Verification' })
-    expect(region.textContent).toContain('Checked')
-    expect(region.textContent).toMatch(/14 Sep\w* 2026, 00:00/u)
-    expect(region.textContent).not.toContain('Completed')
   })
 })

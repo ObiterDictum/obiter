@@ -164,11 +164,6 @@ export function neighbourTabId(tabs: MatterTab[], id: string): string | null {
   return tabs[index + 1]?.id ?? tabs[index - 1]?.id ?? null
 }
 
-export function reopenLastClosed(state: MatterTabState): MatterTabState {
-  if (!state.lastClosed) return state
-  return { tabs: openTab(state.tabs, state.lastClosed), lastClosed: null }
-}
-
 function capped(tabs: MatterTab[]): MatterTab[] {
   const next = [...tabs]
   while (next.length > MATTER_TAB_LIMIT) {

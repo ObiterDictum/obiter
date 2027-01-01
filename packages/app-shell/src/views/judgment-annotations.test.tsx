@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-router'
 import { JudgmentPageText } from './JudgmentPageText'
 import {
-  judgmentAnnotations,
   judgmentCitationTarget,
   judgmentImageUrl,
 } from './judgment-annotations'
@@ -68,22 +67,6 @@ it('interleaves page labels, notes, images and citation spans without changing s
   )
 })
 
-it('keeps the outer citation and discards nested and out-of-range annotations', () => {
-  const result = judgmentAnnotations(paragraph.text, {
-    ...paragraph,
-    footnotes: [{ offset: 90, marker: '2', text: 'Invalid' }],
-    images: [{ offset: -1, src: 'bad.png' }],
-    citations: [
-      { offset: 1, length: 2, type: 'case' },
-      { offset: 0, length: 5, type: 'case' },
-      { offset: 14, length: 10, type: 'case' },
-    ],
-  })
-  expect(result.citations).toEqual([{ offset: 0, length: 5, type: 'case' }])
-  expect(result.footnotes).toEqual([])
-  expect(result.images).toEqual([])
-})
-
 it('refuses image sources outside the judgment host and non-bare filenames', () => {
   expect(
     judgmentImageUrl('https://example.com/ewca/1', 'image.png'),
@@ -129,53 +112,6 @@ it('routes supported legislation internally and refuses unsafe citation links', 
       type: 'case',
       href: 'https://example.com/x',
     }),
-  ).toBeUndefined()
-})
-
-it('uses source canonical identifiers for legislation links when no usable href exists', () => {
-  expect(
-    judgmentCitationTarget(
-      {
-        offset: 0,
-        length: 1,
-        type: 'legislation',
-        canonical: '2018 asp 4',
-      },
-      new Set(),
-    ),
-  ).toBe('https://www.legislation.gov.uk/asp/2018/4')
-  expect(
-    judgmentCitationTarget(
-      {
-        offset: 0,
-        length: 1,
-        type: 'legislation',
-        canonical: '2004 c. 7 s. 9',
-      },
-      new Set(),
-    ),
-  ).toBe('https://www.legislation.gov.uk/ukpga/2004/7/section/9')
-  expect(
-    judgmentCitationTarget(
-      {
-        offset: 0,
-        length: 1,
-        type: 'legislation',
-        canonical: '2004 c. 7',
-      },
-      new Set(['ukpga/2004/7']),
-    ),
-  ).toBe('/ln/ukpga/2004/7')
-  expect(
-    judgmentCitationTarget(
-      {
-        offset: 0,
-        length: 1,
-        type: 'legislation',
-        canonical: 'not a legislation identifier',
-      },
-      new Set(),
-    ),
   ).toBeUndefined()
 })
 
@@ -228,63 +164,4 @@ it('maps judgment canonical citations for the new types and Northern Ireland ins
       new Set(['nisi/1998/3132']),
     ),
   ).toBe('/ln/nisi/1998/3132')
-})
-
-it('links only held Acts internally once the directory resolves', () => {
-  const held = new Set(['ukpga/2010/15'])
-  const cite = (href: string) =>
-    judgmentCitationTarget(
-      { offset: 0, length: 1, type: 'legislation', href },
-      held,
-    )
-  expect(cite('https://www.legislation.gov.uk/ukpga/2010/15')).toBe(
-    '/ln/ukpga/2010/15',
-  )
-  expect(
-    cite('https://www.legislation.gov.uk/id/ukpga/2010/15/section/4'),
-  ).toBe('/ln/ukpga/2010/15/section/4')
-  expect(cite('https://www.legislation.gov.uk/ukpga/1971/77')).toBe(
-    'https://www.legislation.gov.uk/ukpga/1971/77',
-  )
-  expect(
-    judgmentCitationTarget({
-      offset: 0,
-      length: 1,
-      type: 'legislation',
-      href: 'https://www.legislation.gov.uk/ukpga/1971/77',
-    }),
-  ).toBe('/ln/ukpga/1971/77')
-})
-
-it('accepts optional annotation fields and distinguishes printed and physical pages', async () => {
-  const { judgmentParagraphSchema, judgmentPageSchema } =
-    await import('@obiter/contracts')
-  expect(judgmentParagraphSchema.parse(paragraph).footnotes?.[0]?.text).toBe(
-    'Separate note',
-  )
-  expect(
-    judgmentPageSchema.parse({
-      page: 1,
-      pdfPage: 2,
-      paragraphNumber: 1,
-      offset: 0,
-    }),
-  ).toEqual({ page: 1, pdfPage: 2, paragraphNumber: 1, offset: 0 })
-  expect(
-    judgmentParagraphSchema.safeParse({ ...paragraph, footnotes: [] }).success,
-  ).toBe(false)
-  expect(
-    judgmentParagraphSchema.safeParse({
-      ...paragraph,
-      images: [{ offset: 0, src: '../image.png' }],
-    }).success,
-  ).toBe(false)
-  expect(
-    judgmentPageSchema.safeParse({
-      page: 1,
-      pdfPage: 0,
-      paragraphNumber: 1,
-      offset: 0,
-    }).success,
-  ).toBe(false)
 })

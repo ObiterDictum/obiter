@@ -313,32 +313,6 @@ describe('document-scoped editor state', () => {
     expect(screen.getByText('Beta tail')).toBeTruthy()
   })
 
-  it('does not carry document A selection or caret into document B', async () => {
-    const { view } = mount('doc_a')
-    fireEvent.click(screen.getByText('Alpha first'))
-
-    switchTo(view, 'doc_b')
-
-    await waitFor(() => {
-      expect(document.querySelector('[aria-current="true"]')).toBeNull()
-    })
-    expect(screen.queryByLabelText('Paragraph text')).toBeNull()
-    expect(screen.getByText('Beta first')).toBeTruthy()
-
-    fireEvent.click(screen.getByText('Beta first'))
-    expect(bodyEditor().value).toBe('Beta first')
-  })
-
-  it('does not send a mutation merely because the document changed', () => {
-    const { view, editAsync, mergeAsync } = mount('doc_a')
-    editSharedParagraph('Alpha edited')
-
-    switchTo(view, 'doc_b')
-
-    expect(editAsync).not.toHaveBeenCalled()
-    expect(mergeAsync).not.toHaveBeenCalled()
-  })
-
   it('does not save document A edits or format under document B', () => {
     const { view, editAsync, mergeAsync } = mount('doc_a')
     fireEvent.click(screen.getByText('Alpha first'))

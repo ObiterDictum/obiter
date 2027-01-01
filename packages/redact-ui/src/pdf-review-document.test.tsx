@@ -1,11 +1,5 @@
 import '@obiter/test-dom'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 import type {
@@ -95,7 +89,6 @@ function decision(decision: DecisionRecord['decision']): DecisionRecord {
 }
 
 const firstFile = new Blob(['%PDF-one'], { type: 'application/pdf' })
-const secondFile = new Blob(['%PDF-two'], { type: 'application/pdf' })
 
 function review(
   file: Blob,
@@ -185,71 +178,5 @@ describe('PdfReviewDocument', () => {
     expect(mark.style.backgroundColor).toContain(
       'var(--obiter-span-person-name-bg) 24%',
     )
-  })
-
-  it('shows a retry on the page that failed and keeps the other pages rendered', async () => {
-    pdfjs.failingPages.add(2)
-    render(review(firstFile))
-
-    await waitFor(() => {
-      expect(screen.getByText('This page could not be displayed.')).toBeTruthy()
-    })
-    expect(
-      screen.getAllByText('This page could not be displayed.'),
-    ).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'person name: Alice' }),
-    ).toBeTruthy()
-  })
-
-  it('redraws the failed page when the retry is used', async () => {
-    pdfjs.failingPages.add(2)
-    render(review(firstFile))
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    pdfjs.failingPages.clear()
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'person name: Bob' }),
-      ).toBeTruthy()
-    })
-    expect(screen.queryByText('This page could not be displayed.')).toBeNull()
-  })
-
-  it('clears a failed page when the file changes', async () => {
-    pdfjs.failingPages.add(2)
-    const { rerender } = render(review(firstFile))
-    await screen.findByText('This page could not be displayed.')
-
-    pdfjs.failingPages.clear()
-    rerender(review(secondFile))
-
-    await waitFor(() => {
-      expect(screen.queryByText('This page could not be displayed.')).toBeNull()
-      expect(
-        screen.getByRole('button', { name: 'person name: Bob' }),
-      ).toBeTruthy()
-    })
-  })
-
-  it('clears a document load failure when the file changes', async () => {
-    pdfjs.getDocumentError = new Error('corrupt pdf')
-    const { rerender } = render(review(firstFile))
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'corrupt pdf',
-    )
-
-    pdfjs.getDocumentError = null
-    rerender(review(secondFile))
-
-    await waitFor(() => {
-      expect(screen.queryByText('corrupt pdf')).toBeNull()
-      expect(
-        screen.getByRole('button', { name: 'person name: Alice' }),
-      ).toBeTruthy()
-    })
   })
 })

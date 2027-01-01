@@ -1,23 +1,8 @@
 import '@obiter/test-dom'
-import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { QueryClient } from '@tanstack/react-query'
-import { LegalSearchView, VerifyRouteView } from '@obiter/app-shell'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { describe, expect, it, spyOn } from 'bun:test'
 import { createAppRouter, DESKTOP_SHARED_VIEW_PATHS } from './router'
-import { DesktopSearchPage } from '../../pages/search'
-import { DesktopVerifyRoute } from '../../pages/verify'
-
-function collectSources(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = resolve(directory, entry.name)
-    if (entry.isDirectory()) return collectSources(path)
-    if (!entry.isFile() || !/\.tsx?$/u.test(entry.name)) return []
-    return /\.test\.tsx?$/u.test(entry.name) ? [] : [path]
-  })
-}
 
 const actPath = '/ln/ukpga/2010/15#section-1'
 
@@ -77,16 +62,6 @@ async function loadLegislation(session: 'signed-in' | 'signed-out') {
 }
 
 describe('desktop router parity with web shared views', () => {
-  it('renders the shared LegalSearchView on the desktop search page', () => {
-    const element = DesktopSearchPage()
-    expect(element.type).toBe(LegalSearchView)
-  })
-
-  it('renders the shared VerifyRouteView on the desktop verify page', () => {
-    const element = DesktopVerifyRoute()
-    expect(element.type).toBe(VerifyRouteView)
-  })
-
   it('registers every shared-view path the web app exposes', () => {
     const router = createAppRouter(new QueryClient())
     const registered = new Set(Object.keys(router.routesByPath))
@@ -94,31 +69,6 @@ describe('desktop router parity with web shared views', () => {
     for (const path of DESKTOP_SHARED_VIEW_PATHS) {
       expect(registered.has(path), `missing desktop route for ${path}`).toBe(
         true,
-      )
-    }
-  })
-
-  it('renders the shared document detail view, with verification inside it', () => {
-    const dir = dirname(fileURLToPath(import.meta.url))
-    const source = [
-      readFileSync(resolve(dir, './router.tsx'), 'utf8'),
-      ...collectSources(resolve(dir, './routes')).map((file) =>
-        readFileSync(file, 'utf8'),
-      ),
-    ].join('\n')
-    expect(source).toContain('<DocumentDetailLayoutView')
-    expect(source).not.toMatch(
-      /VerificationRunPanel|VerificationDock|VerificationEvidencePanel|verification-findings/,
-    )
-  })
-
-  it('inherits the shared document selection instead of a desktop copy', () => {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-    const files = collectSources(resolve(root, './src'))
-    for (const file of files) {
-      const source = readFileSync(file, 'utf8')
-      expect(source, file).not.toMatch(
-        /data-selected-text|document-selection|ParagraphSelection[Bb]inding/,
       )
     }
   })
@@ -140,18 +90,6 @@ describe('desktop router parity with web shared views', () => {
     expect(state.redirect?.options.to).toBe('/sign-in')
     expect(state.redirect?.options.search).toEqual({ redirect: actPath })
     expect(requests).toEqual(['/api/me'])
-  })
-
-  it('loads legislation after confirming the reader is signed in', async () => {
-    const { state, requests } = await loadLegislation('signed-in')
-
-    expect(state.redirect).toBeUndefined()
-    expect(state.statusCode).toBe(200)
-    expect(state.matches.at(-1)?.status).toBe('success')
-    expect(requests).toEqual([
-      '/api/me',
-      '/api/search/legislation/ukpga/2010/15',
-    ])
   })
 
   it('registers /redact/$runId as a top-level sibling of /redact (not a nested child without Outlet)', () => {

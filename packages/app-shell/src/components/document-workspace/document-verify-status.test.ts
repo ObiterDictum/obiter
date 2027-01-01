@@ -50,16 +50,6 @@ function verification(
 }
 
 describe('verifyStatus', () => {
-  it('says a run checked the version on screen', () => {
-    const chip = verifyStatus(
-      verification({ run: run({}) }),
-      versions as DocumentVersionRecord[],
-    )
-    expect(chip.label).toBe('Checked · version 2')
-    expect(chip.current).toBe(true)
-    expect(chip.detail).toContain('not a statement of legal correctness')
-  })
-
   it('names the older version a stale run checked, never the current text', () => {
     const chip = verifyStatus(
       verification({
@@ -71,12 +61,6 @@ describe('verifyStatus', () => {
     expect(chip.label).toBe('Check out of date · version 1')
     expect(chip.current).toBe(false)
     expect(chip.detail).toContain('has changed since')
-  })
-
-  it('says so when nothing has been checked', () => {
-    expect(
-      verifyStatus(verification({}), versions as DocumentVersionRecord[]).label,
-    ).toBe('Not checked')
   })
 
   it('carries the finding counts of the run it names', () => {

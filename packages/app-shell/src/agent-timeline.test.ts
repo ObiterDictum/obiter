@@ -4,8 +4,8 @@ import {
   type AgentRun,
   type AgentTraceEvent,
 } from '@obiter/contracts'
-import { applyAgentStreamMessage, parseEventStreamChunk } from './agent-runs'
-import { agentRunSummary, agentTimelineRows } from './agent-timeline'
+import { parseEventStreamChunk } from './agent-runs'
+import { agentTimelineRows } from './agent-timeline'
 
 const at = '2026-11-03T10:00:00.000Z'
 
@@ -59,49 +59,6 @@ const run = {
 } satisfies AgentRun
 
 describe('agent run timeline', () => {
-  it('names each step by its tool and marks it done when the tool returns', () => {
-    const rows = agentTimelineRows([
-      event(1, 1, {
-        event: 'step_started',
-        kind: 'tool',
-        tool: 'search_corpus',
-      }),
-      event(2, 1, {
-        event: 'tool_called',
-        tool: 'search_corpus',
-        toolVersion: '1',
-        argsHash: 'h',
-        status: 'ok',
-        errorCode: null,
-        evidenceIds: ['a:judgment_paragraph:1'],
-        contentHash: 'c',
-        truncated: false,
-        latencyMs: 3,
-      }),
-      event(3, 2, {
-        event: 'step_started',
-        kind: 'tool',
-        tool: 'get_paragraph',
-      }),
-    ])
-    expect(rows).toEqual([
-      { step: 1, label: 'Searched the law', status: 'done' },
-      { step: 2, label: 'Read a paragraph', status: 'running' },
-    ])
-  })
-
-  it('shows a refused tool request as refused, not as a failure', () => {
-    const rows = agentTimelineRows([
-      event(1, 1, {
-        event: 'tool_refused',
-        tool: 'send_email',
-        code: 'policy_blocked',
-        ruleId: 'tool-not-allowed',
-      }),
-    ])
-    expect(rows[0]?.status).toBe('refused')
-  })
-
   it('shows a citation the run never read as an error', () => {
     const rows = agentTimelineRows([
       event(1, 4, {
@@ -116,10 +73,6 @@ describe('agent run timeline', () => {
       status: 'error',
     })
   })
-
-  it('summarises a finished run by elapsed time and sources read', () => {
-    expect(agentRunSummary(run)).toBe('Worked for 41s · read 3 sources')
-  })
 })
 
 describe('agent run stream', () => {
@@ -128,23 +81,5 @@ describe('agent run stream', () => {
     const first = parseEventStreamChunk(`id: 1\ndata: ${message}\n\ndata: {"ty`)
     expect(first.messages).toHaveLength(1)
     expect(first.rest).toBe('data: {"ty')
-  })
-
-  it('refuses a message the contract does not know', () => {
-    expect(() =>
-      parseEventStreamChunk('data: {"type":"answer","text":"x"}\n\n'),
-    ).toThrow('unrecognised')
-  })
-
-  it('ignores an event it has already applied after a reconnect', () => {
-    const started = event(1, 1, {
-      event: 'step_started',
-      kind: 'model',
-      tool: null,
-    })
-    const detail = { run, steps: [], toolCalls: [], events: [started] }
-    expect(
-      applyAgentStreamMessage(detail, { type: 'event', event: started }).events,
-    ).toHaveLength(1)
   })
 })

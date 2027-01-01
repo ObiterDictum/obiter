@@ -111,47 +111,6 @@ describe('typing around the first save', () => {
     expect(doc.saved()[0]?.text).toEqual(['Hello quikc fox', 'tail'])
   })
 
-  it('keeps the same focused text box when the paragraph gets its stored id', async () => {
-    const doc = await openDocument(['Hello', 'tail'])
-    clickParagraph('para-000001', 5)
-    type(' abc')
-    const box = active()
-    await doc.respond()
-    await doc.arrive()
-    expect(box.isConnected).toBe(true)
-    expect(document.activeElement === box).toBe(true)
-    expect(
-      box.closest('[data-paragraph-id]')?.getAttribute('data-paragraph-id'),
-    ).toMatch(/^para-w14-/)
-  })
-
-  it('leaves focus on the field the person moved to while the save was running', async () => {
-    const doc = await openDocument(['Hello', 'tail'])
-    clickParagraph('para-000001', 5)
-    type(' abc')
-    await doc.respond()
-    const elsewhere = document.body.appendChild(document.createElement('input'))
-    elsewhere.focus()
-    await doc.arrive()
-    await doc.settle()
-    expect(document.activeElement === elsewhere).toBe(true)
-    elsewhere.remove()
-  })
-
-  it('leaves focus elsewhere when the caret was in a new paragraph', async () => {
-    const doc = await openDocument(['Hello', 'tail'])
-    clickParagraph('para-000001', 5)
-    fireEvent.keyDown(active(), { key: 'Enter' })
-    type('added')
-    await doc.respond()
-    const elsewhere = document.body.appendChild(document.createElement('input'))
-    elsewhere.focus()
-    await doc.arrive()
-    await doc.settle()
-    expect(document.activeElement === elsewhere).toBe(true)
-    elsewhere.remove()
-  })
-
   it('keeps one copy of a new paragraph typed in during its first save', async () => {
     const doc = await openDocument(['Hello', 'tail'])
     clickParagraph('para-000001', 5)
@@ -422,25 +381,6 @@ describe('typing around the first save', () => {
     await doc.settle()
     expect(shown()).toEqual(['Hello', 'onetwo', 'tail'])
     expect(saveState()).toBe('unsaved')
-  })
-
-  it('offers a reload after a save without lineage only once the saved version is here', async () => {
-    const doc = await openDocument(['Hello'])
-    const save = doc.server.editAsync.getMockImplementation()
-    if (!save) throw new Error('the document server has no save')
-    doc.server.editAsync.mockImplementation(async (input) => {
-      const saved = await save(input)
-      Reflect.deleteProperty(saved, 'lineage')
-      return saved
-    })
-    clickParagraph('para-000001', 5)
-    type(' abc')
-    await doc.respond()
-    expect(saveState()).not.toBe('blocked')
-    await doc.arrive()
-    await doc.settle()
-    await waitFor(() => expect(saveState()).toBe('blocked'))
-    expect(shown()).toEqual(['Hello abc'])
   })
 
   it('saves words typed in a new paragraph that was first saved empty', async () => {

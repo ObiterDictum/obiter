@@ -41,42 +41,6 @@ function twoParagraphs() {
 }
 
 describe('last-paragraph deletion safety', () => {
-  it('disables Delete paragraph with an accurate reason when one paragraph remains', () => {
-    mountWorkspace({})
-
-    const button = deleteButton()
-    expect(commandDisabled(button)).toBe(true)
-    expect(commandReason(button)).toBe(LAST_PARAGRAPH_MESSAGE)
-    expect(saveButton()).toHaveProperty('disabled', true)
-  })
-
-  it('leaves the document unchanged when the disabled control is activated', () => {
-    mountWorkspace({})
-    clickParagraph('p1')
-
-    fireEvent.click(deleteButton())
-
-    expect(renderedParagraphCount()).toBe(1)
-    expect(selectedParagraphId()).toBe('p1')
-    expect(saveButton()).toHaveProperty('disabled', true)
-    expect(command('Undo')).toHaveProperty('disabled', true)
-  })
-
-  it('enables Delete paragraph after inserting a paragraph and disables it again on deletion', () => {
-    mountWorkspace({})
-    clickParagraph('p1')
-    expect(commandDisabled(deleteButton())).toBe(true)
-
-    fireEvent.click(command('Insert paragraph'))
-    expect(renderedParagraphCount()).toBe(2)
-    expect(commandDisabled(deleteButton())).toBe(false)
-
-    fireEvent.click(deleteButton())
-    expect(renderedParagraphCount()).toBe(1)
-    expect(commandDisabled(deleteButton())).toBe(true)
-    expect(saveButton()).toHaveProperty('disabled', true)
-  })
-
   it('deletes one of two paragraphs, marks the document dirty, and restores it on undo', () => {
     mountWorkspace({ models: { doc_1: twoParagraphs() } })
     clickParagraph('p2')

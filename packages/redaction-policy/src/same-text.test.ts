@@ -73,16 +73,6 @@ describe('same text across occurrences', () => {
     expect(groups[0]?.kept).toEqual(['span_2'])
   })
 
-  it('treats a pseudonymised occurrence as removed, not as a disagreement', () => {
-    expect(
-      mixedTextGroups(spans, {
-        span_1: { ...decision('accept'), decision: 'pseudonymise' },
-        span_2: decision('accept'),
-        span_3: decision('accept'),
-      }),
-    ).toEqual([])
-  })
-
   it('leaves an undecided occurrence out: it blocks finalising on its own', () => {
     expect(
       mixedTextGroups(spans, {

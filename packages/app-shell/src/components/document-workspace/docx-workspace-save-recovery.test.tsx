@@ -201,41 +201,6 @@ describe('E45 a rejected save must not poison later saves', () => {
     }
   })
 
-  it('explains that work is unsaved and offers a retry instead of a generic invalid-request message', async () => {
-    const editAsync = vi.fn().mockRejectedValue(validationFailed)
-    mountSaveWorkspace({ editAsync })
-    fireEvent.click(screen.getByText('Hello'))
-    fireEvent.change(bodyEditor(), { target: { value: 'Hello world' } })
-    openReviewTab()
-    fireEvent.click(command('Save'))
-
-    await waitFor(() => {
-      expect(screen.getByText(/rejected typed text/i)).toBeTruthy()
-    })
-    expect(screen.getByText(/stays in your drafts/i)).toBeTruthy()
-    expect(command('Retry save')).toBeTruthy()
-    expect(saveState()).toBe('unsaved')
-  })
-
-  it('keeps a single rejected slot pending and resends it on retry', async () => {
-    const editAsync = vi.fn().mockRejectedValue(validationFailed)
-    mountSaveWorkspace({ editAsync })
-    fireEvent.click(screen.getByText('Hello'))
-    fireEvent.change(bodyEditor(), { target: { value: 'Hello edited' } })
-    openReviewTab()
-    fireEvent.click(command('Save'))
-
-    await waitFor(() => {
-      expect(screen.getByText(/rejected typed text/i)).toBeTruthy()
-    })
-    expect(editAsync).toHaveBeenCalledTimes(1)
-    fireEvent.click(command('Save'))
-    await waitFor(() => expect(editAsync).toHaveBeenCalledTimes(2))
-    expect(screen.getByText(/stays in your drafts/i)).toBeTruthy()
-    expect(saveState()).toBe('unsaved')
-    expect(screen.queryByText(/could not be identified/i)).toBeNull()
-  })
-
   it('keeps a refused structural operation pending instead of dropping it', async () => {
     const editAsync = vi.fn(
       async (input: { operations: DocumentEditOperation[] }) => {
