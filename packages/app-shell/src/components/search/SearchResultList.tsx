@@ -14,6 +14,7 @@ import { isFindCaseLawSource } from './provenance'
 import type { SearchResultRow } from './searchResultRows'
 import { getReadableCourtLabel } from './searchTypes'
 import { legislationExtent, legislationNotices } from '../../legislation-copy'
+import { LegislationLicence } from '../../legislation-licence'
 import { LegislationNotice } from '../../legislation-notice'
 import { legislationStatusDisplay } from '../../legislation-status'
 
@@ -29,32 +30,37 @@ export function SearchResultList({
   onPreview: (index: number) => void
 }) {
   return (
-    <ul
-      className="divide-y divide-line overflow-hidden rounded-lg bg-surface"
-      aria-label="Search results"
-    >
-      {rows.map((row, index) => (
-        <li key={`${row.kind}-${row.hit.id}`}>
-          {row.kind === 'judgment' ? (
-            <JudgmentResult
-              row={row}
-              index={index}
-              selected={selectedIndex === index}
-              onSelect={() => onSelectIndex(index)}
-              onPreview={() => onPreview(index)}
-            />
-          ) : (
-            <LegislationResult
-              row={row}
-              index={index}
-              selected={selectedIndex === index}
-              onSelect={() => onSelectIndex(index)}
-              onPreview={() => onPreview(index)}
-            />
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <ul
+        className="divide-y divide-line overflow-hidden rounded-lg bg-surface"
+        aria-label="Search results"
+      >
+        {rows.map((row, index) => (
+          <li key={`${row.kind}-${row.hit.id}`}>
+            {row.kind === 'judgment' ? (
+              <JudgmentResult
+                row={row}
+                index={index}
+                selected={selectedIndex === index}
+                onSelect={() => onSelectIndex(index)}
+                onPreview={() => onPreview(index)}
+              />
+            ) : (
+              <LegislationResult
+                row={row}
+                index={index}
+                selected={selectedIndex === index}
+                onSelect={() => onSelectIndex(index)}
+                onPreview={() => onPreview(index)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {rows.some(({ kind }) => kind === 'legislation') ? (
+        <LegislationLicence />
+      ) : null}
+    </div>
   )
 }
 

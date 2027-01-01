@@ -11,6 +11,7 @@ import {
   legislationTypeName,
 } from '../../legislation-copy'
 import { provisionResultLocation } from '../../legislation-navigation'
+import { LegislationLicence } from '../../legislation-licence'
 import { LegislationNotice } from '../../legislation-notice'
 import {
   JudgmentExtractProvenance,
@@ -226,6 +227,7 @@ function LegislationPreview({
           {legislationCheckedLabel(hit)}. Check legislation.gov.uk before
           relying on the text.
         </p>
+        <LegislationLicence />
       </CardBody>
       <CardFoot>
         <Link

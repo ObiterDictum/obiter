@@ -13,6 +13,7 @@ import {
   legislationExtentNotice,
   legislationTypeName,
 } from '../legislation-copy'
+import { LegislationLicence } from '../legislation-licence'
 import { LegislationNotice } from '../legislation-notice'
 import {
   legislationCheckedLabel,
@@ -126,6 +127,7 @@ export function LegislationActView({
           {enactmentLabel ? ` · ${enactmentLabel}` : ''}
         </p>
         <p>Check legislation.gov.uk before relying on the stored version.</p>
+        <LegislationLicence />
         {extentNotice ? (
           <LegislationNotice className="rounded-md bg-warning-soft px-4 py-3">
             {extentNotice}
