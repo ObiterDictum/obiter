@@ -40,7 +40,11 @@ const localLlama = {
   defaultThinking: 'off',
 } as const
 let models: Array<typeof sonnet | typeof opus | typeof localLlama> = [sonnet]
-function setup(matterId: string | null = null, live = false) {
+function setup(
+  matterId: string | null = null,
+  live = false,
+  waitingForApproval = false,
+) {
   calls = []
   spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
@@ -77,7 +81,12 @@ function setup(matterId: string | null = null, live = false) {
   const sent = mock()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AgentComposer matterId={matterId} live={live} onSent={sent} />
+      <AgentComposer
+        matterId={matterId}
+        live={live}
+        waitingForApproval={waitingForApproval}
+        onSent={sent}
+      />
     </QueryClientProvider>,
   )
   return sent
@@ -131,6 +140,13 @@ it('disables messages while a run is live and explains why', async () => {
     ).hasAttribute('disabled'),
   ).toBe(true)
   expect(screen.getByText(/Wait for the current answer/)).toBeTruthy()
+})
+it('tells the user to decide a pending proposal before sending another message', async () => {
+  setup(null, true, true)
+  expect(
+    screen.getByText('Approve or decline the proposal to continue.'),
+  ).toBeTruthy()
+  expect(screen.queryByText(/Wait for the current answer/)).toBeNull()
 })
 it('shows conflicts inline and reuses the turn key on retry without recreating the session', async () => {
   conflict = true
