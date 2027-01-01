@@ -160,9 +160,9 @@ async function failureCode<T>(
   throw new Error('expected the render to fail')
 }
 
-async function renderDirCount(baseDir: string) {
+async function leftoverFiles(baseDir: string) {
   const entries = await readdir(baseDir)
-  return entries.filter((entry) => entry.startsWith('render-')).length
+  return entries.filter((entry) => entry !== 'chromium-profile')
 }
 
 describe('redaction renderer', () => {
@@ -237,7 +237,7 @@ describe('redaction renderer', () => {
       const images = resources?.lookup(PDFName.of('XObject'), PDFDict)
       expect(images?.keys().length ?? 0).toBeGreaterThan(0)
     }
-    expect(await renderDirCount(baseDir)).toBe(0)
+    expect(await leftoverFiles(baseDir)).toEqual([])
   })
 
   it('refuses malformed input with a typed error and no output', async () => {
@@ -245,12 +245,12 @@ describe('redaction renderer', () => {
       renderer.render(new Uint8Array([1, 2, 3, 4])),
     )
     expect(code).toBe('invalid_docx')
-    expect(await renderDirCount(baseDir)).toBe(0)
+    expect(await leftoverFiles(baseDir)).toEqual([])
   })
 
-  it('leaves no per-render temp directory after success', async () => {
+  it('leaves no file of the document behind after success', async () => {
     await renderer.render(await demoFixtureBytes())
-    expect(await renderDirCount(baseDir)).toBe(0)
+    expect(await leftoverFiles(baseDir)).toEqual([])
   })
 })
 

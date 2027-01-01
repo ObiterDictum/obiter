@@ -23,7 +23,7 @@ afterEach(() => fetchMock.mockReset())
 
 async function loadLegislation(requestPath = path) {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   })
   const router = createRouter({
     routeTree,

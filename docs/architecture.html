@@ -7177,8 +7177,11 @@
                 <tr>
                   <td class="id">bun run test</td>
                   <td>
-                    Every workspace's own test script, then the root script
-                    suites (checks, lint, pr-evidence)
+                    The Scribo workspaces' own tests (<code>test:scribo</code>),
+                    then every other workspace and the root script suites
+                    (<code>test:obiter</code>). CI gives each its own runner,
+                    because Scribo checks time limits that fail beside other
+                    tests
                   </td>
                 </tr>
                 <tr>
