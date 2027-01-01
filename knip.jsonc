@@ -15,6 +15,7 @@
         "scripts/checks/pre-push.mjs",
         "scripts/generate-pdf-fixtures.mjs",
         "scripts/generate-synthetic-data.ts",
+        "scripts/pr-evidence.ts",
         "tools/oxlint/anti-slop/effect/index.ts",
       ],
     },
