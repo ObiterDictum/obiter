@@ -41,6 +41,15 @@ describe('finding state wording', () => {
     ).toBe('Authority is held in the stored sources')
   })
 
+  it.each(['flagged', 'review_required', 'not_checked'] as const)(
+    'never calls a %s quotation a match',
+    (state) => {
+      expect(
+        verificationStateLabel(finding({ type: 'quote_fidelity', state })),
+      ).not.toContain('matches')
+    },
+  )
+
   it('says a check that did not run compared nothing', () => {
     expect(
       verificationUncertainty(

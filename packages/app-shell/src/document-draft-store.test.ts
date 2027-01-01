@@ -305,6 +305,27 @@ describe('document draft persistence', () => {
     expect([...storage.entries.keys()]).toEqual(['obiter.something-else'])
   })
 
+  it('clears browser drafts on sign-out', () => {
+    rememberDocumentDraftUser('usr_1')
+    window.localStorage.setItem(documentDraftKey(scope), 'a draft')
+    window.localStorage.setItem(
+      documentDraftKey({ ...scope, userId: 'usr_2', tabId: 'tab_2' }),
+      'other user',
+    )
+    window.localStorage.setItem('obiter.something-else', 'keep')
+
+    clearStoredDocumentDrafts()
+
+    expect(window.localStorage.getItem(documentDraftKey(scope))).toBeNull()
+    expect(
+      window.localStorage.getItem(
+        documentDraftKey({ ...scope, userId: 'usr_2', tabId: 'tab_2' }),
+      ),
+    ).toBe('other user')
+    expect(window.localStorage.getItem('obiter.something-else')).toBe('keep')
+    rememberDocumentDraftUser(null)
+  })
+
   it('does not wipe every account when no user is remembered', () => {
     rememberDocumentDraftUser(null)
     window.localStorage.setItem(documentDraftKey(scope), 'a draft')

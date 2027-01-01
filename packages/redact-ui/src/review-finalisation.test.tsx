@@ -31,6 +31,7 @@ describe('redaction finalisation and detection recovery', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'an undecided span is not the same as a span you chose to keep',
     )
+    fireEvent.click(screen.getByLabelText(/I have reviewed every page/u))
     expect(
       screen.getByRole('button', { name: /Finalise redacted PDF/u }),
     ).toHaveProperty('disabled', true)

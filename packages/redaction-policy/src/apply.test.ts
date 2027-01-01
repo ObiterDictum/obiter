@@ -66,6 +66,18 @@ describe('redaction output application', () => {
     )
   })
 
+  it('redacts a span a person marked for redaction themselves', () => {
+    expect(
+      applyRedacted(text, spans, {
+        span_3: {
+          decision: 'override_redact',
+          decidedBy: 'usr_1',
+          decidedAt: '2026-07-09T00:00:00.000Z',
+        },
+      }),
+    ).toBe('James Cartwright met James Cartwright at [REDACTED].')
+  })
+
   it('uses a stable category token for repeated entity text', () => {
     expect(applyPseudonymised(text, spans, decisions)).toBe(
       '[PERSON_NAME_1] met [PERSON_NAME_1] at 10 Downing Street.',
