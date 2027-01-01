@@ -91,6 +91,7 @@ mock.module('@tanstack/react-router', () =>
 )
 
 const { AcceptInviteRouteView } = await import('./accept-invite')
+await import('./account-setup-form')
 
 const preview = {
   organisationName: 'North Chambers',

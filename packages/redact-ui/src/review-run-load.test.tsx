@@ -47,6 +47,7 @@ mock.module('@obiter/app-shell', () =>
 )
 
 const { RedactionReviewView } = await import('./review')
+await import('./word-review-source')
 
 const run: RedactionRun = {
   id: 'red_load',

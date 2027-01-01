@@ -20,6 +20,8 @@ import {
   onOpenRun,
 } from './review.test-fixture'
 
+await import('./word-review-source')
+
 const storyPartName = 'word/document.xml'
 const paragraphId = 'body'
 const wordLayout: RedactionWordLayout = {

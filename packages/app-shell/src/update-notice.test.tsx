@@ -20,6 +20,7 @@ import type { ReactNode } from 'react'
 import type { DesktopBridge } from './lib/desktop-bridge'
 import { registerUpdateSave } from './update-saves'
 import { AppUpdateNotice } from './update-notice'
+import './required-update-dialog'
 
 type BridgeWindow = Window & { obiterDesktop?: Partial<DesktopBridge> }
 

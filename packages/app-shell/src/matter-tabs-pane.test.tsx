@@ -138,6 +138,8 @@ mock.module('./verification-runs', () => ({
 
 const { ContentsPanel } = await import('./contents-panel')
 const { MatterTabsPane } = await import('./matter-split')
+await import('./matter-tab-strip')
+await import('./matter-split-side')
 const { MatterPreviewProvider } = await import('./matter-preview')
 const { useMatterTabs } = await import('./matter-tabs-state')
 const { setPreferredEditor } = await import('./preferred-editor')
