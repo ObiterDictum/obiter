@@ -22,6 +22,7 @@ import {
   legislationTypeName,
 } from '../legislation-copy'
 import { provisionResultLocation } from '../legislation-navigation'
+import { LegislationLicence } from '../legislation-licence'
 import { LegislationNotice } from '../legislation-notice'
 import {
   legislationCheckedLabel,
@@ -138,6 +139,7 @@ export function LegislationProvisionView({
             {provision.title}, {provision.provisionLabel} · source: {sourceName}{' '}
             · {checked}.
           </p>
+          <LegislationLicence />
           {provision.amendments ? (
             <AmendmentHistory
               history={provision.amendments}
