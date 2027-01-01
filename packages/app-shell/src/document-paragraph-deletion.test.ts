@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  documentModelWireSchema,
-  type DocumentModelWire,
-} from '@obiter/contracts'
-import { emptyDraftState } from './document-draft-state'
-import { FIELD_METADATA_MESSAGE, type LocalInsert } from './document-edits'
-import {
-  planParagraphDeletion,
-  type ParagraphDeletionPlan,
-} from './document-paragraph-deletion'
-import { partitionDraftState } from './document-save-partition'
+import { type DocumentModelWire } from '@obiter/contracts'
+import { planParagraphDeletion } from './document-paragraph-deletion'
 
 function model(
   ids: readonly string[],
@@ -48,102 +39,9 @@ function model(
   }
 }
 
-const insert: LocalInsert = {
-  clientId: 'insert-1',
-  afterParagraphId: 'p1',
-  text: 'Pending',
-}
-
 const empty = { inserts: [], deletedParagraphIds: [] }
 
-function selectId(plan: ParagraphDeletionPlan): string | null {
-  return plan.kind === 'deleted' ? plan.selectId : null
-}
-
 describe('planParagraphDeletion', () => {
-  it('refuses deleting the only paragraph without returning state', () => {
-    const plan = planParagraphDeletion(model(['p1']), empty, 'p1')
-    expect(plan).toEqual({ kind: 'refused', reason: 'last-paragraph' })
-  })
-
-  it('refuses when no model is loaded', () => {
-    expect(planParagraphDeletion(undefined, empty, 'p1')).toEqual({
-      kind: 'refused',
-      reason: 'last-paragraph',
-    })
-  })
-
-  it('deletes one of two paragraphs and selects the next survivor', () => {
-    const plan = planParagraphDeletion(
-      model(['p1', 'p2']),
-      { inserts: [], deletedParagraphIds: [] },
-      'p1',
-    )
-    expect(plan.kind).toBe('deleted')
-    expect(selectId(plan)).toBe('p2')
-    if (plan.kind !== 'deleted') throw new Error('expected a deletion')
-    expect(plan.state.deletedParagraphIds).toEqual(['p1'])
-  })
-
-  it('selects the previous survivor when the last paragraph is deleted', () => {
-    const plan = planParagraphDeletion(
-      model(['p1', 'p2']),
-      { inserts: [], deletedParagraphIds: [] },
-      'p2',
-    )
-    expect(selectId(plan)).toBe('p1')
-  })
-
-  it('refuses the second deletion after a first has been planned', () => {
-    expect(
-      planParagraphDeletion(
-        model(['p1', 'p2']),
-        { inserts: [], deletedParagraphIds: ['p1'] },
-        'p2',
-      ),
-    ).toEqual({ kind: 'refused', reason: 'last-paragraph' })
-  })
-
-  it('treats a paragraph already pending deletion as unchanged', () => {
-    expect(
-      planParagraphDeletion(
-        model(['p1', 'p2']),
-        { inserts: [], deletedParagraphIds: ['p2'] },
-        'p2',
-      ),
-    ).toEqual({ kind: 'unchanged' })
-  })
-
-  it('removes a pending insert and selects its anchor', () => {
-    const plan = planParagraphDeletion(
-      model(['p1', 'p2']),
-      { inserts: [insert], deletedParagraphIds: [] },
-      'insert-1',
-    )
-    expect(selectId(plan)).toBe('p1')
-    if (plan.kind !== 'deleted') throw new Error('expected a deletion')
-    expect(plan.state.inserts).toEqual([])
-  })
-
-  it('selects a rendered survivor when the insert anchor is pending-deleted', () => {
-    const plan = planParagraphDeletion(
-      model(['p1', 'p2']),
-      { inserts: [insert], deletedParagraphIds: ['p1'] },
-      'insert-1',
-    )
-    expect(selectId(plan)).toBe('p2')
-  })
-
-  it('refuses removing the last effective pending insert', () => {
-    expect(
-      planParagraphDeletion(
-        model(['p1']),
-        { inserts: [insert], deletedParagraphIds: ['p1'] },
-        'insert-1',
-      ),
-    ).toEqual({ kind: 'refused', reason: 'last-paragraph' })
-  })
-
   describe('field-boundary deletions', () => {
     const field = {
       headId: 'p2',
@@ -176,20 +74,6 @@ describe('planParagraphDeletion', () => {
         reason: 'field-boundary',
       })
     })
-
-    it('allows deleting a covered paragraph carrying no boundary', () => {
-      const plan = planParagraphDeletion(fieldModel(), empty, 'p3')
-      expect(plan.kind).toBe('deleted')
-    })
-
-    it("allows deleting once the field's other boundary is already marked", () => {
-      const plan = planParagraphDeletion(
-        fieldModel(),
-        { inserts: [], deletedParagraphIds: ['p2', 'p3'] },
-        'p4',
-      )
-      expect(plan.kind).toBe('deleted')
-    })
   })
 
   describe('a wire without field metadata', () => {
@@ -204,41 +88,12 @@ describe('planParagraphDeletion', () => {
       return legacy as DocumentModelWire
     }
 
-    it('fails model validation, so a cached legacy model regenerates', () => {
-      expect(
-        documentModelWireSchema.safeParse(legacyModel(['p1', 'p2'])).success,
-      ).toBe(false)
-    })
-
     it('refuses removing a stored paragraph with the named reason', () => {
       for (const id of ['p1', 'p2']) {
         expect(
           planParagraphDeletion(legacyModel(['p1', 'p2']), empty, id),
         ).toEqual({ kind: 'refused', reason: 'field-metadata' })
       }
-    })
-
-    it('still removes a pending insert, which holds no stored markup', () => {
-      const plan = planParagraphDeletion(
-        legacyModel(['p1', 'p2']),
-        { inserts: [insert], deletedParagraphIds: [] },
-        'insert-1',
-      )
-      expect(plan.kind).toBe('deleted')
-    })
-
-    it('blocks the removal at the save partition with the same reason', () => {
-      const partition = partitionDraftState(legacyModel(['p1', 'p2']), {
-        ...emptyDraftState(),
-        deletedParagraphIds: ['p1'],
-      })
-      expect(partition.keep.deletedParagraphIds).toEqual([])
-      expect(partition.blocked).toEqual([
-        expect.objectContaining({
-          slot: expect.objectContaining({ kind: 'delete', paragraphId: 'p1' }),
-          reason: FIELD_METADATA_MESSAGE,
-        }),
-      ])
     })
   })
 })

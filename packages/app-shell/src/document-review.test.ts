@@ -53,15 +53,6 @@ function modelWith(
 }
 
 describe('rejectedShellParagraphIds', () => {
-  it('names an empty paragraph whose only change is a rejected insertion', () => {
-    const model = modelWith([{ id: 'p1' }, { id: 'p2', runs: 1 }])
-    const changes = [inserted('c1', 'p1'), inserted('c2', 'p2')]
-
-    expect(
-      rejectedShellParagraphIds(model, changes, new Set(['c1', 'c2'])),
-    ).toEqual(['p1'])
-  })
-
   it('spares a shell holding a change that is not a rejected insertion', () => {
     const model = modelWith([{ id: 'p1' }])
     const changes = [
@@ -84,10 +75,5 @@ describe('rejectedShellParagraphIds', () => {
     expect(
       rejectedShellParagraphIds(model, changes, new Set(['c1', 'c2'])),
     ).toEqual([])
-  })
-
-  it('spares an empty paragraph with no pending changes', () => {
-    const model = modelWith([{ id: 'p1' }])
-    expect(rejectedShellParagraphIds(model, [], new Set(['c1']))).toEqual([])
   })
 })

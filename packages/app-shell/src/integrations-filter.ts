@@ -39,18 +39,3 @@ export function filterIntegrations(
     return filter === 'all' || statusOf(integration) === filter
   })
 }
-
-export function integrationCounts(
-  integrations: readonly Integration[],
-  statusOf: (integration: Integration) => IntegrationStatus,
-) {
-  const counts = {
-    all: integrations.length,
-    connected: 0,
-    available: 0,
-    planned: 0,
-    checking: 0,
-  }
-  for (const integration of integrations) counts[statusOf(integration)] += 1
-  return counts
-}

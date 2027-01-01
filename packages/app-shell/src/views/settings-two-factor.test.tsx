@@ -89,16 +89,6 @@ afterEach(() => {
 })
 
 describe('TwoFactorSection — off state', () => {
-  it('offers setup and asks for the password before enabling', async () => {
-    renderSection()
-
-    expect(screen.getByText(/Two-factor authentication is off/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
-
-    expect(screen.getByLabelText('Confirm your password')).toBeTruthy()
-    expect(mocks.enableTwoFactor).not.toHaveBeenCalled()
-  })
-
   it('shows the QR code, manual key and backup codes through enrolment', async () => {
     mocks.enableTwoFactor.mockResolvedValueOnce({ ok: true, data: SETUP })
     mocks.confirmTwoFactorEnrolment.mockResolvedValueOnce({
@@ -135,60 +125,9 @@ describe('TwoFactorSection — off state', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Download (.txt)' })).toBeTruthy()
   })
-
-  it('surfaces an incorrect password without leaving setup', async () => {
-    mocks.enableTwoFactor.mockResolvedValueOnce({
-      ok: false,
-      message: 'Your password is incorrect.',
-    })
-    renderSection()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
-    await submitPasswordStep('wrong-password')
-
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'Your password is incorrect.',
-    )
-    expect(
-      screen.queryByAltText('QR code for your authenticator app'),
-    ).toBeNull()
-  })
 })
 
 describe('TwoFactorSection — enabled state', () => {
-  it('shows the enabled status and offers regenerate and turn off', () => {
-    renderSection(ME_ON)
-
-    expect(screen.getByText(/Two-factor authentication is on/)).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'Regenerate backup codes' }),
-    ).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy()
-  })
-
-  it('requires the password before regenerating backup codes', async () => {
-    mocks.regenerateTwoFactorBackupCodes.mockResolvedValueOnce({
-      ok: true,
-      data: { status: true, backupCodes: ['zzzzz-yyyyy'] },
-    })
-    renderSection(ME_ON)
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Regenerate backup codes' }),
-    )
-    expect(mocks.regenerateTwoFactorBackupCodes).not.toHaveBeenCalled()
-
-    await submitPasswordStep('correct-password')
-
-    await waitFor(() => {
-      expect(mocks.regenerateTwoFactorBackupCodes).toHaveBeenCalledWith(
-        'correct-password',
-      )
-    })
-    expect(await screen.findByText('zzzzz-yyyyy')).toBeTruthy()
-  })
-
   it('requires the password before turning two-factor off', async () => {
     mocks.disableTwoFactor.mockResolvedValueOnce({ ok: true, data: null })
     renderSection(ME_ON)

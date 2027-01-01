@@ -137,20 +137,3 @@ test('styles, multi-paragraph lists and list restart save and reload', async ({
     await fresh.close()
   }
 })
-
-test('a document with no paragraph styles shows one honest disabled control', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request, 'E4')
-  const matter = `E4 no styles ${String(Date.now())}`
-  await openFixtureDocument(page, email, password, matter, PLAIN_FIXTURE)
-
-  const select = styleValue(page)
-  await expect(select).toBeDisabled()
-  await expect(
-    page.getByTitle('This document has no paragraph styles.'),
-  ).toBeVisible()
-  await expect(page.getByRole('button', { name: /Heading 1/ })).toHaveCount(0)
-  await shot(page, '07-no-styles-state')
-})

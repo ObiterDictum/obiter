@@ -10,8 +10,6 @@ import { emuToPx, xmlDigitAttr } from './document-page-units'
 
 const IMAGE_MARK =
   /<w:drawing\b|<w:pict\b|<v:imagedata\b|<a:blip\b|<pic:pic\b|<w:object\b/i
-const BOLD_TAG = /<w:b\b([^>]*)\/?>/i
-const ITALIC_TAG = /<w:i\b([^>]*)\/?>/i
 
 export function xmlContainsImage(xml: string): boolean {
   return IMAGE_MARK.test(xml)
@@ -53,26 +51,6 @@ export function marginStoryVisible(story: DocumentStoryWire): boolean {
       ),
     )
   )
-}
-
-export function paragraphAlignClass(
-  paragraph: DocumentParagraphWire,
-): string | undefined {
-  const xml = paragraph.preservedXmlFragments.join('')
-  const match = xml.match(/<w:jc\b[^>]*w:val="([^"]+)"/i)
-  const value = match?.[1]?.toLowerCase()
-  if (value === 'center') return 'text-center'
-  if (value === 'right' || value === 'end') return 'text-right'
-  return undefined
-}
-
-export function runEmphasisClass(run: DocumentTextRunWire): string | undefined {
-  const xml = run.preservedXmlFragments.join('')
-  const classes: string[] = []
-  if (wordToggleOn(xml, 'b')) classes.push('font-semibold')
-  if (wordToggleOn(xml, 'i')) classes.push('italic')
-  if (wordUnderlineOn(xml)) classes.push('underline')
-  return classes.length > 0 ? classes.join(' ') : undefined
 }
 
 export function readableRunColor(
@@ -278,18 +256,4 @@ export function documentImagePartNames(model: DocumentModelWire): string[] {
     }
   }
   return [...names]
-}
-
-function wordToggleOn(xml: string, name: 'b' | 'i'): boolean {
-  const tag = xml.match(name === 'b' ? BOLD_TAG : ITALIC_TAG)
-  if (!tag) return false
-  const value = tag[1]?.match(/w:val="([^"]+)"/i)?.[1]?.toLowerCase()
-  return value !== '0' && value !== 'false' && value !== 'off'
-}
-
-function wordUnderlineOn(xml: string): boolean {
-  const tag = xml.match(/<w:u\b([^>]*)\/?>/i)
-  if (!tag) return false
-  const value = tag[1]?.match(/w:val="([^"]+)"/i)?.[1]?.toLowerCase()
-  return value !== 'none' && value !== '0' && value !== 'false'
 }

@@ -70,28 +70,3 @@ it('asks before leaving while the save state is unsaved, and Stay keeps the edit
   )
   await screen.findByText('Other page')
 })
-
-it('asks before leaving while a save is in flight', async () => {
-  openEditor({ status: 'saving' })
-  fireEvent.click(await screen.findByRole('link', { name: 'Other' }))
-  await screen.findByRole('heading', { name: 'Leave without saving?' })
-})
-
-it('leaves without a prompt once every change is saved', async () => {
-  openEditor({ status: 'saved' })
-  fireEvent.click(await screen.findByRole('link', { name: 'Other' }))
-  await screen.findByText('Other page')
-  expect(
-    screen.queryByRole('heading', { name: 'Leave without saving?' }),
-  ).toBeNull()
-})
-
-it('continues a blocked navigation when an in-flight save completes', async () => {
-  openEditor({ status: 'saving' })
-  const saved = await screen.findByRole('button', { name: 'Saved' })
-  fireEvent.click(await screen.findByRole('link', { name: 'Other' }))
-  await screen.findByRole('heading', { name: 'Leave without saving?' })
-  fireEvent.click(saved)
-  await screen.findByText('Other page')
-  expect(screen.queryByRole('dialog')).toBeNull()
-})

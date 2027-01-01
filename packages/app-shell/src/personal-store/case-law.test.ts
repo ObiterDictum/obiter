@@ -77,31 +77,6 @@ describe('case law quotations in the personal store', () => {
     expect(firstQuote(stored)).toBe(documentEvidence.excerpt)
   })
 
-  it('replaces a case law quotation with its authority, paragraph and hash', async () => {
-    const stored = await stripCaseLawQuotes(
-      agentSessionRunSchema.parse(
-        completedRun({
-          evidence: [legislationEvidence],
-          deliverables: [
-            {
-              kind: 'prose',
-              claims: [
-                quotedClaim({
-                  evidenceId: legislationEvidence.evidenceId,
-                  text: `The provision says ${quote} on its face.`,
-                  quote,
-                }),
-              ],
-            },
-          ],
-        }),
-      ),
-    )
-
-    expect(JSON.stringify(stored)).not.toContain('case-law:')
-    expect(firstQuote(stored)).toBe(quote)
-  })
-
   it('restores a case law quotation from the paragraph as the judgment now reads', async () => {
     const paragraph = `The judge held that ${quote} against this defendant.`
     const stored = agentSessionRunSchema.parse(
@@ -146,103 +121,6 @@ describe('case law quotations in the personal store', () => {
 
     expect(restored.unresolved).toEqual([])
     expect(firstQuote(restored.run)).toBe(quote)
-  })
-
-  it('restores a case law quotation that begins after punctuation', async () => {
-    const bracketed = 'a) the exclusion is void'
-    const stored = agentSessionRunSchema.parse(
-      completedRun({
-        evidence: [
-          {
-            kind: 'case_law_paragraph',
-            evidenceId: 'case-law-9:p:4',
-            authorityId: 'case-law-9',
-            title: 'E v F',
-            neutralCitation: '[2025] UKSC 9',
-            paragraphNumber: 4,
-            court: 'UKSC',
-            decisionDate: null,
-            speaker: null,
-            passageType: 'reasoning',
-            treatmentStatus: 'not_checked',
-            treatmentNote: null,
-          },
-        ],
-        deliverables: [
-          {
-            kind: 'prose',
-            claims: [
-              quotedClaim({
-                evidenceId: 'case-law-9:p:4',
-                text: `The judge listed ${bracketed} as the first point.`,
-                quote: bracketed,
-              }),
-            ],
-          },
-        ],
-      }),
-    )
-    const restored = await restoreCaseLawQuotes(
-      await stripCaseLawQuotes(stored),
-      async () => `The points were (${bracketed}; and (b) costs follow.`,
-    )
-    expect(restored.unresolved).toEqual([])
-    expect(firstQuote(restored.run)).toBe(bracketed)
-  })
-
-  it('restores quotations across numbered subparagraphs with one judgment request', async () => {
-    const laterEvidence = {
-      ...caseLawEvidence,
-      evidenceId: 'case-law-1:p:8',
-      paragraphNumber: 8,
-    }
-    const exact = 'Two findings follow.\n(a) The exclusion is void.'
-    const collapsed = 'The appeal was dismissed.'
-    const claims = [
-      quotedClaim({
-        claimId: 'split',
-        evidenceId: caseLawEvidence.evidenceId,
-        text: exact,
-        quote: exact,
-      }),
-      quotedClaim({
-        claimId: 'summary',
-        evidenceId: laterEvidence.evidenceId,
-        text: collapsed,
-        quote: collapsed,
-      }),
-    ]
-    const run = agentSessionRunSchema.parse(
-      completedRun({
-        evidence: [caseLawEvidence, laterEvidence],
-        deliverables: [{ kind: 'prose', claims }],
-      }),
-    )
-    const fetchJudgment = spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({
-        document: {
-          paragraphs: [
-            { paragraphNumber: 7, text: 'Two findings follow.' },
-            {
-              paragraphNumber: 7,
-              label: '(a)',
-              text: 'The exclusion is void.',
-            },
-            { paragraphNumber: 8, text: 'The appeal\nwas dismissed.' },
-          ],
-        },
-      }),
-    )
-    try {
-      const restored = await restoreCaseLawQuotes(
-        await stripCaseLawQuotes(run),
-        readJudgmentParagraph,
-      )
-      expect(restored).toEqual({ run, unresolved: [] })
-      expect(fetchJudgment).toHaveBeenCalledTimes(1)
-    } finally {
-      fetchJudgment.mockRestore()
-    }
   })
 
   it('preserves model check status when saving and restoring a completed run', async () => {

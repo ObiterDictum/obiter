@@ -6,13 +6,7 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "test": "bun test --isolate --preload ../../scripts/test/vitest-compat.ts --preload ../../scripts/test/dom-preload.ts"
-  },
   "dependencies": {
     "jsdom": "^29.1.1"
-  },
-  "devDependencies": {
-    "@testing-library/dom": "^10.4.1"
   }
 }

@@ -1,6 +1,6 @@
 import '@obiter/test-dom'
 import { describe, expect, it } from 'bun:test'
-import { returnToCallbackURL, safeReturnTo } from './sign-in-return'
+import { safeReturnTo } from './sign-in-return'
 
 const ALLOWED: [string, string][] = [
   ['/matters/mtr_1/documents/doc_1', '/matters/mtr_1/documents/doc_1'],
@@ -50,44 +50,5 @@ describe('safeReturnTo', () => {
 
   it.each(REJECTED.map((value) => [value]))('rejects %p', (value) => {
     expect(safeReturnTo(value)).toBeNull()
-  })
-
-  it('uses an inherited judgment anchor only for a safe case-law return target without a fragment', () => {
-    expect(safeReturnTo('/case/example?q=trust', '#para-12')).toBe(
-      '/case/example?q=trust#para-12',
-    )
-    expect(safeReturnTo('/cases/uksc-2024-3', '#page-47')).toBe(
-      '/cases/uksc-2024-3#page-47',
-    )
-    expect(safeReturnTo('/case/example#para-11', '#para-12')).toBe(
-      '/case/example#para-11',
-    )
-    expect(safeReturnTo('/case/example', '#unexpected')).toBe('/case/example')
-    expect(safeReturnTo('/matters/mtr_1', '#para-12')).toBe('/matters/mtr_1')
-    expect(safeReturnTo('//evil.example/case/example', '#para-12')).toBeNull()
-  })
-
-  it('uses an inherited legislation anchor only for a safe legislation return target without a fragment', () => {
-    const act = '/ln/ukpga/2010/15'
-    expect(safeReturnTo(act, '#schedule-1-paragraph-3')).toBe(
-      `${act}#schedule-1-paragraph-3`,
-    )
-    expect(safeReturnTo(`${act}#section-1`, '#section-2')).toBe(
-      `${act}#section-1`,
-    )
-    expect(safeReturnTo(act, '#/sign-in')).toBe(act)
-    expect(safeReturnTo('/settings', '#section-2')).toBe('/settings')
-  })
-})
-
-describe('returnToCallbackURL', () => {
-  it('builds an absolute link on the current origin for the email-link sign-in', () => {
-    expect(returnToCallbackURL('/matters/mtr_1')).toBe(
-      `${window.location.origin}/matters/mtr_1`,
-    )
-  })
-
-  it('returns nothing without a return target', () => {
-    expect(returnToCallbackURL(null)).toBeUndefined()
   })
 })

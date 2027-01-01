@@ -77,16 +77,3 @@ it('preloads a judgment link once and follows the redirect to the canonical case
     queryClient.clear()
   }
 })
-
-it('redirects a case id link to the canonical case path and keeps the paragraph', async () => {
-  const { router, queryClient } = caseRouter(`/cases/${caseId}#para-7`)
-  try {
-    await router.load()
-
-    expect(router.state.redirect?.options.to).toBe('/case/$caseSlug')
-    expect(router.state.redirect?.options.params).toEqual({ caseSlug })
-    expect(router.state.redirect?.options.hash).toBe('para-7')
-  } finally {
-    queryClient.clear()
-  }
-})

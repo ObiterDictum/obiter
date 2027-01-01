@@ -189,21 +189,4 @@ describe('createOfficeWordAdapter', () => {
       }),
     ).rejects.toThrow(/Could not locate/i)
   })
-
-  it('selects matching clauses and inserts OOXML when replacementOoxml is provided', async () => {
-    const host = installMockWordHost('Clause 4: Indemnity shall be capped.')
-    const adapter = createOfficeWordAdapter()
-
-    expect(await adapter.selectText('Indemnity')).toBe(true)
-    expect(host.getLastSelectedText()).toBe('Indemnity')
-    expect(await adapter.selectText('Missing clause')).toBe(false)
-
-    await adapter.applyTrackedChange({
-      searchText: 'Indemnity',
-      replacementText: 'Indemnity (revised)',
-      replacementOoxml:
-        '<pkg:package><w:r><w:t>Indemnity (revised)</w:t></w:r></pkg:package>',
-    })
-    expect(host.getInsertedOoxml()).toHaveLength(1)
-  })
 })

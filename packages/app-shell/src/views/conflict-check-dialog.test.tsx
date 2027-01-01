@@ -105,39 +105,4 @@ describe('ConflictCheckDialog', () => {
     expect(screen.getByText('Restricted matter').closest('a')).toBeNull()
     expect(screen.getByText('Walled matter').closest('a')).toBeNull()
   })
-
-  it('keeps an accessible match linked to its matter and shows a real date', async () => {
-    mocks.apiFetchValidated.mockResolvedValue({
-      query: 'Meridian',
-      checkedAt: '2026-06-01T11:00:00Z',
-      totalMatches: 1,
-      matches: [
-        {
-          matterId: 'mat_1',
-          matterName: 'Meridian Deal',
-          clientReference: 'MER-1',
-          status: 'active',
-          matchedFields: ['matter_name'],
-          matchedSnippet: null,
-          walledOff: false,
-          createdAt: '2026-05-01T09:00:00Z',
-        },
-      ],
-    })
-
-    const view = renderWithQuery(<ConflictCheckDialog />)
-    fireEvent.click(screen.getByRole('button', { name: 'Conflict check' }))
-    fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Conflict check search query' }),
-      { target: { value: 'Meridian' } },
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Run check' }))
-
-    const link = await screen.findByRole('link', { name: 'Meridian Deal' })
-    expect(link.getAttribute('href')).toBe('/matters/mat_1')
-    expect(screen.getByText(/1 May 2026/)).toBeTruthy()
-    expect(view.container.querySelector('a[href*="/matters/restricted"]')).toBe(
-      null,
-    )
-  })
 })

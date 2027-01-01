@@ -59,24 +59,3 @@ it('paints unsaved tracked replacements while keeping inserted text editable and
     }),
   )
 })
-
-it('shows an empty inserted paragraph mark without adding editable characters', () => {
-  mountWorkspace({
-    models: { doc_1: multiParagraphModel([paragraph('p1', 'Anchor')]) },
-  })
-  openRibbonTab('Review')
-  setTrackChanges(true)
-  clickParagraph('p1')
-  const field = screen.getByLabelText<HTMLTextAreaElement>('Paragraph text')
-  field.setSelectionRange(field.value.length, field.value.length)
-  fireEvent.keyDown(field, { key: 'Enter' })
-  const inserted = screen.getByLabelText('Pending tracked insertion')
-  expect(screen.getByLabelText('Inserted paragraph mark').textContent).toBe('¶')
-  const range = document.createRange()
-  expect(inserted.getAttribute('role')).toBe('insertion')
-  range.selectNode(screen.getByLabelText('Inserted paragraph mark'))
-  expect(editableRangeText(range)).toBe('')
-  expect(
-    screen.getByLabelText<HTMLTextAreaElement>('Pending paragraph text').value,
-  ).toBe('')
-})

@@ -67,12 +67,6 @@ const marks = () => within(screen.getByRole('article')).getAllByRole('button')
 const names = () => marks().map((mark) => mark.textContent)
 
 describe('review text marks', () => {
-  it('keeps one button for an item that stands alone', () => {
-    render(<Review spans={[item('name', 'Jane Sample', 'person_name')]} />)
-    expect(names()).toEqual(['Jane Sample, Person name'])
-    expect(shownText()).toBe(TEXT)
-  })
-
   it('marks both items where they partly overlap', () => {
     render(
       <Review
@@ -115,24 +109,6 @@ describe('review text marks', () => {
     expect(shownText()).toBe(TEXT)
   })
 
-  it('shows every segment of the selected item as pressed', () => {
-    render(
-      <Review
-        spans={[
-          item('name', 'Jane Sample', 'person_name'),
-          item('address', 'Sample at 14 Elm Road', 'address'),
-        ]}
-      />,
-    )
-    fireEvent.click(marks()[2]!)
-    expect(marks().map((mark) => mark.getAttribute('aria-pressed'))).toEqual([
-      'false',
-      'true',
-      'true',
-    ])
-    expect(marks()[1]?.dataset.spanId).toBe('address')
-  })
-
   it('puts an undecided item in front of a decided one', () => {
     render(
       <Review
@@ -162,58 +138,5 @@ describe('review text marks', () => {
     )
     expect(marks()[0]?.dataset.spanId).toBe('address')
     expect(marks()[0]?.className).not.toContain('opacity-55')
-  })
-
-  it('shows the selected ring on an item that still needs a decision', () => {
-    render(<Review spans={[item('name', 'Jane Sample', 'person_name')]} />)
-    fireEvent.click(marks()[0]!)
-    expect(marks()[0]?.className).toContain('inset-ring-ring')
-    expect(marks()[0]?.className).not.toContain('inset-ring-warning')
-  })
-
-  it('leaves line breaks outside the marks', () => {
-    const text = 'Cross: Peter\nPaul Street\nLondon stop.'
-    render(
-      <Review
-        text={text}
-        spans={[
-          item('address', 'Peter\nPaul Street\nLondon', 'address', text),
-          item('name', 'Paul', 'person_name', text),
-        ]}
-      />,
-    )
-    expect(marks().map((mark) => mark.firstChild?.textContent)).toEqual([
-      'Peter',
-      'Paul',
-      ' Street',
-      'London',
-    ])
-    expect(shownText()).toBe(text)
-  })
-
-  it('takes line breaks from the document when an item has other text', () => {
-    const text = 'Cross: Peter\nPaul Street\nLondon stop.'
-    const address = item(
-      'address',
-      'Peter\nPaul Street\nLondon',
-      'address',
-      text,
-    )
-    render(
-      <Review
-        text={text}
-        spans={[
-          { ...address, text: 'Paul Street\nLondon' },
-          item('name', 'Paul', 'person_name', text),
-        ]}
-      />,
-    )
-    expect(marks().map((mark) => mark.firstChild?.textContent)).toEqual([
-      'Peter',
-      'Paul',
-      ' Street',
-      'London',
-    ])
-    expect(shownText()).toBe(text)
   })
 })

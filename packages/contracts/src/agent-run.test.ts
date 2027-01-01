@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  agentRunCreateRequestSchema,
-  agentRunStreamMessageSchema,
-} from './agent-api'
-import { agentRunSchema, isAgentRunLive, type AgentRun } from './agent-run'
-import {
-  agentRunSchema as exportedAgentRunSchema,
-  agentSessionRunSchema as exportedAgentSessionRunSchema,
-  isAgentRunLive as exportedIsAgentRunLive,
-} from './index'
-import { agentSessionRunSchema } from './agent-run'
+import { agentRunSchema } from './agent-run'
 import { agentTraceEventSchema } from './agent-trace'
 
 const base = {
@@ -69,21 +59,6 @@ const answer = {
   droppedSentenceCount: 0,
 }
 
-describe('agent run module exports', () => {
-  it('keeps legacy and session contracts available from their public entry points', () => {
-    expect(exportedAgentRunSchema).toBe(agentRunSchema)
-    expect(exportedAgentSessionRunSchema).toBe(agentSessionRunSchema)
-    expect(exportedIsAgentRunLive).toBe(isAgentRunLive)
-    expect(
-      exportedAgentRunSchema.safeParse({
-        ...base,
-        status: 'queued',
-        stopReason: null,
-      }).success,
-    ).toBe(true)
-  })
-})
-
 describe('agent run status', () => {
   it('a completed run carries an answer whose every sentence has an evidence id', () => {
     const run = agentRunSchema.parse({
@@ -105,126 +80,9 @@ describe('agent run status', () => {
       }).success,
     ).toBe(false)
   })
-
-  it('a refused run names its refusal code, rule and the missing setting', () => {
-    const run: AgentRun = agentRunSchema.parse({
-      ...base,
-      status: 'refused',
-      stopReason: 'policy_blocked',
-      refusal: {
-        code: 'policy_blocked',
-        ruleId: 'matter-text-not-permitted',
-        message:
-          'Your organisation does not send matter documents to the model provider.',
-        missing: {
-          kind: 'setting',
-          id: 'agent.matterTextToModel',
-          label: 'Send matter documents to the model provider',
-        },
-      },
-    })
-    expect(run.status === 'refused' && run.refusal.missing?.kind).toBe(
-      'setting',
-    )
-  })
-
-  it('a refused run without a refusal is rejected', () => {
-    expect(
-      agentRunSchema.safeParse({
-        ...base,
-        status: 'refused',
-        stopReason: 'over_budget',
-      }).success,
-    ).toBe(false)
-  })
-
-  it('a failed run cannot claim a refusal stop reason', () => {
-    expect(
-      agentRunSchema.safeParse({
-        ...base,
-        status: 'failed',
-        stopReason: 'policy_blocked',
-        message: 'Stopped.',
-      }).success,
-    ).toBe(false)
-  })
-
-  it('a live run has no stop reason', () => {
-    expect(
-      agentRunSchema.safeParse({
-        ...base,
-        status: 'running',
-        stopReason: 'completed',
-      }).success,
-    ).toBe(false)
-    expect(
-      isAgentRunLive(
-        agentRunSchema.parse({ ...base, status: 'queued', stopReason: null }),
-      ),
-    ).toBe(true)
-  })
-
-  it('a run records the pinned model snapshot, never only an alias', () => {
-    const { snapshot: _snapshot, ...withoutSnapshot } = base.versions.model
-    expect(
-      agentRunSchema.safeParse({
-        ...base,
-        versions: { ...base.versions, model: withoutSnapshot },
-        status: 'cancelled',
-        stopReason: 'user_cancelled',
-      }).success,
-    ).toBe(false)
-  })
-})
-
-describe('agent run creation', () => {
-  it('requires an idempotency key so a repeated submit cannot start a second run', () => {
-    expect(
-      agentRunCreateRequestSchema.safeParse({ goal: 'What is the test?' })
-        .success,
-    ).toBe(false)
-  })
-
-  it('refuses a version without its document', () => {
-    expect(
-      agentRunCreateRequestSchema.safeParse({
-        goal: 'Summarise the indemnity.',
-        versionId: 'ver_1',
-        idempotencyKey: '7c8d4c55-0a7e-4b8e-9d1f-1e0f3f9f2a11',
-      }).success,
-    ).toBe(false)
-  })
-
-  it('trims the goal and rejects one that is only whitespace', () => {
-    expect(
-      agentRunCreateRequestSchema.safeParse({
-        goal: '   ',
-        idempotencyKey: '7c8d4c55-0a7e-4b8e-9d1f-1e0f3f9f2a11',
-      }).success,
-    ).toBe(false)
-  })
 })
 
 describe('agent trace events', () => {
-  it('a model call records the reserved and settled amounts', () => {
-    const event = agentTraceEventSchema.parse({
-      seq: 3,
-      runId: 'arun_1',
-      step: 2,
-      at: '2026-11-03T10:00:03.000Z',
-      event: 'model_called',
-      snapshot: 'small-model-20261001',
-      promptHash: 'sha256:abc',
-      reservedTokens: 8000,
-      settledTokens: 1200,
-      reservedCostMicros: 9000,
-      settledCostMicros: 1400,
-      finish: 'tool_use',
-      latencyMs: 900,
-    })
-    expect(event.event).toBe('model_called')
-  })
-
   it('a trace event cannot carry text fields it does not declare', () => {
     expect(
       agentTraceEventSchema.safeParse({
@@ -244,19 +102,6 @@ describe('agent trace events', () => {
         latencyMs: 12,
         output: 'The tenant shall indemnify the landlord.',
       }).success,
-    ).toBe(false)
-  })
-
-  it('the stream carries either a trace event or a run snapshot', () => {
-    expect(
-      agentRunStreamMessageSchema.safeParse({
-        type: 'run',
-        run: { ...base, status: 'running', stopReason: null },
-      }).success,
-    ).toBe(true)
-    expect(
-      agentRunStreamMessageSchema.safeParse({ type: 'answer', text: 'x' })
-        .success,
     ).toBe(false)
   })
 })

@@ -24,36 +24,18 @@ import type {
 } from './document-format-types'
 
 export { paragraphNumPr } from './document-page-lists'
-export type { ListKind } from './document-list-toggle'
-export type {
-  FormatDrafts,
-  NumberingDraft,
-  PendingEmphasis,
-} from './document-format-types'
+export type { FormatDrafts, PendingEmphasis } from './document-format-types'
 export { emptyFormatDrafts } from './document-format-types'
+export { formattedModel } from './document-format-paint'
 export {
-  formatControlState,
-  runFlagOn,
-  selectedParagraph,
-  selectedParagraphIds,
-} from './document-format-controls'
-export { formattedModel, paragraphStyleOptions } from './document-format-paint'
-export {
-  DEFAULT_INDENT_TWIPS,
-  INDENT_OPTIONS,
   indentationPatch,
-  LINE_SPACING_OPTIONS,
   lineSpacingPatch,
   paragraphFormatState,
   paragraphIndentLeftPx,
   setParagraphFormatDraft,
 } from './document-paragraph-format'
-export type {
-  IndentKind,
-  ParagraphFormatState,
-} from './document-paragraph-format'
 export { documentFormatToolbar } from './document-format-toolbar'
-export type { FormatTarget, ParagraphRange } from './document-format-toolbar'
+export type { FormatTarget } from './document-format-toolbar'
 
 function emphasisProperties(item: PendingEmphasis): EmphasisPatch {
   return {

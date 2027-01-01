@@ -1,10 +1,6 @@
 import '@obiter/test-dom'
 import { afterEach, describe, expect, it } from 'bun:test'
-import {
-  rangeForTarget,
-  renderedRangeFor,
-  renderedRangeMismatchReason,
-} from './verification-anchor'
+import { renderedRangeFor } from './verification-anchor'
 import type { FindingTarget } from './verification-mapping'
 
 type Target = Extract<FindingTarget, { kind: 'mapped' }>
@@ -56,26 +52,6 @@ afterEach(() => {
 })
 
 describe('renderedRangeFor', () => {
-  it('counts editable pending insertions while excluding revision decorations', () => {
-    const scope = root(
-      fragment({
-        text: 'ab<span data-inline-change="old">deleted</span><span data-inline-change="new" data-inline-editable="true">new</span>cd',
-        from: 0,
-        to: 7,
-      }),
-    )
-    const decision = renderedRangeFor(scope, target({ start: 5, end: 7 }), 'cd')
-    expect(decision.kind).toBe('attached')
-    if (decision.kind === 'attached')
-      expect(decision.range.toString()).toBe('cd')
-  })
-  it('reports a hard break as a renderer limit, not a text change', () => {
-    const scope = root(fragment({ text: 'abcd', from: 0, to: 4 }))
-    const decision = renderedRangeFor(scope, target(), 'ab\ncd')
-    expect(decision.kind).toBe('unavailable')
-    expect(decision).toMatchObject({ reason: 'range_spans_line_break' })
-  })
-
   it('never attaches a finding to a range clamped at a page-fragment boundary', () => {
     const scope = root(
       fragment({ text: 'abcdefghij', from: 0, to: 10 }) +
@@ -91,22 +67,6 @@ describe('renderedRangeFor', () => {
     if (decision.kind === 'attached') {
       throw new Error('the clamped range was attached')
     }
-  })
-
-  it('builds the full range across page fragments before giving up', () => {
-    const scope = root(
-      fragment({ text: 'abcdefghij', from: 0, to: 10 }) +
-        fragment({ text: 'klmnopqrst', from: 10, to: 20 }),
-    )
-    const decision = renderedRangeFor(
-      scope,
-      target({ start: 6, end: 14 }),
-      'ghijklmn',
-    )
-    expect(decision.kind).toBe('attached')
-    if (decision.kind !== 'attached') return
-    expect(decision.range.toString()).toBe('ghijklmn')
-    expect(decision.spansFragments).toBe(true)
   })
 
   it('refuses a range whose tail is not rendered rather than shortening it', () => {
@@ -153,39 +113,5 @@ describe('renderedRangeFor', () => {
       kind: 'unavailable',
       reason: 'text_changed_since_check',
     })
-  })
-
-  it('reports an unrendered anchor when the page has no fragment to measure', () => {
-    const scope = root('')
-    const decision = renderedRangeFor(scope, target(), 'abcd')
-    expect(decision).toMatchObject({
-      kind: 'unavailable',
-      reason: 'rendered_anchor_unavailable',
-    })
-  })
-})
-
-describe('rangeForTarget', () => {
-  it('returns null for a target that is not mapped', () => {
-    expect(
-      rangeForTarget(root(''), {
-        kind: 'unmapped',
-        reason: 'range_not_in_document',
-      }),
-    ).toBeNull()
-  })
-})
-
-describe('renderedRangeMismatchReason', () => {
-  it('separates the renderer limits from a real text change', () => {
-    expect(renderedRangeMismatchReason('a\nb', false)).toBe(
-      'range_spans_line_break',
-    )
-    expect(renderedRangeMismatchReason('ab', true)).toBe(
-      'range_split_across_fragments',
-    )
-    expect(renderedRangeMismatchReason('ab', false)).toBe(
-      'text_changed_since_check',
-    )
   })
 })

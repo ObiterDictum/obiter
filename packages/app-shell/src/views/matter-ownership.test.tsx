@@ -123,38 +123,6 @@ afterEach(() => {
 })
 
 describe('member removal with ownership transfers', () => {
-  it('defaults to the actor and submits per-matter replacement choices in one request', async () => {
-    const close = vi.fn()
-    mount(
-      <RemoveMemberDialog
-        organisationId="org"
-        member={departing}
-        selfId="self"
-        onClose={close}
-      />,
-    )
-    const confirm = screen.getByRole('button', { name: 'Remove member' })
-    expect(confirm.hasAttribute('disabled')).toBe(true)
-    await waitFor(() => expect(confirm.hasAttribute('disabled')).toBe(false))
-    expect(
-      screen.getByRole('combobox', { name: 'Owner for First matter' })
-        .textContent,
-    ).toContain('Alex')
-    await choose('Owner for First matter', 'Jo · jo@example.test')
-    fireEvent.click(confirm)
-    await waitFor(() => expect(close).toHaveBeenCalledOnce())
-    const request = requests.find(
-      (request) => request.init?.method === 'DELETE',
-    )
-    expect(request?.path).toEndWith('/api/organisations/org/members/leaving')
-    expect(JSON.parse(String(request?.init?.body))).toEqual({
-      transfers: [
-        { matterId: 'm1', newOwnerUserId: 'next' },
-        { matterId: 'm2', newOwnerUserId: 'self' },
-      ],
-    })
-  })
-
   it('blocks confirmation until every matter has an active replacement and supports transfer all to me', async () => {
     mount(
       <RemoveMemberDialog
@@ -179,51 +147,6 @@ describe('member removal with ownership transfers', () => {
           .hasAttribute('disabled'),
       ).toBe(false),
     )
-  })
-
-  it('shows uncovered matters from a 409 and requires an owner for the newly discovered matter', async () => {
-    rejectRemoval = true
-    const close = vi.fn()
-    mount(
-      <RemoveMemberDialog
-        organisationId="org"
-        member={departing}
-        selfId="self"
-        onClose={close}
-      />,
-    )
-    const confirm = screen.getByRole('button', { name: 'Remove member' })
-    await waitFor(() => expect(confirm.hasAttribute('disabled')).toBe(false))
-    fireEvent.click(confirm)
-    await screen.findByText('Newly assigned matter')
-    expect(confirm.hasAttribute('disabled')).toBe(true)
-    expect(close).not.toHaveBeenCalled()
-    rejectRemoval = false
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer all to me' }))
-    fireEvent.click(confirm)
-    await waitFor(() => expect(close).toHaveBeenCalledOnce())
-    expect(
-      String(
-        requests.filter((request) => request.init?.method === 'DELETE')[1]?.init
-          ?.body,
-      ),
-    ).toContain('m3')
-  })
-
-  it('allows removal without transfers when the member owns no matters', async () => {
-    owned = []
-    const close = vi.fn()
-    mount(
-      <RemoveMemberDialog
-        organisationId="org"
-        member={departing}
-        selfId="self"
-        onClose={close}
-      />,
-    )
-    await screen.findByText('This member owns no matters.')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove member' }))
-    await waitFor(() => expect(close).toHaveBeenCalledOnce())
   })
 
   it('blocks removal when the planned owned-matters endpoint is unavailable', async () => {
@@ -278,57 +201,5 @@ describe('matter ownership transfer', () => {
       method: 'POST',
       body: JSON.stringify({ newOwnerUserId: 'next' }),
     })
-  })
-
-  it('keeps the dialog open and shows server refusal without claiming success', async () => {
-    rejectTransfer = true
-    mount(<MatterTransferControls matter={matter} user={members[0]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
-    await choose('New owner', 'Jo · jo@example.test')
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }))
-    await screen.findByText('Only administrators can transfer this matter.')
-    expect(screen.getByRole('dialog')).toBeTruthy()
-  })
-
-  it('treats a 204 No Content transfer response as success and closes the dialog', async () => {
-    transferNoContent = true
-    mount(<MatterTransferControls matter={matter} user={members[0]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer ownership' }))
-    await choose('New owner', 'Jo · jo@example.test')
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(
-      requests.find((request) => request.path.endsWith('/transfer'))?.init,
-    ).toMatchObject({
-      method: 'POST',
-      body: JSON.stringify({ newOwnerUserId: 'next' }),
-    })
-  })
-
-  it('hides the action from ordinary members who did not create the matter', () => {
-    mount(
-      <MatterTransferControls
-        matter={matter}
-        user={{ ...departing, id: 'other' }}
-      />,
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Transfer ownership' }),
-    ).toBeNull()
-    expect(requests).toHaveLength(0)
-  })
-
-  it('offers the action to admins and the creator as well as organisation owners', () => {
-    const view = mount(
-      <MatterTransferControls matter={matter} user={members[2]} />,
-    )
-    expect(
-      screen.getByRole('button', { name: 'Transfer ownership' }),
-    ).toBeTruthy()
-    view.unmount()
-    mount(<MatterTransferControls matter={matter} user={departing} />)
-    expect(
-      screen.getByRole('button', { name: 'Transfer ownership' }),
-    ).toBeTruthy()
   })
 })

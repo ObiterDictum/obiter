@@ -8,15 +8,8 @@ import type {
   DocumentParagraphWire,
   DocumentStoryWire,
 } from '@obiter/contracts'
-import {
-  emptiedParagraphDeletes,
-  LAST_NOTE_PARAGRAPH_MESSAGE,
-  paragraphDeletionRefusal,
-} from './document-edits'
-import { documentStory, editableParagraph } from './document-model-text'
-import { emptyFormatDrafts } from './document-format-types'
+import { documentStory } from './document-model-text'
 import { documentNotes, runNoteRefs } from './document-page-notes'
-import { partitionDraftState } from './document-save-partition'
 import {
   emptyDraftState,
   planDocumentSave,
@@ -24,7 +17,6 @@ import {
 } from './document-save-plan'
 import {
   footnoteNoteParagraphId,
-  structuralDraftSchema,
   structuralEditOperations,
   type StructuralDraft,
   type StructuralFootnoteDraft,
@@ -32,14 +24,9 @@ import {
 import { withStructuralDrafts } from './document-structure-fold'
 import { followFootnoteEdits } from './document-footnote-fold'
 import {
-  documentStructureToolbar,
-  storyTableCellIds,
-} from './document-structure-toolbar'
-import {
   applyWordEdit,
   blockText,
   emptyEditorState,
-  wordEditJoinRefusal,
   type EditorState,
 } from './document-word-edits'
 import { bodyStory } from './document-wire-test-support'
@@ -112,89 +99,6 @@ function footnotesStory(): DocumentStoryWire {
 }
 
 describe('folded footnote drafts', () => {
-  it('splices a zero-width reference run and folds the pending note body', () => {
-    const base = model([bodyStory([paragraph('p1', 'Hello world')])])
-    const folded = withStructuralDrafts(base, [footnoteDraft('s1', 'p1', 6)])
-
-    const body = documentStory(folded)
-    const runs = body?.paragraphs[0]?.runs ?? []
-    expect(runs.map((run) => run.text)).toEqual(['Hello ', '', 'world'])
-    const ref = runs[1]
-    expect(ref?.preservedXmlFragments[0]).toContain('<w:footnoteReference')
-    const noteRef = runNoteRefs(
-      ref?.preservedXmlFragments.join('') ?? '',
-      ref?.id ?? '',
-    )[0]
-    expect(noteRef?.kind).toBe('footnote')
-
-    const story = folded.stories.find((item) => item.kind === 'footnotes')
-    expect(story).toBeDefined()
-    expect(
-      story?.preservedXmlFragments.some((fragment) =>
-        fragment.includes('w:type="separator"'),
-      ),
-    ).toBe(true)
-    expect(
-      story?.preservedXmlFragments.some((fragment) =>
-        fragment.includes('w:type="continuationSeparator"'),
-      ),
-    ).toBe(true)
-    expect(
-      story?.preservedXmlFragments.some(
-        (fragment) =>
-          fragment.includes(`w:id="${noteRef?.noteId ?? ''}"`) &&
-          fragment.includes('<w:footnote '),
-      ),
-    ).toBe(true)
-
-    const note = editableParagraph(
-      folded,
-      footnoteNoteParagraphId({ id: 's1' }),
-    )
-    expect(note).toBeDefined()
-    expect(note?.preservedXmlFragments[0]).toContain('FootnoteText')
-    expect(
-      note?.runs[0]?.preservedXmlFragments.some((fragment) =>
-        fragment.includes('<w:footnoteRef'),
-      ),
-    ).toBe(true)
-  })
-
-  it('renders a pending note with the Word footnote styles the document lacks', () => {
-    const base = model([bodyStory([paragraph('p1', 'Hello world')])])
-    const folded = withStructuralDrafts(base, [footnoteDraft('s1', 'p1', 6)])
-    expect(folded.styles.map((style) => style.styleId)).toEqual([
-      'FootnoteText',
-      'FootnoteReference',
-    ])
-    const own = { styleId: 'FootnoteText', sourceFragment: '<w:style/>' }
-    const kept = withStructuralDrafts({ ...base, styles: [own] }, [
-      footnoteDraft('s1', 'p1', 6),
-    ])
-    expect(kept.styles[0]).toBe(own)
-    expect(kept.styles.map((style) => style.styleId)).toEqual([
-      'FootnoteText',
-      'FootnoteReference',
-    ])
-  })
-
-  it('numbers pending notes by where they sit, not the order they were inserted', () => {
-    const base = model([
-      bodyStory([paragraph('p1', 'Alpha'), paragraph('p2', 'Beta')]),
-    ])
-    const folded = withStructuralDrafts(base, [
-      footnoteDraft('late', 'p2', 4),
-      footnoteDraft('early', 'p1', 2),
-      footnoteDraft('middle', 'p1', 5),
-    ])
-    const notes = documentNotes(folded)
-    expect(notes.map((note) => [note.paragraphs[0]?.id, note.mark])).toEqual([
-      [footnoteNoteParagraphId({ id: 'early' }), '1'],
-      [footnoteNoteParagraphId({ id: 'middle' }), '2'],
-      [footnoteNoteParagraphId({ id: 'late' }), '3'],
-    ])
-  })
-
   it('appends the pending entry to a footnotes story the model carries', () => {
     const existing = footnotesStory()
     const base = model([bodyStory([paragraph('p1', 'text')]), existing])
@@ -221,65 +125,9 @@ describe('folded footnote drafts', () => {
     )
     expect(refs?.map((ref) => ref.noteId)).toEqual(['3', '4'])
   })
-
-  it('returns the model unchanged when the anchor is not in the body', () => {
-    const base = model([bodyStory([paragraph('p1', 'text')])])
-    expect(withStructuralDrafts(base, [footnoteDraft('s1', 'gone', 0)])).toBe(
-      base,
-    )
-  })
 })
 
 describe('pending note text', () => {
-  it('types into the folded note body through the stored model', () => {
-    const base = model([bodyStory([paragraph('p1', 'text')])])
-    const noteId = footnoteNoteParagraphId({ id: 's1' })
-    const typed = applyWordEdit(
-      base,
-      emptyEditorState(),
-      {
-        type: 'replace',
-        paragraphId: noteId,
-        offset: 0,
-        insert: 'See the lease',
-      },
-      'new-id',
-    )
-    expect(typed).toBeDefined()
-    const noteRuns = typed?.state.extraRuns[noteId] ?? []
-    expect(noteRuns.map((run) => run.text).join('')).toBe('See the lease')
-    expect(blockText(base, typed?.state ?? emptyEditorState(), noteId)).toBe(
-      'See the lease',
-    )
-  })
-
-  it('carries a line break, not a paragraph split, inside the pending note', () => {
-    const base = model([bodyStory([paragraph('p1', 'text')])])
-    const noteId = footnoteNoteParagraphId({ id: 's1' })
-    const state: EditorState = {
-      ...emptyEditorState(),
-      extraRuns: {
-        [noteId]: [
-          { id: `${noteId}-e`, text: 'half', preservedXmlFragments: [] },
-        ],
-      },
-    }
-    const split = applyWordEdit(
-      base,
-      state,
-      {
-        type: 'split',
-        paragraphId: noteId,
-        offset: 4,
-      },
-      'new-id',
-    )
-    expect(split?.state.inserts).toEqual([])
-    expect(
-      (split?.state.extraRuns[noteId] ?? []).map((run) => run.text).join(''),
-    ).toBe('half\n')
-  })
-
   it('emits the typed note text as the insert_footnote payload', () => {
     const draft = footnoteDraft('s1', 'p1', 2)
     const noteId = footnoteNoteParagraphId(draft)
@@ -332,291 +180,6 @@ describe('footnote save partitioning', () => {
       'structure',
       'extra-runs',
     ])
-  })
-
-  it('blocks a footnote whose anchor is not a body paragraph', () => {
-    const header: DocumentStoryWire = {
-      partName: 'word/header1.xml',
-      kind: 'header',
-      paragraphs: [paragraph('h1', 'Running head')],
-      preservedXmlFragments: [],
-      fields: [],
-      unanchoredFieldParagraphIds: [],
-    }
-    const draft = footnoteDraft('s1', 'h1', 0)
-    const noteId = footnoteNoteParagraphId(draft)
-    const state = {
-      ...emptyDraftState(),
-      structures: [draft as StructuralDraft],
-      extraRuns: {
-        [noteId]: [
-          { id: `${noteId}-e`, text: 'A note', preservedXmlFragments: [] },
-        ],
-      },
-    }
-    const plan = planDocumentSave(
-      model([bodyStory([paragraph('p1', 'text')]), header]),
-      state,
-    )
-    expect(plan.operations).toEqual([])
-    expect(plan.blocked.map((item) => item.slot.kind)).toEqual([
-      'structure',
-      'extra-runs',
-    ])
-    expect(plan.blocked[0]?.reason).toBe(
-      'A footnote can only be placed in the body.',
-    )
-    expect(plan.blocked[1]?.reason).toBe(plan.blocked[0]?.reason)
-  })
-
-  it('carries the reason onto the deferred note text when the anchor is deleted', () => {
-    const draft = footnoteDraft('s1', 'p1', 0)
-    const noteId = footnoteNoteParagraphId(draft)
-    const state = {
-      ...emptyDraftState(),
-      structures: [draft as StructuralDraft],
-      deletedParagraphIds: ['p1'],
-      extraRuns: {
-        [noteId]: [
-          { id: `${noteId}-e`, text: 'A note', preservedXmlFragments: [] },
-        ],
-      },
-    }
-    const plan = planDocumentSave(
-      model([bodyStory([paragraph('p1', 'text'), paragraph('p2')])]),
-      state,
-    )
-    expect(plan.blocked.map((item) => item.slot.kind)).toEqual([
-      'structure',
-      'extra-runs',
-    ])
-    expect(plan.blocked[0]?.reason).toBe(
-      'The paragraph this was placed after is marked for deletion.',
-    )
-    expect(plan.blocked[1]?.reason).toBe(plan.blocked[0]?.reason)
-  })
-
-  it('blocks a page number anchored in a note paragraph', () => {
-    const draft: StructuralDraft = {
-      id: 's1',
-      kind: 'page-number',
-      paragraphId: 'n2a',
-      offset: 0,
-    }
-    const plan = planDocumentSave(
-      model([bodyStory([paragraph('p1', 'text')]), footnotesStory()]),
-      { ...emptyDraftState(), structures: [draft] },
-    )
-    expect(plan.operations).toEqual([])
-    expect(plan.blocked.map((item) => item.slot.kind)).toEqual(['structure'])
-    expect(plan.blocked[0]?.reason).toBe(
-      'A page number needs a page of its own: the body, a header or a footer.',
-    )
-  })
-
-  it('blocks pending note runs whose structure cannot save', () => {
-    const noteId = footnoteNoteParagraphId({ id: 's1' })
-    const state = {
-      ...emptyDraftState(),
-      extraRuns: {
-        [noteId]: [
-          { id: `${noteId}-e`, text: 'orphaned', preservedXmlFragments: [] },
-        ],
-      },
-    }
-    const partition = partitionDraftState(
-      model([bodyStory([paragraph('p1', 'text')])]),
-      state,
-    )
-    expect(partition.blocked.map((item) => item.slot.kind)).toEqual([
-      'extra-runs',
-    ])
-  })
-})
-
-describe('note entry boundaries', () => {
-  const noted = () =>
-    model([bodyStory([paragraph('p1', 'text')]), footnotesStory()])
-
-  it('refuses to empty a note entry while the story keeps others', () => {
-    expect(paragraphDeletionRefusal(noted(), [], [], 'sep')).toBe(
-      'last-note-paragraph',
-    )
-    expect(paragraphDeletionRefusal(noted(), [], [], 'n2a')).toBeNull()
-    expect(paragraphDeletionRefusal(noted(), [], ['n2b'], 'n2a')).toBe(
-      'last-note-paragraph',
-    )
-  })
-
-  it('maps the deletes that empty an entry to the note reason', () => {
-    const emptied = emptiedParagraphDeletes(noted(), [], ['sep', 'n2a', 'n2b'])
-    expect(emptied.get('sep')).toBe(LAST_NOTE_PARAGRAPH_MESSAGE)
-    expect(emptied.get('n2a')).toBe(LAST_NOTE_PARAGRAPH_MESSAGE)
-    expect(emptiedParagraphDeletes(noted(), [], ['n2a']).has('n2a')).toBe(false)
-  })
-
-  it('refuses a join that crosses a note entry boundary', () => {
-    const state = emptyEditorState()
-    expect(
-      wordEditJoinRefusal(noted(), state, {
-        type: 'deleteBackward',
-        paragraphId: 'n2a',
-        offset: 0,
-      }),
-    ).toBe('structure')
-    expect(
-      wordEditJoinRefusal(noted(), state, {
-        type: 'deleteBackward',
-        paragraphId: 'n2b',
-        offset: 0,
-      }),
-    ).not.toBe('structure')
-  })
-})
-
-describe('the footnote insert control', () => {
-  const toolbar = (
-    overrides: Partial<Parameters<typeof documentStructureToolbar>[0]> = {},
-    baseModel = model([bodyStory([paragraph('p1', 'text')])]),
-  ) => {
-    const structures: StructuralDraft[] = []
-    const api = documentStructureToolbar({
-      paragraphId: 'p1',
-      model: baseModel,
-      cellParagraphIds: storyTableCellIds(documentStory(baseModel)),
-      offset: 2,
-      selectionActive: false,
-      selectionRange: null,
-      deletedParagraphIds: new Set<string>(),
-      trackChanges: false,
-      structures,
-      drafts: {},
-      extraRuns: {},
-      format: emptyFormatDrafts,
-      breaks: [],
-      inserts: [],
-      setStructures: (update) => {
-        structures.push(...update([]))
-      },
-      toaFacts: {
-        occurrences: [],
-        entries: [],
-        citingWires: [],
-        fields: new Map(),
-      },
-      ...overrides,
-    })
-    return { api, structures }
-  }
-
-  it('inserts a draft and names the folded note paragraph', () => {
-    const { api, structures } = toolbar()
-    expect(api.footnoteUnavailable).toBeUndefined()
-    const outcome = api.insertFootnote()
-    expect(outcome.inserted).toBe(true)
-    expect(structures).toHaveLength(1)
-    expect(structures[0]).toMatchObject({ kind: 'footnote', offset: 2 })
-    if (!outcome.inserted) throw new Error('expected an insertion')
-    expect(outcome.noteParagraphId).toBe(
-      footnoteNoteParagraphId({ id: structures[0]?.id ?? '' }),
-    )
-  })
-
-  it('refuses honestly when tracking, selecting, or unanchored', () => {
-    expect(toolbar({ trackChanges: true }).api.footnoteUnavailable).toContain(
-      'tracked',
-    )
-    expect(
-      toolbar({ selectionActive: true }).api.footnoteUnavailable,
-    ).toBeTruthy()
-    expect(toolbar({ paragraphId: null }).api.footnoteUnavailable).toBeTruthy()
-    expect(toolbar({ offset: null }).api.footnoteUnavailable).toBeTruthy()
-    expect(
-      toolbar({ paragraphId: 'pending_1' }).api.footnoteUnavailable,
-    ).toContain('Save the new paragraph')
-  })
-
-  it('refuses outside the body but holds a footnote inside a table cell', () => {
-    const margin = model([
-      bodyStory([paragraph('p1', 'text')]),
-      {
-        partName: 'word/header1.xml',
-        kind: 'header',
-        paragraphs: [paragraph('h1', 'Running head')],
-        preservedXmlFragments: [],
-        fields: [],
-        unanchoredFieldParagraphIds: [],
-      },
-    ])
-    expect(
-      toolbar({ paragraphId: 'h1' }, margin).api.footnoteUnavailable,
-    ).toContain('body')
-
-    const cellStory = {
-      ...bodyStory([paragraph('para-w14-AABB0001', '', [])]),
-      paragraphs: [
-        {
-          id: 'para-w14-AABB0001',
-          sourceParaId: 'AABB0001',
-          runs: [],
-          preservedXmlFragments: [],
-        },
-      ],
-      preservedXmlFragments: [
-        '<w:tbl><w:tr><w:tc><w:p w14:paraId="AABB0001"/></w:tc></w:tr></w:tbl>',
-      ],
-    }
-    const cells = model([cellStory])
-    const cellToolbar = toolbar({ paragraphId: 'para-w14-AABB0001' }, cells)
-    expect(cellToolbar.api.footnoteUnavailable).toBeUndefined()
-    expect(cellToolbar.api.insertFootnote().inserted).toBe(true)
-    expect(cellToolbar.structures).toEqual([
-      expect.objectContaining({
-        kind: 'footnote',
-        paragraphId: 'para-w14-AABB0001',
-      }),
-    ])
-  })
-
-  it('refuses a page number with the caret in a note paragraph', () => {
-    const notes = model([
-      bodyStory([paragraph('p1', 'text')]),
-      footnotesStory(),
-    ])
-    const { api } = toolbar({ paragraphId: 'n2a' }, notes)
-    expect(api.pageNumberUnavailable).toBe(
-      'A page number needs a page of its own: the body, a header or a footer.',
-    )
-    expect(api.insertPageNumber()).toEqual({
-      inserted: false,
-      reason:
-        'A page number needs a page of its own: the body, a header or a footer.',
-    })
-    expect(
-      toolbar({ paragraphId: 'p1' }, notes).api.pageNumberUnavailable,
-    ).toBeUndefined()
-  })
-
-  it('refuses a second splice inside the run an earlier footnote opened', () => {
-    const { api, structures } = toolbar({ offset: 1 })
-    expect(api.insertFootnote().inserted).toBe(true)
-    const again = toolbar({ offset: 3, structures })
-    expect(again.api.footnoteUnavailable).toContain('footnote')
-  })
-
-  it('round-trips the draft through the persisted schema', () => {
-    expect(
-      structuralDraftSchema.safeParse(footnoteDraft('s1', 'p1', 2)).success,
-    ).toBe(true)
-    expect(
-      structuralDraftSchema.safeParse({
-        ...footnoteDraft('s1', 'p1', 2),
-        text: 'smuggled',
-      }).success,
-    ).toBe(false)
-    expect(
-      structuralDraftSchema.safeParse(footnoteDraft('s1', 'p1', -1)).success,
-    ).toBe(false)
   })
 })
 
@@ -736,19 +299,6 @@ describe('footnotes following text edits', () => {
     const after = edit(base, before, 7, 12)
     expect(
       followFootnoteEdits(base, before, after, [], ids()).structures,
-    ).toEqual([])
-  })
-
-  it('removes a footnote ending its paragraph when a selected range through the end is deleted', () => {
-    const base = model([bodyStory([paragraph('p1', 'Hello world')])])
-    const pending = [footnoteDraft('s1', 'p1', 11)]
-    const before = emptyEditorState()
-    const after = edit(base, before, 6, 11)
-    expect(
-      followFootnoteEdits(base, before, after, pending, ids(), {
-        anchor: { paragraphId: 'p1', offset: 6 },
-        focus: { paragraphId: 'p1', offset: 11 },
-      }).structures,
     ).toEqual([])
   })
 

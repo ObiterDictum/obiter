@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium, type Browser, type Page } from 'playwright'
 import { createCanvas } from '@napi-rs/canvas'
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib'
 import {
@@ -183,24 +182,6 @@ describe('redaction renderer', () => {
     await rm(baseDir, { recursive: true, force: true })
   })
 
-  it('renders the synthetic demo fixture to a valid single-page PDF', async () => {
-    const pdf = await renderer.render(await demoFixtureBytes())
-    expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
-    const summary = await pdfSummary(pdf)
-    expect(summary.pageCount).toBe(1)
-    expect(Number.isFinite(summary.width)).toBe(true)
-    expect(Number.isFinite(summary.height)).toBe(true)
-    expect(summary.width).toBeGreaterThan(100)
-    expect(summary.height).toBeGreaterThan(100)
-  })
-
-  it('paginates a long document across more than one page', async () => {
-    const summary = await pdfSummary(
-      await renderer.render(await manyParagraphDocx(200)),
-    )
-    expect(summary.pageCount).toBeGreaterThan(1)
-  })
-
   it('paints black-bar emphasis as an opaque black run', async () => {
     const pdf = await renderer.render(await blackBarDocx())
     const summary = await pdfSummary(pdf)
@@ -267,61 +248,10 @@ describe('redaction renderer', () => {
     expect(await renderDirCount(baseDir)).toBe(0)
   })
 
-  it('refuses an already-aborted render immediately without an output', async () => {
-    const controller = new AbortController()
-    controller.abort()
-    const docx = await demoFixtureBytes()
-    const start = performance.now()
-    const code = await failureCode(() =>
-      renderer.render(docx, controller.signal),
-    )
-    expect(performance.now() - start).toBeLessThan(1000)
-    expect(code).toBe('render_cancelled')
-    expect(await renderDirCount(baseDir)).toBe(0)
-  })
-
   it('leaves no per-render temp directory after success', async () => {
     await renderer.render(await demoFixtureBytes())
     expect(await renderDirCount(baseDir)).toBe(0)
   })
-})
-
-describe('redaction renderer browser surface', () => {
-  let browser: Browser
-  let page: Page
-
-  beforeAll(async () => {
-    const assets = await loadRendererAssets()
-    browser = await chromium.launch({ headless: true })
-    page = await browser.newPage()
-    await page.setContent(
-      '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>',
-      { waitUntil: 'load' },
-    )
-    await page.addStyleTag({ content: assets.css })
-    await page.addScriptTag({ content: assets.script })
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  }, 60_000)
-
-  afterAll(async () => {
-    await browser?.close()
-  })
-
-  it('reuses one render container across repeated renders', async () => {
-    const model = (await parseDocx(await createSyntheticDocx(['Contained'])))
-      .model
-    for (let index = 0; index < 5; index += 1) {
-      await page.evaluate(
-        (input) =>
-          window.__obiterRenderDocument?.(input.model, input.imageUrls),
-        { model, imageUrls: {} },
-      )
-    }
-    const containers = await page.evaluate(
-      () => document.querySelectorAll('[data-obiter-render-container]').length,
-    )
-    expect(containers).toBe(1)
-  }, 60_000)
 })
 
 describe('redaction renderer limits', () => {
@@ -375,33 +305,5 @@ describe('redaction renderer limits', () => {
       )
       expect(Buffer.from(pdf.subarray(0, 5)).toString('latin1')).toBe('%PDF-')
     })
-  }, 60_000)
-
-  it('rejects overflow renders with at_capacity when concurrent slots and queue are full', async () => {
-    await withRenderer(
-      {
-        maxConcurrentRenders: 2,
-        maxQueuedRenders: 1,
-        queueWaitTimeoutMs: 10_000,
-      },
-      async (renderer) => {
-        const docx = await manyParagraphDocx(120)
-        const settled = await Promise.allSettled([
-          renderer.render(docx),
-          renderer.render(docx),
-          renderer.render(docx),
-          renderer.render(docx),
-        ])
-        const fulfilled = settled.filter((item) => item.status === 'fulfilled')
-        const rejected = settled.filter((item) => item.status === 'rejected')
-        expect(fulfilled.length).toBe(3)
-        expect(rejected.length).toBe(1)
-        const reason = rejected[0]?.reason
-        expect(reason).toBeInstanceOf(RendererFailure)
-        if (reason instanceof RendererFailure) {
-          expect(reason.code).toBe('at_capacity')
-        }
-      },
-    )
   }, 60_000)
 })

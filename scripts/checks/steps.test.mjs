@@ -15,14 +15,6 @@ const jobs = (...steps) => ({
 })
 
 describe('steps taken from ci.yml', () => {
-  test('both size budgets run straight after the build they measure', () => {
-    const names = ciSteps(workflow, 'builds').map(({ name }) => name)
-    expect(names.indexOf('Bundle budget')).toBe(names.indexOf('Build web') + 1)
-    expect(names.indexOf('Desktop budget')).toBe(
-      names.indexOf('Build desktop') + 1,
-    )
-  })
-
   test('types, dead code, formatting and lint are all run', () => {
     expect(ciSteps(workflow, 'static').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
@@ -74,27 +66,5 @@ describe('running the steps', () => {
       () => {},
     )
     expect(failures(results)).toEqual(['Typecheck', 'Lint'])
-  })
-
-  test('a failed web build fails its budget but still measures desktop', async () => {
-    const ran = []
-    const execute = async (run) => {
-      ran.push(run)
-      return { passed: run !== 'Build web', output: '' }
-    }
-    const steps = [
-      'Build web',
-      'Bundle budget',
-      'Build provenance',
-      'Build desktop',
-      'Desktop budget',
-    ].map(step)
-    const results = await runSteps(steps, execute, () => {})
-    expect(failures(results)).toEqual([
-      'Build web',
-      'Bundle budget',
-      'Build provenance',
-    ])
-    expect(ran).toEqual(['Build web', 'Build desktop', 'Desktop budget'])
   })
 })

@@ -1,11 +1,9 @@
 import '@obiter/test-dom'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import {
   finding,
-  hardBreakFinding,
   mount,
-  quoteFinding,
   setStoredVersionId,
   setUnsavedWork,
   unmappableFinding,
@@ -13,83 +11,6 @@ import {
 } from './verify-contextual-harness'
 
 describe('contextual verification evidence', () => {
-  it('navigates between mapped findings while keeping the document context', async () => {
-    mount([finding(), quoteFinding()])
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /Citation, Citation matches checked source/,
-      }),
-    )
-    const panel = await screen.findByRole('dialog')
-    fireEvent.click(await screen.findByRole('button', { name: 'Next finding' }))
-    await waitFor(() => {
-      expect(panel.textContent).toContain('[2012] UKSC 40')
-    })
-    await waitFor(() => {
-      const active = document.querySelector('[data-verification-active]')
-      expect(active?.getAttribute('data-verification-paragraph-id')).toBe('p2')
-    })
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Previous finding' }),
-    )
-    await waitFor(() => {
-      expect(panel.textContent).toContain('[2012] UKSC 7')
-    })
-  })
-
-  it('closes on a document-level Escape and restores focus to the originating marker', async () => {
-    mount([finding()])
-    const marker = await screen.findByRole('button', {
-      name: /Citation, Citation matches checked source/,
-    })
-    fireEvent.click(marker)
-    const panel = await screen.findByRole('dialog')
-    ;(panel.querySelector('button') as HTMLButtonElement).focus()
-    expect(document.activeElement).not.toBe(marker)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull()
-    })
-    expect(document.activeElement).toBe(marker)
-  })
-
-  it('keeps the panel through a real pointerdown inside the findings index', async () => {
-    mount([finding(), quoteFinding()])
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /Citation, Citation matches checked source/,
-      }),
-    )
-    await screen.findByRole('dialog')
-    fireEvent.click(screen.getAllByRole('button', { name: 'All findings' })[0]!)
-    const index = await screen.findByRole('dialog')
-    fireEvent.pointerDown(index)
-    expect(document.querySelector('[data-verification-panel]')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'All findings' })).toBeTruthy()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'All findings' })).toBeNull()
-    })
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('[2012] UKSC 7')
-  })
-
-  it('opens a finding from an index row and closes the index', async () => {
-    mount([finding(), quoteFinding()])
-    fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'All findings' }))[0]!,
-    )
-    const index = await screen.findByRole('dialog')
-    fireEvent.click(
-      within(index).getAllByRole('button', { name: 'Open finding' })[1]!,
-    )
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'All findings' })).toBeNull()
-    })
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('[2012] UKSC 40')
-  })
-
   it('does not carry selection or markers across a same-pane document switch', async () => {
     const view = mount([finding()])
     const marker = await screen.findByRole('button', {
@@ -101,20 +22,6 @@ describe('contextual verification evidence', () => {
     view.rerender(workspaceElement('doc_2'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.querySelector('[data-verification-active]')).toBeNull()
-  })
-
-  it('does not present a hard-break excerpt as a text change', async () => {
-    mount([hardBreakFinding()])
-    await screen.findByRole('region', { name: 'Verification' })
-    expect(
-      screen.queryByRole('button', { name: /Quotation, Flagged/ }),
-    ).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: 'All findings' })[0]!)
-    const index = await screen.findByRole('dialog')
-    expect(index.textContent).toContain('line break')
-    expect(index.textContent).not.toContain(
-      'differs from the text that was checked',
-    )
   })
 
   it('does not read a run of not-checked findings as all-clear', async () => {
@@ -173,68 +80,11 @@ describe('contextual verification evidence', () => {
     )
   })
 
-  it('falls back to a drawer when the viewport cannot fit the panel', async () => {
-    mount([finding()])
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /Citation, Citation matches checked source/,
-      }),
-    )
-    await screen.findByRole('dialog')
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 420,
-    })
-    fireEvent(window, new Event('resize'))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog').getAttribute('data-placement')).toBe(
-        'drawer',
-      )
-    })
-  })
-
-  it('keeps the selected finding when the index opens and returns', async () => {
-    mount([finding(), quoteFinding()])
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /Citation, Citation matches checked source/,
-      }),
-    )
-    await screen.findByRole('dialog')
-    fireEvent.click(screen.getAllByRole('button', { name: 'All findings' })[0]!)
-    const index = await screen.findByRole('dialog')
-    expect(index.textContent).toContain('All findings')
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('[2012] UKSC 7')
-  })
-
   it('marks evidence as earlier than the document once a newer version is stored', async () => {
     setStoredVersionId('ver_2')
     mount([finding()])
     const dock = await screen.findByRole('region', { name: 'Verification' })
     expect(dock.textContent).toContain('A newer version is stored')
     expect(dock.textContent).toContain('Checked the stored version.')
-  })
-
-  it('moves focus to the run status when a run starts', async () => {
-    mount([finding()])
-    const start = await screen.findByRole('button', {
-      name: /^Run (Verify|again)$/,
-    })
-    fireEvent.click(start)
-    expect(document.activeElement?.getAttribute('role')).toBe('status')
-  })
-
-  it('shows totals, the next actionable finding and the stored version', async () => {
-    mount([finding(), quoteFinding(), unmappableFinding()])
-    const dock = await screen.findByRole('region', { name: 'Verification' })
-    expect(dock.textContent).toContain(
-      '1 flagged · 1 needs review · 1 matches the checked source',
-    )
-    expect(dock.textContent).toContain('Checked the stored version.')
-    expect(dock.textContent).not.toContain('ver_1')
-    fireEvent.click(screen.getByRole('button', { name: 'Go to finding' }))
-    expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 })

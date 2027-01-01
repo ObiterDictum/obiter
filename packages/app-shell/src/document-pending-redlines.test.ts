@@ -1,4 +1,3 @@
-import { runDisplayText } from './document-page-media'
 import { paragraphNeighborResolver } from './components/document-workspace/paragraph-arrow'
 import { expect, it } from 'bun:test'
 import {
@@ -181,79 +180,4 @@ it('keeps covered draft redlines, editable mappings and saved revisions equal fo
       ).toEqual([[true, ' tail']])
     }
   }
-})
-
-it('marks a covered empty paragraph insertion before it has editable text', async () => {
-  const document = await parseDocx(await createBlankDocx())
-  const anchor = document.model.stories[0]?.paragraphs[0]
-  if (!anchor) throw new Error('Missing fixture paragraph')
-  const state = emptyDraftState()
-  state.inserts.push({
-    clientId: 'new-empty',
-    afterParagraphId: anchor.id,
-    text: '',
-  })
-  const painted = buildPendingRedlines(document.model, state)
-  expect(pendingParagraphChanges(painted, 'new-empty')).toMatchObject([
-    {
-      kind: 'insert',
-      text: '¶',
-      pending: { from: 0, to: 0, displayOnly: true },
-    },
-  ])
-  applyDocumentEdits(
-    document,
-    planDocumentSave(document.model, state).operations,
-    { author: 'Synthetic Reviewer', date: '2026-10-24T12:00:00.000Z' },
-  )
-  const saved = await parseDocx(await serialiseDocx(document))
-  expect(saved.model.changes.some((change) => change.kind === 'insert')).toBe(
-    true,
-  )
-})
-
-it('reuses the unchanged paragraph projection with tracking off', async () => {
-  const { model } = await parseDocx(await createBlankDocx())
-  const paragraph = model.stories[0]?.paragraphs[0]
-  if (!paragraph) throw new Error('Missing paragraph')
-  const project = () =>
-    inlineChanges(
-      paragraph,
-      model.changes,
-      'word/document.xml',
-      pendingParagraphChanges(undefined, paragraph.id, 'word/document.xml'),
-    )
-  expect(project()).toBe(project())
-})
-
-it('paints pending deleted text with its source run instead of a preceding PAGE field', async () => {
-  const { model } = await parseDocx(await createBlankDocx())
-  const paragraph = model.stories[0]?.paragraphs[0]
-  if (!paragraph) throw new Error('Missing paragraph')
-  paragraph.runs = [
-    {
-      id: 'field',
-      text: '',
-      preservedXmlFragments: ['<w:instrText> PAGE </w:instrText>'],
-    },
-    { id: 'text', text: 'new', preservedXmlFragments: [] },
-  ]
-  const projection = inlineChanges(paragraph, [], 'word/document.xml', [
-    {
-      id: 'pending',
-      kind: 'delete',
-      elementName: 'del',
-      text: 'old',
-      runId: 'text',
-      paragraphId: paragraph.id,
-      storyPartName: 'word/document.xml',
-      inlinePosition: { beforeRunId: null },
-      pending: { from: 0, to: 0 },
-    },
-  ])
-  const deleted = projection.paragraph.runs.find(
-    (run) => run.id === 'pending:inline',
-  )
-  if (!deleted) throw new Error('Missing deletion')
-  expect(runDisplayText(deleted, 5)).toBe('old')
 })

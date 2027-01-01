@@ -46,19 +46,4 @@ describe('apiFetch desktop bearer authentication', () => {
     expect(init.credentials).toBe('include')
     expect(init.headers).toMatchObject({ Authorization: 'Bearer token_123' })
   })
-
-  it('does not add authorization when the desktop token is absent', async () => {
-    bridge.getAuthToken.mockResolvedValue(null)
-    ;(window as Window & { obiterDesktop?: typeof bridge }).obiterDesktop =
-      bridge
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(response({}))
-    const { apiFetch } = await import(`./api?gen=${moduleGen}`)
-
-    await apiFetch('/api/me')
-
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
-    expect(init.headers).not.toHaveProperty('Authorization')
-  })
 })

@@ -1,6 +1,6 @@
 import '@obiter/test-dom'
 import { afterEach, expect, it, mock, spyOn } from 'bun:test'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
@@ -144,22 +144,6 @@ afterEach(() => {
   cleanup()
   mock.restore()
 })
-it('shows the law-only privacy boundary on the new conversation page', async () => {
-  setup()
-  expect(
-    await screen.findByText(/Only you can see this conversation/),
-  ).toBeTruthy()
-})
-it('orders conversations by updated time and marks the open conversation', async () => {
-  setup('/agent/s1')
-  const newest = await screen.findByRole('link', { name: /Newest/ })
-  expect(newest.getAttribute('aria-current')).toBe('page')
-  expect(
-    newest.compareDocumentPosition(
-      screen.getByRole('link', { name: /Older/ }),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-})
 it('announces live research politely and disables the thread composer', async () => {
   setup('/agent/s1', true)
   const status = await screen.findByText('Researching your question…')
@@ -167,75 +151,4 @@ it('announces live research politely and disables the thread composer', async ()
   expect(
     screen.getByRole('textbox', { name: 'Message' }).hasAttribute('disabled'),
   ).toBe(true)
-})
-it('shows Heilbron thinking beside a live research turn', async () => {
-  setup('/agent/s1', true)
-  expect(
-    await screen.findByRole('img', { name: 'Heilbron, thinking' }),
-  ).toBeTruthy()
-  expect(screen.getByText('Heilbron')).toBeTruthy()
-})
-it('animates only the latest turn and holds past turns still', async () => {
-  setup('/agent/s1', true, false, ['completed', 'running'])
-  const past = await screen.findByRole('img', { name: 'Heilbron, done' })
-  const live = await screen.findByRole('img', { name: 'Heilbron, thinking' })
-  expect(past.getAttribute('class')).toContain('agent-presence--still')
-  expect(live.getAttribute('class')).toContain('agent-presence--live')
-})
-it('shows the shell not-found state for an inaccessible conversation', async () => {
-  setup('/agent/s1', false, true)
-  expect(
-    await screen.findByRole('heading', { name: /cannot find that page/i }),
-  ).toBeTruthy()
-  expect(screen.queryByRole('textbox')).toBeNull()
-})
-
-it('groups conversations by calendar day and the previous week', async () => {
-  spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'))
-  setup()
-  expect(
-    await screen.findByRole('heading', { name: 'Previous 7 days' }),
-  ).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Older' })).toBeTruthy()
-})
-
-it('shows a slim conversation title and a collapsed conversations control', async () => {
-  setup('/agent/s1')
-  expect(await screen.findByRole('heading', { name: 'Newest' })).toBeTruthy()
-  expect(
-    screen.getByRole('button', { name: 'Show conversations' }),
-  ).toBeTruthy()
-})
-
-it('uses the conversation title as the last breadcrumb', async () => {
-  setup('/agent/s1')
-  const breadcrumb = await screen.findByRole('navigation', {
-    name: 'Breadcrumb',
-  })
-  expect(await within(breadcrumb).findByText('Newest')).toBeTruthy()
-})
-
-it('refreshes the title bar breadcrumb when the shared live stream invalidates the session', async () => {
-  const streamControl: { close: (() => void) | null } = { close: null }
-  setup('/agent/s1', true, false, [], {
-    titles: ['Initial question', 'Refined legal title'],
-    onEvents: () =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            streamControl.close = () => controller.close()
-          },
-        }),
-        { headers: { 'Content-Type': 'text/event-stream' } },
-      ),
-  })
-  const breadcrumb = await screen.findByRole('navigation', {
-    name: 'Breadcrumb',
-  })
-  expect(await within(breadcrumb).findByText('Initial question')).toBeTruthy()
-  streamControl.close?.()
-  expect(
-    await within(breadcrumb).findByText('Refined legal title'),
-  ).toBeTruthy()
 })

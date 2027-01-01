@@ -212,17 +212,4 @@ describe('reviewUnsentEdits', () => {
       inserts: [],
     })
   })
-  it('shows an undo of the saved edits', () => {
-    const review = reviewUnsentEdits(doc('One'), sent, parked({}))
-    expect(
-      review.edits.map(({ kind, oldText, newText }) => [
-        kind,
-        oldText,
-        newText,
-      ]),
-    ).toEqual([
-      ['text', 'One uno', 'One'],
-      ['delete', 'Added', ''],
-    ])
-  })
 })

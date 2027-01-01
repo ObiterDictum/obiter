@@ -243,27 +243,6 @@ export function finding(
   }
 }
 
-export function quoteFinding(): VerificationFindingView {
-  return finding({
-    id: 'vf_2',
-    type: 'quote_fidelity',
-    state: 'flagged',
-    severity: 'high',
-    explanation:
-      'The stored passage differs from the quotation in its wording.',
-    excerpt: 'the court must give the claimant a fair opportunity',
-    location: location(
-      'p2',
-      QUOTE_PARAGRAPH,
-      'the court must give the claimant a fair opportunity',
-    ),
-    authorityLabel: '[2012] UKSC 40',
-    authorityName: null,
-    dismissal: null,
-    evidence: [],
-  })
-}
-
 export function unmappableFinding(): VerificationFindingView {
   return finding({
     id: 'vf_3',
@@ -275,24 +254,6 @@ export function unmappableFinding(): VerificationFindingView {
     excerpt: '[2099] EWHC 999 (Ch)',
     location: location('p-gone', CITATION_PARAGRAPH, '[2012] UKSC 7'),
     authorityLabel: 'Unresolved citation',
-    authorityName: null,
-    dismissal: null,
-    evidence: [],
-  })
-}
-
-const HARD_BREAK_TEXT = 'Line one\nLine two'
-
-export function hardBreakFinding(): VerificationFindingView {
-  return finding({
-    id: 'vf_hb',
-    type: 'quote_fidelity',
-    state: 'flagged',
-    severity: 'high',
-    explanation: 'The quotation spans a line break in the draft.',
-    excerpt: HARD_BREAK_TEXT,
-    location: location('p3', HARD_BREAK_TEXT, HARD_BREAK_TEXT),
-    authorityLabel: '[2012] UKSC 41',
     authorityName: null,
     dismissal: null,
     evidence: [],

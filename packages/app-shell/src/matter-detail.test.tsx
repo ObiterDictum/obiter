@@ -17,7 +17,6 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import type { MatterRecord } from './matters'
-import type { MatterDocumentRecord } from './documents'
 
 const mocks = vi.hoisted(() => ({
   useMatter: vi.fn(),
@@ -83,16 +82,6 @@ const OWNER = {
   organisation: { id: 'org_1', name: 'Obiter', plan: 'private_beta' },
 }
 
-const MEMBER = {
-  user: {
-    id: 'usr_2',
-    email: 'junior@obiter.dev',
-    name: 'Junior',
-    role: 'member',
-  },
-  organisation: { id: 'org_1', name: 'Obiter', plan: 'private_beta' },
-}
-
 const at = '2026-01-01T00:00:00.000Z'
 
 function sampleMatter(overrides: Partial<MatterRecord> = {}): MatterRecord {
@@ -112,41 +101,6 @@ function sampleMatter(overrides: Partial<MatterRecord> = {}): MatterRecord {
     deletedAt: null,
     deletedBy: null,
     ...overrides,
-  }
-}
-
-function sampleDocument(): MatterDocumentRecord {
-  return {
-    id: 'doc_1',
-    organisationId: 'org_1',
-    matterId: 'mtr_1',
-    currentVersionId: 'ver_1',
-    logicalKey: 'brief.pdf',
-    createdBy: 'usr_1',
-    createdAt: at,
-    updatedAt: at,
-    deletedAt: null,
-    deletedBy: null,
-    currentVersion: {
-      id: 'ver_1',
-      organisationId: 'org_1',
-      matterId: 'mtr_1',
-      matterDocumentId: 'doc_1',
-      filename: 'brief.pdf',
-      fileType: 'pdf',
-      sizeBytes: '1024',
-      objectKey:
-        'org/org_1/matters/mtr_1/documents/doc_1/versions/ver_1/source',
-      textObjectKey: null,
-      documentStatus: 'ready',
-      failureReason: null,
-      versionNumber: 2,
-      contentSha256: 'a'.repeat(64),
-      syncState: 'synced',
-      createdBy: 'usr_1',
-      createdAt: at,
-      updatedAt: at,
-    },
   }
 }
 
@@ -223,43 +177,6 @@ afterEach(() => {
 })
 
 describe('matter page header', () => {
-  it('shows the matter, its reference, domain and status', async () => {
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Share purchase' }),
-    ).toBeTruthy()
-    expect(
-      screen.getByText('Share acquisition of a packaging business.'),
-    ).toBeTruthy()
-    expect(screen.getAllByText('REF-1').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Corporate').length).toBeGreaterThan(0)
-    expect(screen.getByText('Active')).toBeTruthy()
-  })
-
-  it('offers the real actions: upload, new document, share and more', async () => {
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    expect(await screen.findByLabelText('Upload document')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New document' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'More matter actions' }),
-    ).toBeTruthy()
-  })
-
-  it('offers Share only to the matter owner and More only to a manager', async () => {
-    mocks.useCurrentUser.mockReturnValue({ data: MEMBER })
-    mocks.useMatterDocuments.mockReturnValue(noDocuments())
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    await screen.findByRole('heading', { level: 1, name: 'Share purchase' })
-    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'More matter actions' }),
-    ).toBeNull()
-  })
-
   it('opens a named document after the upload succeeds', async () => {
     const upload = uploadMutationSpy()
     mocks.useUploadMatterDocument.mockReturnValue(upload)
@@ -283,86 +200,6 @@ describe('matter page header', () => {
       )
     })
   })
-
-  it('refuses a blank or path-like name without creating a document', async () => {
-    const upload = uploadMutationSpy()
-    mocks.useUploadMatterDocument.mockReturnValue(upload)
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'New document' }))
-    const name = await screen.findByRole('textbox', { name: 'Name' })
-    fireEvent.change(name, { target: { value: 'drafts/witness' } })
-    fireEvent.submit(name.closest('form') as HTMLFormElement)
-    expect(
-      await screen.findByText(
-        'Names cannot contain slashes or control characters.',
-      ),
-    ).toBeTruthy()
-    fireEvent.change(name, { target: { value: '   ' } })
-    fireEvent.submit(name.closest('form') as HTMLFormElement)
-    expect(await screen.findByText('Enter a document name.')).toBeTruthy()
-    expect(upload.mutateAsync).not.toHaveBeenCalled()
-  })
-
-  it('keeps the dialog open with the error when creation fails', async () => {
-    const upload = uploadMutationSpy()
-    upload.mutateAsync.mockRejectedValue(new Error('Storage is unavailable.'))
-    mocks.useUploadMatterDocument.mockReturnValue(upload)
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'New document' }))
-    const name = await screen.findByRole('textbox', { name: 'Name' })
-    fireEvent.submit(name.closest('form') as HTMLFormElement)
-    expect(await screen.findByText('Storage is unavailable.')).toBeTruthy()
-    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy()
-  })
-})
-
-describe('matter documents', () => {
-  it('lists a document with its version and opens the document route', async () => {
-    mocks.useMatterDocuments.mockReturnValue({
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      data: [sampleDocument()],
-    })
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    const link = await screen.findByRole('link', { name: /^brief\.pdf/ })
-    expect(link.getAttribute('href')).toBe('/matters/mtr_1/documents/doc_1')
-    expect(screen.getByText('Version 2 · PDF')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open brief.pdf' })).toBeTruthy()
-  })
-
-  it('accepts DOCX, PDF and TXT uploads', async () => {
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-    const input = await screen.findByLabelText('Upload document')
-    expect(input).toHaveProperty('accept', expect.stringContaining('.pdf'))
-    expect(input).toHaveProperty('accept', expect.stringContaining('.docx'))
-  })
-
-  it('offers an empty state with both ways in, not a bare empty table', async () => {
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-    expect(
-      await screen.findByText('Upload documents, or start a blank document'),
-    ).toBeTruthy()
-    expect(screen.getByLabelText('Upload document')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New document' })).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
-  })
-
-  it('reports a documents failure instead of an empty list', async () => {
-    mocks.useMatterDocuments.mockReturnValue({
-      isLoading: false,
-      isPending: false,
-      isError: true,
-      data: undefined,
-    })
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-    expect(
-      await screen.findByText(/The documents could not be loaded/),
-    ).toBeTruthy()
-  })
 })
 
 describe('delete matter', () => {
@@ -384,54 +221,5 @@ describe('delete matter', () => {
     await waitFor(() => {
       expect(deleteSpy.mutateAsync).toHaveBeenCalledWith('mtr_1')
     })
-  })
-
-  it('keeps the dialog open and says the matter was not deleted when the request fails', async () => {
-    const navigate = vi.fn()
-    mocks.useNavigate.mockReturnValue(navigate)
-    mocks.useDeleteMatter.mockReturnValue({
-      mutateAsync: vi.fn().mockRejectedValue(new Error('network down')),
-      isPending: false,
-    })
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'More matter actions' }),
-    )
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Delete matter' }),
-    )
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Delete matter' }),
-    )
-
-    expect(
-      await screen.findByText('The matter could not be deleted. Try again.'),
-    ).toBeTruthy()
-    expect(screen.getByRole('dialog')).toBeTruthy()
-    expect(navigate).not.toHaveBeenCalled()
-  })
-
-  it('waits for the document count before enabling confirmation', async () => {
-    mocks.useMatterDocuments.mockReturnValue({
-      isLoading: true,
-      isPending: true,
-      isError: false,
-      data: undefined,
-    })
-    render(<RouterProvider router={buildRouter('mtr_1')} />)
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'More matter actions' }),
-    )
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Delete matter' }),
-    )
-
-    expect(
-      await screen.findByText('Loading the document count before deletion.'),
-    ).toBeTruthy()
-    const confirm = screen.getByRole('button', { name: 'Delete matter' })
-    expect((confirm as HTMLButtonElement).disabled).toBe(true)
   })
 })

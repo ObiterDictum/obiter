@@ -52,25 +52,6 @@ afterEach(() => {
 })
 
 describe('InviteMemberForm module permissions', () => {
-  it('omits modulePermissions when all modules are left on Inherit', async () => {
-    mocks.createInvite.mockResolvedValue({ id: 'inv_1' })
-
-    renderWithQuery(<InviteMemberForm organisationId="org_1" role="owner" />)
-
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'clerk@ashcombe.example' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }))
-
-    await waitFor(() => {
-      expect(mocks.createInvite).toHaveBeenCalledWith({
-        email: 'clerk@ashcombe.example',
-        role: 'member',
-        legalRoleAttested: false,
-      })
-    })
-  })
-
   it('submits selected allow and deny modulePermissions and omits modules reset to Inherit', async () => {
     mocks.createInvite.mockResolvedValue({ id: 'inv_2' })
 

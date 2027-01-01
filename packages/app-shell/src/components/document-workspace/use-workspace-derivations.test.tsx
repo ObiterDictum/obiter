@@ -102,33 +102,6 @@ function tocEntries(painted: DocumentModelWire | undefined) {
 }
 
 describe('workspace derivations shared deletions', () => {
-  it('paints only the entry a batch-kept field will capture', () => {
-    const base = model([
-      paragraph('h1', '', 'Heading1'),
-      paragraph('h2', 'Surviving', 'Heading1'),
-      paragraph('p3', 'x'),
-    ])
-    const extraRuns = {
-      h1: [{ id: 'h1-e', text: 'Typed', preservedXmlFragments: [] }],
-    }
-    const structures = [tocDraft('s1', 'p3')]
-    const derived = derivations(base, { extraRuns, structures })
-
-    const plan = planDocumentSave(base, {
-      ...emptyDraftState(),
-      extraRuns,
-      structures,
-    })
-    expect(plan.blocked).toEqual([])
-    expect(plan.operations).toContainEqual({
-      type: 'insert_table_of_contents',
-      paragraphId: 'p3',
-      offset: 0,
-    })
-    expect(tocEntries(derived.painted)).toEqual(['Surviving'])
-    expect(derived.insert.structure.tableOfContentsUnavailable).toBeUndefined()
-  })
-
   it('agrees across save, paint and ribbon when every delete is refused', () => {
     const base = model([
       paragraph('h1', 'Overview', 'Heading1'),

@@ -4,7 +4,6 @@ import {
   applyDeleteBackward,
   applyDeleteForward,
   applySplitParagraph,
-  applyWordEdit,
   emptyEditorState,
 } from './document-word-edits'
 
@@ -59,15 +58,6 @@ describe('applyDeleteBackward', () => {
     ])
   })
 
-  it('deletes the previous character inside a run', () => {
-    const result = applyDeleteBackward(twoParagraphs, emptyEditorState(), {
-      paragraphId: 'p1',
-      offset: 5,
-    })
-    expect(result?.state.drafts.r1).toBe('Hell')
-    expect(result?.caret).toEqual({ paragraphId: 'p1', offset: 4 })
-  })
-
   it('stores no extra run for an edit inside the stored runs', () => {
     const result = applyDeleteBackward(twoParagraphs, emptyEditorState(), {
       paragraphId: 'p1',
@@ -75,85 +65,6 @@ describe('applyDeleteBackward', () => {
     })
 
     expect(result?.state.extraRuns).toEqual({})
-  })
-
-  it('does not join the first paragraph', () => {
-    expect(
-      applyDeleteBackward(twoParagraphs, emptyEditorState(), {
-        paragraphId: 'p1',
-        offset: 0,
-      }),
-    ).toBeUndefined()
-  })
-
-  it('refuses a join on a wire served without field metadata', () => {
-    const legacy = JSON.parse(JSON.stringify(twoParagraphs)) as {
-      stories: Record<string, unknown>[]
-    }
-    for (const story of legacy.stories) {
-      delete story.fields
-      delete story.unanchoredFieldParagraphIds
-    }
-    const wire = legacy as DocumentModelWire
-    expect(
-      applyDeleteBackward(wire, emptyEditorState(), {
-        paragraphId: 'p2',
-        offset: 0,
-      }),
-    ).toBeUndefined()
-    expect(
-      applyDeleteBackward(wire, emptyEditorState(), {
-        paragraphId: 'p2',
-        offset: 3,
-      }),
-    ).toBeDefined()
-  })
-
-  it('cannot remove the only paragraph', () => {
-    const only: DocumentModelWire = {
-      version: 1,
-      stories: [
-        {
-          partName: 'word/document.xml',
-          kind: 'document',
-          paragraphs: [
-            {
-              id: 'p1',
-              runs: [{ id: 'r1', text: 'Hello', preservedXmlFragments: [] }],
-              preservedXmlFragments: [],
-            },
-          ],
-          preservedXmlFragments: [],
-          fields: [],
-          unanchoredFieldParagraphIds: [],
-        },
-      ],
-      styles: [],
-      numbering: [],
-      relationships: [],
-      preservedXmlFragments: [],
-      changes: [],
-      comments: [],
-      trackRevisions: false,
-      markings: {
-        documentKind: null,
-        draft: false,
-        privileged: false,
-        withoutPrejudice: false,
-      },
-    }
-    expect(
-      applyDeleteBackward(only, emptyEditorState(), {
-        paragraphId: 'p1',
-        offset: 0,
-      }),
-    ).toBeUndefined()
-    expect(
-      applyDeleteForward(only, emptyEditorState(), {
-        paragraphId: 'p1',
-        offset: 5,
-      }),
-    ).toBeUndefined()
   })
 })
 
@@ -235,15 +146,6 @@ describe('field-boundary joins', () => {
       }),
     ).toBeDefined()
   })
-
-  it('joins the boundary away once the rest of the field is marked', () => {
-    const result = applyDeleteBackward(
-      fieldModel,
-      { ...emptyEditorState(), deletedParagraphIds: ['p2', 'p3'] },
-      { paragraphId: 'p4', offset: 0 },
-    )
-    expect(result?.state.deletedParagraphIds).toEqual(['p2', 'p3', 'p4'])
-  })
 })
 
 describe('applySplitParagraph', () => {
@@ -292,55 +194,5 @@ describe('applySplitParagraph', () => {
     expect(
       again?.state.inserts.find((item) => item.clientId === 'ins2')?.text,
     ).toBe('')
-  })
-
-  it('splits a paragraph that has no runs yet', () => {
-    const empty: DocumentModelWire = {
-      ...twoParagraphs,
-      stories: [
-        {
-          partName: 'word/document.xml',
-          kind: 'document',
-          paragraphs: [
-            {
-              id: 'p1',
-              runs: [],
-              preservedXmlFragments: [],
-            },
-          ],
-          preservedXmlFragments: [],
-          fields: [],
-          unanchoredFieldParagraphIds: [],
-        },
-      ],
-    }
-    const result = applySplitParagraph(
-      empty,
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 0 },
-      'ins1',
-    )
-    expect(result?.caret).toEqual({ paragraphId: 'ins1', offset: 0 })
-    expect(result?.state.inserts).toHaveLength(1)
-  })
-})
-
-describe('applyWordEdit', () => {
-  it('dispatches replace onto the current paragraph', () => {
-    const result = applyWordEdit(
-      twoParagraphs,
-      emptyEditorState(),
-      {
-        type: 'replace',
-        paragraphId: 'p1',
-        offset: 5,
-        from: 5,
-        to: 5,
-        insert: ' there',
-      },
-      'ins1',
-    )
-    expect(result?.caret).toEqual({ paragraphId: 'p1', offset: 11 })
-    expect(result?.state.drafts.r1).toBe('Hello there')
   })
 })

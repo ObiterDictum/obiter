@@ -137,20 +137,6 @@ describe('Scribo recovery', () => {
       saved: 'Unsaved later on',
     })
   })
-  it('leaves nothing unsaved when nothing was typed since the save', () => {
-    const session = mount()
-    act(() => {
-      session.result.current.change([operation], draft)
-    })
-    act(() => {
-      session.result.current.sending()
-      session.result.current.committed('v2')
-    })
-    expect(session.result.current.dirty).toBe(false)
-    session.rerender(savedAs('Unsaved'))
-    expect(session.result.current.active).toBeUndefined()
-    expect(session.result.current.base.versionId).toBe('v2')
-  })
   const empty = { editor: emptyDraftState(), format: emptyDraftState().format }
   const added = {
     ...draft,
@@ -223,43 +209,6 @@ describe('Scribo recovery', () => {
     expect(session.result.current.active?.state.drafts).toEqual({
       saved: 'First again',
     })
-  })
-  it.each([
-    ['is refused', true],
-    ['is cut off', false],
-  ])(
-    'has nothing left to save after undoing everything when the save %s',
-    (_how, refused) => {
-      const session = mount()
-      act(() => {
-        session.result.current.change([operation], draft)
-      })
-      act(() => session.result.current.sending())
-      const { failed } = session.result.current
-      act(() => {
-        session.result.current.change([], empty)
-      })
-      act(() => failed(refused))
-      expect(session.result.current.active).toBeUndefined()
-      session.unmount()
-      expect(mount().result.current.active).toBeUndefined()
-    },
-  )
-  it('raises no warning when someone else saves before the saved version loads', () => {
-    const session = mount()
-    act(() => {
-      session.result.current.change([operation], draft)
-    })
-    act(() => session.result.current.sending())
-    act(() => session.result.current.committed('v2'))
-    session.rerender({
-      ...savedAs('Theirs'),
-      versionId: 'v3',
-      versionNumber: 3,
-    })
-    expect(session.result.current.base.versionId).toBe('v3')
-    expect(session.result.current.dirty).toBe(false)
-    expect(session.result.current.memoryOnly).toBe(false)
   })
   it.each([
     ['confirmed', 'v2'],

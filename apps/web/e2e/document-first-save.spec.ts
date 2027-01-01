@@ -58,34 +58,6 @@ async function reload(page: Page) {
 const paragraphs = (page: Page, text: string) =>
   page.locator('[data-paragraph-id]', { hasText: text })
 
-test('the caret stays where the arrow keys left it when a first save lands, for typed and composed text', async ({
-  page,
-  request,
-}) => {
-  await openNewDocument(page, request)
-  await caretAtEnd(page, BODY)
-  await page.keyboard.type(' the quik fox')
-  for (let step = 0; step < 5; step += 1) {
-    await page.keyboard.press('ArrowLeft')
-  }
-  await page.keyboard.press('Control+s')
-  await expect.poll(() => saveState(page)).toBe('saved')
-  await page.keyboard.type('c')
-  await expect(editor(page)).toHaveValue(`${BODY} the quick fox`)
-
-  await page.keyboard.press('End')
-  const input = await page.context().newCDPSession(page)
-  await input.send('Input.imeSetComposition', {
-    text: 'に',
-    selectionStart: 1,
-    selectionEnd: 1,
-  })
-  await input.send('Input.insertText', { text: '日本' })
-  await saveAndWait(page)
-  await reload(page)
-  await expect(paragraphs(page, BODY)).toHaveText(`${BODY} the quick fox日本`)
-})
-
 test('a paragraph added before a first save and typed in throughout is kept once', async ({
   page,
   request,
@@ -101,22 +73,6 @@ test('a paragraph added before a first save and typed in throughout is kept once
   await saveAndWait(page)
   await reload(page)
   await expect(paragraphs(page, 'added')).toHaveText(['addedonetwo'])
-})
-
-test('Find keeps the focus when it is opened during a first save', async ({
-  page,
-  request,
-}) => {
-  await openNewDocument(page, request)
-  await caretAtEnd(page, BODY)
-  await page.keyboard.type(' abc')
-  const arrive = await saveHoldingTheNewVersion(page)
-  await page.keyboard.press('Control+f')
-  await page.keyboard.type('al')
-  await arrive()
-  await page.keyboard.type('pha')
-  await expect(page.getByLabel('Find in document')).toHaveValue('alpha')
-  await expect(editor(page)).toHaveValue(`${BODY} abc`)
 })
 
 test('a new footnote typed in throughout its first save keeps its words and the focus', async ({

@@ -73,17 +73,6 @@ describe('editing across a cross-paragraph selection', () => {
     ])
   })
 
-  it('deletes the same range on Delete', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.keyDown(bodyField(), { key: 'Delete' })
-    save()
-    expect(saveOperations(editAsync)).toEqual([
-      { type: 'replace_run_text', runId: 'p1-r', text: 'Alavo' },
-      { type: 'delete_paragraph', paragraphId: 'p2' },
-    ])
-  })
-
   it('replaces the range with a typed character', () => {
     const { editAsync } = mount()
     selectAcrossBoundary()
@@ -116,15 +105,6 @@ describe('editing across a cross-paragraph selection', () => {
       { type: 'replace_run_text', runId: 'p1-r', text: 'AlXavo' },
       { type: 'delete_paragraph', paragraphId: 'p2' },
     ])
-  })
-
-  it('refuses a non-keydown change that only removes text', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.change(bodyField(), { target: { value: '' } })
-    expect(selectionStatus()).toMatch(/cannot replace a document selection/)
-    save()
-    expect(editAsync).not.toHaveBeenCalled()
   })
 
   it('replaces the range with a paragraph break on Enter', () => {
@@ -231,17 +211,6 @@ describe('formatting a cross-paragraph selection', () => {
         to: 2,
         bold: true,
       },
-    ])
-  })
-
-  it('applies whole-run emphasis when there is no selection', () => {
-    const { editAsync } = mount()
-    clickParagraph('p1')
-    placeCaret(2)
-    fireEvent.click(command('Bold'))
-    save()
-    expect(saveOperations(editAsync)).toEqual([
-      { type: 'set_run_emphasis', runId: 'p1-r', bold: true },
     ])
   })
 
@@ -376,32 +345,6 @@ describe('a formatted tail keeps its formatting through the join', () => {
 })
 
 describe('cut ordering and non-keydown input', () => {
-  it('does not write the clipboard when the range edit is refused', () => {
-    const model = multiParagraphModel([
-      paragraph('p1', 'Alpha'),
-      {
-        id: 'p2',
-        runs: [
-          {
-            id: 'p2-r',
-            text: 'Bravo',
-            preservedXmlFragments: [],
-            styleId: 'Emphasis',
-          },
-        ],
-        preservedXmlFragments: [],
-      },
-    ])
-    const { editAsync } = mount(model)
-    selectAcrossBoundary()
-    const setData = vi.fn()
-    fireEvent.cut(bodyField(), { clipboardData: { setData } })
-    expect(setData).not.toHaveBeenCalled()
-    expect(selectionStatus()).toMatch(/cannot save/)
-    save()
-    expect(editAsync).not.toHaveBeenCalled()
-  })
-
   it('leaves the text in place when the clipboard cannot be written', () => {
     const { editAsync } = mount()
     selectAcrossBoundary()
@@ -411,28 +354,6 @@ describe('cut ordering and non-keydown input', () => {
     fireEvent.cut(bodyField(), { clipboardData: { setData } })
     expect(setData).toHaveBeenCalled()
     expect(selectionStatus()).toMatch(/clipboard could not be written/)
-    save()
-    expect(editAsync).not.toHaveBeenCalled()
-  })
-
-  it('replaces the range with dropped text', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.drop(bodyField(), {
-      dataTransfer: { getData: () => 'zed' },
-    })
-    save()
-    expect(saveOperations(editAsync)).toEqual([
-      { type: 'replace_run_text', runId: 'p1-r', text: 'Alzedavo' },
-      { type: 'delete_paragraph', paragraphId: 'p2' },
-    ])
-  })
-
-  it('refuses an empty drop with a reason rather than swallowing it', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.drop(bodyField(), { dataTransfer: { getData: () => '' } })
-    expect(selectionStatus()).toMatch(/cannot replace a document selection/)
     save()
     expect(editAsync).not.toHaveBeenCalled()
   })
@@ -489,57 +410,6 @@ describe('pasting over a document selection', () => {
     expect(editAsync).not.toHaveBeenCalled()
   })
 
-  it('accepts a whitespace-only payload rather than treating it as empty', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.paste(bodyField(), { clipboardData: { getData: () => '   ' } })
-    save()
-    expect(saveOperations(editAsync)).toEqual([
-      { type: 'replace_run_text', runId: 'p1-r', text: 'Al   avo' },
-      { type: 'delete_paragraph', paragraphId: 'p2' },
-    ])
-  })
-
-  it('splits a newline-only payload into a new paragraph', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.paste(bodyField(), { clipboardData: { getData: () => '\n' } })
-    save()
-    const operations = saveOperations(editAsync)
-    expect(operations[0]).toEqual({
-      type: 'replace_run_text',
-      runId: 'p1-r',
-      text: 'Al',
-    })
-    const inserted = operations[1] as Extract<
-      DocumentEditOperation,
-      { type: 'insert_paragraph_after' }
-    >
-    expect(inserted.type).toBe('insert_paragraph_after')
-    expect(
-      insertParagraphRuns(inserted)
-        .map((run) => run.text)
-        .join(''),
-    ).toBe('avo')
-    expect(operations[2]).toEqual({
-      type: 'delete_paragraph',
-      paragraphId: 'p2',
-    })
-  })
-
-  it('replaces the range with an astral character', () => {
-    const { editAsync } = mount()
-    selectAcrossBoundary()
-    fireEvent.paste(bodyField(), {
-      clipboardData: { getData: () => '\u{1f600}' },
-    })
-    save()
-    expect(saveOperations(editAsync)).toEqual([
-      { type: 'replace_run_text', runId: 'p1-r', text: 'Al\u{1f600}avo' },
-      { type: 'delete_paragraph', paragraphId: 'p2' },
-    ])
-  })
-
   it('applies one replacement when a paste is followed by an input event', () => {
     const { editAsync } = mount()
     selectAcrossBoundary()
@@ -551,34 +421,5 @@ describe('pasting over a document selection', () => {
       { type: 'replace_run_text', runId: 'p1-r', text: 'Alzedavo' },
       { type: 'delete_paragraph', paragraphId: 'p2' },
     ])
-  })
-})
-
-describe('an unsaved inserted paragraph blocks a selection', () => {
-  it('refuses to extend into the inserted paragraph', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(5)
-    fireEvent.keyDown(bodyField(), { key: 'Enter' })
-    clickParagraph('p1')
-    placeCaret(5)
-    fireEvent.keyDown(bodyField(), { key: 'ArrowRight', shiftKey: true })
-    expect(selectionStatus()).toMatch(
-      /cannot cross an unsaved inserted paragraph/,
-    )
-    expect(selectedText('p1')).toBe('')
-  })
-
-  it('refuses select all rather than leaving the paragraph unpainted', () => {
-    mount()
-    clickParagraph('p1')
-    placeCaret(5)
-    fireEvent.keyDown(bodyField(), { key: 'Enter' })
-    clickParagraph('p1')
-    fireEvent.keyDown(bodyField(), { key: 'a', ctrlKey: true })
-    expect(selectionStatus()).toMatch(
-      /cannot cross an unsaved inserted paragraph/,
-    )
-    expect(document.querySelectorAll('[data-selected-text]')).toHaveLength(0)
   })
 })

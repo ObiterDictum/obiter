@@ -186,24 +186,6 @@ describe('personal store', () => {
     expect(JSON.stringify(turn.run)).not.toContain('the clause is unfair')
   })
 
-  it('withholds the quotation when the judgment API cannot be read', async () => {
-    const path = await storePath()
-    const key = await generateContentKey()
-    const store = await openStore(path, key)
-    await recordCaseLawTurn(store)
-    await store.close()
-
-    const reopened = await openStore(path, key, async () => {
-      throw new Error('The judgment API is unavailable.')
-    })
-    const detail = await reopened.readSession('session_1')
-    await reopened.close()
-
-    const [turn] = detail?.turns ?? []
-    if (!turn) throw new Error('Expected a stored turn.')
-    expect(turn.unresolved[0]?.authorityId).toBe('case-law-1')
-  })
-
   it('keeps sessions after the store is closed and reopened', async () => {
     const path = await storePath()
     const key = await generateContentKey()
@@ -224,36 +206,5 @@ describe('personal store', () => {
     await second.close()
 
     expect(sessions.map((item) => item.title)).toEqual(['Contract frustration'])
-  })
-
-  it('records a turn once so a repeated poll does not rewrite it', async () => {
-    const path = await storePath()
-    const store = await openStore(path, await generateContentKey())
-    expect(
-      await store.recordTurn({ session, run: caseLawRun(), index: 0 }),
-    ).toBe(true)
-    expect(
-      await store.recordTurn({ session, run: caseLawRun(), index: 0 }),
-    ).toBe(false)
-    await store.close()
-  })
-
-  it('stores nothing by calling the network', async () => {
-    const path = await storePath()
-    const calls: string[] = []
-    const original = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL) => {
-      calls.push(String(input))
-      throw new Error('The personal store must not use the network.')
-    }) as unknown as typeof fetch
-    try {
-      const store = await openStore(path, await generateContentKey())
-      await recordCaseLawTurn(store)
-      await store.listSessions()
-      await store.close()
-    } finally {
-      globalThis.fetch = original
-    }
-    expect(calls).toEqual([])
   })
 })

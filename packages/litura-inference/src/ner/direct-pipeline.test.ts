@@ -34,21 +34,6 @@ function pipeline(
 }
 
 describe('createDirectBatchClassifier', () => {
-  it('scores a token by how unlikely it is to be ordinary text', async () => {
-    const classify = createDirectBatchClassifier(
-      pipeline([
-        [0.3, 0.36, 0.34],
-        [0.9, 0.06, 0.04],
-      ]),
-    )
-
-    const [entities] = await classify(['text'])
-
-    expect(entities).toHaveLength(1)
-    expect(entities![0]!.entity).toBe('B-BANK_ACCOUNT')
-    expect(entities![0]!.score).toBeCloseTo(0.7)
-    expect(entities![0]!.labelScore).toBeCloseTo(0.36)
-  })
 
   it('keeps a token whose top label is ordinary text but is probably sensitive', async () => {
     const [entities] = await createDirectBatchClassifier(

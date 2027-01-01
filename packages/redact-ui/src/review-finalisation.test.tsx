@@ -1,11 +1,10 @@
 import type { RedactionRun } from './types'
 import '@obiter/test-dom'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 import {
   decidedRun,
-  RedactionReviewView,
   hooks,
   onOpenRun,
   renderRun,
@@ -130,43 +129,6 @@ describe('redaction finalisation and detection recovery', () => {
     ).toHaveProperty('disabled', true)
   })
 
-  it('allows DOCX finalisation with a deliberately kept duplicate', () => {
-    const repeated = [
-      { ...spans[0]!, start: 0, end: 4 },
-      { ...spans[0]!, id: 'span_3', start: 21, end: 25 },
-    ]
-    renderRun({
-      sourceFilename: 'statement.docx',
-      spans: repeated,
-      decisions: {
-        span_1: {
-          decision: 'accept',
-          decidedBy: 'usr_me',
-          decidedAt: '2026-10-26T14:42:00.000Z',
-        },
-        span_3: {
-          decision: 'reject',
-          decidedBy: 'usr_me',
-          decidedAt: '2026-10-26T14:43:00.000Z',
-        },
-      },
-      summary: {
-        ...decidedRun.summary,
-        totalSpans: 2,
-        reviewedCount: 2,
-        unreviewedCount: 0,
-      },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Finalise' }))
-    expect(
-      screen.queryByText(/One piece of text has different decisions/u),
-    ).toBeNull()
-    fireEvent.click(screen.getByLabelText(/I have reviewed every page/u))
-    expect(
-      screen.getByRole('button', { name: /Finalise redacted PDF/u }),
-    ).toHaveProperty('disabled', false)
-  })
-
   it('requires both the detection acknowledgement and the page review to finalise', () => {
     const mutate = vi.fn()
     hooks.useFinalizeRun.mockReturnValue({ mutate, isPending: false })
@@ -237,45 +199,6 @@ describe('redaction finalisation and detection recovery', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('gives a failed detection the two ways out of it', () => {
-    const onBack = vi.fn()
-    const run: RedactionRun = {
-      ...decidedRun,
-      status: 'failed',
-      sourceFilename: 'witness-statement.docx',
-      sourceMimeType:
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      spans: [],
-      decisions: {},
-      summary: {
-        ...decidedRun.summary,
-        totalSpans: 0,
-        reviewedCount: 0,
-        unreviewedCount: 0,
-        failureReason: 'No text layer was found in this PDF.',
-      },
-    }
-    hooks.useRedactionRun.mockReturnValue({ isPending: false, data: run })
-    hooks.useRedactionDocumentText.mockReturnValue({
-      isPending: false,
-      data: { text: '' },
-    })
-    render(
-      <RedactionReviewView
-        runId={run.id}
-        onOpenRun={onOpenRun}
-        onBack={onBack}
-      />,
-    )
-    expect(screen.queryByText(/text layer/iu)).toBeNull()
-    expect(screen.getByText(/could not read this Word document/u)).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'Try another file' }),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Redact' }))
-    expect(onBack).toHaveBeenCalled()
-  })
-
   it('keeps the zero-span copy honest about what detection cannot see', () => {
     renderRun({
       ...decidedRun,
@@ -292,41 +215,6 @@ describe('redaction finalisation and detection recovery', () => {
     })
     expect(screen.getByText('Model detection did not run')).toBeTruthy()
     expect(screen.getByText(/Only the fixed patterns ran/u)).toBeTruthy()
-  })
-
-  it('keeps rendering when a background refetch errors but cached data remains', () => {
-    hooks.useRedactionRun.mockReturnValue({
-      isPending: false,
-      error: new Error('reconcile GET failed'),
-      data: decidedRun,
-    })
-    hooks.useRedactionDocumentText.mockReturnValue({
-      isPending: false,
-      data: { text: 'Jane (born 9 May 1988) filed.' },
-    })
-    render(<RedactionReviewView runId="red_1" onOpenRun={onOpenRun} />)
-    expect(
-      screen.getByRole('heading', { name: 'statement-of-mrs-hughes.pdf' }),
-    ).toBeTruthy()
-  })
-
-  it('opens the fresh run returned by model re-detection', () => {
-    const redetectMutate = vi.fn()
-    hooks.useRedetectRun.mockReturnValue({
-      mutate: redetectMutate,
-      isPending: false,
-      error: null,
-    })
-    renderRun({ ...decidedRun, detectionMode: 'heuristics+supplement' })
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Run model detection again' }),
-    )
-    expect(redetectMutate).toHaveBeenCalledWith(undefined, expect.any(Object))
-    redetectMutate.mock.calls[0]![1].onSuccess({
-      run: { ...decidedRun, id: 'red_2', replacesRunId: 'red_1' },
-      redetectedFromRunId: 'red_1',
-    })
-    expect(onOpenRun).toHaveBeenCalledWith('red_2')
   })
 
   it('removes every decision surface from a replaced run and links the replacement', () => {

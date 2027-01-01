@@ -5,10 +5,7 @@ import type {
   DocumentCompareResponse,
   DocumentParagraphWire,
 } from '@obiter/contracts'
-import {
-  DocumentComparisonView,
-  comparisonPageLayout,
-} from './document-compare-redline'
+import { DocumentComparisonView } from './document-compare-redline'
 import { wireModel as model } from '../../document-wire-test-support'
 
 afterEach(cleanup)
@@ -69,17 +66,5 @@ describe('DocumentComparisonView', () => {
     expect(
       screen.getAllByText(/The Supplier shall supply not less than/u).length,
     ).toBeGreaterThan(0)
-  })
-})
-
-describe('comparisonPageLayout', () => {
-  it('keeps the reading size when the desk has room for the paper', () => {
-    expect(comparisonPageLayout(808)).toEqual({ zoom: 90, width: 794 })
-  })
-
-  it('narrows the sheet at a readable size beside a docked panel at 1024px', () => {
-    const { zoom, width } = comparisonPageLayout(392)
-    expect(zoom).toBe(80)
-    expect(Math.round((width * zoom) / 100)).toBeLessThanOrEqual(392 - 64)
   })
 })

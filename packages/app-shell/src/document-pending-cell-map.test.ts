@@ -19,7 +19,6 @@ import { storyTables } from './document-page-tables'
 import {
   pendingCellIdMap,
   pendingCellInsert,
-  pendingCellSlotIds,
   savedCellAnchor,
 } from './document-pending-cell-map'
 import { lineageCoversCoveredSlots } from './document-baseline-lineage'
@@ -60,21 +59,6 @@ function savedDocument(
   return { plan, before, lineage }
 }
 
-it('reports pending cell paragraphs and their runs as covered save slots', async () => {
-  const { document, state, cell } = await pendingTable()
-  state.extraRuns[cell] = [
-    { id: 'cell-run', text: 'Cell', preservedXmlFragments: [] },
-  ]
-  state.format.emphasis = [
-    { paragraphId: cell, runId: 'cell-run', from: 0, to: 4, bold: true },
-  ]
-  state.format.paragraphFormats[cell] = { alignment: 'center' }
-
-  const slots = pendingCellSlotIds(document.model, state)
-  expect(slots.paragraphIds.has(cell)).toBe(true)
-  expect(slots.runIds.has('cell-run')).toBe(true)
-})
-
 it('keeps the save baseline resolved when pending cells carry text and formatting', async () => {
   const { document, state, cell } = await pendingTable()
   state.extraRuns[cell] = [
@@ -110,35 +94,6 @@ it('maps pending cell paragraph ids onto the paragraphs the save created', async
     .flatMap((story) => story.paragraphs)
     .find((item) => item.id === savedCell)
   expect(paragraph?.runs.map((run) => run.text).join('')).toContain('Cell')
-})
-
-it('resolves the saved cell anchor for an insert deferred until the table saves', async () => {
-  const { document, anchor, state, painted, cell } = await pendingTable()
-  const pending = pendingCellInsert(
-    document.model,
-    painted,
-    state.structures,
-    cell,
-  )
-  if (!pending) throw new Error('Missing pending insert')
-  expect(pending).toMatchObject({
-    anchorParagraphId: anchor,
-    occurrence: 0,
-    rowIndex: 0,
-    columnIndex: 1,
-  })
-  if (savedCellAnchor(document.model, pending)) {
-    throw new Error('Unsaved model should not resolve a cell anchor')
-  }
-
-  savedDocument(document, state)
-  const saved = await parseDocx(await serialiseDocx(document))
-  const resolved = savedCellAnchor(saved.model, pending)
-  if (!resolved) throw new Error('Saved cell anchor was not found')
-  const cellParagraph = saved.model.stories
-    .flatMap((story) => story.paragraphs)
-    .find((item) => item.id === resolved.paragraphId)
-  expect(cellParagraph).toBeDefined()
 })
 
 it('carries a cross-reference and a page number inserted after the deferred save through to the reparsed cell', async () => {

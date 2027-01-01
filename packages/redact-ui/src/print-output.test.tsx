@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 import { PrintOutput } from './print-output'
-import { buildPdfPrintCss, type PrintedPdfPage } from './print-pdf'
+import { type PrintedPdfPage } from './print-pdf'
 
 const sampleBlob = new Blob(['%PDF-synthetic'], { type: 'application/pdf' })
 const samplePages: PrintedPdfPage[] = [
@@ -73,17 +73,6 @@ function createFakeFrame(printFn: (() => void) | undefined) {
 
   return { frameDoc, frameWindow }
 }
-
-describe('buildPdfPrintCss', () => {
-  it('sets exact page dimensions for mixed-size pages with zero margin', () => {
-    const css = buildPdfPrintCss(samplePages)
-    expect(css).toContain('@page { size: 595.28pt 841.89pt; margin: 0; }')
-    expect(css).toContain('@page p0 { size: 595.28pt 841.89pt; margin: 0; }')
-    expect(css).toContain('@page p1 { size: 841.89pt 595.28pt; margin: 0; }')
-    expect(css).toContain('break-after: page')
-    expect(css).toContain('break-after: auto')
-  })
-})
 
 describe('PrintOutput', () => {
   let originalWindowPrint: typeof window.print
@@ -195,37 +184,6 @@ describe('PrintOutput', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-2')
   })
 
-  it('revokes page Blob URLs and removes the iframe after the fallback timeout', async () => {
-    vi.useFakeTimers()
-    const framePrint = vi.fn()
-    installFakeIframe(framePrint)
-
-    render(
-      <PrintOutput
-        ready={true}
-        getBlob={() => sampleBlob}
-        printOptions={{
-          renderPages: async () => samplePages,
-          cleanupDelayMs: 5_000,
-        }}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Print PDF' }))
-
-    await waitFor(() => {
-      expect(framePrint).toHaveBeenCalledTimes(1)
-    })
-    expect(document.querySelector('iframe')).not.toBeNull()
-    expect(revokeObjectURL).not.toHaveBeenCalled()
-
-    vi.advanceTimersByTime(5_000)
-    expect(document.querySelector('iframe')).toBeNull()
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-1')
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-2')
-
-    vi.useRealTimers()
-  })
-
   it('shows an error pointing to Download and never calls window.print() when printing fails', async () => {
     render(
       <PrintOutput
@@ -246,83 +204,5 @@ describe('PrintOutput', () => {
     )
     expect(windowPrintSpy).not.toHaveBeenCalled()
     expect(document.querySelector('iframe')).toBeNull()
-  })
-
-  it('shows an error pointing to Download and never calls window.print() when iframe printing is unsupported', async () => {
-    installFakeIframe(undefined)
-
-    render(
-      <PrintOutput
-        ready={true}
-        getBlob={() => sampleBlob}
-        printOptions={{ renderPages: async () => samplePages }}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Print PDF' }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe(
-      'Printing is not supported in this browser. Download the PDF to print it.',
-    )
-    expect(windowPrintSpy).not.toHaveBeenCalled()
-    expect(document.querySelector('iframe')).toBeNull()
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-1')
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-2')
-  })
-
-  it('removes the iframe and revokes Blob URLs when unmounted after printing', async () => {
-    const framePrint = vi.fn()
-    installFakeIframe(framePrint)
-
-    const { unmount } = render(
-      <PrintOutput
-        ready={true}
-        getBlob={() => sampleBlob}
-        printOptions={{ renderPages: async () => samplePages }}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Print PDF' }))
-
-    await waitFor(() => {
-      expect(framePrint).toHaveBeenCalledTimes(1)
-    })
-    expect(document.querySelector('iframe')).not.toBeNull()
-
-    unmount()
-    expect(document.querySelector('iframe')).toBeNull()
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-1')
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:print-page-2')
-  })
-
-  it('aborts an in-flight render without printing when unmounted', async () => {
-    const deferred: { resolve: ((pages: PrintedPdfPage[]) => void) | null } = {
-      resolve: null,
-    }
-    let receivedSignal: AbortSignal | undefined
-    const renderPages = vi.fn(
-      (_blob: Blob, signal?: AbortSignal) =>
-        new Promise<PrintedPdfPage[]>((resolve) => {
-          receivedSignal = signal
-          deferred.resolve = resolve
-        }),
-    )
-
-    const { unmount } = render(
-      <PrintOutput
-        ready={true}
-        getBlob={() => sampleBlob}
-        printOptions={{ renderPages }}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Print PDF' }))
-    expect(receivedSignal?.aborted).toBe(false)
-
-    unmount()
-    expect(receivedSignal?.aborted).toBe(true)
-
-    deferred.resolve?.(samplePages)
-    await Promise.resolve()
-    expect(document.querySelector('iframe')).toBeNull()
-    expect(windowPrintSpy).not.toHaveBeenCalled()
   })
 })

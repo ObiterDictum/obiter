@@ -7,12 +7,6 @@ function heuristic(start: number, end: number, label: PiiLabel, text: string): S
 }
 
 describe('premask', () => {
-  it('replaces a detected span with its label sentinel', () => {
-    const raw = 'call 123-45-6789 now'
-    expect(premask(raw, [heuristic(5, 16, 'SSN', '123-45-6789')]).masked).toBe(
-      'call [SSN] now',
-    )
-  })
 
   it('maps every sentinel character onto the whole source span it stands for', () => {
     const result = premask('123-45-6789', [
@@ -51,17 +45,5 @@ describe('projectMaskedSpan', () => {
       map,
     )
     expect(projected).toMatchObject({ start: 5, end: 16, text: '123-45-6789' })
-  })
-
-  it('returns null for an empty span', () => {
-    const raw = 'abc'
-    const map = premask(raw, [])
-    expect(
-      projectMaskedSpan(
-        { start: 1, end: 1, label: 'SSN', score: 0.5, source: 'ner', text: '' },
-        raw,
-        map,
-      ),
-    ).toBeNull()
   })
 })

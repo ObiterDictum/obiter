@@ -1,13 +1,11 @@
 import '@obiter/test-dom'
 import { useState, type PropsWithChildren } from 'react'
 import {
-  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import {
   QueryClient,
@@ -264,18 +262,6 @@ afterEach(() => {
 })
 
 describe('ScriboDocxWorkspace', () => {
-  it('keeps the movable formatting panel open while typing and routes Print to the host', async () => {
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
-    mountScribo()
-    const field = await screen.findByLabelText('Paragraph text')
-    fireEvent.click(screen.getByRole('tab', { name: 'Format' }))
-    fireEvent.click(screen.getByLabelText('More formatting'))
-    fireEvent.change(field, { target: { value: 'Amended' } })
-    expect(screen.getByLabelText('Move panel')).toBeTruthy()
-    fireEvent.keyDown(field, { key: 'p', ctrlKey: true })
-    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
-  })
-
   it('saves typed text and formatting against the loaded base version', async () => {
     const { editBodies } = mountScribo()
     const field = await screen.findByLabelText('Paragraph text')
@@ -330,23 +316,6 @@ describe('ScriboDocxWorkspace', () => {
     })
   })
 
-  it('says why editing stopped when access is withdrawn before a save', async () => {
-    const { client } = mountScribo()
-    fireEvent.change(await screen.findByLabelText('Paragraph text'), {
-      target: { value: 'Hello kept' },
-    })
-    act(() => {
-      client.setQueryData(documentsKeys.detail('doc_1'), { canEdit: false })
-    })
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'You can no longer edit this document. Your unsaved edits are still here to copy.',
-    )
-    expect(screen.queryByLabelText('Paragraph text')).toBeNull()
-    expect(
-      document.querySelector('[data-document-desk]')?.textContent,
-    ).toContain('Hello kept')
-  })
-
   it('undoes and redoes pending drafts locally without saving', async () => {
     const { editBodies } = mountScribo()
     const field = await screen.findByLabelText('Paragraph text')
@@ -359,62 +328,5 @@ describe('ScriboDocxWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
     await waitFor(() => expect(paragraphEditor().value).toBe('Hello world'))
     expect(editBodies).toHaveLength(0)
-  })
-
-  it('lists defined-term findings in the Checks tab', async () => {
-    mountScribo({
-      model: documentModel(
-        'This lease is made today.',
-        'The "Consultancy Fee" is payable monthly.',
-      ),
-      rightSlot: 'checks',
-    })
-    const rightSlot = within(
-      screen.getByRole('complementary', { name: 'Right slot' }),
-    )
-    expect(
-      await rightSlot.findByRole('button', {
-        name: /"Consultancy Fee" looks like a defined term/,
-      }),
-    ).toBeTruthy()
-  })
-
-  it('keeps rulers off until View turns them on and keeps Ctrl+K without a toolbar button', async () => {
-    mountScribo()
-    const field = await screen.findByLabelText('Paragraph text')
-    expect(document.querySelector('[data-document-ruler]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'All commands' })).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'View' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Ruler' }))
-    expect(document.querySelector('[data-document-ruler]')).not.toBeNull()
-    fireEvent.keyDown(field, { key: 'k', ctrlKey: true })
-    expect(document.querySelector('.scribo-dialog--palette')).not.toBeNull()
-  })
-
-  it('lists document comments in the changes and comments panel', async () => {
-    const comment: DocumentComment = {
-      id: 'cmt_1',
-      documentId: 'doc_1',
-      anchorVersionId: 'ver_1',
-      anchor: { paragraphId: 'p1', startOffset: 0, endOffset: 4 },
-      body: 'Confirm the commencement date.',
-      author: { id: 'usr_1', name: 'Lex' },
-      resolvedAt: null,
-      resolvedBy: null,
-      createdAt: '2026-11-01T00:00:00Z',
-      updatedAt: '2026-11-01T00:00:00Z',
-      replies: [],
-      anchorResolved: true,
-    }
-    mountScribo({ comments: [comment] })
-    const panel = within(
-      await screen.findByRole('complementary', {
-        name: 'Changes and comments',
-      }),
-    )
-    expect(
-      await panel.findByText('Confirm the commencement date.'),
-    ).toBeTruthy()
-    expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
   })
 })

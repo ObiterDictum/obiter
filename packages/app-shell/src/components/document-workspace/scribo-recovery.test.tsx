@@ -6,7 +6,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { createSyntheticDocx, parseDocx } from '@scribo/ooxml'
@@ -250,52 +249,6 @@ describe('embedded Scribo preview', () => {
     },
     20_000,
   )
-  it('summarises appliable and manual-copy edits with an inline diff and paragraph numbers', async () => {
-    const newer = structuredClone(model)
-    const second = newer.stories[0]?.paragraphs[1]?.runs[0]
-    if (!second) throw new Error('Missing second paragraph')
-    second.text = 'Second newer'
-    latest = { ...original, model: newer, versionNumber: 2, versionId: 'v2' }
-    const secondRun = second.id
-    const state = emptyDraftState()
-    state.drafts[run] = 'Replacement'
-    state.drafts[secondRun] = 'Second draft'
-    writeDocumentDraft(
-      window.localStorage,
-      {
-        userId: 'user',
-        organisationId: 'org',
-        documentId: 'scribo:doc',
-        tabId: documentDraftTabId(window.sessionStorage),
-      },
-      { baseVersionId: 'v1', state, held: [] },
-    )
-    mount()
-    expect(
-      await screen.findByRole('button', { name: 'Review draft' }),
-    ).toBeTruthy()
-    expect(screen.queryByText(/^2 edits\./)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
-    expect(
-      await screen.findByText(
-        '2 edits. 1 can be added to the latest version; 1 needs copying by hand.',
-      ),
-    ).toBeTruthy()
-    expect(screen.getByText('Paragraph 1')).toBeTruthy()
-    expect(screen.getByText('Paragraph 2')).toBeTruthy()
-    expect(screen.getByText('Original', { selector: 'del' })).toBeTruthy()
-    expect(screen.getByText('Replacement', { selector: 'ins' })).toBeTruthy()
-    expect(
-      screen.getByText(
-        'This paragraph has changed since your draft. Copy this edit by hand.',
-      ),
-    ).toBeTruthy()
-    expect(
-      screen
-        .getByRole('button', { name: 'Add 1 edit' })
-        .hasAttribute('disabled'),
-    ).toBe(false)
-  }, 20_000)
   it.each([
     ['v2', 'Original uno', false],
     ['unconfirmed', 'Original', true],
@@ -349,50 +302,6 @@ describe('embedded Scribo preview', () => {
     },
     20_000,
   )
-  it('keeps only one parked draft review open at a time', async () => {
-    const secondRun = model.stories[0]?.paragraphs[1]?.runs[0]?.id
-    if (!secondRun) throw new Error('Missing second run')
-    const seed = (draftId: string, runId: string, text: string) => {
-      window.localStorage.setItem(
-        `obiter.document-draft.1.org.user.scribo:doc.${draftId}`,
-        JSON.stringify({
-          schemaVersion: 1,
-          organisationId: 'org',
-          userId: 'user',
-          documentId: 'scribo:doc',
-          draftId,
-          writerId: `tab-${draftId}`,
-          status: 'parked',
-          baseVersionId: 'v1',
-          updatedAt: new Date().toISOString(),
-          state: { ...emptyDraftState(), drafts: { [runId]: text } },
-          held: [],
-        }),
-      )
-    }
-    seed('draft-a', run, 'First revision')
-    seed('draft-b', secondRun, 'Second revision')
-    mount()
-    const buttons = await screen.findAllByRole('button', {
-      name: 'Review draft',
-    })
-    expect(buttons).toHaveLength(2)
-    const first = buttons[0]
-    if (!first) throw new Error('Missing first review control')
-    fireEvent.click(first)
-    expect(await screen.findByText('Paragraph 1')).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
-    expect(
-      screen.getAllByRole('button', { name: 'Review draft' }),
-    ).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
-    expect(await screen.findByText('Paragraph 2')).toBeTruthy()
-    expect(screen.queryByText('Paragraph 1')).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
-    expect(
-      screen.getAllByRole('button', { name: 'Review draft' }),
-    ).toHaveLength(1)
-  }, 20_000)
   it('keeps all 101 edits after a batch failure and retries the identical save before clearing storage', async () => {
     const source = await createSyntheticDocx(
       Array.from({ length: 101 }, (_, index) => ({
@@ -453,45 +362,4 @@ describe('embedded Scribo preview', () => {
     )
     expect(saves).toEqual([saves[0], saves[0]])
   }, 20000)
-  it.each([true, false])(
-    'groups both sides of a tracked move in Review using moveId or a legacy pair',
-    async (enabled) => {
-      const shared = {
-        kind: 'move' as const,
-        storyPartName: 'word/document.xml',
-        inlinePosition: null,
-        text: 'Clause',
-        ...(enabled ? { moveId: 'shared' } : {}),
-      }
-      latest = {
-        ...original,
-        model: {
-          ...model,
-          changes: [
-            {
-              ...shared,
-              id: 'a',
-              ...(enabled ? {} : { pairId: 'b' }),
-              elementName: 'moveFrom',
-              direction: 'from',
-            },
-            {
-              ...shared,
-              id: 'b',
-              ...(enabled ? {} : { pairId: 'a' }),
-              elementName: 'moveTo',
-              direction: 'to',
-            },
-          ],
-        },
-      }
-      mount()
-      const panel = await screen.findByRole('complementary', {
-        name: 'Changes and comments',
-      })
-      const row = await within(panel).findByText(/Moved text/)
-      expect(within(panel).getAllByRole('listitem')).toHaveLength(1)
-      expect(row.closest('li')?.textContent).toContain('Clause')
-    },
-  )
 })

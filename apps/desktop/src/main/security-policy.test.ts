@@ -6,7 +6,6 @@ import {
   attachWebContentsSecurityGuards,
   buildDesktopContentSecurityPolicy,
   isAllowedPermission,
-  withCspResponseHeader,
   type GuardableWebContents,
 } from './security-policy'
 
@@ -49,21 +48,6 @@ describe('buildDesktopContentSecurityPolicy', () => {
       const directives = parseCsp(buildDesktopContentSecurityPolicy(origin))
       expect(directives.get('connect-src')).toBe("'self' blob: data:")
     }
-  })
-})
-
-describe('withCspResponseHeader', () => {
-  it('replaces any existing CSP header case-insensitively while preserving other headers', () => {
-    const merged = withCspResponseHeader(
-      {
-        'content-type': ['text/html'],
-        'content-security-policy': ["default-src '*'"],
-      },
-      "default-src 'self'",
-    )
-    expect(merged['content-type']).toEqual(['text/html'])
-    expect(merged['content-security-policy']).toBeUndefined()
-    expect(merged['Content-Security-Policy']).toEqual(["default-src 'self'"])
   })
 })
 

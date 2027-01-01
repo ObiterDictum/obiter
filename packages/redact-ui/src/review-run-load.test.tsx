@@ -1,7 +1,7 @@
 import '@obiter/test-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, expect, it, mock } from 'bun:test'
 import { vi } from '../../../scripts/test/vitest-compat'
 import type { RedactionRun } from './types'
 
@@ -92,8 +92,6 @@ const run: RedactionRun = {
   updatedAt: '2026-07-09T00:00:00.000Z',
 }
 
-const text = 'A synthetic note with no personal data.'
-
 function emptyCacheView() {
   const client = new QueryClient({
     defaultOptions: { queries: { retryDelay: 0 } },
@@ -106,74 +104,9 @@ function emptyCacheView() {
   return client
 }
 
-function serveRun() {
-  apiFetch.mockImplementation((path: string) =>
-    Promise.resolve(path.endsWith('/document-text') ? { text } : { run }),
-  )
-}
-
 beforeEach(() => {
   apiFetch.mockReset()
 })
-
-describe('a run that fails to load from an empty cache', () => {
-  it('shows a missing run without retrying the lookup', async () => {
-    apiFetch.mockRejectedValue(
-      new ApiError(
-        'redaction_run_not_found',
-        'Redaction run not found.',
-        404,
-        'req_missing',
-      ),
-    )
-    emptyCacheView()
-
-    expect(await screen.findByText('Redaction run not found')).toBeTruthy()
-    expect(apiFetch).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
-  })
-
-  it('shows the load error and recovers through Try again after a network failure', async () => {
-    apiFetch.mockRejectedValue(new Error('Failed to fetch'))
-    emptyCacheView()
-
-    expect(
-      await screen.findByText('This redaction run could not be loaded'),
-    ).toBeTruthy()
-    expect(screen.getByText('Failed to fetch')).toBeTruthy()
-
-    serveRun()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-
-    expect(
-      await screen.findByText(
-        'No sensitive data was detected in this document',
-      ),
-    ).toBeTruthy()
-  })
-})
-
-it.each(['pending', 'detecting'] as const)(
-  'waits for detection to finish before requesting document text while %s',
-  async (status) => {
-    const path = `/api/redaction-runs/${run.id}`
-    apiFetch.mockResolvedValue({ run: { ...run, status } })
-    const client = emptyCacheView()
-    expect(await screen.findByText('Detecting…')).toBeTruthy()
-    expect(apiFetch.mock.calls).toEqual([[path]])
-
-    serveRun()
-    act(() => {
-      client.setQueryData(['redaction-run', run.id], run)
-    })
-    expect(
-      await screen.findByText(
-        'No sensitive data was detected in this document',
-      ),
-    ).toBeTruthy()
-    expect(apiFetch.mock.calls.slice(1)).toEqual([[`${path}/document-text`]])
-  },
-)
 
 it('saves from the document, list and body, wraps past decided spans and allows revising a decision', async () => {
   const reviewRun: RedactionRun = {

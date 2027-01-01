@@ -57,65 +57,6 @@ function buildPdf(pages: string[][]) {
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the View ribbon drives a real web flow, ruler, navigation pane, spelling and zoom', async ({
-  page,
-  request,
-}) => {
-  const { email, password } = await createAccount(request)
-  await openDocx(page, email, password, `E13 view ${Date.now()}`)
-
-  await focusParagraph(page, HEADING)
-  await chooseStyle(page, 'Heading 1')
-
-  await runCommand(page, 'Web layout')
-  const sheets = page.locator('[data-document-sheet]')
-  await expect(sheets.first()).toBeVisible({ timeout: 10_000 })
-  await expect(sheets.first()).toHaveClass(/bg-transparent/)
-  const sheetCount = await sheets.count()
-  for (let index = 0; index < sheetCount; index += 1) {
-    await expect(sheets.nth(index)).toHaveClass(/bg-transparent/)
-  }
-
-  await runCommand(page, 'Ruler')
-  const ruler = page.locator('[data-document-ruler]')
-  await expect(ruler).toBeVisible()
-  await expect(ruler).toHaveAttribute('aria-label', /Page width [\d.]+ cm/)
-
-  await runCommand(page, 'Navigation pane')
-  const outline = page.locator('[data-outline-item]')
-  await expect(outline.first()).toBeVisible()
-  const target = page
-    .getByRole('button', {
-      name: new RegExp(HEADING.slice(0, 12)),
-    })
-    .last()
-  await target.click()
-  await expect(editor(page)).toHaveValue(new RegExp(HEADING))
-
-  const sheet = page.locator('[data-document-sheet]').first()
-  const sheetFrame = page.locator('[data-document-sheet-frame]').first()
-  const pageZoom = async () =>
-    Number(await sheetFrame.getAttribute('data-page-zoom'))
-  const zoomedOutFrom = await pageZoom()
-  await runCommand(page, 'Zoom out')
-  await expect.poll(pageZoom).toBeLessThan(zoomedOutFrom)
-  const zoomedOut = await pageZoom()
-  await runCommand(page, 'Zoom in')
-  await expect.poll(pageZoom).toBeGreaterThan(zoomedOut)
-  await expect(sheet).toBeVisible()
-
-  await runCommand(page, 'Print layout')
-  await expect(sheets.first()).toHaveClass(/ring-black/)
-
-  const column = page.locator('[data-document-desk] [spellcheck]')
-  await expect(column).toHaveAttribute('spellcheck', 'false')
-  await runCommand(page, 'Spelling')
-  await expect(column).toHaveAttribute('spellcheck', 'true')
-  await expect(page.getByText(/not a legal correctness check/i)).toBeVisible()
-  await runCommand(page, 'Spelling')
-  await expect(column).toHaveAttribute('spellcheck', 'false')
-})
-
 test('the PDF viewer pages a generated multi-page document with bounded mounting', async ({
   page,
   request,

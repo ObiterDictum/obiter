@@ -31,10 +31,6 @@ export function thinkingPillLabel(level: AgentThinkingLevel): string {
   return level === 'off' ? 'No thinking' : LEVEL_NAMES[level]
 }
 
-export function thinkingFooterLabel(level: AgentThinkingLevel): string {
-  return level === 'off' ? 'No thinking' : `${LEVEL_NAMES[level]} thinking`
-}
-
 export function offersThinking(
   model: Pick<AgentAvailableModel, 'thinkingLevels'>,
 ): boolean {

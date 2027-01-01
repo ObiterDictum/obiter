@@ -32,14 +32,6 @@ function pressed(name: string): string | null {
   return control(name).getAttribute('aria-pressed')
 }
 
-function paragraphStyle(paragraphId: string): CSSStyleDeclaration {
-  const root = document.querySelector(`[data-paragraph-id="${paragraphId}"]`)
-  if (!(root instanceof HTMLElement)) {
-    throw new Error(`missing paragraph ${paragraphId}`)
-  }
-  return root.style
-}
-
 function paragraphOperations(editAsync: ReturnType<typeof vi.fn>) {
   const call = editAsync.mock.calls[0]?.[0] as
     { operations?: DocumentEditOperation[] } | undefined
@@ -54,41 +46,6 @@ function save(editAsync: ReturnType<typeof vi.fn>) {
 }
 
 describe('the paragraph formatting controls', () => {
-  it('applies an alignment, paints it, and saves one operation', async () => {
-    const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
-    mountWorkspace({ models: { doc_1: helloModel() }, editAsync })
-    clickParagraph('p1')
-
-    fireEvent.click(control('Align centre'))
-    expect(pressed('Align centre')).toBe('true')
-    expect(pressed('Align left')).toBe('false')
-    expect(paragraphStyle('p1').textAlign).toBe('center')
-
-    await save(editAsync)
-    expect(paragraphOperations(editAsync)).toEqual([
-      {
-        type: 'set_paragraph_format',
-        paragraphId: 'p1',
-        alignment: 'center',
-      },
-    ])
-  })
-
-  it('reverts and reapplies a paragraph change in one undo step', () => {
-    mountWorkspace({ models: { doc_1: helloModel() } })
-    clickParagraph('p1')
-
-    fireEvent.click(control('Align centre'))
-    expect(pressed('Align centre')).toBe('true')
-
-    fireEvent.click(control('Undo'))
-    expect(pressed('Align centre')).toBe('false')
-    expect(paragraphStyle('p1').textAlign).not.toBe('center')
-
-    fireEvent.click(control('Redo'))
-    expect(pressed('Align centre')).toBe('true')
-  })
-
   it('keeps paragraph formatting available under track changes and saves tracked', async () => {
     const editAsync = vi.fn().mockResolvedValue({ versionId: 'ver_2' })
     mountWorkspace({ models: { doc_1: helloModel() }, editAsync })

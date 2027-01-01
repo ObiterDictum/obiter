@@ -139,7 +139,6 @@ export default [
   },
   {
     files: ['apps/web/e2e/*.spec.ts'],
-    ignores: ['apps/web/e2e/responsive-shell.spec.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

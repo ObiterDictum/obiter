@@ -37,16 +37,8 @@ import {
   type LaidOutBlock,
   type PageSession,
 } from './document-page-blocks'
-
-export type { ContentFrame } from './document-page-layout'
 export { storyBlocksWithInserts } from './document-page-story-blocks'
-export { contentFrame } from './document-page-layout'
-export type {
-  LaidOutBlock,
-  LaidOutPage,
-  LaidOutParagraph,
-  LaidOutTable,
-} from './document-page-blocks'
+export type { LaidOutBlock, LaidOutPage } from './document-page-blocks'
 
 export type DocumentLayoutFlow = { kind: 'web'; widthPx: number }
 

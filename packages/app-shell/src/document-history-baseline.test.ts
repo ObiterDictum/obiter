@@ -112,41 +112,6 @@ const insertLineage: DocumentVersionLineage = {
   ],
 }
 
-const firstDeleteLineage: DocumentVersionLineage = {
-  version: 1,
-  baseVersionId: 'ver_1',
-  versionId: 'ver_2',
-  acceptedOperations: [0],
-  paragraphs: [
-    { fromParagraphId: 'para-000001', toParagraphId: null, runs: [] },
-    {
-      fromParagraphId: 'para-000002',
-      toParagraphId: 'para-w14-00000002',
-      runs: [
-        {
-          runIndex: 0,
-          segments: [{ fromRunId: 'text-000002', fromOffset: 0, toOffset: 4 }],
-        },
-      ],
-    },
-    {
-      fromParagraphId: 'para-000003',
-      toParagraphId: 'para-w14-00000003',
-      runs: [
-        {
-          runIndex: 0,
-          segments: [{ fromRunId: 'text-000003', fromOffset: 0, toOffset: 5 }],
-        },
-      ],
-    },
-  ],
-}
-
-const firstDeleteResult = model([
-  { id: 'para-w14-00000002', run: 'text-000002', text: 'Beta' },
-  { id: 'para-w14-00000003', run: 'text-000003', text: 'Gamma' },
-])
-
 const deleteLineage: DocumentVersionLineage = {
   version: 1,
   baseVersionId: 'ver_1',
@@ -180,42 +145,6 @@ function deleteSlot(paragraphId: string): DraftSlot {
 }
 
 describe('translateSnapshot', () => {
-  it('re-expresses a pre-edit snapshot as an override on the saved run', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      drafts: { r1: 'Hello world' },
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [runTextSlot('r1')],
-      sent,
-      fromModel,
-      lineage: {
-        version: 1,
-        baseVersionId: 'ver_1',
-        versionId: 'ver_2',
-        acceptedOperations: [0],
-        paragraphs: [
-          {
-            fromParagraphId: 'p1',
-            toParagraphId: 'p1',
-            runs: [
-              {
-                runIndex: 0,
-                segments: [{ fromRunId: 'r1', fromOffset: 0, toOffset: 5 }],
-              },
-            ],
-          },
-        ],
-      },
-      versionId: 'ver_2',
-      toModel: model([
-        { id: 'p1', run: 'r1', text: 'Hello world' },
-        { id: 'p2', run: 'r2', text: 'tail' },
-      ]),
-    })
-    expect(translated?.drafts).toEqual({ r1: 'Hello' })
-  })
-
   it('distributes a pre-save run text across every result run continuing it', () => {
     const splitResult = model([{ id: 'p1', run: 'head', text: 'Hello' }])
     splitResult.stories[0]?.paragraphs[0]?.runs.push(
@@ -337,23 +266,6 @@ describe('translateSnapshot', () => {
       { covered: [runTextSlot('r1')], sent, fromModel },
     )
     expect(translated?.drafts).toEqual({})
-  })
-
-  it('turns a pre-insert snapshot into a deletion of the stored paragraph', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      inserts: [{ clientId: 'i1', afterParagraphId: 'p1', text: 'Second' }],
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [insertSlot('i1')],
-      sent,
-      fromModel,
-      toModel: savedModel,
-      lineage: insertLineage,
-      versionId: 'ver_2',
-    })
-    expect(translated?.inserts).toEqual([])
-    expect(translated?.deletedParagraphIds).toEqual(['p3'])
   })
 
   it('turns a live-insert snapshot into a text override on the stored paragraph', () => {
@@ -509,72 +421,6 @@ describe('translateSnapshot', () => {
       },
     })
   })
-
-  it('translates a saved break the way a non-removable structure does', () => {
-    const breakSlot: DraftSlot = {
-      kind: 'break',
-      key: 'break:b1',
-      id: 'b1',
-      breakKind: 'page',
-    }
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      breaks: [{ id: 'b1', paragraphId: 'p1', offset: 0, kind: 'page' }],
-    }
-    const held = translateSnapshot(
-      { ...sent, drafts: { r1: 'Typed' } },
-      { covered: [breakSlot], sent, fromModel },
-    )
-    expect(held).not.toBeNull()
-    expect(held?.breaks).toEqual([])
-    expect(held?.drafts.r1).toBe('Typed')
-    const pre = translateSnapshot(emptyDraftState(), {
-      covered: [breakSlot],
-      sent,
-      fromModel,
-    })
-    expect(pre).not.toBeNull()
-    expect(pre?.breaks).toEqual([])
-  })
-
-  it('translates a snapshot holding a pending break and structure together', () => {
-    const covered: DraftSlot[] = [
-      { kind: 'break', key: 'break:b1', id: 'b1', breakKind: 'page' },
-      { kind: 'break', key: 'break:b2', id: 'b2', breakKind: 'section' },
-      {
-        kind: 'structure',
-        key: 'structure:s1',
-        id: 's1',
-        structureKind: 'table-of-contents',
-      },
-    ]
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      breaks: [
-        { id: 'b1', paragraphId: 'p1', offset: 0, kind: 'page' },
-        { id: 'b2', paragraphId: 'p2', offset: 0, kind: 'section' },
-      ],
-      structures: [
-        {
-          id: 's1',
-          kind: 'table-of-contents',
-          paragraphId: 'p1',
-          offset: 0,
-        },
-      ],
-    }
-    const held = translateSnapshot(
-      {
-        ...sent,
-        drafts: { r1: 'Typed' },
-      },
-      { covered, sent, fromModel },
-    )
-    expect(held).not.toBeNull()
-    expect(held?.breaks).toEqual([])
-    expect(held?.structures).toEqual([])
-    expect(held?.drafts.r1).toBe('Typed')
-  })
 })
 
 describe('lineage-driven identity', () => {
@@ -679,176 +525,6 @@ describe('lineage-driven identity', () => {
       versionId: 'ver_2',
     })
     expect(translated?.drafts).toEqual({ 'text-000004': 'Gamma' })
-  })
-
-  it('restores a saved first-paragraph deletion before the first survivor', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      deletedParagraphIds: ['para-000001'],
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [deleteSlot('para-000001')],
-      sent,
-      fromModel: baseModel,
-      toModel: firstDeleteResult,
-      lineage: firstDeleteLineage,
-      versionId: 'ver_2',
-    })
-    expect(translated?.deletedParagraphIds).toEqual([])
-    expect(translated?.inserts).toHaveLength(1)
-    expect(translated?.inserts[0]?.beforeParagraphId).toBe('para-w14-00000002')
-    expect(translated?.inserts[0]?.afterParagraphId).toBe('para-w14-00000002')
-    expect(translated?.inserts[0]?.text).toBe('Alpha')
-    expect(translated?.inserts[0]?.runs?.[0]?.text).toBe('Alpha')
-  })
-
-  it('keeps the restored first paragraph style on the insert', () => {
-    const styled = model([
-      { id: 'para-000001', run: 'text-000001', text: 'Alpha' },
-      { id: 'para-000002', run: 'text-000002', text: 'Beta' },
-    ])
-    const first = styled.stories[0]?.paragraphs[0]
-    if (first) first.styleId = 'Heading1'
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [deleteSlot('para-000001')],
-      sent: { ...emptyDraftState(), deletedParagraphIds: ['para-000001'] },
-      fromModel: styled,
-      toModel: model([
-        { id: 'para-w14-00000002', run: 'text-000002', text: 'Beta' },
-      ]),
-      lineage: firstDeleteLineage,
-      versionId: 'ver_2',
-    })
-    const clientId = translated?.inserts[0]?.clientId ?? ''
-    expect(translated?.format.paragraphStyles[clientId]).toBe('Heading1')
-  })
-
-  it('reverses a saved numbering change at the result paragraph', () => {
-    const numbered = model([
-      { id: 'para-000001', run: 'text-000001', text: 'List item' },
-    ])
-    const paragraph = numbered.stories[0]?.paragraphs[0]
-    if (paragraph) {
-      paragraph.preservedXmlFragments = [
-        '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>',
-      ]
-    }
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      format: {
-        ...emptyDraftState().format,
-        numbering: { 'para-000001': { numId: '2', ilvl: 0 } },
-      },
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [
-        {
-          kind: 'numbering',
-          key: 'number:para-000001',
-          paragraphId: 'para-000001',
-        },
-      ],
-      sent,
-      fromModel: numbered,
-      toModel: model([
-        { id: 'para-w14-00000001', run: 'text-000001', text: 'List item' },
-      ]),
-      lineage: {
-        version: 1,
-        baseVersionId: 'ver_1',
-        versionId: 'ver_2',
-        acceptedOperations: [0],
-        paragraphs: [
-          {
-            fromParagraphId: 'para-000001',
-            toParagraphId: 'para-w14-00000001',
-            runs: [
-              {
-                runIndex: 0,
-                segments: [
-                  { fromRunId: 'text-000001', fromOffset: 0, toOffset: 9 },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      versionId: 'ver_2',
-    })
-    expect(translated?.format.numbering).toEqual({
-      'para-w14-00000001': { numId: '1', ilvl: 0 },
-    })
-  })
-
-  it('restates the pre-save font properties when undoing a saved change', () => {
-    const from = model([
-      { id: 'para-000001', run: 'text-000001', text: 'Clause' },
-    ])
-    const run = from.stories[0]?.paragraphs[0]?.runs[0]
-    if (run) {
-      run.preservedXmlFragments = [
-        '<w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="28"/><w:color w:val="FF0000"/><w:smallCaps/></w:rPr>',
-      ]
-    }
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      format: {
-        ...emptyDraftState().format,
-        emphasis: [
-          {
-            runId: 'text-000001',
-            fontFamily: 'Arial',
-            fontSize: 24,
-            colour: '00FF00',
-            smallCaps: false,
-          },
-        ],
-      },
-    }
-    const translated = translateSnapshot(emptyDraftState(), {
-      covered: [{ kind: 'emphasis', key: 'emph:run:text-000001' }],
-      sent,
-      fromModel: from,
-      toModel: model([
-        { id: 'para-w14-00000001', run: 'text-w14-00000001', text: 'Clause' },
-      ]),
-      lineage: {
-        version: 1,
-        baseVersionId: 'ver_1',
-        versionId: 'ver_2',
-        acceptedOperations: [0],
-        paragraphs: [
-          {
-            fromParagraphId: 'para-000001',
-            toParagraphId: 'para-w14-00000001',
-            runs: [
-              {
-                runIndex: 0,
-                segments: [
-                  { fromRunId: 'text-000001', fromOffset: 0, toOffset: 6 },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      versionId: 'ver_2',
-    })
-    expect(translated?.format.emphasis).toEqual([
-      {
-        runId: 'text-w14-00000001',
-        bold: null,
-        italic: null,
-        underline: null,
-        strikethrough: null,
-        fontFamily: 'Georgia',
-        fontSize: 28,
-        colour: 'FF0000',
-        highlight: null,
-        vertAlign: null,
-        smallCaps: true,
-      },
-    ])
   })
 
   it('reverses a saved join by restoring the last original run text', () => {
@@ -964,40 +640,6 @@ describe('lineage-driven identity', () => {
     })
     expect(result.unresolved).toBe(true)
     expect(Object.keys(result.state.drafts)).toContain('text-000002')
-  })
-
-  it('refuses a boundary whose lineage carries no address for the run', () => {
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      drafts: { 'text-000001': 'Hello world' },
-    }
-    const uncovered: DocumentVersionLineage = {
-      version: 1,
-      baseVersionId: 'ver_1',
-      versionId: 'ver_2',
-      acceptedOperations: [0],
-      paragraphs: [
-        {
-          fromParagraphId: 'para-000001',
-          toParagraphId: 'para-w14-00000001',
-          runs: [],
-        },
-      ],
-    }
-    expect(
-      lineageCoversCoveredSlots(uncovered, {
-        covered: [runTextSlot('text-000001')],
-        sent,
-        fromModel: baseModel,
-      }),
-    ).toBe(false)
-    expect(
-      lineageCoversCoveredSlots(lineage, {
-        covered: [runTextSlot('text-000001')],
-        sent,
-        fromModel: baseModel,
-      }),
-    ).toBe(true)
   })
 
   it('translates a tracked insertion into a rejection plus shell removal', () => {

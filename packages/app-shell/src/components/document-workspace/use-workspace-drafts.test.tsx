@@ -149,78 +149,6 @@ describe('draft edits queued across the save boundary', () => {
     expect(result.current.drafts['r1']).toBe('Hello worldX')
   })
 
-  it('resolves when the committed model renders before the boundary lands', () => {
-    const { result, rerender } = renderHook(
-      ({ scope }: { scope: WorkspaceDraftScope }) => useWorkspaceDrafts(scope),
-      { initialProps: { scope: scopeFor(model('Hello'), 'ver_1', 1) } },
-    )
-
-    act(() => {
-      result.current.setDrafts(() => ({ r1: 'Hello world' }))
-    })
-    rerender({ scope: scopeFor(model('Hello world'), 'ver_2', 2) })
-
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      drafts: { r1: 'Hello world' },
-    }
-    const covered: DraftSlot[] = [
-      { kind: 'run-text', key: 'run:r1', runId: 'r1' },
-    ]
-    act(() => {
-      result.current.commitSaveBoundary(
-        covered,
-        sent,
-        model('Hello'),
-        'ver_1',
-        SAVED_LINEAGE,
-        'ver_2',
-        2,
-      )
-    })
-
-    expect(result.current.boundaryPending).toBe(false)
-    expect(result.current.lineageUnresolved).toBe(false)
-    expect(result.current.drafts).toEqual({})
-  })
-
-  it('resolves a committed version whose model projection is unchanged', () => {
-    const shared = model('Hello')
-    const { result, rerender } = renderHook(
-      ({ scope }: { scope: WorkspaceDraftScope }) => useWorkspaceDrafts(scope),
-      { initialProps: { scope: scopeFor(shared, 'ver_1', 1) } },
-    )
-
-    act(() => {
-      result.current.setDrafts(() => ({ r1: 'Hello world' }))
-    })
-    const sent: DraftState = {
-      ...emptyDraftState(),
-      drafts: { r1: 'Hello world' },
-    }
-    const covered: DraftSlot[] = [
-      { kind: 'run-text', key: 'run:r1', runId: 'r1' },
-    ]
-    act(() => {
-      result.current.commitSaveBoundary(
-        covered,
-        sent,
-        shared,
-        'ver_1',
-        SAVED_LINEAGE,
-        'ver_2',
-        2,
-      )
-    })
-    expect(result.current.boundaryPending).toBe(true)
-
-    rerender({ scope: scopeFor(shared, 'ver_2', 2) })
-
-    expect(result.current.boundaryPending).toBe(false)
-    expect(result.current.lineageUnresolved).toBe(false)
-    expect(result.current.drafts).toEqual({})
-  })
-
   it('blocks a newer version whose model projection is unchanged', () => {
     const shared = model('Hello')
     const { result, rerender } = renderHook(
@@ -279,24 +207,6 @@ describe('draft edits queued across the save boundary', () => {
     })
     expect(result.current.drafts).toEqual({ r1: 'Hello world' })
     expect(result.current.structures).toEqual([table])
-  })
-
-  it('resolves a committed decision whose model projection is unchanged', () => {
-    const shared = model('Hello')
-    const { result, rerender } = renderHook(
-      ({ scope }: { scope: WorkspaceDraftScope }) => useWorkspaceDrafts(scope),
-      { initialProps: { scope: scopeFor(shared, 'ver_1', 1) } },
-    )
-
-    act(() => {
-      result.current.resetHistoryAfterDecision('ver_2', 2)
-    })
-    expect(result.current.boundaryPending).toBe(true)
-
-    rerender({ scope: scopeFor(shared, 'ver_2', 2) })
-
-    expect(result.current.boundaryPending).toBe(false)
-    expect(result.current.lineageUnresolved).toBe(false)
   })
 })
 

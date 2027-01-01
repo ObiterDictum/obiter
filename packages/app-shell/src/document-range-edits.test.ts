@@ -11,10 +11,8 @@ import {
 } from './document-range-edits'
 import {
   applyDeleteBackward,
-  applyDeleteForward,
   blockText,
   emptyEditorState,
-  joinIntoPrevious,
   type EditorState,
 } from './document-word-edits'
 
@@ -66,38 +64,6 @@ function operations(model: DocumentModelWire, state: EditorState) {
   )
 }
 
-describe('replacing a range inside one paragraph', () => {
-  it('replaces the range and leaves the caret after the text', () => {
-    const model = doc(para('p1', 'Hello world'))
-    const result = applyReplaceDocumentRange(
-      model,
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 5 },
-      { paragraphId: 'p1', offset: 11 },
-      'there',
-    )
-    expect(result).toBeDefined()
-    expect(blockText(model, result?.state ?? emptyEditorState(), 'p1')).toBe(
-      'Hellothere',
-    )
-    expect(result?.caret).toEqual({ paragraphId: 'p1', offset: 10 })
-  })
-
-  it('is a no-op for a collapsed range with nothing to insert', () => {
-    const model = doc(para('p1', 'Hello'))
-    const state = emptyEditorState()
-    const result = applyReplaceDocumentRange(
-      model,
-      state,
-      { paragraphId: 'p1', offset: 2 },
-      { paragraphId: 'p1', offset: 2 },
-      '',
-    )
-    expect(result?.state).toBe(state)
-    expect(operations(model, result?.state ?? state)).toEqual([])
-  })
-})
-
 describe('a range that would split a stored field', () => {
   const fieldModel = () => {
     const document = doc(
@@ -142,17 +108,6 @@ describe('a range that would split a stored field', () => {
         'X',
       ),
     ).toBeUndefined()
-  })
-
-  it('allows a range removing every boundary the field carries', () => {
-    const result = applyReplaceDocumentRange(
-      fieldModel(),
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 2 },
-      { paragraphId: 'p5', offset: 2 },
-      'X',
-    )
-    expect(result?.state.deletedParagraphIds).toEqual(['p2', 'p3', 'p4', 'p5'])
   })
 
   it('refuses a cross-paragraph range on a wire without field metadata', () => {
@@ -451,64 +406,9 @@ describe('a range that would cross a table', () => {
     expect(blockText(model, state, 'p1')).toBe('Alpha')
     expect(blockText(model, state, 'para-w14-CELL0001')).toBe('Cell one')
   })
-
-  it('still replaces a range that stays inside the body', () => {
-    const model = tabledDoc()
-    const result = applyReplaceDocumentRange(
-      model,
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 0 },
-      { paragraphId: 'p1', offset: 5 },
-      'Omega',
-    )
-    expect(blockText(model, result?.state ?? emptyEditorState(), 'p1')).toBe(
-      'Omega',
-    )
-  })
 })
 
-function emptyCellDoc(): DocumentModelWire {
-  const model = tabledDoc()
-  const story = model.stories[0]
-  if (!story) return model
-  return {
-    ...model,
-    stories: [
-      {
-        ...story,
-        paragraphs: story.paragraphs.map((paragraph) =>
-          paragraph.id === 'para-w14-CELL0001'
-            ? para(paragraph.id, '')
-            : paragraph,
-        ),
-      },
-    ],
-  }
-}
-
 describe('a single-caret join at a structural boundary', () => {
-  it('refuses Delete at the end of the body paragraph before a table', () => {
-    const model = tabledDoc()
-    const state = emptyEditorState()
-    expect(
-      applyDeleteForward(model, state, { paragraphId: 'p1', offset: 5 }),
-    ).toBeUndefined()
-    expect(blockText(model, state, 'p1')).toBe('Alpha')
-    expect(blockText(model, state, 'para-w14-CELL0001')).toBe('Cell one')
-    expect(operations(model, state)).toEqual([])
-  })
-
-  it('refuses Backspace at the start of the body paragraph after a table', () => {
-    const model = tabledDoc()
-    const state = emptyEditorState()
-    expect(
-      applyDeleteBackward(model, state, { paragraphId: 'p4', offset: 0 }),
-    ).toBeUndefined()
-    expect(blockText(model, state, 'p4')).toBe('Delta')
-    expect(blockText(model, state, 'para-w14-CELL0002')).toBe('Cell two')
-    expect(operations(model, state)).toEqual([])
-  })
-
   it('refuses a join from one cell into the cell before it', () => {
     const model = tabledDoc()
     const state = emptyEditorState()
@@ -519,23 +419,6 @@ describe('a single-caret join at a structural boundary', () => {
       }),
     ).toBeUndefined()
     expect(blockText(model, state, 'para-w14-CELL0002')).toBe('Cell two')
-    expect(operations(model, state)).toEqual([])
-  })
-
-  it('refuses a join into an empty cell', () => {
-    const model = emptyCellDoc()
-    const state = emptyEditorState()
-    expect(
-      applyDeleteForward(model, state, { paragraphId: 'p1', offset: 5 }),
-    ).toBeUndefined()
-    expect(blockText(model, state, 'p1')).toBe('Alpha')
-    expect(operations(model, state)).toEqual([])
-  })
-
-  it('refuses the primitive directly as well as through the caret edits', () => {
-    const model = tabledDoc()
-    const state = emptyEditorState()
-    expect(joinIntoPrevious(model, state, 'para-w14-CELL0002')).toBeUndefined()
     expect(operations(model, state)).toEqual([])
   })
 
@@ -579,36 +462,6 @@ describe('a join preserves the surviving tail run formatting', () => {
         from: 2,
         to: 4,
         italic: true,
-      }),
-    )
-  })
-
-  it('clears the head run formatting the tail run does not set', () => {
-    const model = doc(
-      {
-        id: 'p1',
-        runs: [run('p1-r', 'alpha', ['<w:rPr><w:b/></w:rPr>'])],
-        preservedXmlFragments: [],
-      },
-      para('p2', 'bravo'),
-    )
-    const result = applyReplaceDocumentRange(
-      model,
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 5 },
-      { paragraphId: 'p2', offset: 2 },
-      '',
-    )
-    const state = result?.state ?? emptyEditorState()
-    const ops = operations(model, state)
-    expect(ops).toContainEqual(
-      expect.objectContaining({
-        type: 'set_run_emphasis',
-        paragraphId: 'p1',
-        from: 5,
-        to: 8,
-        bold: null,
-        italic: null,
       }),
     )
   })

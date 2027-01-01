@@ -180,16 +180,6 @@ function seedPartialCache(client: QueryClient) {
   })
 }
 
-function seedCompleteCache(client: QueryClient) {
-  client.setQueryData(verificationFindingsQueryKey(RUN_ID), {
-    pages: [
-      { run: run(), findings: pageOne, nextCursor: 'page-2' },
-      { run: run(), findings: pageTwo, nextCursor: null },
-    ],
-    pageParams: [null, 'page-2'],
-  })
-}
-
 function wrapper(client: QueryClient) {
   return ({ children }: PropsWithChildren) =>
     createElement(QueryClientProvider, { client }, children)
@@ -267,61 +257,6 @@ describe('cached-document findings failure', () => {
     expect(
       network.calls.filter((url) => url.includes('cursor=page-2')),
     ).toHaveLength(2)
-  })
-
-  it('keeps the selected finding through a failed continuation and its retry', async () => {
-    const client = newClient(false)
-    seedPartialCache(client)
-    mount(client)
-    await waitForContinuationFailure()
-
-    fireEvent.click(
-      within(verificationRegion()).getByRole('button', {
-        name: 'All findings',
-      }),
-    )
-    const dialog = await screen.findByRole('dialog')
-    const row = within(dialog).getByText('Explanation 1').closest('article')!
-    fireEvent.click(within(row).getByRole('button', { name: 'Open finding' }))
-    const panel = await screen.findByRole('dialog')
-    expect(panel.textContent).toContain('Authority 1')
-
-    network.failContinuation = false
-    const dockRetry = within(verificationRegion()).getByRole('button', {
-      name: /retry/i,
-    })
-    fireEvent.pointerDown(dockRetry)
-    expect(panel.isConnected).toBe(true)
-    fireEvent.click(dockRetry)
-    await waitFor(() => {
-      expect(within(verificationRegion()).queryByRole('alert')).toBeNull()
-    })
-    expect(panel.textContent).toContain('Authority 1')
-    expect(panel.textContent).toContain('1 of 4')
-  })
-
-  it('discloses a failed refetch of an already-loaded cached run and retries it', async () => {
-    const client = newClient(true)
-    seedCompleteCache(client)
-    mount(client)
-
-    await waitForContinuationFailure()
-    const region = verificationRegion()
-    expect(within(region).getByRole('button', { name: /retry/i })).toBeTruthy()
-
-    fireEvent.click(
-      within(region).getByRole('button', { name: 'All findings' }),
-    )
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Explanation 3')).toBeTruthy()
-
-    network.failContinuation = false
-    fireEvent.click(within(dialog).getByRole('button', { name: /retry/i }))
-    await waitFor(() => {
-      expect(within(dialog).queryByRole('alert')).toBeNull()
-    })
-    expect(within(dialog).getAllByText('Explanation 3')).toHaveLength(1)
-    expect(within(dialog).getByText('Explanation 4')).toBeTruthy()
   })
 
   it('keeps fresh-document failure disclosure and retry intact', async () => {

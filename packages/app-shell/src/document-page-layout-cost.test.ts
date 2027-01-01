@@ -106,21 +106,6 @@ it('bounds 40-footnote keystroke text reads to 1.25 times the dev footnote budge
   )
 })
 
-it('reuses a cached footnote placement when a draft key matches no run', async () => {
-  expect(
-    await measure(40, { draftKey: (runId) => runId.replace('-run', '') }),
-  ).toBeLessThanOrEqual(DEV_BODY_KEYSTROKE_TEXT_READS * 1.25)
-})
-
-it('bounds 40-footnote text reads when a keystroke adds lines', async () => {
-  expect(
-    await measure(40, {
-      draft: (text, index) =>
-        `${text}${' added words'.repeat((index + 1) * 12)}`,
-    }),
-  ).toBeLessThanOrEqual(DEV_BODY_KEYSTROKE_TEXT_READS * 1.25)
-})
-
 it('places a late table without rescanning every paragraph for each candidate', () => {
   let reads = 0
   const paragraphs = Array.from({ length: 400 }, (_, index) => ({

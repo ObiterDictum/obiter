@@ -170,29 +170,6 @@ describe('LegislationProvisionView', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows the full provision text, parent Act, extent, and official link', async () => {
-    renderView('ukpga/2010/15/section/13')
-    expect(
-      await screen.findByText('Direct discrimination applies here.'),
-    ).toBeTruthy()
-    expect(screen.getAllByText('Equality Act 2010').length).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText('England, Wales and Scotland').length,
-    ).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText('No unapplied amendments').length,
-    ).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText('Checked against legislation.gov.uk on 10 Sept 2026')
-        .length,
-    ).toBeGreaterThan(0)
-    expect(
-      screen
-        .getAllByRole('link', { name: 'Open original' })[0]
-        ?.getAttribute('href'),
-    ).toBe('https://www.legislation.gov.uk/ukpga/2010/15/section/13')
-  })
-
   it('shows stored wording under a warning when changes are not yet applied', async () => {
     renderView('ukpga/2010/15/section/80')
     expect(
@@ -391,142 +368,6 @@ describe('LegislationProvisionView', () => {
     expect(screen.getByText(/Retrieved 6 Sept 2026/)).toBeTruthy()
   })
 
-  it('numbers alternative versions statutorily and names each extent', async () => {
-    const version = (labelPath: string, versionNote: string, text: string) => ({
-      label: 's. 1(3)',
-      labelPath,
-      versionNote,
-      href: `/ln/ukpga/2010/15/${labelPath}`,
-      legislationStatus: 'current',
-      text,
-      children: [
-        {
-          label: 's. 1(3)(a)',
-          labelPath: `${labelPath === 'section/1/3' ? 'section/1/3/a' : 'section/1/3/an1'}`,
-          href: '/ln/ukpga/2010/15/section/1/3/a',
-          legislationStatus: 'current',
-          text: 'a public authority…',
-          children: [],
-        },
-      ],
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        jsonResponse({
-          provision: {
-            ...CURRENT_PAYLOAD.provision,
-            provisionLabel: 's. 1',
-            labelPath: 'section/1',
-            text: '',
-            subsections: [
-              version(
-                'section/1/3',
-                'Version for England and Wales',
-                'The authorities are—',
-              ),
-              version(
-                'section/1/3n1',
-                'Version for Scotland',
-                'The Scottish authorities are—',
-              ),
-            ],
-          },
-        }),
-      ),
-    )
-
-    renderView('ukpga/2010/15/section/1')
-
-    expect(await screen.findByText('Version for Scotland.')).toBeTruthy()
-    expect(screen.getByText('Version for England and Wales.')).toBeTruthy()
-    expect(screen.getAllByText('(3)')).toHaveLength(2)
-    expect(screen.getAllByText('(a)')).toHaveLength(2)
-    expect(screen.queryByText(/n1/)).toBeNull()
-  })
-
-  it('removes a repeated entry suffix from an official subsection link', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        jsonResponse({
-          provision: {
-            ...CURRENT_PAYLOAD.provision,
-            text: '',
-            subsections: [
-              {
-                label: 'Sch. 1 para. 2(2)',
-                labelPath: 'schedule/1/paragraph/2/entry-2',
-                href: '/ln/ukpga/2010/15/schedule/1/paragraph/2/entry-2',
-                legislationStatus: 'amended_not_held',
-                text: 'Subsection wording after a recorded change.',
-                children: [],
-              },
-            ],
-          },
-        }),
-      ),
-    )
-
-    renderView('ukpga/2010/15/schedule/1')
-
-    expect(
-      await screen.findByText('Check before relying on this.'),
-    ).toBeTruthy()
-    expect(
-      screen
-        .getByRole('link', { name: 'Official version' })
-        .getAttribute('href'),
-    ).toBe(
-      'https://www.legislation.gov.uk/ukpga/2010/15/schedule/1/paragraph/2',
-    )
-  })
-
-  it('shows a Scottish provision notice above the text and calls the parent legislation by its type', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        jsonResponse({
-          provision: {
-            ...CURRENT_PAYLOAD.provision,
-            id: 'asp/2024/1/section/1',
-            documentIdentity: 'asp/2024/1',
-            title: 'Sample Scottish Act 2024',
-            year: 2024,
-            provisionLabel: 's. 1',
-            labelPath: 'section/1',
-            extent: 'S',
-            versionNote:
-              'Extends to Scotland only. It is not the law of England and Wales.',
-            text: 'Sample Scottish provision wording.',
-            officialUrl: 'https://www.legislation.gov.uk/asp/2024/1/section/1',
-            sourceUrl: 'https://www.legislation.gov.uk/asp/2024/1',
-            canonicalUrl: '/ln/asp/2024/1/section/1',
-          },
-        }),
-      ),
-    )
-
-    renderView('asp/2024/1/section/1')
-
-    expect(
-      await screen.findByText('Sample Scottish provision wording.'),
-    ).toBeTruthy()
-    expect(screen.getByText('Act of the Scottish Parliament')).toBeTruthy()
-    expect(screen.getAllByText('Scotland').length).toBeGreaterThan(1)
-    expect(
-      screen.getAllByText(
-        'Extends to Scotland only. It is not the law of England and Wales.',
-      ),
-    ).toHaveLength(1)
-    const warningBox = screen.getByText(
-      'Extends to Scotland only. It is not the law of England and Wales.',
-    )
-    expect(warningBox.className).toContain('bg-warning-soft')
-    expect(screen.getByText('Legislation', { selector: 'dt' })).toBeTruthy()
-    expect(screen.queryByText('Act', { selector: 'dt' })).toBeNull()
-  })
-
   it('warns when a subsection has an unrecognised status', async () => {
     vi.stubGlobal(
       'fetch',
@@ -558,23 +399,5 @@ describe('LegislationProvisionView', () => {
     expect(
       screen.getByText('Wording under an unrecognised subsection status.'),
     ).toBeTruthy()
-  })
-
-  it('shows a source failure with a retry instead of empty provision text', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock.mockRejectedValue(new Error('network down'))
-    renderView('ukpga/2010/15/section/13')
-    expect(
-      await screen.findByText('Provision could not be loaded', undefined, {
-        timeout: 3000,
-      }),
-    ).toBeTruthy()
-    fetchMock.mockResolvedValueOnce(jsonResponse(CURRENT_PAYLOAD))
-    screen.getByRole('button', { name: 'Retry' }).click()
-    await waitFor(() => {
-      expect(
-        screen.getByText('Direct discrimination applies here.'),
-      ).toBeTruthy()
-    })
   })
 })

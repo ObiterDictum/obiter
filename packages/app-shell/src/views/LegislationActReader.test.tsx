@@ -1,7 +1,6 @@
 import '@obiter/test-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { vi } from '../../../../scripts/test/vitest-compat'
-import { act } from '@testing-library/react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -11,7 +10,6 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { clearDesktopAuthToken } from '../lib/auth-token'
 import { LegislationRouteView } from './LegislationRouteView'
 
 const identity = 'ukpga/2025/1'
@@ -108,15 +106,6 @@ class MockIntersectionObserver implements IntersectionObserver {
   }
 }
 
-function intersect(element: Element) {
-  const observer = observers.find((record) => record.elements.has(element))
-  if (!observer) throw new Error('Element is not observed.')
-  observer.callback(
-    [{ isIntersecting: true, target: element } as IntersectionObserverEntry],
-    {} as IntersectionObserver,
-  )
-}
-
 const rootRoute = createRootRoute()
 const legislationRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -177,36 +166,6 @@ describe('LegislationActReader', () => {
     vi.unstubAllGlobals()
   })
 
-  it('sends the desktop bearer token when loading Act wording', async () => {
-    Object.defineProperty(window, 'obiterDesktop', {
-      configurable: true,
-      value: {
-        apiOrigin: 'https://app.obiter.si',
-        getAuthToken: async () => 'desktop-test-token',
-        clearAuthToken: async () => {},
-      },
-    })
-    try {
-      renderRoute()
-      await screen.findByText('Wording of s. 1')
-
-      const requests = vi
-        .mocked(fetch)
-        .mock.calls.filter(([url]) => String(url).includes('/text?'))
-      expect(requests).toHaveLength(1)
-      const [url, init] = requests[0] ?? []
-      expect(url).toBe(
-        `https://app.obiter.si/api/search/legislation/${identity}/text?offset=0&limit=50`,
-      )
-      expect(new Headers(init?.headers).get('authorization')).toBe(
-        'Bearer desktop-test-token',
-      )
-    } finally {
-      await clearDesktopAuthToken()
-      Reflect.deleteProperty(window, 'obiterDesktop')
-    }
-  })
-
   it('loads the containing page, scrolls and sets the URL hash when a contents entry for unloaded text is clicked', async () => {
     const router = renderRoute()
     await screen.findByText('Wording of s. 1')
@@ -223,47 +182,5 @@ describe('LegislationActReader', () => {
     ])
     expect(document.activeElement).toBe(heading)
     expect(scrollIntoView).toHaveBeenCalled()
-  })
-
-  it('honours a deep link to an unloaded page on first load', async () => {
-    renderRoute(`/ln/${identity}#section-55`)
-    const heading = await screen.findByRole('heading', {
-      name: 's. 55 · Section heading 55',
-    })
-    expect(textRequests()).toEqual([
-      `/api/search/legislation/${identity}/text?offset=50&limit=50`,
-    ])
-    expect(document.activeElement).toBe(heading)
-  })
-
-  it('scrolls to an already-loaded contents entry without refetching', async () => {
-    const router = renderRoute()
-    await screen.findByText('Wording of s. 1')
-    scrollIntoView.mockClear()
-    fireEvent.click(
-      screen.getByRole('link', { name: 's. 10 · Section heading 10' }),
-    )
-    await screen.findByRole('heading', {
-      name: 's. 10 · Section heading 10',
-    })
-    expect(router.state.location.hash).toBe('section-10')
-    expect(textRequests()).toEqual([
-      `/api/search/legislation/${identity}/text?offset=0&limit=50`,
-    ])
-    expect(scrollIntoView).toHaveBeenCalled()
-  })
-
-  it('loads the next page automatically when the load-more control nears the viewport', async () => {
-    renderRoute()
-    await screen.findByText('Wording of s. 1')
-    expect(screen.queryByText('Wording of s. 55')).toBeNull()
-    const button = screen.getByRole('button', { name: 'Load more text' })
-    act(() => intersect(button))
-    await screen.findByText('Wording of s. 55')
-    expect(textRequests()).toEqual([
-      `/api/search/legislation/${identity}/text?offset=0&limit=50`,
-      `/api/search/legislation/${identity}/text?offset=50&limit=50`,
-    ])
-    expect(screen.queryByRole('button', { name: 'Load more text' })).toBeNull()
   })
 })

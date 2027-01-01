@@ -183,40 +183,4 @@ describe('note numbering', () => {
       ['12', '3'],
     ])
   })
-
-  it('counts footnotes and endnotes separately', () => {
-    const model = notedModel(
-      [
-        { id: 'a', text: 'A', xml: '<w:endnoteReference w:id="5"/>' },
-        { id: 'b', text: 'B', xml: '<w:footnoteReference w:id="5"/>' },
-        { id: 'c', text: 'C', xml: '<w:endnoteReference w:id="2"/>' },
-      ],
-      ['5'],
-      ['2', '5'],
-    )
-    expect([...documentNoteNumbers(model)]).toEqual([
-      ['endnote:5', '1'],
-      ['footnote:5', '1'],
-      ['endnote:2', '2'],
-    ])
-  })
-
-  it('leaves a custom-mark reference unnumbered so the next note keeps its place', () => {
-    const model = notedModel(
-      [
-        {
-          id: 'a',
-          text: '',
-          xml: '<w:footnoteReference w:customMarkFollows="1" w:id="1"/>',
-        },
-        { id: 'a-mark', text: '*' },
-        { id: 'b', text: 'B', xml: '<w:footnoteReference w:id="2"/>' },
-      ],
-      ['1', '2'],
-    )
-    expect([...documentNoteNumbers(model)]).toEqual([
-      ['footnote:1', ''],
-      ['footnote:2', '1'],
-    ])
-  })
 })

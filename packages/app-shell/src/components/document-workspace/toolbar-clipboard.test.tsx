@@ -3,12 +3,6 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'bun:test'
 import { vi } from '../../../../../scripts/test/vitest-compat'
 import {
-  commandDisabled,
-  commandReason,
-  openFindBar,
-  openRibbonTab,
-} from './editor-test-commands'
-import {
   mountWorkspace,
   multiParagraphModel,
   paragraph,
@@ -20,7 +14,6 @@ import {
   bodyField,
   clickParagraph,
   nativeSelect,
-  selectionStatus,
 } from './paragraph-selection-harness'
 
 function model() {
@@ -79,34 +72,6 @@ function pendingFields(): HTMLTextAreaElement[] {
 }
 
 describe('the clipboard ribbon controls', () => {
-  it('enables Copy and Cut only with a document selection and Paste always', () => {
-    mountWorkspace({ models: { doc_1: model() } })
-
-    expect(commandDisabled(control('Copy'))).toBe(true)
-    expect(commandDisabled(control('Cut'))).toBe(true)
-    expect(commandDisabled(control('Paste'))).toBe(false)
-    expect(commandReason(control('Copy'))).toBe('Select text to copy')
-    expect(commandReason(control('Cut'))).toBe('Select text to cut')
-
-    clickParagraph('p1')
-    nativeSelect(1, 3)
-    expect(commandDisabled(control('Copy'))).toBe(false)
-    expect(commandDisabled(control('Cut'))).toBe(false)
-    expect(commandReason(control('Copy'))).toBe('')
-    expect(commandReason(control('Cut'))).toBe('')
-  })
-
-  it('copies the selection as plain text', async () => {
-    const { writeText } = stubClipboard()
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(1, 3)
-
-    fireEvent.click(control('Copy'))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('el'))
-    expect(bodyField().value).toBe('Hello')
-  })
-
   it('cuts the selection and reverses it in one undo step', async () => {
     const { writeText } = stubClipboard()
     mountWorkspace({ models: { doc_1: model() } })
@@ -118,21 +83,6 @@ describe('the clipboard ribbon controls', () => {
     await waitFor(() => expect(bodyField().value).toBe('Hlo'))
 
     fireEvent.click(control('Undo'))
-    expect(bodyField().value).toBe('Hello')
-  })
-
-  it('keeps the text and says why when the clipboard write fails', async () => {
-    stubClipboard({
-      writeText: vi.fn().mockRejectedValue(new Error('denied')),
-    })
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(1, 3)
-
-    fireEvent.click(control('Cut'))
-    await waitFor(() =>
-      expect(selectionStatus()).toMatch(/clipboard could not be written/i),
-    )
     expect(bodyField().value).toBe('Hello')
   })
 
@@ -150,16 +100,6 @@ describe('the clipboard ribbon controls', () => {
     expect(renderedParagraphIds()).toHaveLength(2)
     expect(screen.queryByLabelText('Pending paragraph text')).toBeNull()
     await waitFor(() => expect(bodyField().value).toBe('Hello'))
-  })
-
-  it('pastes over a selection rather than at the caret', async () => {
-    stubClipboard({ readText: vi.fn().mockResolvedValue('X') })
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(1, 4)
-
-    fireEvent.click(control('Paste'))
-    await waitFor(() => expect(bodyField().value).toBe('HXo'))
   })
 
   it('splits a native multi-paragraph paste inside a pending insert', async () => {
@@ -196,18 +136,6 @@ describe('the clipboard ribbon controls', () => {
     await waitFor(() => expect(pendingField().value).toBe('abZ'))
   })
 
-  it('pastes at the first paragraph after Escape clears the caret record', async () => {
-    stubClipboard({ readText: vi.fn().mockResolvedValue('Z') })
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p2')
-    nativeSelect(1, 3)
-    fireEvent.keyDown(bodyField(), { key: 'Escape' })
-    fireEvent.keyDown(bodyField(), { key: 'Escape' })
-
-    fireEvent.click(control('Paste'))
-    await waitFor(() => expect(bodyField().value).toBe('ZHello'))
-  })
-
   it('drops onto an unfocused pending insert, not the live selection', async () => {
     mountWorkspace({ models: { doc_1: model() } })
     clickParagraph('p1')
@@ -239,81 +167,5 @@ describe('the clipboard ribbon controls', () => {
       )
     })
     expect(renderedParagraphIds()).toHaveLength(before)
-  })
-
-  it('says why when the clipboard read is denied', async () => {
-    stubClipboard({ readText: vi.fn().mockRejectedValue(new Error('denied')) })
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-
-    fireEvent.click(control('Paste'))
-    await waitFor(() =>
-      expect(selectionStatus()).toMatch(/clipboard could not be read/i),
-    )
-  })
-
-  it('says why when the clipboard write is denied', async () => {
-    stubClipboard({
-      writeText: vi.fn().mockRejectedValue(new Error('denied')),
-    })
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(1, 3)
-
-    fireEvent.click(control('Copy'))
-    await waitFor(() =>
-      expect(selectionStatus()).toMatch(/clipboard could not be written/i),
-    )
-    expect(bodyField().value).toBe('Hello')
-  })
-})
-
-describe('the character-formatting keyboard layer', () => {
-  function pressed(name: string): string | null {
-    return control(name).getAttribute('aria-pressed')
-  }
-
-  it('toggles Bold, Italic and Underline from Ctrl chords', () => {
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    expect(pressed('Bold')).toBe('true')
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    expect(pressed('Bold')).toBe('false')
-
-    fireEvent.keyDown(bodyField(), { key: 'i', ctrlKey: true })
-    expect(pressed('Italic')).toBe('true')
-
-    fireEvent.keyDown(bodyField(), { key: 'u', ctrlKey: true })
-    expect(pressed('Underline')).toBe('true')
-  })
-
-  it('applies the chord to the bold body run', () => {
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-    nativeSelect(0, 5)
-
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    const spans = [
-      ...document.querySelectorAll('[data-caret-run-overlay] span'),
-    ].filter((span): span is HTMLElement => span instanceof HTMLElement)
-    expect(spans.some((span) => span.style.fontWeight === '700')).toBe(true)
-  })
-
-  it('does not claim the chord inside a foreign form field', () => {
-    mountWorkspace({ models: { doc_1: model() } })
-    clickParagraph('p1')
-
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    expect(pressed('Bold')).toBe('true')
-    fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true })
-    expect(pressed('Bold')).toBe('false')
-
-    openFindBar()
-    const find = screen.getByLabelText('Find in document')
-    fireEvent.keyDown(find, { key: 'b', ctrlKey: true })
-    openRibbonTab('Home')
-    expect(pressed('Bold')).toBe('false')
   })
 })

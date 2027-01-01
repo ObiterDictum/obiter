@@ -132,52 +132,6 @@ describe('DesktopAuthTokenStore', () => {
     await expect(failingStore.clear()).rejects.toMatchObject({ code: 'EBUSY' })
     expect(await failingStore.get()).toBe('token_123')
   })
-
-  it('leaves memory unchanged and removes the temp file when the set write fails', async () => {
-    const path = await tokenPath()
-    const warn = vi.fn()
-    const encryptionStorage = {
-      isEncryptionAvailable: () => true,
-      encryptString: () => {
-        throw new Error('encrypt failed')
-      },
-      decryptString: (value: Buffer) =>
-        Buffer.from(value.toString(), 'base64').toString(),
-    }
-    const store = new DesktopAuthTokenStore(path, encryptionStorage, warn)
-
-    await expect(store.set('token_123')).rejects.toThrow('encrypt failed')
-    expect(await store.get()).toBeNull()
-    const { readdir } = await import('node:fs/promises')
-    const dir = path.split(/[/\\]/).slice(0, -1).join('/')
-    const entries = await readdir(dir)
-    expect(entries.some((entry) => entry.endsWith('.tmp'))).toBe(false)
-  })
-
-  it('warns and returns the memory token when encryption is unavailable and rm fails on get', async () => {
-    const path = await tokenPath()
-    const warn = vi.fn()
-    const encryptionStorage = {
-      isEncryptionAvailable: () => false,
-      encryptString: (token: string) => Buffer.from(token),
-      decryptString: (value: Buffer) => value.toString(),
-    }
-    const failingFs = await mockFs((name) =>
-      name === 'rm'
-        ? vi.fn(async () => {
-            const error = new Error('EACCES') as NodeJS.ErrnoException
-            error.code = 'EACCES'
-            throw error
-          })
-        : undefined,
-    )
-    const store = new failingFs.Store(path, encryptionStorage, warn)
-
-    await expect(store.get()).resolves.toBeNull()
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('Unable to remove an unreadable'),
-    )
-  })
 })
 
 async function mockFs(

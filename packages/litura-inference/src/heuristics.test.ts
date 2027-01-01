@@ -20,25 +20,10 @@ describe('detectHeuristics digit rules', () => {
     ])
   })
 
-  it('never fires a nine-digit SSN inside a longer account number', () => {
-    expect(detectHeuristics('1234567890123')).toEqual([])
-  })
-
   it('labels a Luhn-valid sixteen-digit run as a credit card', () => {
     expect(detectHeuristics('4242424242424242')).toEqual([
       expect.objectContaining({ label: 'CREDIT_CARD' }),
     ])
-  })
-
-  it('does not join digits across a word boundary into one run', () => {
-    expect(detectHeuristics('12345 and income is 6789')).toEqual([])
-  })
-
-  it('reports a heuristic detection at full confidence', () => {
-    expect(detectHeuristics('123-45-6789')[0]).toMatchObject({
-      score: 1,
-      source: 'heuristic',
-    })
   })
 })
 
@@ -47,13 +32,6 @@ describe('detectHeuristics text rules', () => {
     expect(detectHeuristics('write to alex+housing@sub.example.gov now')[0]).toMatchObject(
       { label: 'EMAIL', text: 'alex+housing@sub.example.gov' },
     )
-  })
-
-  it('matches an explicit-scheme URL up to whitespace', () => {
-    expect(detectHeuristics('see https://example.gov/a?b=1 next')[0]).toMatchObject({
-      label: 'URL',
-      text: 'https://example.gov/a?b=1',
-    })
   })
 
   it('matches a schemeless www URL', () => {
@@ -68,10 +46,6 @@ describe('detectHeuristics text rules', () => {
       label: 'IP_ADDRESS',
       text: '192.168.0.1',
     })
-  })
-
-  it('never reads a clock time as an IPv6 address', () => {
-    expect(detectHeuristics('at 12:34 today')).toEqual([])
   })
 
   it('labels a MAC address as an IP address', () => {

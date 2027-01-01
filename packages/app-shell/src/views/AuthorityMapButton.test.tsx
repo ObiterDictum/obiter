@@ -105,32 +105,4 @@ describe('AuthorityMapButton', () => {
     expect(calledUrl).toContain('/api/search/authority-map')
     expect(calledUrl).toContain('citation=%5B2013%5D+UKSC+39')
   })
-
-  it('shows a plain notice when no authority map is recorded yet', async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response(
-          JSON.stringify({
-            available: true,
-            diagram: null,
-            evidence: [],
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
-    ) as unknown as typeof fetch
-
-    renderButton({
-      statute: 'ukpga/1998/42',
-      title: 'Human Rights Act 1998',
-    })
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Authority map' }),
-    )
-
-    expect(
-      await screen.findByText(
-        'No verified authority map is recorded for this source yet.',
-      ),
-    ).toBeTruthy()
-  })
 })

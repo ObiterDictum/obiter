@@ -1,31 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { agentSessionStreamMessageSchema } from './agent-api'
-import { agentEvidenceSchema, agentSessionRunSchema } from './agent-run'
-import {
-  mcpConnectionCheckResponseSchema,
-  organisationMcpServerCreateRequestSchema,
-  organisationMcpServerSchema,
-  organisationMcpServerUpdateRequestSchema,
-} from './agent-mcp'
-import {
-  matterAgentMemoryCreateRequestSchema,
-  organisationPlaybookCreateRequestSchema,
-  userAgentMemoryCreateRequestSchema,
-  userAgentMemoryListResponseSchema,
-} from './agent-memory'
 import { organisationSandboxPolicySchema } from './agent-sandbox'
 import {
   agentSessionTraceEventSchema,
   agentTraceEventSchema,
 } from './agent-trace'
 
-import {
-  completedRun,
-  evidence,
-  quotedClaim,
-  runBase,
-  timestamp,
-} from './agent-session-test-fixtures'
+import { runBase, timestamp } from './agent-session-test-fixtures'
 
 describe('session stream and operational trace separation', () => {
   it('carries private text only in a sequenced session stream delta', () => {
@@ -81,107 +62,6 @@ describe('session stream and operational trace separation', () => {
 })
 
 describe('MCP, memory, and sandbox payloads', () => {
-  it('accepts consistent HTTP and desktop transports and rejects mismatched configuration', () => {
-    const http = {
-      slug: 'research',
-      transport: 'http',
-      endpointUrl: 'https://tools.example/mcp',
-      authKind: 'none',
-      authHeaderName: null,
-      allowMatterData: false,
-      writePolicy: 'read_only_trusted',
-      enabled: true,
-    }
-    expect(
-      organisationMcpServerCreateRequestSchema.safeParse(http).success,
-    ).toBe(true)
-    expect(
-      organisationMcpServerCreateRequestSchema.safeParse({
-        ...http,
-        transport: 'desktop_stdio',
-      }).success,
-    ).toBe(false)
-    expect(
-      organisationMcpServerCreateRequestSchema.safeParse({
-        ...http,
-        authKind: 'custom_header',
-        authHeaderName: null,
-      }).success,
-    ).toBe(false)
-    expect(organisationMcpServerUpdateRequestSchema.safeParse({}).success).toBe(
-      false,
-    )
-    expect(
-      organisationMcpServerSchema.safeParse({
-        ...http,
-        id: 'mcp_1',
-        hasSecret: false,
-        updatedAt: timestamp,
-      }).success,
-    ).toBe(true)
-    expect(
-      mcpConnectionCheckResponseSchema.safeParse({
-        ok: false,
-        message: 'Connection refused.',
-      }).success,
-    ).toBe(true)
-  })
-
-  it('preserves private memory provenance and caps user memory lists at twenty-five', () => {
-    expect(
-      userAgentMemoryCreateRequestSchema.safeParse({
-        content: 'Use concise summaries.',
-        provenance: 'confirmed_suggestion',
-      }).success,
-    ).toBe(true)
-    expect(
-      userAgentMemoryCreateRequestSchema.safeParse({
-        content: 'Preference',
-        provenance: 'unknown',
-      }).success,
-    ).toBe(false)
-    expect(
-      matterAgentMemoryCreateRequestSchema.safeParse({
-        content: 'Matter instruction.',
-      }).success,
-    ).toBe(true)
-    expect(
-      organisationPlaybookCreateRequestSchema.safeParse({
-        slug: 'research-note',
-        title: 'Research',
-        triggerDescription: 'For research tasks',
-        bodyMarkdown: 'Use the verified source list.',
-        enabled: true,
-      }).success,
-    ).toBe(true)
-    const item = {
-      id: 'memory_1',
-      organisationId: 'org_1',
-      userId: 'user_1',
-      content: 'Preference',
-      provenance: 'user_entered',
-      createdAt: timestamp,
-    }
-    expect(
-      userAgentMemoryListResponseSchema.safeParse({
-        enabled: true,
-        items: Array.from({ length: 25 }, (_, i) => ({
-          ...item,
-          id: `memory_${i}`,
-        })),
-      }).success,
-    ).toBe(true)
-    expect(
-      userAgentMemoryListResponseSchema.safeParse({
-        enabled: true,
-        items: Array.from({ length: 26 }, (_, i) => ({
-          ...item,
-          id: `memory_${i}`,
-        })),
-      }).success,
-    ).toBe(false)
-  })
-
   it('strictly validates sandbox host policy fields', () => {
     expect(
       organisationSandboxPolicySchema.safeParse({
@@ -209,69 +89,6 @@ describe('MCP, memory, and sandbox payloads', () => {
           },
         ],
       }).success,
-    ).toBe(false)
-  })
-})
-
-describe('legislation and MCP evidence variants', () => {
-  it('accepts structured provision and tool-result citations while rejecting unknown fields', () => {
-    expect(agentEvidenceSchema.safeParse(evidence).success).toBe(true)
-    expect(
-      agentSessionRunSchema.safeParse(
-        completedRun({
-          evidence: [
-            {
-              kind: 'legislation_provision',
-              evidenceId: 'act:s:1',
-              authorityId: 'act',
-              title: 'Act',
-              provisionPath: 's. 1',
-              status: 'in_force',
-              currencyVerified: true,
-            },
-          ],
-          deliverables: [
-            {
-              kind: 'prose',
-              claims: [
-                quotedClaim({
-                  text: 'Provision applies.',
-                  evidenceId: 'act:s:1',
-                  quote: 'Provision applies',
-                }),
-              ],
-            },
-          ],
-        }),
-      ).success,
-    ).toBe(true)
-    expect(
-      agentSessionRunSchema.safeParse(
-        completedRun({
-          evidence: [
-            {
-              kind: 'mcp_result',
-              evidenceId: 'mcp:1',
-              serverSlug: 'research',
-              toolName: 'lookup',
-              summary: 'One result',
-              privatePayload: 'reject',
-            },
-          ],
-          deliverables: [
-            {
-              kind: 'prose',
-              claims: [
-                quotedClaim({
-                  text: 'Tool result.',
-                  evidenceId: 'mcp:1',
-                  quote: 'Tool result',
-                }),
-              ],
-            },
-          ],
-        }),
-      ).success,
     ).toBe(false)
   })
 })

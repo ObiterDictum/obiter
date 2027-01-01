@@ -7,7 +7,6 @@ export {
   marginStories,
   pageBoxForSection,
   sectionColumns,
-  sectionXmlInFragment,
   type ColumnFrame,
   type ContentFrame,
   type PageBox,

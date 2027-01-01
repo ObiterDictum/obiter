@@ -264,26 +264,6 @@ export function reviewCounts(items: readonly ReviewItem[]): ReviewCounts {
   }
 }
 
-function plural(count: number, one: string, many = `${one}s`) {
-  return `${String(count)} ${count === 1 ? one : many}`
-}
-
-export function reviewCountsLabel(counts: ReviewCounts, comments: number) {
-  const parts = [plural(counts.changes, 'change')]
-  if (comments > 0) parts.push(plural(comments, 'comment'))
-  if (counts.moves > 0) {
-    parts.push(
-      counts.manualMoves === counts.moves
-        ? `${plural(counts.moves, 'move')} requiring manual review`
-        : plural(counts.moves, 'move'),
-    )
-    if (counts.manualMoves > 0 && counts.manualMoves < counts.moves)
-      parts[parts.length - 1] =
-        `${plural(counts.moves, 'move')} (${String(counts.manualMoves)} requiring manual review)`
-  }
-  return parts.join(' · ')
-}
-
 const SUBJECT_LABELS = {
   'table-row': 'Table row',
   'paragraph-numbering': 'Paragraph numbering',

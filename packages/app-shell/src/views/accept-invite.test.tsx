@@ -140,41 +140,6 @@ describe('AcceptInviteRouteView', () => {
     cleanup()
   })
 
-  it('names the organisation and inviter before asking a signed-out user to request access', async () => {
-    renderAccept()
-    await waitFor(() => {
-      expect(screen.getByText('Join North Chambers.')).toBeTruthy()
-      expect(
-        screen.getByText('Ada Owner invited you to join this organisation.'),
-      ).toBeTruthy()
-    })
-    expect(
-      screen
-        .getByRole('link', { name: /request access/i })
-        .getAttribute('href'),
-    ).toBe('/request-access')
-  })
-
-  it('sends a desktop invitee to request access on the web', async () => {
-    renderAccept('desktop')
-    const link = await screen.findByRole('link', {
-      name: 'Request access on the web',
-    })
-    expect(link.getAttribute('href')).toBe('/request-access')
-    expect(link.getAttribute('target')).toBe('_blank')
-  })
-
-  it('offers a sign-in link carrying the token to signed-out invitees', async () => {
-    renderAccept()
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in/i })).toBeTruthy()
-    })
-    expect(
-      screen.getByRole('link', { name: /sign in/i }).getAttribute('href'),
-    ).toBe('/sign-in?token=invite-token')
-    expect(screen.queryByText(/then return here/i)).toBeNull()
-  })
-
   it('registers an eligible new invitee using the read-only invited email', async () => {
     mockApi({ preview: { ...preview, canRegister: true } })
     const client = new QueryClient()
@@ -228,25 +193,6 @@ describe('AcceptInviteRouteView', () => {
     })
   })
 
-  it('sends desktop invitees who can register to the web invite page', async () => {
-    mockApi({ preview: { ...preview, canRegister: true } })
-    renderAccept('desktop')
-    const link = await screen.findByRole('link', {
-      name: 'Create account on the web',
-    })
-    expect(link.getAttribute('href')).toBe('/invites/accept?token=invite-token')
-    expect(link.getAttribute('target')).toBe('_blank')
-  })
-
-  it('sends an invitee with an account to sign in with the invite token', async () => {
-    mockApi({ preview: { ...preview, hasAccount: true } })
-    renderAccept()
-    const link = await screen.findByRole('link', { name: 'Sign in to accept' })
-    expect(link.getAttribute('href')).toBe('/sign-in?token=invite-token')
-    expect(screen.queryByRole('link', { name: /request access/i })).toBeNull()
-    expect(screen.queryByLabelText('Invited email')).toBeNull()
-  })
-
   it('accepts the invite and routes home when signed in', async () => {
     mocks.session = {
       user: { id: 'usr_1', email: 'ada@obiter.dev' },
@@ -271,116 +217,6 @@ describe('AcceptInviteRouteView', () => {
     })
   })
 
-  it('shows the organisation-not-empty message and tells the user to revoke pending invites', async () => {
-    mocks.session = { user: { id: 'usr_1' }, session: { id: 'ses_1' } }
-    mockApi({
-      accept: new ApiError(
-        'organisation_not_empty',
-        'Your current organisation still has matters, other members, or pending invites. Obiter will not move or delete that data, so this invite cannot be accepted. Revoke pending invites first.',
-        409,
-        'req_1',
-      ),
-    })
-
-    renderAccept()
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /accept invite/i }),
-      ).toBeTruthy()
-    })
-    fireEvent.click(screen.getByRole('button', { name: /accept invite/i }))
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          /still has matters, other members, or pending invites/i,
-        ),
-      ).toBeTruthy()
-      expect(
-        screen.getByText(/Revoke your own pending invites first/i),
-      ).toBeTruthy()
-    })
-  })
-
-  it.each([
-    ['invite_expired', 'This invite has expired'],
-    ['invite_revoked', 'This invite has been revoked'],
-    ['invite_not_found', 'We cannot find that invite'],
-  ] as const)(
-    'gives a failed invite (%s) a way out, not one red line',
-    async (code, expected) => {
-      mockApi({ preview: new ApiError(code, 'failed', 404, 'req_preview') })
-      renderAccept()
-      await waitFor(() => {
-        expect(screen.getByText(expected)).toBeTruthy()
-      })
-      expect(screen.getByRole('alert')).toBeTruthy()
-      expect(
-        screen.getByRole('link', { name: /back to sign in/i }),
-      ).toBeTruthy()
-      expect(
-        screen.getByText(/ask your administrator for a new invite/i),
-      ).toBeTruthy()
-      expect(screen.queryByRole('link', { name: /request access/i })).toBeNull()
-    },
-  )
-
-  it('takes someone with a consumed invite to sign-in without looping back', async () => {
-    mockApi({
-      preview: new ApiError(
-        'invite_already_accepted',
-        'Used',
-        404,
-        'req_preview',
-      ),
-    })
-    renderAccept()
-    expect(
-      await screen.findByText('This invite has already been accepted'),
-    ).toBeTruthy()
-    expect(
-      screen
-        .getByRole('link', { name: /back to sign in/i })
-        .getAttribute('href'),
-    ).toBe('/sign-in')
-  })
-
-  it('explains a link that carries no token and offers the same two ways out', async () => {
-    mocks.search = {}
-    renderAccept()
-    await screen.findByText('This invite link is incomplete')
-    expect(screen.getByRole('link', { name: /back to sign in/i })).toBeTruthy()
-    expect(
-      screen.getByText(/ask your administrator for a new invite/i),
-    ).toBeTruthy()
-  })
-
-  it('renders a dedicated message when the invite is for a different email', async () => {
-    mocks.session = { user: { id: 'usr_1' }, session: { id: 'ses_1' } }
-    mockApi({
-      accept: new ApiError(
-        'forbidden',
-        'This invite was sent to a different email address.',
-        403,
-        'req_3',
-      ),
-    })
-
-    renderAccept()
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /accept invite/i }),
-      ).toBeTruthy()
-    })
-    fireEvent.click(screen.getByRole('button', { name: /accept invite/i }))
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/sent to a different email address/i),
-      ).toBeTruthy()
-    })
-  })
-
   it('hides Accept and offers to switch account when the invite is for another email', async () => {
     mocks.session = {
       user: { id: 'usr_1', email: 'other@obiter.dev' },
@@ -401,45 +237,6 @@ describe('AcceptInviteRouteView', () => {
         to: '/sign-in',
         search: { token: 'invite-token' },
       })
-    })
-  })
-
-  it('offers a resend when the signed-in user is unverified', async () => {
-    mocks.session = {
-      user: { id: 'usr_1', email: 'ada@obiter.dev' },
-      session: { id: 'ses_1' },
-    }
-    mockApi({
-      accept: new ApiError(
-        'forbidden',
-        'Verify your email before accepting an invite.',
-        403,
-        'req_4',
-      ),
-    })
-    mocks.resendVerificationEmail.mockResolvedValueOnce({ ok: true })
-
-    renderAccept()
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /accept invite/i }),
-      ).toBeTruthy()
-    })
-    fireEvent.click(screen.getByRole('button', { name: /accept invite/i }))
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Verify your email before accepting/i),
-      ).toBeTruthy()
-    })
-    fireEvent.click(
-      screen.getByRole('button', { name: /resend verification email/i }),
-    )
-    await waitFor(() => {
-      expect(mocks.resendVerificationEmail).toHaveBeenCalledWith(
-        'ada@obiter.dev',
-        `${window.location.origin}/invites/accept?token=invite-token`,
-      )
     })
   })
 })

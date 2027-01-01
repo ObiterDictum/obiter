@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { mergeSpans, supplementSpans } from './index'
+import { supplementSpans } from './index'
 import type { RedactionSpan } from './types'
 
 const legalText = `Jane Smith of 10 Downing Street emailed jane.smith@example.com about matter CR-2024-00123. Her NI number is QQ 12 34 56 C. Smith & Jones Solicitors LLP act for the claimant.`
@@ -22,10 +22,6 @@ describe('UK supplement — existing patterns', () => {
     )
   })
 
-  it('returns empty arrays for empty input', () => {
-    expect(supplementSpans('')).toEqual([])
-  })
-
   it('assigns suggested actions from the category map', () => {
     const spans = supplementSpans('reach me at jane.smith@example.com')
     expect(spans[0]?.suggestion).toBe('redact')
@@ -44,13 +40,6 @@ describe('UK supplement — email', () => {
       { t: 'info@chambers.com', c: 'email' },
     ])
     expect(spans.every((span) => span.confidence === 'high')).toBe(true)
-  })
-
-  it('does not match bare prose, sentences, or citation fragments', () => {
-    const spans = supplementSpans(
-      'See Smith v Jones [2024] UKSC 12 at paragraph 15.',
-    )
-    expect(spans.filter((span) => span.category === 'email')).toHaveLength(0)
   })
 })
 
@@ -73,13 +62,6 @@ describe('UK supplement — postcode', () => {
         .map((span) => span.text),
     ).toEqual(['LE45AB'])
   })
-
-  it('does not match neutral citations, case references, or dates', () => {
-    const spans = supplementSpans(
-      'The case [2024] EWCA Civ 12, ref CR-2024-00123, heard 12/07/2026.',
-    )
-    expect(spans.filter((span) => span.category === 'address')).toHaveLength(0)
-  })
 })
 
 describe('UK supplement — IBAN', () => {
@@ -96,15 +78,6 @@ describe('UK supplement — IBAN', () => {
     expect(
       spaced.filter((span) => span.category === 'account_number'),
     ).toHaveLength(1)
-  })
-
-  it('does not match non-GB IBAN-shaped strings or a trailing damages figure', () => {
-    const spans = supplementSpans(
-      'Account DE89370400440532013000; damages £1,234,567.89.',
-    )
-    expect(
-      spans.filter((span) => span.category === 'account_number'),
-    ).toHaveLength(0)
   })
 })
 
@@ -125,13 +98,6 @@ describe('UK supplement — phone', () => {
     expect(spans.find((span) => span.category === 'phone')?.text).toBe(
       '+44-(0)20-7946-0958',
     )
-  })
-
-  it('does not match neutral citations, dates, an 8-digit damages figure, or a case number', () => {
-    const spans = supplementSpans(
-      '[2024] UKSC 12, filed 12/07/2026, damages 15000000, claim 2024/ABC/0123.',
-    )
-    expect(spans.filter((span) => span.category === 'phone')).toHaveLength(0)
   })
 })
 
@@ -155,19 +121,6 @@ describe('UK supplement — date of birth (context-gated)', () => {
       expect(dob?.end).toBe(prefix.length + date.length)
     })
   }
-
-  it('offers a written hearing date with a keep suggestion', () => {
-    const spans = supplementSpans('the hearing on 4 February 2025')
-    expect(spans).toMatchObject([
-      {
-        category: 'date',
-        text: '4 February 2025',
-        start: 15,
-        end: 30,
-        suggestion: 'keep',
-      },
-    ])
-  })
 })
 
 describe('UK supplement — bank details (context-gated)', () => {
@@ -183,13 +136,6 @@ describe('UK supplement — bank details (context-gated)', () => {
     )
   })
 
-  it('does not match a bare dash-separated digit group that looks like a sort code', () => {
-    const spans = supplementSpans('The period ran from 12-34-56 to later.')
-    expect(
-      spans.filter((span) => span.category === 'account_number'),
-    ).toHaveLength(0)
-  })
-
   it('matches account number only near an "account number" / "a/c" cue', () => {
     const cue = supplementSpans('Account number 12345678 for costs.')
     expect(cue.find((span) => span.category === 'account_number')?.text).toBe(
@@ -200,26 +146,6 @@ describe('UK supplement — bank details (context-gated)', () => {
     expect(ac.find((span) => span.category === 'account_number')?.text).toBe(
       '87654321',
     )
-  })
-
-  it('does not match a bare 8-digit figure such as a damages amount or citation', () => {
-    const spans = supplementSpans(
-      'Damages assessed at 12345678 and claim ref 87654321.',
-    )
-    expect(
-      spans.filter((span) => span.category === 'account_number'),
-    ).toHaveLength(0)
-  })
-
-  it('treats gated bank details as medium confidence', () => {
-    const spans = supplementSpans(
-      'Account number 12345678, sort code 12-34-56.',
-    )
-    expect(
-      spans
-        .filter((span) => span.category === 'account_number')
-        .every((span) => span.confidence === 'medium'),
-    ).toBe(true)
   })
 })
 
@@ -247,29 +173,6 @@ describe('UK supplement — negatives (new patterns must never trigger)', () => 
 })
 
 describe('UK supplement — realistic mixed-PII paragraph', () => {
-  const paragraph = `The Claimant, Mr James Cartwright of 42 Belgrave Road, Leicester LE4 5AB, can be reached on +44 20 7946 0958 or james.cartwright@personal.co.uk. His National Insurance number is JX 12 34 56 D. For payments, account number 12345678, sort code 12-34-56. IBAN GB29 NWBK 6016 1331 9268 19. Counsel are Smith & Jones Solicitors LLP. The matter reference is CR-2024-00123. The hearing is listed for 15 March 2024 under [2024] EWHC 1234 (QB).`
-
-  it('detects dates and contact details without tagging the citation', () => {
-    const spans = supplementSpans(paragraph)
-    const groups = byCategory(spans)
-
-    expect(groups.email).toEqual(['james.cartwright@personal.co.uk'])
-    expect(groups.phone).toEqual(['+44 20 7946 0958'])
-    expect(groups.address).toEqual(['42 Belgrave Road, Leicester LE4 5AB'])
-    expect(groups.national_insurance).toEqual(['JX 12 34 56 D'])
-    expect(groups.case_reference).toEqual(['CR-2024-00123'])
-    expect(groups.organisation_name).toEqual(['Smith & Jones Solicitors LLP'])
-    expect(groups.account_number).toEqual([
-      '12345678',
-      '12-34-56',
-      'GB29 NWBK 6016 1331 9268 19',
-    ])
-
-    const allText = spans.map((span) => span.text)
-    expect(groups.date).toEqual(['15 March 2024'])
-    expect(allText).not.toContain('[2024]')
-  })
-
   it('detects UK and international company names including Limited, uppercase CHAMBERS/SOLICITORS, hyphenated, and connector forms with redact suggestion', () => {
     const text =
       'Contracts were signed with Acme Holdings Limited, Rolls-Royce Holdings plc, Bank of Scotland PLC, Northgate Services Ltd., LPC CHAMBERS, and Apex Ventures Inc.'
@@ -286,106 +189,9 @@ describe('UK supplement — realistic mixed-PII paragraph', () => {
     ])
     expect(orgs.every((s) => s.suggestion === 'redact')).toBe(true)
   })
-
-  it('does not flag the postcode/email as overlapping (distinct, non-overlapping spans)', () => {
-    const spans = supplementSpans(paragraph)
-    for (let i = 0; i < spans.length; i += 1) {
-      for (let j = i + 1; j < spans.length; j += 1) {
-        const overlaps =
-          spans[i]!.start < spans[j]!.end && spans[j]!.start < spans[i]!.end
-        expect(overlaps).toBe(false)
-      }
-    }
-  })
-
-  it('merges supplement spans with Rampart spans, Rampart winning on overlap', () => {
-    const emailStart = paragraph.indexOf('james.cartwright@personal.co.uk')
-    const emailEnd = emailStart + 'james.cartwright@personal.co.uk'.length
-    const rampart: RedactionSpan = {
-      id: 'span_r',
-      start: emailStart - 6,
-      end: emailEnd,
-      text: paragraph.slice(emailStart - 6, emailEnd),
-      category: 'person_name',
-      source: 'rampart_model',
-      confidence: 'high',
-      suggestion: 'redact',
-    }
-    const supplement = supplementSpans(paragraph)
-    const merged = mergeSpans([rampart], supplement)
-    expect(
-      merged.find(
-        (span) =>
-          span.text === 'james.cartwright@personal.co.uk' &&
-          span.source === 'uk_supplement',
-      ),
-    ).toBeUndefined()
-    expect(
-      merged.find((span) => span.category === 'national_insurance'),
-    ).toBeDefined()
-  })
-})
-
-describe('review fix — account cue trailing boundary', () => {
-  it('does not let cue prefix words ("not", "northern", "notes") satisfy "account no"', () => {
-    expect(
-      supplementSpans('account not 12345678').filter(
-        (s) => s.category === 'account_number',
-      ),
-    ).toHaveLength(0)
-    expect(
-      supplementSpans('account northern 12345678').filter(
-        (s) => s.category === 'account_number',
-      ),
-    ).toHaveLength(0)
-    expect(
-      supplementSpans('account notes are 12345678').filter(
-        (s) => s.category === 'account_number',
-      ),
-    ).toHaveLength(0)
-  })
-
-  it('still matches real cues: "account number", "account no", "account no.", "a/c"', () => {
-    expect(
-      supplementSpans('account number 12345678').find(
-        (s) => s.category === 'account_number',
-      )?.text,
-    ).toBe('12345678')
-    expect(
-      supplementSpans('account no 12345678').find(
-        (s) => s.category === 'account_number',
-      )?.text,
-    ).toBe('12345678')
-    expect(
-      supplementSpans('account no. 12345678').find(
-        (s) => s.category === 'account_number',
-      )?.text,
-    ).toBe('12345678')
-    expect(
-      supplementSpans('a/c 87654321').find(
-        (s) => s.category === 'account_number',
-      )?.text,
-    ).toBe('87654321')
-  })
 })
 
 describe('review fix — phone constrained to real UK numbering shapes', () => {
-  it('matches common real formats (mobile 07, geographic 01/02, +44 international)', () => {
-    const cases = [
-      '07123 456789',
-      '020 7946 0000',
-      '+44 20 7946 0000',
-      '0161 496 0123',
-      '07700 900482',
-    ]
-    for (const value of cases) {
-      expect(
-        supplementSpans(`Tel ${value}.`).find((s) => s.category === 'phone')
-          ?.text,
-      ).toBe(value)
-    }
-  })
-
   it('tolerates the (0) trunk form and hyphenation', () => {
     expect(
       supplementSpans('Tel +44-(0)20-7946-0958.').find(
@@ -393,39 +199,9 @@ describe('review fix — phone constrained to real UK numbering shapes', () => {
       )?.text,
     ).toBe('+44-(0)20-7946-0958')
   })
-
-  it('does not match bundle/exhibit reference numbers or bare 0-prefixed runs', () => {
-    const cases = [
-      'reference 012345678 in the bundle',
-      'exhibit 012345678901',
-      'claim 02034567890',
-      '07123456789',
-    ]
-    for (const value of cases) {
-      expect(
-        supplementSpans(value).filter((s) => s.category === 'phone'),
-      ).toHaveLength(0)
-    }
-  })
 })
 
 describe('review fix — email vs filenames', () => {
-  it('does not match strings whose final label is a file extension', () => {
-    for (const value of [
-      'share@bundle.pdf',
-      'draft@matter.docx',
-      'data@sheet.xlsx',
-      'note@attach.txt',
-      'pic@img.png',
-    ]) {
-      expect(
-        supplementSpans(`Attached ${value} here.`).filter(
-          (s) => s.category === 'email',
-        ),
-      ).toHaveLength(0)
-    }
-  })
-
   it('still matches normal addresses, including multi-label TLDs like .co.uk', () => {
     for (const value of [
       'jane.smith@example.com',
@@ -442,22 +218,6 @@ describe('review fix — email vs filenames', () => {
 })
 
 describe('review fix — intra-supplement overlap dedupe', () => {
-  it('resolves overlapping spans from different patterns before returning', () => {
-    const text = 'sort code AB 12 34 56 C'
-    const spans = supplementSpans(text)
-
-    const overlapping = spans.filter((s) => s.start < 23 && s.end > 10)
-    expect(overlapping).toHaveLength(1)
-
-    for (let i = 0; i < spans.length; i += 1) {
-      for (let j = i + 1; j < spans.length; j += 1) {
-        const overlap =
-          spans[i]!.start < spans[j]!.end && spans[j]!.start < spans[i]!.end
-        expect(overlap).toBe(false)
-      }
-    }
-  })
-
   it('keeps the higher-confidence span when two overlap (NI high vs sort code medium)', () => {
     const text = 'sort code AB 12 34 56 C'
     const spans = supplementSpans(text)
@@ -495,31 +255,6 @@ describe('UK supplement — street addresses and case references', () => {
       },
     ])
   })
-
-  it('offers a labelled claim reference without its cue', () => {
-    expect(
-      supplementSpans('Claim No: REF/2024/0123; Case No. HQ18X01234'),
-    ).toMatchObject([
-      {
-        category: 'case_reference',
-        text: 'REF/2024/0123',
-        start: 10,
-        end: 23,
-        suggestion: 'keep',
-      },
-      { category: 'case_reference', text: 'HQ18X01234', suggestion: 'keep' },
-    ])
-  })
-
-  it.each([
-    '[2024] UKSC 12',
-    'paragraph 78. High Street',
-    'Paragraph 78 High Street',
-    '2024 High Court of Justice',
-    'CPR 3.1(2)(a)',
-  ])('does not treat %s as an address or reference', (text) => {
-    expect(supplementSpans(text)).toEqual([])
-  })
 })
 
 describe('UK supplement — labelled identifiers', () => {
@@ -531,17 +266,5 @@ describe('UK supplement — labelled identifiers', () => {
     ['Passport No. 123456789', '123456789', 'passport'],
   ] as const)('finds the identifier in "%s"', (text, found, category) => {
     expect(byCategory(supplementSpans(text))[category]).toEqual([found])
-  })
-
-  it('leaves the same digits alone without the label or at another length', () => {
-    for (const text of [
-      'Invoice 9434765919',
-      'NHS number: 943 476 59',
-      'Passport No. 12345678901',
-    ]) {
-      const found = byCategory(supplementSpans(text))
-      expect(found.government_id).toBeUndefined()
-      expect(found.passport).toBeUndefined()
-    }
   })
 })

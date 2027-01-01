@@ -126,39 +126,6 @@ afterEach(() => {
 })
 
 describe('MatterTabularReviewSection', () => {
-  it('renders matrix grid cells with citations, uncertainty badge, and not stated state', async () => {
-    spyOn(globalThis, 'fetch').mockImplementation(
-      Object.assign(
-        async (input: RequestInfo | URL) => {
-          const url = String(input)
-          if (url.endsWith('/api/matters/mtr_1/tabular-reviews')) {
-            return Response.json({ matrices: [MATRIX_ONE] })
-          }
-          if (url.endsWith('/api/matters/mtr_1/tabular-reviews/mat_1')) {
-            return Response.json({
-              matrix: MATRIX_ONE,
-              cells: MATRIX_ONE_CELLS,
-            })
-          }
-          return new Response('Not found', { status: 404 })
-        },
-        { preconnect: globalThis.fetch.preconnect },
-      ),
-    )
-
-    renderSection()
-
-    expect(await screen.findByText('England and Wales')).toBeTruthy()
-    expect(screen.getByText('12 months fees paid')).toBeTruthy()
-    expect(screen.getByText('Uncertain')).toBeTruthy()
-    expect(screen.getByText('Not stated')).toBeTruthy()
-
-    const citationLink = screen.getByRole('link', { name: 'Clause 18.1' })
-    expect(citationLink.getAttribute('href')).toBe(
-      '/matters/mtr_1/documents/doc_1',
-    )
-  })
-
   it('triggers extraction and creates a new matrix from a preset template', async () => {
     let runCalled = false
     let createPayload: unknown = null

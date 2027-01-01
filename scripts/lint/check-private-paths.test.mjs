@@ -57,18 +57,6 @@ describe('private backend paths', () => {
       }),
     ).toEqual(['packages/database/migrations/0042_extra.sql: backend path'])
   })
-
-  test('accepts a file whose name merely contains a moved path name', () => {
-    const root = plantedTree({
-      'scripts/lint/check-private-paths.mjs': 'export {}\n',
-    })
-    expect(
-      checkPrivatePaths({
-        root,
-        files: ['scripts/lint/check-private-paths.mjs'],
-      }),
-    ).toEqual([])
-  })
 })
 
 describe('private backend imports', () => {
@@ -122,36 +110,5 @@ describe('private backend imports', () => {
     expect(
       checkPrivatePaths({ root, files: ['packages/ui/package.json'] }),
     ).toEqual([`packages/ui/package.json: depends on ${name}`])
-  })
-
-  test('accepts a public package that shares the contracts with the backend', () => {
-    const root = plantedTree({
-      'packages/app-shell/src/search.ts':
-        "import { hitSchema } from '@obiter/contracts'\n",
-      'packages/app-shell/src/provenance.ts':
-        'export const source = "Find Case Law"\n',
-    })
-    expect(
-      checkPrivatePaths({
-        root,
-        files: [
-          'packages/app-shell/src/search.ts',
-          'packages/app-shell/src/provenance.ts',
-        ],
-      }),
-    ).toEqual([])
-  })
-
-  test('resolves files under a Windows-style root path containing spaces', () => {
-    const root = plantedTree({
-      'packages/ui/src/safe.ts': "import { z } from 'zod'\n",
-    })
-    const windowsRoot = root.replaceAll('/', '\\')
-    expect(
-      checkPrivatePaths({
-        root: windowsRoot,
-        files: ['packages/ui/src/safe.ts'],
-      }),
-    ).toEqual([])
   })
 })

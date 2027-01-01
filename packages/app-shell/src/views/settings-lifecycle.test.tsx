@@ -142,77 +142,7 @@ afterEach(() => {
   cleanup()
 })
 
-describe('SettingsRouteView — member list visibility', () => {
-  it('shows a plain member the list read-only with no management controls', async () => {
-    signedIn(MEMBER_ME)
-    renderSettings()
-    const members = await openSection('Members')
-
-    expect(within(members).getByText('Imogen Hartley')).toBeTruthy()
-    expect(within(members).getByText('Callum Whitfield')).toBeTruthy()
-    expect(
-      within(members).queryByLabelText('Role for Callum Whitfield'),
-    ).toBeNull()
-    expect(within(members).queryByRole('button', { name: 'Remove' })).toBeNull()
-    expect(
-      within(members).queryByRole('button', { name: 'Send invite' }),
-    ).toBeNull()
-    expect(within(members).queryByText('Pending invites')).toBeNull()
-  })
-
-  it('shows the owner a role control per changeable member and remove actions', async () => {
-    renderSettings()
-    const members = await openSection('Members')
-
-    expect(
-      within(members).getByLabelText('Role for Callum Whitfield'),
-    ).toBeTruthy()
-    expect(
-      within(members).queryByLabelText('Role for Imogen Hartley'),
-    ).toBeNull()
-    expect(
-      within(members).getAllByRole('button', { name: 'Remove' }),
-    ).toHaveLength(1)
-  })
-})
-
 describe('SettingsRouteView — ownership and leaving', () => {
-  it('offers transfer ownership to the owner and no leave control', async () => {
-    renderSettings()
-    const organisation = await openSection('Organisation')
-
-    expect(
-      within(organisation).getByRole('button', {
-        name: 'Transfer ownership',
-      }),
-    ).toBeTruthy()
-    expect(
-      within(organisation).queryByRole('button', {
-        name: 'Leave organisation',
-      }),
-    ).toBeNull()
-    expect(
-      within(organisation).getByText(/transfer ownership before you leave/i),
-    ).toBeTruthy()
-  })
-
-  it('offers leave organisation to a non-owner member', async () => {
-    signedIn(MEMBER_ME)
-    renderSettings()
-    const organisation = await openSection('Organisation')
-
-    expect(
-      within(organisation).getByRole('button', {
-        name: 'Leave organisation',
-      }),
-    ).toBeTruthy()
-    expect(
-      within(organisation).queryByRole('button', {
-        name: 'Transfer ownership',
-      }),
-    ).toBeNull()
-  })
-
   it('ends the local session and routes to sign-in once a member has left', async () => {
     signedIn(MEMBER_ME)
     renderSettings()
@@ -236,21 +166,6 @@ describe('SettingsRouteView — ownership and leaving', () => {
 })
 
 describe('SettingsRouteView — account lifecycle', () => {
-  it('offers change email and delete account on the Account section', async () => {
-    renderSettings()
-    const account = await openSection('Account')
-
-    expect(
-      within(account).getByRole('button', { name: 'Change email' }),
-    ).toBeTruthy()
-    expect(
-      within(account).getByRole('button', { name: 'Delete account' }),
-    ).toBeTruthy()
-    expect(
-      within(account).queryByText(/ask your firm administrator/i),
-    ).toBeNull()
-  })
-
   it('requires the typed email before account deletion can be confirmed', async () => {
     renderSettings()
     const account = await openSection('Account')

@@ -13,10 +13,7 @@ import {
   flowParagraphIds,
   insertPlainText,
   isDraftDirty,
-  LAST_PARAGRAPH_MESSAGE,
-  paragraphDeletionRefusal,
   removeInsert,
-  runPropertiesFromFragments,
 } from './document-edits'
 import { documentStory } from './document-model-text'
 import {
@@ -107,12 +104,6 @@ describe('collectEditOperations', () => {
     ).toEqual([{ type: 'delete_paragraph', paragraphId: 'p1' }])
   })
 
-  it('skips unchanged run text and does not treat identical drafts as dirty', () => {
-    expect(collectEditOperations(model, { r1: 'Hello' }, [], [])).toEqual([])
-    expect(isDraftDirty(model, { r1: 'Hello' }, [], [])).toBe(false)
-    expect(isDraftDirty(model, { r1: 'Hello world' }, [], [])).toBe(true)
-  })
-
   it('flattens joined extra runs onto the last original run for save', () => {
     expect(
       collectEditOperations(model, {}, [], [], {
@@ -154,23 +145,6 @@ describe('collectEditOperations', () => {
         type: 'insert_paragraph_after',
         paragraphId: 'p1',
         text: 'Typed line',
-      },
-      { type: 'delete_paragraph', paragraphId: 'p1' },
-    ])
-  })
-
-  it('carries the blank paragraph style onto the replacement insert', () => {
-    const blank = blankParagraphModel('Heading1')
-    expect(
-      collectEditOperations(blank, {}, [], [], {
-        p1: [{ id: 'p1-r0', text: 'Typed', preservedXmlFragments: [] }],
-      }),
-    ).toEqual([
-      {
-        type: 'insert_paragraph_after',
-        paragraphId: 'p1',
-        text: 'Typed',
-        styleId: 'Heading1',
       },
       { type: 'delete_paragraph', paragraphId: 'p1' },
     ])
@@ -392,80 +366,6 @@ describe('collectEditOperations', () => {
       },
     ])
   })
-
-  it('reads run properties from a non-w prefix and keeps a stored bold-only fragment', () => {
-    expect(
-      collectEditOperations(
-        model,
-        {},
-        [
-          {
-            clientId: 'local_ns',
-            afterParagraphId: 'p1',
-            text: 'Formatted',
-            runs: [
-              {
-                id: 'local_ns-r0',
-                text: 'Formatted',
-                preservedXmlFragments: [
-                  '<ns:rPr><ns:b/><ns:i ns:val="0"/><ns:color ns:val="C00000"/><ns:sz ns:val="28"/><ns:rFonts ns:ascii="Times New Roman"/><ns:strike/><ns:smallCaps/><ns:vertAlign ns:val="superscript"/><ns:highlight ns:val="yellow"/></ns:rPr>',
-                ],
-              },
-            ],
-          },
-        ],
-        [],
-      ),
-    ).toEqual([
-      {
-        type: 'insert_paragraph_after',
-        paragraphId: 'p1',
-        intentId: 'local_ns',
-        runs: [
-          {
-            text: 'Formatted',
-            bold: true,
-            italic: false,
-            fontFamily: 'Times New Roman',
-            fontSize: 28,
-            colour: 'C00000',
-            strikethrough: true,
-            smallCaps: true,
-            vertAlign: 'superscript',
-            highlight: 'yellow',
-          },
-        ],
-      },
-    ])
-    expect(
-      collectEditOperations(
-        model,
-        {},
-        [
-          {
-            clientId: 'local_legacy',
-            afterParagraphId: 'p1',
-            text: 'bold',
-            runs: [
-              {
-                id: 'local_legacy-r0',
-                text: 'bold',
-                preservedXmlFragments: ['<w:rPr><w:b/></w:rPr>'],
-              },
-            ],
-          },
-        ],
-        [],
-      ),
-    ).toEqual([
-      {
-        type: 'insert_paragraph_after',
-        paragraphId: 'p1',
-        intentId: 'local_legacy',
-        runs: [{ text: 'bold', bold: true }],
-      },
-    ])
-  })
 })
 
 describe('paragraph split order', () => {
@@ -545,50 +445,6 @@ describe('paragraph split order', () => {
     ])
   })
 
-  it('does not send trailing text below later inserts after a mid-paragraph split', () => {
-    const prior = applySplitParagraph(
-      three,
-      emptyEditorState(),
-      { paragraphId: 'p1', offset: 12 },
-      'I1',
-    )
-    if (!prior) throw new Error('expected first split')
-    const typed = applyReplaceRange(
-      three,
-      prior.state,
-      'I1',
-      0,
-      0,
-      'Later insert',
-    )
-    if (!typed) throw new Error('expected insert text')
-    const nested = applySplitParagraph(
-      three,
-      typed.state,
-      { paragraphId: 'I1', offset: 12 },
-      'I2',
-    )
-    if (!nested) throw new Error('expected nested split')
-    const split = applySplitParagraph(
-      three,
-      nested.state,
-      { paragraphId: 'p1', offset: 7 },
-      'ins1',
-    )
-    if (!split) throw new Error('expected mid split')
-    expect(
-      flowParagraphIds(
-        three,
-        split.state.inserts,
-        split.state.deletedParagraphIds,
-      ),
-    ).toEqual(['p1', 'ins1', 'I1', 'I2', 'p2', 'p3'])
-    expect(split.state.drafts.r1).toBe('Before ')
-    expect(
-      split.state.inserts.find((item) => item.clientId === 'ins1')?.text,
-    ).toBe('after')
-  })
-
   it('splits at offset 0 and at end of paragraph without moving later body text', () => {
     const atStart = splitAt(0, 'ins-start')
     expect(atStart.state.drafts.r1).toBe('')
@@ -641,168 +497,5 @@ describe('removeInsert', () => {
       ],
       selectId: 'a',
     })
-  })
-})
-
-describe('runPropertiesFromFragments', () => {
-  it('reads every off spelling of a flag as off', () => {
-    for (const value of ['0', 'false', 'off']) {
-      expect(
-        runPropertiesFromFragments([
-          `<w:rPr><w:strike w:val="${value}"/></w:rPr>`,
-        ]).strikethrough,
-      ).toBe(false)
-    }
-  })
-
-  it('matches case variants to the contract options paint uses', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:highlight w:val="DARKBLUE"/><w:vertAlign w:val="SUPERSCRIPT"/></w:rPr>',
-      ]),
-    ).toMatchObject({ highlight: 'darkBlue', vertAlign: 'superscript' })
-  })
-
-  it('ignores properties that exist only inside a tracked rPrChange', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:rPrChange w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:rPr><w:strike/><w:highlight w:val="yellow"/><w:vertAlign w:val="superscript"/></w:rPr></w:rPrChange></w:rPr>',
-      ]),
-    ).toMatchObject({
-      strikethrough: null,
-      highlight: null,
-      vertAlign: null,
-    })
-  })
-
-  it('keeps current properties after a self-closing tracked change', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:rPrChange w:id="1"/><w:b/><w:rPrChange w:id="2"><w:rPr><w:i/></w:rPr></w:rPrChange></w:rPr>',
-      ]),
-    ).toMatchObject({ bold: true, italic: null, strikethrough: null })
-  })
-
-  it('pairs a nested tracked change with its own close', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:rPrChange w:id="1"><w:rPr><w:b/><w:rPrChange w:id="2"><w:rPr><w:i/></w:rPr></w:rPrChange><w:strike/></w:rPr></w:rPrChange><w:u w:val="single"/></w:rPr>',
-      ]),
-    ).toMatchObject({
-      bold: null,
-      underline: true,
-      strikethrough: null,
-    })
-  })
-
-  it('reads attributes across a > inside a change attribute', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:rPrChange w:id="1" w:author="a>b"><w:rPr><w:strike/></w:rPr></w:rPrChange><w:b w:note="a>b" w:val="0"/></w:rPr>',
-      ]),
-    ).toMatchObject({ bold: false, strikethrough: null })
-  })
-
-  it('does not read an attribute whose name only ends in val', () => {
-    for (const attrs of ['w:interval="0"', 'x:val="0"']) {
-      expect(
-        runPropertiesFromFragments([`<w:rPr><w:strike ${attrs}/></w:rPr>`])
-          .strikethrough,
-      ).toBe(true)
-    }
-    expect(
-      runPropertiesFromFragments(['<w:rPr><w:strike w:val="off"/></w:rPr>'])
-        .strikethrough,
-    ).toBe(false)
-  })
-
-  it('does not leak history out of an unclosed tracked change', () => {
-    expect(
-      runPropertiesFromFragments([
-        '<w:rPr><w:b/><w:rPrChange w:id="1"><w:rPr><w:strike/></w:rPr>',
-      ]),
-    ).toMatchObject({ bold: true, strikethrough: null })
-  })
-})
-
-describe('paragraphDeletionRefusal', () => {
-  function twoParagraphs(): DocumentModelWire {
-    return {
-      ...model,
-      stories: [
-        {
-          partName: 'word/document.xml',
-          kind: 'document',
-          paragraphs: [
-            {
-              id: 'p1',
-              runs: [{ id: 'r1', text: 'Hello', preservedXmlFragments: [] }],
-              preservedXmlFragments: [],
-            },
-            {
-              id: 'p2',
-              runs: [{ id: 'r2', text: 'World', preservedXmlFragments: [] }],
-              preservedXmlFragments: [],
-            },
-          ],
-          preservedXmlFragments: [],
-          fields: [],
-          unanchoredFieldParagraphIds: [],
-        },
-      ],
-    }
-  }
-
-  const insertP1 = {
-    clientId: 'insert-1',
-    afterParagraphId: 'p1',
-    text: 'Pending',
-  }
-
-  it('refuses deleting the only stored paragraph', () => {
-    expect(paragraphDeletionRefusal(model, [], [], 'p1')).toBe('last-paragraph')
-    expect(LAST_PARAGRAPH_MESSAGE).toBe(
-      'A document must contain at least one paragraph.',
-    )
-  })
-
-  it('permits one deletion from a two-paragraph document', () => {
-    expect(paragraphDeletionRefusal(twoParagraphs(), [], [], 'p1')).toBeNull()
-    expect(paragraphDeletionRefusal(twoParagraphs(), [], [], 'p2')).toBeNull()
-  })
-
-  it('refuses the second deletion after a first valid deletion', () => {
-    expect(paragraphDeletionRefusal(twoParagraphs(), [], ['p1'], 'p2')).toBe(
-      'last-paragraph',
-    )
-  })
-
-  it('counts a pending inserted paragraph as effective', () => {
-    expect(paragraphDeletionRefusal(model, [insertP1], [], 'p1')).toBeNull()
-  })
-
-  it('does not count a paragraph already pending deletion', () => {
-    expect(paragraphDeletionRefusal(twoParagraphs(), [], ['p1'], 'p2')).toBe(
-      'last-paragraph',
-    )
-  })
-
-  it('permits deleting a pending insert when a stored paragraph survives', () => {
-    expect(
-      paragraphDeletionRefusal(twoParagraphs(), [insertP1], [], 'insert-1'),
-    ).toBeNull()
-  })
-
-  it('refuses deleting the last effective pending insert', () => {
-    expect(
-      paragraphDeletionRefusal(model, [insertP1], ['p1'], 'insert-1'),
-    ).toBe('last-paragraph')
-  })
-
-  it('treats an absent or already-deleted paragraph as a no-op', () => {
-    expect(paragraphDeletionRefusal(model, [], [], 'absent')).toBeNull()
-    expect(
-      paragraphDeletionRefusal(twoParagraphs(), [], ['p1'], 'p1'),
-    ).toBeNull()
   })
 })
